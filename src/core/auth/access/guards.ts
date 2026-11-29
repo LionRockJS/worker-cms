@@ -1,119 +1,12 @@
-import { hasReadablePage, pageAllowed, pagePolicy } from './access/page-access';
-import { adminReturnTo } from './sessions/return-to';
-import { accountIpAllowed, connectingIp } from '../security/ip-access';
-// ============================================================
-// Auth middleware – validates dual JWT on every protected route.
-//
-// Strategy:
-//  1. Read `access_token` httpOnly cookie → verify HS256 JWT
-//  2. If expired, attempt silent refresh via `refresh_token` cookie:
-//     a. Verify refresh JWT signature & expiry
-//     b. Look up the hashed jti in the sessions table (revocation check)
-//     c. Issue new access + refresh tokens, rotate the session row
-//  3. Store the decoded access-token payload in c.var.user
-//  4. If no valid token can be obtained → redirect to /auth/login
-// ============================================================
-
 import { createMiddleware } from 'hono/factory';
-import { recordAuthDenial } from '../compliance/audit/denials';
 import { routePath } from 'hono/route';
-import type { AppContext } from '../http/context';
-import { verifyJWT } from './sessions/jwt';
-import { effectivePermissions, resolveRolePermissions, splitRoles } from './access/roles';
-import { readSyncGrant } from './access/sync-grant';
-import type { Permission } from '../../types';
-import {
-  accessCookieName,
-  clearAuthCookie,
-  readAuthCookie,
-  refreshCookieName,
-  setAuthCookie,
-} from './sessions/cookies';
-import type { Env, Variables, JWTPayload } from '../../types';
-import {
-  ACCESS_TOKEN_TTL,
-  REFRESH_TOKEN_TTL,
-  maintainSessionHygiene,
-  rotateAuthSession,
-  sessionIdleTtl,
-  validateAccessSession,
-} from './sessions/sessions';
-
-export function wantsJsonResponse(request: Request): boolean {
-  const url = new URL(request.url);
-  return url.pathname === '/admin/upload'
-    || url.pathname.startsWith('/admin/api/')
-    || !!request.headers.get('Accept')?.includes('application/json');
-}
-
-export function jsonError(body: { success: false; error: string }, status: number, cmsError: string): Response {
-  return Response.json(body, {
-    status,
-    headers: { 'X-CMS-Error': cmsError },
-  });
-}
-
-export const authMiddleware = createMiddleware<{
-  Bindings: Env;
-  Variables: Variables;
-}>(async (c, next) => {
-  const secret = c.env.JWT_SECRET;
-
-  // Helper: read access token and verify
-  const readAccess = async (): Promise<JWTPayload | null> => {
-    const token = readAuthCookie(c, accessCookieName);
-    if (!token) return null;
-    const payload = await verifyJWT(token, secret);
-    if (!payload || payload.type !== 'access') return null;
-    return validateAccessSession(c.env.DB, payload, sessionIdleTtl(c.env));
-  };
-
-  // Helper: perform refresh flow
-  const tryRefresh = async (): Promise<JWTPayload | null> => {
-    const refreshToken = readAuthCookie(c, refreshCookieName);
-    if (!refreshToken) return null;
-
-    const rotated = await rotateAuthSession(c.env, refreshToken, sessionIdleTtl(c.env), c);
-    if (!rotated.ok) return null;
-
-    // Opportunistic hygiene: purge expired sessions without blocking the response.
-    c.executionCtx.waitUntil(maintainSessionHygiene(c.env, Number(rotated.accessPayload.sub)));
-
-    // Set cookies
-    setAuthCookie(c, accessCookieName, rotated.accessToken, ACCESS_TOKEN_TTL);
-    if (rotated.refreshToken) {
-      setAuthCookie(c, refreshCookieName, rotated.refreshToken, REFRESH_TOKEN_TTL);
-    }
-
-    return rotated.accessPayload;
-  };
-
-  let user = await readAccess();
-  if (!user) {
-    user = await tryRefresh();
-  }
-
-  if (!user) {
-    clearAuthCookie(c, accessCookieName);
-    clearAuthCookie(c, refreshCookieName);
-    const supplied = readAuthCookie(c, accessCookieName) || readAuthCookie(c, refreshCookieName);
-    await recordAuthDenial(c, 'auth.access', { reason: supplied ? 'invalid_credentials' : 'missing_credentials' });
-    if (wantsJsonResponse(c.req.raw)) {
-      return jsonError({ success: false, error: 'Authentication required' }, 401, 'authentication-required');
-    }
-    const url = new URL(c.req.url);
-    return c.redirect(c.req.method === 'GET'
-      ? '/auth/login?returnTo=' + encodeURIComponent(adminReturnTo(url.pathname + url.search))
-      : '/auth/login');
-  }
-
-  c.set('user', user);
-  if (!await accountIpAllowed(c.env, user.sub, connectingIp(c.req.raw.headers))) {
-    await logDenial(c, { reason: 'ip_not_allowed' });
-    return c.json({ success: false, error: 'Access from this IP address is not allowed' }, 403, { 'Cache-Control': 'no-store' });
-  }
-  return next();
-});
+import type { Env, Permission, Variables } from '../../../types';
+import { recordAuthDenial } from '../../compliance/audit/denials';
+import type { AppContext } from '../../http/context';
+import { jsonError, wantsJsonResponse } from '../../http/error-response';
+import { hasReadablePage, pageAllowed, pagePolicy } from './page-access';
+import { effectivePermissions, resolveRolePermissions, splitRoles } from './roles';
+import { readSyncGrant } from './sync-grant';
 
 /** A permission-less signed-in user may reach only their landing page and
  *  self-service profile. Everything else still needs at least one granted

@@ -80,7 +80,7 @@ expires it on its own schedule.
 
 `src/core/http/request-context.ts` already carries an AsyncLocalStorage
 request context. Add an event buffer to it, opened in `authMiddleware`
-(`src/core/auth/guards.ts:48`) and flushed once per request through
+(`src/core/auth/sessions/authenticate.ts`) and flushed once per request through
 `DB.batch()`. This is what keeps a 200-row list view to one row instead of 200,
 and it respects the D1 write and subrequest budget that bulk CMS work already
 fights.
@@ -233,7 +233,7 @@ failure mode is a vague record, never a missing one.
 | Login success/failure | `src/routes/auth.ts:728` (`handleOAuthCallback`) | `auth.login` |
 | Logout | `src/routes/auth.ts:740` | `auth.logout` |
 | Rejected token refresh | `src/routes/auth.ts:760` | `auth.refresh` |
-| Permission denial | `requirePermission`, `src/core/auth/guards.ts:142` | `*.denied` |
+| Permission denial | `requirePermission`, `src/core/auth/access/guards.ts` | `*.denied` |
 | Page read | `src/routes/admin/pages/crud.ts:347` (`/pages/:id/read`) | `page.read` |
 | Page editor open | `src/routes/admin/pages/crud.ts:407` (`/pages/:id/edit`) | `page.read` |
 | Page lists | `src/routes/admin/pages/dashboard.ts:340,342,390` | `page.list` |

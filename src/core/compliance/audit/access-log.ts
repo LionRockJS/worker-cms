@@ -30,7 +30,7 @@ import {
   type DataClassMap,
 } from '../data-classes';
 import { contextActor, writeAuditRows, writeBackgroundAuditRows, type AuditActor, type AuditRow } from './audit';
-import { wantsJsonResponse } from '../../auth/guards';
+import { wantsJsonResponse } from '../../http/error-response';
 import type { AppContext } from '../../http/context';
 import { inventoried } from '../regulated-profile';
 import { pageSensitivityFloors, typeSensitivityFloors } from '../sensitivity';

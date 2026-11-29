@@ -11,7 +11,7 @@ import { mutationAuditEvidence } from '../../../core/compliance/audit/audit';
 import { auditUnavailable, flushReadAudit } from '../../../core/compliance/audit/access-log';
 import { accessMutationClass, accessMutationUnavailable, roleRemovalAuditEvidence, unsafeAccessEvidence, authorizeAccessMutation } from '../mutation-audit';
 import { safeRoleAuditValue } from '../../../core/auth/access/role-mutation-sql';
-import { requirePermission } from '../../../core/auth/guards';
+import { requirePermission } from '../../../core/auth/access/guards';
 import { recordPolicyDenial } from '../../../core/compliance/audit/denials';
 import { renderPage } from '../../../core/render/chrome';
 import { clearRolePermissionsCache, splitRoles } from '../../../core/auth/access/roles';

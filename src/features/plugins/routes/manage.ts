@@ -14,7 +14,7 @@ import { limitedBytes } from '../../../core/http/body-limit';
 
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
-import { requirePermission } from '../../../core/auth/guards';
+import { requirePermission } from '../../../core/auth/access/guards';
 import { renderPage } from '../../../core/render/chrome';
 import { contextActor, logAudit } from '../../../core/compliance/audit/audit';
 import { auditUnavailable } from '../../../core/compliance/audit/access-log';

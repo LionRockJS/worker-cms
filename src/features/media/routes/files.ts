@@ -6,7 +6,7 @@ import { requestPageFilter, type PageAccessFilter } from '../../../core/auth/acc
 
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
-import { requirePermission } from '../../../core/auth/guards';
+import { requirePermission } from '../../../core/auth/access/guards';
 import { renderPage } from '../../../core/render/chrome';
 import { logAudit } from '../../../core/compliance/audit/audit';
 import { recordRead, recordPageReads } from '../../../core/compliance/audit/access-log';

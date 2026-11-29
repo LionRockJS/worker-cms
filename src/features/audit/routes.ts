@@ -31,7 +31,7 @@ import {
   type DataClass,
   type DataClassRow,
 } from '../../core/compliance/data-classes';
-import { requirePermission } from '../../core/auth/guards';
+import { requirePermission } from '../../core/auth/access/guards';
 import { userCan } from '../../core/auth/access/permissions';
 
 export const auditRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

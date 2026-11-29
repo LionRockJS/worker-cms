@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import type { Env, Variables } from '../../types';
 import { announcePageEvent } from '../../core/page-events';
 import { appendQuery, safeAdminReturnPath } from '../../core/http/forms';
-import { requirePermission } from '../../core/auth/guards';
+import { requirePermission } from '../../core/auth/access/guards';
 import { contextActor, logAudit } from '../../core/compliance/audit/audit';
 import { publishFlash, publishPageToTargets, publishTagsToTargets, unpublishPageFromTargets } from './index';
 import { pullPublishedPageToDraft } from './pull';

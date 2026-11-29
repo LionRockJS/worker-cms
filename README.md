@@ -1755,10 +1755,10 @@ features on and off.
 │   │   ├── security/      # Security headers, origin checks, IP policy, rate limits
 │   │   ├── compliance/    # Regulated policy, classification, record holds,
 │   │   │                  #   audit recording and mutation evidence
-│   │   ├── auth/          # Shared route guards
+│   │   ├── auth/          # Admin authentication and authorization
 │   │   │   ├── accounts/  # OAuth, registration, and self-service profiles
-│   │   │   ├── sessions/  # Session lifecycle, tokens, and cookies
-│   │   │   └── access/    # Roles, permissions, page access, and sync grants
+│   │   │   ├── sessions/  # Authentication middleware, sessions, tokens, cookies
+│   │   │   └── access/    # Access guards, roles, permissions, and sync grants
 │   │   ├── db/            # Page/tag stores, lect, search, settings, content
 │   │   │                  #   config, D1 sessions, transaction guards, validation
 │   │   ├── render/        # Liquid, layout, admin chrome (buildBaseProps/renderPage)

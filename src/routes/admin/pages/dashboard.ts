@@ -25,7 +25,7 @@ import { dashboardPagination, renderPage } from '../../../core/render/chrome';
 import { uiTranslator } from '../../../core/i18n';
 import { userCan } from '../../../core/auth/access/permissions';
 import { loadAdminHomeSettings } from '../../../core/db/settings';
-import { requirePageListing, requirePermission } from '../../../core/auth/guards';
+import { requirePageListing, requirePermission } from '../../../core/auth/access/guards';
 import type { AppContext } from '../../../core/http/context';
 
 

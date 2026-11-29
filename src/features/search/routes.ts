@@ -6,7 +6,7 @@ import { requireTrashLifecycle } from '../services';
 // import-export plugin; renderAdvancedSearch links there when it's installed.)
 
 import { Hono } from 'hono';
-import { requirePermission } from '../../core/auth/guards';
+import { requirePermission } from '../../core/auth/access/guards';
 import { resolveCmsConfig } from '../../core/db/content-config';
 import type { Env, Permission, Variables } from '../../types';
 import { coreExtensions } from '../../core/extensions';

@@ -1,6 +1,6 @@
 import { HOST_SETTINGS_KEYS, prepareHostSettingsMutation } from '../../core/compliance/evidence/settings-mutation-evidence';
 import { Hono } from 'hono';
-import { requirePermission } from '../../core/auth/guards';
+import { requirePermission } from '../../core/auth/access/guards';
 import { coreExtensions } from '../../core/extensions';
 import { localeRegistry } from '../../core/i18n';
 import { featureInstalled } from '../../features';

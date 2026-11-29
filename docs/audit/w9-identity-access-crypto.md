@@ -6,7 +6,7 @@ Controls: A.5.15, A.5.16, A.5.17, A.5.18, A.8.2, A.8.3, A.8.5, A.8.24, plus part
 
 ## Access model as implemented
 
-Authorization is capability-based. A route requires a permission, never just a role. `admin` is granted every permission in code ([guards.ts](../../src/core/auth/guards.ts), `requirePermission`), including permissions plugins declare. Built-in defaults come from [roles.ts](../../src/core/auth/access/roles.ts). An administrator can override any non-admin built-in role and create custom roles (`roles`, `role_permissions`).
+Authorization is capability-based. A route requires a permission, never just a role. `admin` is granted every permission in code ([guards.ts](../../src/core/auth/access/guards.ts), `requirePermission`), including permissions plugins declare. Built-in defaults come from [roles.ts](../../src/core/auth/access/roles.ts). An administrator can override any non-admin built-in role and create custom roles (`roles`, `role_permissions`).
 
 | Permission | admin | editor | moderator | viewer |
 |---|:-:|:-:|:-:|:-:|

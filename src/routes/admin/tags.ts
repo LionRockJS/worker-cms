@@ -27,7 +27,7 @@ import {
 import type { FormValue } from '../../core/http/forms';
 import { ensureDefaultLectName } from '../../core/db/page-logic';
 import { contextActor } from '../../core/compliance/audit/audit';
-import { requirePermission } from '../../core/auth/guards';
+import { requirePermission } from '../../core/auth/access/guards';
 import { publication } from '../../features/services';
 import { renderPage } from '../../core/render/chrome';
 import { userCan } from '../../core/auth/access/permissions';

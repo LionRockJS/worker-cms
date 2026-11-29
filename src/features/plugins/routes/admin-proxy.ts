@@ -19,7 +19,7 @@ import type { AppContext } from '../../../core/http/context';
 import { coreExtensions } from '../../../core/extensions';
 import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../../core/auth/access/roles';
 import { appendQuery } from '../../../core/http/forms';
-import { jsonError, wantsJsonResponse } from '../../../core/auth/guards';
+import { jsonError, wantsJsonResponse } from '../../../core/http/error-response';
 import { setSyncGrantCookie } from '../../../core/auth/access/sync-grant';
 import { adminLayout, escHtml } from '../../../core/render/layout';
 import { pluginClientView } from '../../../core/render/liquid';

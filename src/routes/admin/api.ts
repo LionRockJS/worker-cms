@@ -9,7 +9,7 @@ import { regulatedPages } from '../../core/compliance/regulated-pages';
 import { getLectLocalizedValue, safeParseLect } from '../../core/db/lect';
 import type { Env, Variables, Tag, Taxonomy, Page } from '../../types';
 import { num } from '../../core/http/forms';
-import { requirePageListing, requirePageSync, requirePermission } from '../../core/auth/guards';
+import { requirePageListing, requirePageSync, requirePermission } from '../../core/auth/access/guards';
 import type { AppContext } from '../../core/http/context';
 import { resolveCmsConfig } from '../../core/db/content-config';
 

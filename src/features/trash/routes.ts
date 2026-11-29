@@ -16,7 +16,7 @@ import { mutationAuditEvidence } from '../../core/compliance/audit/audit';
 import { dashboardPagination, renderPage } from '../../core/render/chrome';
 import { userCan } from '../../core/auth/access/permissions';
 import { dashboardPageNumber, dashboardPageSize } from '../../core/http/forms';
-import { requireAnyPermission, requirePermission } from '../../core/auth/guards';
+import { requireAnyPermission, requirePermission } from '../../core/auth/access/guards';
 import { ACTIVE_HOLD, CLOSE_EXPIRED_HOLD, KEEP_UNTIL } from '../../core/compliance/record-holds';
 
 export const trashRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

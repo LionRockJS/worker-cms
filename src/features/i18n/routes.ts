@@ -10,7 +10,7 @@ import type { AppContext } from '../../core/http/context';
 
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../types';
-import { requirePermission } from '../../core/auth/guards';
+import { requirePermission } from '../../core/auth/access/guards';
 import { renderPage } from '../../core/render/chrome';
 import { languagesPage, translationsPage, type LocaleViewRow } from './template';
 import {

@@ -25,7 +25,7 @@ import { applyStructuredAction, isStructuredEditorAction, lectForPage, lectFromF
 import { editorTaxonomy, ensureUniqueDraftSlug, fetchEditorUsers, fetchUserName, parentPageOption, resolveParentPageId } from '../../../core/db/admin-queries';
 import { renderPage } from '../../../core/render/chrome';
 import { uiTranslator } from '../../../core/i18n';
-import { requirePermission } from '../../../core/auth/guards';
+import { requirePermission } from '../../../core/auth/access/guards';
 import { userCan } from '../../../core/auth/access/permissions';
 import { notifyPageSaved } from '../../../core/db/page-store';
 import { contextActor } from '../../../core/compliance/audit/audit';

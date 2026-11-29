@@ -1,3 +1,5 @@
+import { wantsJsonResponse } from '../http/error-response';
+
 // Permissions-Policy is applied only when the response hasn't already set its
 // own (see withSecurityHeaders) so a route can opt into a capability — e.g. the
 // check-in kiosk enables the camera on its scan page. The rest are unconditional.
@@ -128,13 +130,6 @@ function forbiddenResponse(request: Request, error: string): Response {
     return Response.json({ success: false, error }, { status: 403, headers });
   }
   return new Response('Forbidden', { status: 403, headers });
-}
-
-function wantsJsonResponse(request: Request): boolean {
-  const pathname = new URL(request.url).pathname;
-  return pathname === '/admin/upload'
-    || pathname.startsWith('/admin/api/')
-    || !!request.headers.get('Accept')?.includes('application/json');
 }
 
 function isLocalHost(hostname: string): boolean {

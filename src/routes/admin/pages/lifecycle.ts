@@ -3,7 +3,7 @@ import { requestPageAllowed } from '../../../core/auth/access/page-access';
 import { Hono } from 'hono';
 import { announcePageEvent } from '../../../core/page-events';
 import type { Env, Variables } from '../../../types';
-import { requirePermission } from '../../../core/auth/guards';
+import { requirePermission } from '../../../core/auth/access/guards';
 import { contextActor } from '../../../core/compliance/audit/audit';
 import { publication, requireTrashLifecycle } from '../../../features/services';
 

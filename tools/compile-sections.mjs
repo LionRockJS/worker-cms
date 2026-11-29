@@ -6,6 +6,25 @@ import handlebars from 'handlebars';
 const require = createRequire(import.meta.url);
 export const sectionExtensions = ['liquid', 'hbs', 'handlebars', 'ejs'];
 
+function compileEjsSection(source, filename) {
+  const template = new ejs.Template(source, { compileDebug: false, filename });
+  // EJS 7 returns a Node-side closure. Compile for syntax validation and embed
+  // the generated template body in a standalone browser function.
+  template.compile();
+  return `(function () {
+  const escapeXml = ${ejs.escapeXML.toString()}
+  function render(locals, escapeFn, include, rethrow) {
+${template.source}
+  }
+  return function renderSection(data) {
+    const locals = Object.assign(Object.create(null), data);
+    delete locals.__proto__;
+    delete locals.constructor;
+    return render(locals, escapeXml);
+  };
+})()`;
+}
+
 // Compile into memory first so an invalid or ambiguous section fails before writing assets.
 export function compileSectionAssets(files) {
   const types = new Set();
@@ -21,7 +40,7 @@ export function compileSectionAssets(files) {
     if (ext === 'liquid') continue;
 
     const render = ext === 'ejs'
-      ? ejs.compile(source.toString(), { client: true, compileDebug: false, filename: path }).toString()
+      ? compileEjsSection(source.toString(), path)
       : 'Handlebars.template(' + handlebars.precompile(source.toString()) + ')';
     assets.set('assets/' + path + '.js', Buffer.from('document.currentScript.renderSection = ' + render + ';\n'));
     compiled.push([type, ext]);

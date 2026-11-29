@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
-import { requirePermission } from '../../../core/auth/guards';
+import { requirePermission } from '../../../core/auth/access/guards';
 import { recordPolicyDenial } from '../../../core/compliance/audit/denials';
 import { permissionsFor, splitRoles } from '../../../core/auth/access/roles';
 import { getRoleForEdit } from '../role-store';
