@@ -11,7 +11,7 @@ import { timingSafeEqualStr } from '../proxy';
 import { listPageTypeApprovals } from '../page-types';
 import { requestContext } from '../../../core/http/request-context';
 import { pluginReadActor } from './read-audit';
-import { recordAuthDenial } from '../../../core/auth/denials';
+import { recordAuthDenial } from '../../../core/compliance/audit/denials';
 import { banRequestIp } from '../../../core/security/bait-paths';
 
 // ── Auth + scoping ────────────────────────────────────────────────────────────

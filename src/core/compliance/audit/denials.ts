@@ -1,10 +1,10 @@
-import type { AppContext } from '../http/context';
+import type { AppContext } from '../../http/context';
 import { routePath } from 'hono/route';
-import { authDenialEnvelope, auditDeliveryEvidence, contextActor, type AuditActor } from '../compliance/audit/audit';
-import { auditOutboxEvidence } from '../compliance/audit/audit-mutation-outbox';
-import { recordAuditOutage } from '../compliance/audit/audit-outages';
-import { sessionPolicy } from '../compliance/evidence/session-evidence';
-import { safeRoleAuditValue } from './role-mutation-sql';
+import { authDenialEnvelope, auditDeliveryEvidence, contextActor, type AuditActor } from './audit';
+import { auditOutboxEvidence } from './audit-mutation-outbox';
+import { recordAuditOutage } from './audit-outages';
+import { sessionPolicy } from '../evidence/session-evidence';
+import { safeRoleAuditValue } from '../../auth/access/role-mutation-sql';
 import { denialPermission, denialReason, denialRoute, permissionDenialReason, validDenialDetail, type AuthDenialAction, type PermissionDenialReason } from './denial-contract';
 
 export class AuthDenialEvidenceUnavailableError extends Error {

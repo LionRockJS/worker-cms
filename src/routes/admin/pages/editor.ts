@@ -1,5 +1,5 @@
 import { ACTIVE_HOLD } from '../../../core/compliance/record-holds';
-import { requestPageAllowed } from '../../../core/auth/page-access';
+import { requestPageAllowed } from '../../../core/auth/access/page-access';
 import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
 import { recordRead } from '../../../core/compliance/audit/access-log';
 // Shared editor rendering: the props the structured editor needs, plugin

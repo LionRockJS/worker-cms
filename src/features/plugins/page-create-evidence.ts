@@ -1,4 +1,4 @@
-import { legacyPageFilter } from '../../core/auth/page-access';
+import { legacyPageFilter } from '../../core/auth/access/page-access';
 import type { AppContext } from '../../core/http/context';
 import type { Page } from '../../types';
 import type { PreparedCreate } from './api/types';

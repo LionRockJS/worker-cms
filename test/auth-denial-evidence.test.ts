@@ -3,12 +3,12 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import worker from '../src/index';
-import { issueAuthTokens, type IssuedAuthTokens } from '../src/core/auth/sessions';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { issueAuthTokens, type IssuedAuthTokens } from '../src/core/auth/sessions/sessions';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { authMiddleware, requireAnyPermission, requirePermission } from '../src/core/auth/guards';
-import { recordAuthDenial, AuthDenialEvidenceUnavailableError } from '../src/core/auth/denials';
+import { recordAuthDenial, AuthDenialEvidenceUnavailableError } from '../src/core/compliance/audit/denials';
 import { drainAuditMutationOutbox } from '../src/core/compliance/audit/audit-mutation-outbox';
-import { hashToken, signJWT } from '../src/core/auth/jwt';
+import { hashToken, signJWT } from '../src/core/auth/sessions/jwt';
 import type { Env, Variables } from '../src/types';
 
 const user = { id: 9801, email: 'denied-person@example.invalid', name: 'Private denied person', role: 'editor' };

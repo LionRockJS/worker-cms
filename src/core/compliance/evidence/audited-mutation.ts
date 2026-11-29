@@ -1,6 +1,6 @@
 import type { Env, JWTPayload } from '../../../types';
 import type { AppContext } from '../../http/context';
-import type { AccessAuthorization } from '../../auth/access-authorization';
+import type { AccessAuthorization } from '../../auth/access/access-authorization';
 import { captureMutationAuthority } from './mutation-authority';
 import { classFor, classificationPolicyGuard, strongestClass, type ContainerKind, type DataClass, type DataClassMap } from '../data-classes';
 import { attributedMutationAuditEvidence, contextActor, serviceMutationAuditEvidence, type AuditActor, type AuditEntry } from '../audit/audit';

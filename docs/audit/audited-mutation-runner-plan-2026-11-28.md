@@ -375,14 +375,14 @@ The completed Wave D run passed **2,137 targeted tests** across 34 files in stan
 
 | Writer | Lines | Tests | Needs | Notes |
 |---|---|---|---|---|
-| [Identity disconnect and display name](../../src/core/auth/self-profile.ts) | 160 | `self-profile-mutation-audit` | E8 `outbox`, E5 `self` | Disconnect uses the outbox; a name edit uses the primary sink |
+| [Identity disconnect and display name](../../src/core/auth/accounts/self-profile.ts) | 160 | `self-profile-mutation-audit` | E8 `outbox`, E5 `self` | Disconnect uses the outbox; a name edit uses the primary sink |
 | [Session removal](../../src/core/compliance/evidence/session-evidence.ts) | 99 | `session-lifecycle-evidence` | E8 `outbox`, `system` | Up to 50 receipts in one batch; delivery is left to the sweeper |
-| [Authentication denials](../../src/core/auth/denials.ts) | 58 | `auth-denial-evidence` | E8 | Standalone refusals with no business write. **Probably stays as is**: there is nothing for the runner to guard |
+| [Authentication denials](../../src/core/compliance/audit/denials.ts) | 58 | `auth-denial-evidence` | E8 | Standalone refusals with no business write. **Probably stays as is**: there is nothing for the runner to guard |
 | [Plugin sequences](../../src/features/plugins/sequence-evidence.ts) | 74 | `plugin-sequence-mutation-evidence`, `plugin-sequences` | E8 `planned` | Counter values live in the receipt detail |
 
 ### Wave F: sign-in flows (half a day to evaluate)
 
-[`sessions.ts`](../../src/core/auth/sessions.ts), [`oauth-account.ts`](../../src/core/auth/oauth-account.ts) and [`registration.ts`](../../src/core/auth/registration.ts) (535 lines). These run before a CMS session exists, or create one, with bespoke envelopes and token handling. **Recommendation: keep them as they are**, unless Waves A–E leave the adapters able to express them with no new hooks. Record the decision here either way.
+[`sessions.ts`](../../src/core/auth/sessions/sessions.ts), [`oauth-account.ts`](../../src/core/auth/accounts/oauth-account.ts) and [`registration.ts`](../../src/core/auth/accounts/registration.ts) (535 lines). These run before a CMS session exists, or create one, with bespoke envelopes and token handling. **Recommendation: keep them as they are**, unless Waves A–E leave the adapters able to express them with no new hooks. Record the decision here either way.
 
 ### Out of scope: best-effort `logAudit` callers
 

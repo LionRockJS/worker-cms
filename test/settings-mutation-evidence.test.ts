@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext,waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach,afterEach,expect,it } from 'vitest';
 import { Hono } from 'hono';
-import { verifyJWT } from '../src/core/auth/jwt';
+import { verifyJWT } from '../src/core/auth/sessions/jwt';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
 import { HOST_SETTINGS_KEYS,prepareHostSettingsMutation } from '../src/core/compliance/evidence/settings-mutation-evidence';

@@ -14,9 +14,9 @@ import { dashboardPageHref, userIdFromContext } from '../http/forms';
 import { coreExtensions } from '../extensions';
 import { fetchUserAvatar } from '../db/admin-queries';
 import type { DashboardListResult } from '../db/admin-queries';
-import { userPermissions } from '../auth/permissions';
+import { userPermissions } from '../auth/access/permissions';
 import { viewRevision } from '../http/view-revision';
-import { mintFormOnceToken } from '../auth/form-once';
+import { mintFormOnceToken } from '../http/form-once';
 import {
   SIDEBAR_MENU_ITEMS,
   menuItemFeature,

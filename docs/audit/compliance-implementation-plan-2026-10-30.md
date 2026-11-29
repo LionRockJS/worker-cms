@@ -111,7 +111,7 @@ Primary files: `src/features/audit/sweep.ts`, existing `signals.ts`/review route
 
 ### W6 — bound inactivity without breaking revocation
 
-Primary files: `src/core/auth/sessions.ts`, access guards, core session schema, WebSocket session validation and refresh routes.
+Primary files: `src/core/auth/sessions/sessions.ts`, access guards, core session schema, WebSocket session validation and refresh routes.
 
 Choose an inactivity limit with the security owner; a 15-minute candidate can be evaluated, but is not asserted as a universal standards requirement. Verify external session controls first. Add server-side last-activity/idle-expiry state with atomic expiry checks and bounded write frequency; document the maximum timing tolerance. Enforce it on HTTP, refresh and WebSocket paths. Background refresh/polling and socket keepalives must not perpetually extend an otherwise idle interactive session. Define meaningful activity and clock behavior explicitly.
 

@@ -3,7 +3,7 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { expect, it } from 'vitest';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
-import { verifyJWT } from '../src/core/auth/jwt';
+import { verifyJWT } from '../src/core/auth/sessions/jwt';
 
 async function session(id: number, role: string) {
   const token = await signJWT({

@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { adminReturnTo } from '../src/core/auth/return-to';
+import { adminReturnTo } from '../src/core/auth/sessions/return-to';
 import { loginPage } from '../src/core/view-models/login';
 
 describe('login return page', () => {

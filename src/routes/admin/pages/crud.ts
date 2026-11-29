@@ -1,5 +1,5 @@
 import { notice, readNotice } from '../../../core/http/notice';
-import { canManagePageAccess, pagePolicy, requestPageAllowed, requestPageFilter } from '../../../core/auth/page-access';
+import { canManagePageAccess, pagePolicy, requestPageAllowed, requestPageFilter } from '../../../core/auth/access/page-access';
 import { updateDraftWeights } from '../../../core/compliance/evidence/batch-mutation-evidence';
 import { saveDraftContent, removeDraftHistory, contentMutationUnavailable } from '../../../core/compliance/evidence/mutation-evidence';
 import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
@@ -26,7 +26,7 @@ import { editorTaxonomy, ensureUniqueDraftSlug, fetchEditorUsers, fetchUserName,
 import { renderPage } from '../../../core/render/chrome';
 import { uiTranslator } from '../../../core/i18n';
 import { requirePermission } from '../../../core/auth/guards';
-import { userCan } from '../../../core/auth/permissions';
+import { userCan } from '../../../core/auth/access/permissions';
 import { notifyPageSaved } from '../../../core/db/page-store';
 import { contextActor } from '../../../core/compliance/audit/audit';
 import { recordPageReads } from '../../../core/compliance/audit/access-log';

@@ -4,7 +4,7 @@ import type { AppContext } from '../http/context';
 import { classFor, strongestClass } from '../compliance/data-classes';
 import { guard, json, snapshotRows, snapshotStatement, type Row } from '../db/bounded-mutation';
 import { abortIf } from '../db/transaction-guard';
-import { pageAccessGuard, pageAllowed } from '../auth/page-access';
+import { pageAccessGuard, pageAllowed } from '../auth/access/page-access';
 import type { SnapshotSource } from '../compliance/evidence/audited-mutation';
 
 const PAGE = ['id', 'uuid', 'page_type', 'updated_at'];

@@ -1,4 +1,4 @@
-import { legacyPageFilter } from '../../../core/auth/page-access';
+import { legacyPageFilter } from '../../../core/auth/access/page-access';
 // Page read/write for /__cms: list, search, get, create, update, duplicate,
 // publish and delete.
 //

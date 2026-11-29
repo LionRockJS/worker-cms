@@ -5,7 +5,7 @@
 // the entrypoint; everything about what a job *is* belongs here.
 
 import type { Env, JWTPayload } from '../../types';
-import { captureAccessAuthorization, captureSelfAuthorization, type AccessAuthorization } from '../../core/auth/access-authorization';
+import { captureAccessAuthorization, captureSelfAuthorization, type AccessAuthorization } from '../../core/auth/access/access-authorization';
 import { contextActor, type AuditActor } from '../../core/compliance/audit/audit';
 import { resolveDataClasses } from '../../core/compliance/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';

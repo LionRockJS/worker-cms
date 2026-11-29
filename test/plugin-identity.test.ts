@@ -18,7 +18,7 @@ import {
 import { approveAsset, listApprovals } from '../src/features/plugins/assets';
 import { getIdentityForRow } from '../src/features/plugins/identity';
 import { getPluginState, putPluginState } from '../src/features/plugins/state';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { signJWT } from './auth-fixtures';
 import type { Env } from '../src/types';
 

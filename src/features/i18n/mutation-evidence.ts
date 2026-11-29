@@ -1,7 +1,7 @@
 import type { AppContext } from '../../core/http/context';
 import { beginAuditedMutation, type PlannedWrite } from '../../core/compliance/evidence/audited-mutation';
-import { recordPolicyDenial } from '../../core/auth/denials';
-import type { PermissionDenialReason } from '../../core/auth/denial-contract';
+import { recordPolicyDenial } from '../../core/compliance/audit/denials';
+import type { PermissionDenialReason } from '../../core/compliance/audit/denial-contract';
 import { abortIf } from '../../core/db/transaction-guard';
 import { fingerprint, json, resultGuard } from '../../core/db/bounded-mutation';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';

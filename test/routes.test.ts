@@ -8,7 +8,7 @@ import { LOGIN_ERRORS } from '../src/core/view-models/login';
 import { blueprintToLect, stringifyLect } from '../src/core/db/lect';
 import { clearConfigCache } from '../src/core/db/content-config';
 import { __injectPluginFetcher, clearManifestCache } from './plugin-fixtures';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { CMS_ADMIN_JOB_KIND } from '../src/features/jobs/queue';
 import { mediaPublicRoutes } from '../src/features/media/routes/public';
 import { coreExtensions, registerCoreExtensions, type CmsAdminJobMessage } from '../src/core/extensions';

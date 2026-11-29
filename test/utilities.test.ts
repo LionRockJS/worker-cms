@@ -6,7 +6,7 @@ import {
   withSensitiveCacheHeaders,
   withSecurityHeaders,
 } from '../src/core/security/headers';
-import { hasPermission, permissionsFor } from '../src/core/auth/roles';
+import { hasPermission, permissionsFor } from '../src/core/auth/access/roles';
 import {
   blueprintToLect,
   getLectBlocks,

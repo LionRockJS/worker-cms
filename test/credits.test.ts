@@ -17,7 +17,7 @@ import {
   transferCredits,
   transferSharedCredits,
 } from '../src/features/credits/service';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { saveSetting, SHOW_CREDITS_SETTING_KEY } from '../src/core/db/settings';
 import type { JWTPayload } from '../src/types';
 import type { PluginManifest } from '../src/features/plugins/types';

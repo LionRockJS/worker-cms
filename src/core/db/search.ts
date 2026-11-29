@@ -1,4 +1,4 @@
-import type { PageAccessFilter } from '../auth/page-access';
+import type { PageAccessFilter } from '../auth/access/page-access';
 // Advanced-search option parsing, blueprint path-spec machinery, and SQL building.
 // Shared by the search route, plugin page queries, and bulk jobs.
 

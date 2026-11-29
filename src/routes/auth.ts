@@ -1,4 +1,4 @@
-import { adminReturnTo } from '../core/auth/return-to';
+import { adminReturnTo } from '../core/auth/sessions/return-to';
 import { accountIpAllowed, connectingIp } from '../core/security/ip-access';
 // ============================================================
 // OAuth 2.1 routes
@@ -11,8 +11,8 @@ import { accountIpAllowed, connectingIp } from '../core/security/ip-access';
 
 import { Hono } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
-import { signJWT, verifyJWT } from '../core/auth/jwt';
-import { generateCodeVerifier, generateCodeChallenge, generateState } from '../core/auth/pkce';
+import { signJWT, verifyJWT } from '../core/auth/sessions/jwt';
+import { generateCodeVerifier, generateCodeChallenge, generateState } from '../core/auth/accounts/pkce';
 import { rateLimitByIP } from '../core/security/rate-limit';
 import {
   accessCookieName,
@@ -22,11 +22,11 @@ import {
   readAuthCookie,
   refreshCookieName,
   setAuthCookie,
-} from '../core/auth/cookies';
-import { recordAuthDenial } from '../core/auth/denials';
-import { registerOAuthUser } from '../core/auth/registration';
-import { linkOAuthIdentity, OAuthIdentityConflictError, updateOAuthProfile } from '../core/auth/oauth-account';
-import { currentOAuthLinkSession } from '../core/auth/oauth-link-session';
+} from '../core/auth/sessions/cookies';
+import { recordAuthDenial } from '../core/compliance/audit/denials';
+import { registerOAuthUser } from '../core/auth/accounts/registration';
+import { linkOAuthIdentity, OAuthIdentityConflictError, updateOAuthProfile } from '../core/auth/accounts/oauth-account';
+import { currentOAuthLinkSession } from '../core/auth/accounts/oauth-link-session';
 import { recordAuditOutage } from '../core/compliance/audit/audit-outages';
 import { loadAppBrandingSettings } from '../core/db/settings';
 import { viewRevision } from '../core/http/view-revision';
@@ -42,7 +42,7 @@ import {
   revokeAuthSessions,
   maintainSessionHygiene,
   rotateAuthSession,
-} from '../core/auth/sessions';
+} from '../core/auth/sessions/sessions';
 
 // ── OAuth provider config ─────────────────────────────────────────────────────
 

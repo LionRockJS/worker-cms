@@ -4,8 +4,8 @@ import { env, exports } from 'cloudflare:workers';
 import { beforeEach, afterEach, expect, it } from 'vitest';
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache } from '../src/features/plugins/registry';
 import { approveFilePrefix } from '../src/features/plugins/file-prefixes';
-import { signJWT } from '../src/core/auth/jwt';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { signJWT } from '../../src/core/auth/sessions/jwt';
+import { clearRolePermissionsCache } from '../../src/core/auth/access/roles';
 
 const worker = (exports as unknown as { default: Fetcher }).default;
 const pluginId = 'assessment-plugin';

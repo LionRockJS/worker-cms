@@ -1,5 +1,5 @@
 import { notice, readNotice } from '../../core/http/notice';
-import { pageAccessFilter } from '../../core/auth/page-access';
+import { pageAccessFilter } from '../../core/auth/access/page-access';
 import { recordPageReads } from '../../core/compliance/audit/access-log';
 import { countPageMetadata } from '../../core/db/count-metadata';
 import { countTrashMetadataByType } from './queries';
@@ -10,11 +10,11 @@ import { holdsPage, trashPage, type HoldRow, type TrashListPage } from './templa
 import type { Env, Variables } from '../../types';
 import type { AppContext } from '../../core/http/context';
 import { mutatePageLifecycle, RecordHeldError } from './lifecycle-mutation-evidence';
-import { captureAccessAuthorization } from '../../core/auth/access-authorization';
+import { captureAccessAuthorization } from '../../core/auth/access/access-authorization';
 import { classFor, resolveDataClasses } from '../../core/compliance/data-classes';
 import { mutationAuditEvidence } from '../../core/compliance/audit/audit';
 import { dashboardPagination, renderPage } from '../../core/render/chrome';
-import { userCan } from '../../core/auth/permissions';
+import { userCan } from '../../core/auth/access/permissions';
 import { dashboardPageNumber, dashboardPageSize } from '../../core/http/forms';
 import { requireAnyPermission, requirePermission } from '../../core/auth/guards';
 import { ACTIVE_HOLD, CLOSE_EXPIRED_HOLD, KEEP_UNTIL } from '../../core/compliance/record-holds';

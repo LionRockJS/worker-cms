@@ -1,5 +1,5 @@
 import type { Page, PageTag } from '../../types';
-import { pageAccessGuard, pageAccessFilter } from '../../core/auth/page-access';
+import { pageAccessGuard, pageAccessFilter } from '../../core/auth/access/page-access';
 import { contextActor, mutationAuditEvidence } from '../../core/compliance/audit/audit';
 import { guard, json, snapshot } from '../../core/db/bounded-mutation';
 import { classFor, classificationPolicyGuard, strongestClass } from '../../core/compliance/data-classes';

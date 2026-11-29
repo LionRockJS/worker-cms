@@ -10,8 +10,8 @@
 
 import type { Context } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
-import { timingSafeEqualStr } from '../security/crypto';
-import { isSecureRequest } from './cookies';
+import { timingSafeEqualStr } from '../../security/crypto';
+import { isSecureRequest } from '../sessions/cookies';
 
 /** Every render of the plugin page renews the grant. */
 export const SYNC_GRANT_TTL_SECONDS = 2 * 3600;

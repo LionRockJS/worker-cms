@@ -19,7 +19,7 @@ import { cmsConfig } from '../src/cms-config';
 import { signJWT } from './auth-fixtures';
 import { unsigned } from './notice-fixtures';
 import { blueprintToLect, stringifyLect } from '../src/core/db/lect';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { BUILD_VERSION } from '../src/generated/build-info';
 import type { JWTPayload } from '../src/types';
 

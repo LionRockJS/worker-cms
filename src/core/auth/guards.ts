@@ -1,5 +1,5 @@
-import { hasReadablePage, pageAllowed, pagePolicy } from './page-access';
-import { adminReturnTo } from './return-to';
+import { hasReadablePage, pageAllowed, pagePolicy } from './access/page-access';
+import { adminReturnTo } from './sessions/return-to';
 import { accountIpAllowed, connectingIp } from '../security/ip-access';
 // ============================================================
 // Auth middleware – validates dual JWT on every protected route.
@@ -15,12 +15,12 @@ import { accountIpAllowed, connectingIp } from '../security/ip-access';
 // ============================================================
 
 import { createMiddleware } from 'hono/factory';
-import { recordAuthDenial } from './denials';
+import { recordAuthDenial } from '../compliance/audit/denials';
 import { routePath } from 'hono/route';
 import type { AppContext } from '../http/context';
-import { verifyJWT } from './jwt';
-import { effectivePermissions, resolveRolePermissions, splitRoles } from './roles';
-import { readSyncGrant } from './sync-grant';
+import { verifyJWT } from './sessions/jwt';
+import { effectivePermissions, resolveRolePermissions, splitRoles } from './access/roles';
+import { readSyncGrant } from './access/sync-grant';
 import type { Permission } from '../../types';
 import {
   accessCookieName,
@@ -28,7 +28,7 @@ import {
   readAuthCookie,
   refreshCookieName,
   setAuthCookie,
-} from './cookies';
+} from './sessions/cookies';
 import type { Env, Variables, JWTPayload } from '../../types';
 import {
   ACCESS_TOKEN_TTL,
@@ -37,7 +37,7 @@ import {
   rotateAuthSession,
   sessionIdleTtl,
   validateAccessSession,
-} from './sessions';
+} from './sessions/sessions';
 
 export function wantsJsonResponse(request: Request): boolean {
   const url = new URL(request.url);

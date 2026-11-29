@@ -1,5 +1,5 @@
 import { readNotice } from '../../../core/http/notice';
-import { hasReadablePage, requestPageFilter } from '../../../core/auth/page-access';
+import { hasReadablePage, requestPageFilter } from '../../../core/auth/access/page-access';
 import { saveDraftContent, contentMutationUnavailable } from '../../../core/compliance/evidence/mutation-evidence';
 import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
 // The dashboard and page listings: all pages, per-type lists, and the
@@ -23,7 +23,7 @@ import { editorTaxonomy, ensureUniqueDraftSlug, listDashboardDraftPages } from '
 import { recordPageReads } from '../../../core/compliance/audit/access-log';
 import { dashboardPagination, renderPage } from '../../../core/render/chrome';
 import { uiTranslator } from '../../../core/i18n';
-import { userCan } from '../../../core/auth/permissions';
+import { userCan } from '../../../core/auth/access/permissions';
 import { loadAdminHomeSettings } from '../../../core/db/settings';
 import { requirePageListing, requirePermission } from '../../../core/auth/guards';
 import type { AppContext } from '../../../core/http/context';

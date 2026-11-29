@@ -1,7 +1,7 @@
 import { signedNotice } from '../../core/http/notice';
 import { requireTrashLifecycle } from '../services';
-import { captureContentJobAuthorization } from '../../core/auth/access-authorization';
-import { pageAccessFilter, pageAccessGuard } from '../../core/auth/page-access';
+import { captureContentJobAuthorization } from '../../core/auth/access/access-authorization';
+import { pageAccessFilter, pageAccessGuard } from '../../core/auth/access/page-access';
 import { featureInstalled } from '../index';
 import { abortIf } from '../../core/db/transaction-guard';
 // Running a claimed job: replay a recorded admin request, or walk a bulk page
@@ -13,7 +13,7 @@ import { abortIf } from '../../core/db/transaction-guard';
 
 import { coreExtensions } from '../../core/extensions';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
-import { effectivePermissions, resolveRolePermissions } from '../../core/auth/roles';
+import { effectivePermissions, resolveRolePermissions } from '../../core/auth/access/roles';
 import type { Env, Permission } from '../../types';
 import {
   applyBulkPageAction,

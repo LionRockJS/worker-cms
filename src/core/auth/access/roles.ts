@@ -1,5 +1,5 @@
-import { requestContext } from '../http/request-context';
-import { PERMISSIONS, USER_ROLES, type Env, type Permission, type UserRole } from '../../types';
+import { requestContext } from '../../http/request-context';
+import { PERMISSIONS, USER_ROLES, type Env, type Permission, type UserRole } from '../../../types';
 
 const VALID_ROLES = new Set<string>(USER_ROLES);
 

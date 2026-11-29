@@ -1,9 +1,9 @@
 import { ACTIVE_HOLD } from '../../core/compliance/record-holds';
-import { legacyPageFilter, pageAccessFilter, pageAccessGuard } from '../../core/auth/page-access';
+import { legacyPageFilter, pageAccessFilter, pageAccessGuard } from '../../core/auth/access/page-access';
 import type { Env,JWTPayload } from '../../types';
 import { PageLifecycleUnavailableError, type ServiceTrashAuthority, type TrashedPageRef } from '../../core/pages/trash-lifecycle';
 import type { ContentBatchContext } from '../../core/compliance/evidence/batch-mutation-evidence';
-import { captureAccessAuthorization,captureContentJobAuthorization } from '../../core/auth/access-authorization';
+import { captureAccessAuthorization,captureContentJobAuthorization } from '../../core/auth/access/access-authorization';
 import { classFor,classificationPolicyGuard,strongestClass,type DataClassMap } from '../../core/compliance/data-classes';
 import type { AuditActor, AuditEntry } from '../../core/compliance/audit/audit';
 import { abortIf } from '../../core/db/transaction-guard';

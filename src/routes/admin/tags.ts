@@ -30,7 +30,7 @@ import { contextActor } from '../../core/compliance/audit/audit';
 import { requirePermission } from '../../core/auth/guards';
 import { publication } from '../../features/services';
 import { renderPage } from '../../core/render/chrome';
-import { userCan } from '../../core/auth/permissions';
+import { userCan } from '../../core/auth/access/permissions';
 import { resolveCmsConfig } from '../../core/db/content-config';
 import { coreExtensions } from '../../core/extensions';
 import { configOnlyTypes } from '../../core/db/type-admin';

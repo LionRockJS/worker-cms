@@ -3,7 +3,7 @@ import { createExecutionContext,waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach,afterEach,expect,it } from 'vitest';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
-import { verifyJWT } from '../src/core/auth/jwt';
+import { verifyJWT } from '../src/core/auth/sessions/jwt';
 import { applyBulkPageAction } from '../src/core/pages/bulk-action';
 import { mutatePageLifecycle } from '../src/features/trash/lifecycle-mutation-evidence';
 import { createAdvancedSearchBulkActionJob } from '../src/features/jobs/queue';

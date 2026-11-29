@@ -1,4 +1,4 @@
-import { legacyPageFilter } from '../../core/auth/page-access';
+import { legacyPageFilter } from '../../core/auth/access/page-access';
 // ============================================================
 // Lifecycle hook dispatch — fans a CMS event out to every plugin
 // that subscribed to it in its manifest.

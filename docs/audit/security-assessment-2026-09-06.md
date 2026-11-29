@@ -70,7 +70,7 @@ The Durable Object retains user ID/name, without session ID or token expiry, and
 
 **Demonstrated; already documented as a design tradeoff in README.** Access-token authentication verifies the signature and expiry but does not check the current user or session. Per-route guards therefore use the old role claim. Refresh rotation reads current user data, but only after access-token expiry.
 
-Evidence: [access-token acceptance](/Users/colin/Documents/code/workers/cms/src/core/auth/guards.ts:55), [role update](/Users/colin/Documents/code/workers/cms/src/features/users-roles/routes/users.ts:152), [user deletion](/Users/colin/Documents/code/workers/cms/src/features/users-roles/routes/users.ts:183), [token lifetime](/Users/colin/Documents/code/workers/cms/src/core/auth/sessions.ts:4).
+Evidence: [access-token acceptance](/Users/colin/Documents/code/workers/cms/src/core/auth/guards.ts:55), [role update](/Users/colin/Documents/code/workers/cms/src/features/users-roles/routes/users.ts:152), [user deletion](/Users/colin/Documents/code/workers/cms/src/features/users-roles/routes/users.ts:183), [token lifetime](/Users/colin/Documents/code/workers/cms/src/core/auth/sessions/sessions.ts:4).
 
 Two probes issued an admin token, then changed its user to viewer or deleted the user. Both still reached `/admin/users` with HTTP 200. The normal HTTP exposure lasts up to the remaining 15-minute token lifetime. During incident response that can let a compromised administrator retain dangerous authority; the WebSocket issue can extend access beyond that window.
 

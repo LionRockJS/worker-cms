@@ -3,7 +3,7 @@ import { createExecutionContext,waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach,afterEach,expect,it,vi } from 'vitest';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { clearConfigCache } from '../src/core/db/content-config';
 import type { Env } from '../src/types';
 

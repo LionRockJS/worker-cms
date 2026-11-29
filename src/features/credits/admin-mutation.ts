@@ -1,8 +1,8 @@
 import type { AppContext } from '../../core/http/context';
 import { beginAuditedMutation,type MutationPlan,type PlannedWrite,type SnapshotSpec } from '../../core/compliance/evidence/audited-mutation';
-import { splitRoles } from '../../core/auth/roles';
-import { recordPolicyDenial } from '../../core/auth/denials';
-import type { PermissionDenialReason } from '../../core/auth/denial-contract';
+import { splitRoles } from '../../core/auth/access/roles';
+import { recordPolicyDenial } from '../../core/compliance/audit/denials';
+import type { PermissionDenialReason } from '../../core/compliance/audit/denial-contract';
 import type { ContainerKind } from '../../core/compliance/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';
 import { json,guard,resultGuard,type Row } from '../../core/db/bounded-mutation';

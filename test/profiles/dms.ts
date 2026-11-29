@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import worker from '../../src/index';
 import { featureInstalled } from '../../src/features';
 import { createAdvancedSearchBulkActionJob } from '../../src/features/jobs/queue';
-import { verifyJWT } from '../../src/core/auth/jwt';
+import { verifyJWT } from '../../src/core/auth/sessions/jwt';
 import { signJWT } from '../auth-fixtures';
 
 it('runs the internal document lifecycle with no published database or bucket', async () => {

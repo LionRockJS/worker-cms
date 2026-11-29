@@ -17,7 +17,7 @@ import {
   sessionIdleTtl,
   validateAccessSession,
   activityAge as activityAgeOf,
-} from '../src/core/auth/sessions';
+} from '../src/core/auth/sessions/sessions';
 
 const HOUR = 3600;
 const worker = (exports as unknown as { default: Fetcher }).default;

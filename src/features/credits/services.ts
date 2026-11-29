@@ -7,7 +7,7 @@
 import type { FeatureServiceEntry } from '../services';
 import type { CreditContributor,CreditPricingRow } from './contracts';
 import type { AppContext } from '../../core/http/context';
-import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../core/auth/roles';
+import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../core/auth/access/roles';
 import type { Env } from '../../types';
 import { SHOW_CREDITS_SETTING_KEY } from '../../core/db/settings';
 import { loadShowCredits } from './settings';

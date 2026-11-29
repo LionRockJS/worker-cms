@@ -7,10 +7,10 @@ import type { Env, Permission } from '../../types';
 import { mutationAuditEvidence } from '../../core/compliance/audit/audit';
 import { auditUnavailable, flushReadAudit } from '../../core/compliance/audit/access-log';
 import { accessMutationClass, accessMutationUnavailable, unsafeAccessEvidence, authorizeAccessMutation } from './mutation-audit';
-import { safeRoleAuditValue } from '../../core/auth/role-mutation-sql';
-import { recordPolicyDenial } from '../../core/auth/denials';
-import type { AccessAuthorization } from '../../core/auth/access-authorization';
-import { clearRolePermissionsCache, permissionsFor } from '../../core/auth/roles';
+import { safeRoleAuditValue } from '../../core/auth/access/role-mutation-sql';
+import { recordPolicyDenial } from '../../core/compliance/audit/denials';
+import type { AccessAuthorization } from '../../core/auth/access/access-authorization';
+import { clearRolePermissionsCache, permissionsFor } from '../../core/auth/access/roles';
 import { coreExtensions, type ContributedPermission } from '../../core/extensions';
 import {
   createCustomRole,

@@ -1,4 +1,4 @@
-import { requestPageFilter, type PageAccessFilter } from '../../../core/auth/page-access';
+import { requestPageFilter, type PageAccessFilter } from '../../../core/auth/access/page-access';
 // The Files browser: what is in the media bucket and which pages reference it.
 //
 // Extracted from routes/admin/settings.ts, which mixed it in with branding,

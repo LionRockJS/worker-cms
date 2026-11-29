@@ -1,4 +1,4 @@
-import { requestPageFilter } from '../../core/auth/page-access';
+import { requestPageFilter } from '../../core/auth/access/page-access';
 import { recordTagReads, recordTaxonomyReads } from '../../core/compliance/audit/access-log';
 // The advanced-search page controller.
 //

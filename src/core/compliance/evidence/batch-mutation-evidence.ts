@@ -1,8 +1,8 @@
-import { pageAccessGuard } from '../../auth/page-access';
+import { pageAccessGuard } from '../../auth/access/page-access';
 import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../pages/snapshot-id';
 import type { Env, JWTPayload, Page } from '../../../types';
 import type { AppContext } from '../../http/context';
-import { captureAccessAuthorization, captureContentJobAuthorization } from '../../auth/access-authorization';
+import { captureAccessAuthorization, captureContentJobAuthorization } from '../../auth/access/access-authorization';
 import { classFor, classificationPolicyGuard, strongestClass, type DataClass } from '../data-classes';
 import type { AuditActor } from '../audit/audit';
 import { abortIf } from '../../db/transaction-guard';

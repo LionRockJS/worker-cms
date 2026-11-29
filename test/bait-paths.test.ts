@@ -3,7 +3,7 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest';
 import worker from '../src/index';
 import { isBaitPath } from '../src/core/security/bait-paths';
-import { issueAuthTokens } from '../src/core/auth/sessions';
+import { issueAuthTokens } from '../src/core/auth/sessions/sessions';
 
 // Each test uses its own IP: bans live in the shared Cache API.
 let ipCounter = 0;

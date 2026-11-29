@@ -1,11 +1,11 @@
 import { EXPORT_READ_BATCH } from '../../core/config-export';
-import { buildRolePermissions, ROLE_LABELS } from '../../core/auth/roles';
+import { buildRolePermissions, ROLE_LABELS } from '../../core/auth/access/roles';
 import { recordMetadataReads } from '../../core/compliance/audit/access-log';
 import type { FeatureServiceEntry } from '../services';
 import type { AppContext } from '../../core/http/context';
 import { ConfigTransferItemError, isRecord, planChange, skipItem, type ConfigTransferSection } from '../../core/config-transfer';
 import { PERMISSIONS, USER_ROLES } from '../../types';
-import { safeRoleAuditValue } from '../../core/auth/role-mutation-sql';
+import { safeRoleAuditValue } from '../../core/auth/access/role-mutation-sql';
 import { getRoleForEdit } from './role-store';
 import { assignableContributedPermissions, createRole, updateRole } from './role-writes';
 

@@ -3,7 +3,7 @@ import type { ContainerKind, DataClass } from '../../core/compliance/data-classe
 import type { MutationPlan } from '../../core/compliance/evidence/audited-mutation';
 import { json,guard,resultGuard,fingerprint,type Row } from '../../core/db/bounded-mutation';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
-import { recordPolicyDenial } from '../../core/auth/denials';
+import { recordPolicyDenial } from '../../core/compliance/audit/denials';
 import { cmsConfig } from '../../cms-config';
 import { callFeatureService } from '../services';
 import { beginPluginRegistryMutation,APPROVAL_TABLES,invalidate } from './registration-evidence';

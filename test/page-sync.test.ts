@@ -1,5 +1,5 @@
 import { signJWT } from './auth-fixtures';
-import { verifyJWT } from '../src/core/auth/jwt';
+import { verifyJWT } from '../src/core/auth/sessions/jwt';
 // Multi-user live-sync tests for the PageSyncDO Durable Object.
 //
 // These connect several real WebSocket clients to one DO instance and exercise

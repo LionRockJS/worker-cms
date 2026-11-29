@@ -5,7 +5,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { clearConfigCache } from '../src/core/db/content-config';
 import { maskPrivateValue } from '../src/core/render/privacy';
 import type { JWTPayload } from '../src/types';

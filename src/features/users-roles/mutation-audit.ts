@@ -2,10 +2,10 @@ import type { Env } from '../../types';
 import type { AppContext } from '../../core/http/context';
 import { classFor, resolveDataClasses, strongestClass } from '../../core/compliance/data-classes';
 import { contextActor, mutationAuditSelect, type AuditActor, type AuditRequest, type AuditRow } from '../../core/compliance/audit/audit';
-import { USER_HAS_ROLE_SQL, USER_WITHOUT_ROLE_SQL } from '../../core/auth/role-mutation-sql';
+import { USER_HAS_ROLE_SQL, USER_WITHOUT_ROLE_SQL } from '../../core/auth/access/role-mutation-sql';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
-import { captureAccessAuthorization, type AccessAuthorization } from '../../core/auth/access-authorization';
-import { recordPolicyDenial } from '../../core/auth/denials';
+import { captureAccessAuthorization, type AccessAuthorization } from '../../core/auth/access/access-authorization';
+import { recordPolicyDenial } from '../../core/compliance/audit/denials';
 
 /** Fresh authority for both the route's decision and the mutation batch. */
 export async function authorizeAccessMutation(c: AppContext, permission: 'users:manage' | 'roles:manage'):

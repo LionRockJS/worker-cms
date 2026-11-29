@@ -1,4 +1,4 @@
-import { legacyPageFilter } from '../../../core/auth/page-access';
+import { legacyPageFilter } from '../../../core/auth/access/page-access';
 import { fetchPluginView } from '../view-source';
 import { auditPluginDisclosure } from '../disclosure-audit';
 import { limitedBytes } from '../../../core/http/body-limit';
@@ -17,10 +17,10 @@ import type { Env, Permission, Variables } from '../../../types';
 import { pluginById, PLUGIN_ORIGIN, PLUGIN_PREFIX } from '../registry';
 import type { AppContext } from '../../../core/http/context';
 import { coreExtensions } from '../../../core/extensions';
-import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../../core/auth/roles';
+import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../../core/auth/access/roles';
 import { appendQuery } from '../../../core/http/forms';
 import { jsonError, wantsJsonResponse } from '../../../core/auth/guards';
-import { setSyncGrantCookie } from '../../../core/auth/sync-grant';
+import { setSyncGrantCookie } from '../../../core/auth/access/sync-grant';
 import { adminLayout, escHtml } from '../../../core/render/layout';
 import { pluginClientView } from '../../../core/render/liquid';
 import { buildBaseProps } from '../../../core/render/chrome';
@@ -44,7 +44,7 @@ import {
   claimFormOnceToken,
   extractFormOnceToken,
   releaseFormOnceToken,
-} from '../../../core/auth/form-once';
+} from '../../../core/http/form-once';
 import type { ApprovedPluginAssets } from '../../../core/render/layout';
 import { pluginPermissions, pluginTrustLevel, type PluginManifest } from '../types';
 import { pluginViewRevision, pluginWorkerRevision } from '../revision';

@@ -1,7 +1,7 @@
 import type { Env } from '../../../types';
 import type { AppContext } from '../../http/context';
-import type { AuthDbUser } from '../../auth/sessions';
-import { safeRoleAuditValue } from '../../auth/role-mutation-sql';
+import type { AuthDbUser } from '../../auth/sessions/sessions';
+import { safeRoleAuditValue } from '../../auth/access/role-mutation-sql';
 import { classFor, resolveDataClasses } from '../data-classes';
 import { sessionAuditEnvelope } from '../audit/audit';
 import { auditOutboxEvidence, drainAuditMutationOutbox } from '../audit/audit-mutation-outbox';

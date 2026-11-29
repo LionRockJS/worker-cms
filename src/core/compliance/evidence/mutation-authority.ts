@@ -1,5 +1,5 @@
 import type { AppContext } from '../../http/context';
-import { captureAccessAuthorization, captureSelfAuthorization, type AccessAuthorization } from '../../auth/access-authorization';
+import { captureAccessAuthorization, captureSelfAuthorization, type AccessAuthorization } from '../../auth/access/access-authorization';
 
 /** Fresh authority and data-class policy for one audited admin change. Throws
  *  into the caller's own "unavailable" path when either is missing. The

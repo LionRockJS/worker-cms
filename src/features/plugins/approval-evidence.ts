@@ -1,6 +1,6 @@
 import type { AppContext } from '../../core/http/context';
-import { recordPolicyDenial } from '../../core/auth/denials';
-import type { PermissionDenialReason } from '../../core/auth/denial-contract';
+import { recordPolicyDenial } from '../../core/compliance/audit/denials';
+import type { PermissionDenialReason } from '../../core/compliance/audit/denial-contract';
 import { snapshot,guard,json,fingerprint,type Row } from '../../core/db/bounded-mutation';
 import { classFor,strongestClass } from '../../core/compliance/data-classes';
 import { attributedMutationAuditEvidence,contextActor } from '../../core/compliance/audit/audit';

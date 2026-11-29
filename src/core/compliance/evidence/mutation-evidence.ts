@@ -1,7 +1,7 @@
 import type { Page, PageVersion } from '../../../types';
 import type { AppContext } from '../../http/context';
 import type { ContainerKind } from '../data-classes';
-import { recordPolicyDenial } from '../../auth/denials';
+import { recordPolicyDenial } from '../audit/denials';
 import { contextActor } from '../audit/audit';
 import { recordAuditOutage } from '../audit/audit-outages';
 import { abortIf } from '../../db/transaction-guard';

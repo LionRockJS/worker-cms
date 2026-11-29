@@ -3,9 +3,9 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { beforeEach, expect, it } from 'vitest';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
-import { createAuthSession } from '../src/core/auth/sessions';
+import { createAuthSession } from '../src/core/auth/sessions/sessions';
 import { accountIpAllowed, connectingIp, ipMatchesAllowlist, ipMatchesRoleAllowlists, parseIpAllowlist } from '../src/core/security/ip-access';
-import { resolveRolePermissions } from '../src/core/auth/roles';
+import { resolveRolePermissions } from '../src/core/auth/access/roles';
 
 let cookie: string;
 beforeEach(async () => {

@@ -3,7 +3,7 @@
 // Implements HS256-signed JWTs compatible with RFC 7519
 // ============================================================
 
-import type { JWTPayload } from '../../types';
+import type { JWTPayload } from '../../../types';
 
 const JWT_ISS = 'worker-cms';
 const JWT_AUD = 'worker-cms-admin';

@@ -7,11 +7,11 @@ import { deliverHook } from '../src/features/plugins/hooks';
 import { viewsFor } from '../src/features/plugins/views';
 import { cmsConfig } from '../src/cms-config';
 import { signJWT } from './auth-fixtures';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { CMS_ADMIN_JOB_KIND } from '../src/features/jobs/queue';
 import type { CmsAdminJobMessage } from '../src/core/extensions';
 import { approveAsset, computeIntegrity } from '../src/features/plugins/assets';
-import { mintFormOnceToken } from '../src/core/auth/form-once';
+import { mintFormOnceToken } from '../src/core/http/form-once';
 import type { Env, JWTPayload } from '../src/types';
 
 const EVENTS_MANIFEST = {

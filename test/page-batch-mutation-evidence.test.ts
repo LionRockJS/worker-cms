@@ -3,7 +3,7 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { beforeEach, afterEach, expect, it } from 'vitest';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
-import { verifyJWT } from '../src/core/auth/jwt';
+import { verifyJWT } from '../src/core/auth/sessions/jwt';
 import { applyBulkPageAction } from '../src/core/pages/bulk-action';
 import { updateDraftWeights, ContentBatchEvidenceUnavailableError } from '../src/core/compliance/evidence/batch-mutation-evidence';
 import { runCmsAdminJob } from '../src/features/jobs/runner';

@@ -1,20 +1,20 @@
 // ============================================================
 // Role administration helpers (custom roles + permission grants).
 // Built-in roles (USER_ROLES) are implicit; the `roles` table stores custom
-// roles and any built-in whose permissions have been customized. See core/auth/roles.ts
+// roles and any built-in whose permissions have been customized. See core/auth/access/roles.ts
 // for how these rows feed resolveRolePermissions().
 // ============================================================
 
 import { USER_ROLES } from '../../types';
 import type { Env, Permission } from '../../types';
-import { ROLE_LABELS, resolveRolePermissions } from '../../core/auth/roles';
+import { ROLE_LABELS, resolveRolePermissions } from '../../core/auth/access/roles';
 import { recordMetadataReads } from '../../core/compliance/audit/access-log';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
-import { safeRoleAuditValue, UNSAFE_USER_ROLE_SQL, USER_HAS_ROLE_SQL, USER_WITHOUT_ROLE_SQL } from '../../core/auth/role-mutation-sql';
+import { safeRoleAuditValue, UNSAFE_USER_ROLE_SQL, USER_HAS_ROLE_SQL, USER_WITHOUT_ROLE_SQL } from '../../core/auth/access/role-mutation-sql';
 import type { MutationAuditEvidence } from '../../core/compliance/audit/audit';
 import type { RoleRemovalAuditEvidence } from './mutation-audit';
 import { abortIf } from '../../core/db/transaction-guard';
-import { assertAccessAuthorization, assertDelegatedRolePermissions, type AccessAuthorization } from '../../core/auth/access-authorization';
+import { assertAccessAuthorization, assertDelegatedRolePermissions, type AccessAuthorization } from '../../core/auth/access/access-authorization';
 
 export interface RoleSummary {
   name: string;

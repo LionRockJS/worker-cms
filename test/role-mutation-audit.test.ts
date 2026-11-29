@@ -2,11 +2,11 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext } from 'cloudflare:test';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import worker from '../src/index';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { readRolePermissionSnapshot, saveRolePermissions } from '../src/features/users-roles/role-store';
 import { auditEvidence } from '../src/core/compliance/audit/audit';
-import { captureAccessAuthorization } from '../src/core/auth/access-authorization';
-import { verifyJWT } from '../src/core/auth/jwt';
+import { captureAccessAuthorization } from '../src/core/auth/access/access-authorization';
+import { verifyJWT } from '../src/core/auth/sessions/jwt';
 import { signJWT } from './auth-fixtures';
 
 let cookie: string;

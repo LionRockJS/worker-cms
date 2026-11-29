@@ -1,4 +1,4 @@
-import { adminReturnTo } from '../auth/return-to';
+import { adminReturnTo } from '../auth/sessions/return-to';
 import { assetRevisionQuery, layout } from '../render/layout';
 import { renderView } from '../render/liquid';
 import { BUILD_VERSION } from '../../generated/build-info';

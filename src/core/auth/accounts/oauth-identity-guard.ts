@@ -1,5 +1,5 @@
-import type { Env } from '../../types';
-import { abortIf } from '../db/transaction-guard';
+import type { Env } from '../../../types';
+import { abortIf } from '../../db/transaction-guard';
 
 interface OAuthIdentityKey { provider: string; providerUserId: string; oauthId: string }
 

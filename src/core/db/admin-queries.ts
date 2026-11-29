@@ -1,4 +1,4 @@
-import type { PageAccessFilter } from '../auth/page-access';
+import type { PageAccessFilter } from '../auth/access/page-access';
 // Centralized D1 access helpers used across the admin routes.
 // SQL stays raw here — this module just removes the duplication of issuing it.
 

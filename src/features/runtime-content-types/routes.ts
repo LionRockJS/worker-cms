@@ -18,7 +18,7 @@ import { num, str } from '../../core/http/forms';
 import { recordTableReads, recordTaxonomyReads } from '../../core/compliance/audit/access-log';
 import { requirePermission } from '../../core/auth/guards';
 import { renderPage } from '../../core/render/chrome';
-import { userCan } from '../../core/auth/permissions';
+import { userCan } from '../../core/auth/access/permissions';
 import { resolveCmsConfig } from '../../core/db/content-config';
 import {
   listDbPageTypes,

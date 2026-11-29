@@ -1,6 +1,6 @@
 import { notice, readNotice } from '../../core/http/notice';
-import { captureAccessAuthorization } from '../../core/auth/access-authorization';
-import { recordPolicyDenial } from '../../core/auth/denials';
+import { captureAccessAuthorization } from '../../core/auth/access/access-authorization';
+import { recordPolicyDenial } from '../../core/compliance/audit/denials';
 // The audit log reader.
 //
 // Read-only on purpose: nothing here updates or deletes audit_events. Pruning
@@ -32,7 +32,7 @@ import {
   type DataClassRow,
 } from '../../core/compliance/data-classes';
 import { requirePermission } from '../../core/auth/guards';
-import { userCan } from '../../core/auth/permissions';
+import { userCan } from '../../core/auth/access/permissions';
 
 export const auditRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 

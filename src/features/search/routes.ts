@@ -1,5 +1,5 @@
 import { notice } from '../../core/http/notice';
-import { pageAccessFilter } from '../../core/auth/page-access';
+import { pageAccessFilter } from '../../core/auth/access/page-access';
 import { featureInstalled } from '../index';
 import { requireTrashLifecycle } from '../services';
 // Advanced search pages and bulk actions. (CSV export moved to the
@@ -18,7 +18,7 @@ import {
   type BulkPageAction,
 } from '../../core/pages/bulk-action';
 import { renderAdvancedSearch, renderBulkReplacePreview } from './render';
-import { userCan } from '../../core/auth/permissions';
+import { userCan } from '../../core/auth/access/permissions';
 import type { AppContext } from '../../core/http/context';
 import { appendQuery, dashboardStatusFilter, safeAdminReturnPath, str } from '../../core/http/forms';
 import {

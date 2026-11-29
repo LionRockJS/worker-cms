@@ -5,7 +5,7 @@ import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
 import { clearConfigCache } from '../src/core/db/content-config';
 import { __clearInjectedFetchers, __injectPluginFetcher, clearManifestCache } from '../src/features/plugins/registry';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { APP_BRANDING_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY } from '../src/core/db/settings';
 import { MAX_CONFIG_BUNDLE_BYTES } from '../src/core/config-transfer';
 import { MAX_CHANGES_PER_REQUEST } from '../src/routes/admin/config-transfer';

@@ -1,14 +1,14 @@
-import type { AppContext } from '../http/context';
-import type { User } from '../../types';
-import { classFor, resolveDataClasses, classificationPolicyGuard, strongestClass } from '../compliance/data-classes';
-import { contextActor, mutationAuditEnvelope, mutationAuditEvidence } from '../compliance/audit/audit';
-import { auditOutboxEvidence, drainAuditMutationOutbox } from '../compliance/audit/audit-mutation-outbox';
-import { abortIf } from '../db/transaction-guard';
-import { assertRegulatedWritesAllowed } from '../compliance/regulated-writes';
-import { flushReadAudit } from '../compliance/audit/access-log';
+import type { AppContext } from '../../http/context';
+import type { User } from '../../../types';
+import { classFor, resolveDataClasses, classificationPolicyGuard, strongestClass } from '../../compliance/data-classes';
+import { contextActor, mutationAuditEnvelope, mutationAuditEvidence } from '../../compliance/audit/audit';
+import { auditOutboxEvidence, drainAuditMutationOutbox } from '../../compliance/audit/audit-mutation-outbox';
+import { abortIf } from '../../db/transaction-guard';
+import { assertRegulatedWritesAllowed } from '../../compliance/regulated-writes';
+import { flushReadAudit } from '../../compliance/audit/access-log';
 import { oauthLinkSessionGuard } from './oauth-link-session';
-import { safeRoleAuditValue } from './role-mutation-sql';
-import { sessionIdleTtl } from './sessions';
+import { safeRoleAuditValue } from '../access/role-mutation-sql';
+import { sessionIdleTtl } from '../sessions/sessions';
 
 interface Identity {
   id: number; user_id: number; provider: string; provider_user_id: string; oauth_id: string; created_at: string;

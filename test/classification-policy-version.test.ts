@@ -5,11 +5,11 @@ import { Hono } from 'hono';
 import worker from '../src/index';
 import type { Env, Variables, JWTPayload } from '../src/types';
 import { resolveDataClasses, classificationPolicyGuard } from '../src/core/compliance/data-classes';
-import { registerOAuthUser } from '../src/core/auth/registration';
-import { linkOAuthIdentity, updateOAuthProfile } from '../src/core/auth/oauth-account';
-import { updateOwnProfileName, disconnectOwnIdentity } from '../src/core/auth/self-profile';
-import { createAuthSession, rotateAuthSession, issueAuthTokens, type IssuedAuthTokens } from '../src/core/auth/sessions';
-import { hashToken, verifyJWT } from '../src/core/auth/jwt';
+import { registerOAuthUser } from '../src/core/auth/accounts/registration';
+import { linkOAuthIdentity, updateOAuthProfile } from '../src/core/auth/accounts/oauth-account';
+import { updateOwnProfileName, disconnectOwnIdentity } from '../src/core/auth/accounts/self-profile';
+import { createAuthSession, rotateAuthSession, issueAuthTokens, type IssuedAuthTokens } from '../src/core/auth/sessions/sessions';
+import { hashToken, verifyJWT } from '../src/core/auth/sessions/jwt';
 import { signJWT } from './auth-fixtures';
 
 const user = { id: 9971, email: 'private@example.invalid', name: 'Private Name', role: 'admin' };

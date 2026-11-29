@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SYNC_GRANT_TTL_SECONDS, mintSyncGrant, verifySyncGrant } from '../src/core/auth/sync-grant';
+import { SYNC_GRANT_TTL_SECONDS, mintSyncGrant, verifySyncGrant } from '../src/core/auth/access/sync-grant';
 
 afterEach(() => vi.useRealTimers());
 

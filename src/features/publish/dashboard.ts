@@ -1,4 +1,4 @@
-import { requestPageFilter } from '../../core/auth/page-access';
+import { requestPageFilter } from '../../core/auth/access/page-access';
 import type { Page } from '../../types';
 import type { AppContext } from '../../core/http/context';
 import type { DashboardPageRow, DashboardPublicationQuery, DashboardStatusFilterLink } from '../publication';

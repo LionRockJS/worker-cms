@@ -1,7 +1,7 @@
 import { currentCspNonce } from '../http/request-context';
 import { appearanceStyleSheet } from './theme';
 import { customIconHref } from './icon-sprite';
-import { builtinRoleTranslationKey } from '../auth/roles';
+import { builtinRoleTranslationKey } from '../auth/access/roles';
 import { isClientView, type RenderedView } from './liquid';
 
 export interface SidebarNavItem {

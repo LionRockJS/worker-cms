@@ -2,7 +2,7 @@
 
 import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { signJWT, verifyJWT } from '../src/core/auth/jwt';
+import { signJWT, verifyJWT } from '../src/core/auth/sessions/jwt';
 import type { JWTPayload } from '../src/types';
 
 const worker = (exports as unknown as { default: Fetcher }).default;

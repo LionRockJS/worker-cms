@@ -1,5 +1,5 @@
 import { abortIf } from '../../core/db/transaction-guard';
-import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../core/auth/roles';
+import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../core/auth/access/roles';
 // The plugin platform's implementations of core's extension points.
 //
 // Importing this module registers them. Core calls whatever is registered and

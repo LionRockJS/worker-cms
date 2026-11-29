@@ -17,10 +17,10 @@
 
 import { createMiddleware } from 'hono/factory';
 import type { Env, Variables } from '../../types';
-import { accessCookieName, readAuthCookie, refreshCookieName } from '../auth/cookies';
+import { accessCookieName, readAuthCookie, refreshCookieName } from '../auth/sessions/cookies';
 import { connectingIp } from './ip-access';
-import { verifyJWT } from '../auth/jwt';
-import { recordAuthDenial } from '../auth/denials';
+import { verifyJWT } from '../auth/sessions/jwt';
+import { recordAuthDenial } from '../compliance/audit/denials';
 import type { AppContext } from '../http/context';
 
 const BAN_SECONDS = 60 * 60;

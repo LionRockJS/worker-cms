@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
-import { captureSelfAuthorization } from '../../../core/auth/access-authorization';
-import { resolveRolePermissions } from '../../../core/auth/roles';
-import { canManagePageAccess, pagePolicy } from '../../../core/auth/page-access';
+import { captureSelfAuthorization } from '../../../core/auth/access/access-authorization';
+import { resolveRolePermissions } from '../../../core/auth/access/roles';
+import { canManagePageAccess, pagePolicy } from '../../../core/auth/access/page-access';
 import { mutationAuditEvidence } from '../../../core/compliance/audit/audit';
 import { resolveDataClasses } from '../../../core/compliance/data-classes';
 import { abortIf } from '../../../core/db/transaction-guard';

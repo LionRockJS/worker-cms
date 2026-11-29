@@ -1,7 +1,7 @@
 import { serviceMutationAuditEvidence } from '../../../core/compliance/audit/audit';
 import { unavailable } from '../evidence-common';
 import { capturePluginPageMutationAuthority } from '../page-update-evidence';
-import { legacyPageFilter } from '../../../core/auth/page-access';
+import { legacyPageFilter } from '../../../core/auth/access/page-access';
 import { Hono } from 'hono';
 import type { Env, Page, Variables } from '../../../types';
 import { publication } from '../../services';

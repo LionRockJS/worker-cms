@@ -1,12 +1,12 @@
-import type { AppContext } from '../http/context';
-import type { AuthDbUser } from './sessions';
+import type { AppContext } from '../../http/context';
+import type { AuthDbUser } from '../sessions/sessions';
 import type { OAuthLinkSession } from './oauth-link-session';
 import { oauthLinkSessionGuard } from './oauth-link-session';
 import { identityGuard } from './oauth-identity-guard';
-import { safeRoleAuditValue } from './role-mutation-sql';
-import { oauthAccountAuditEvidence } from '../compliance/audit/audit';
-import { classFor, resolveDataClasses, classificationPolicyGuard, strongestClass } from '../compliance/data-classes';
-import { abortIf } from '../db/transaction-guard';
+import { safeRoleAuditValue } from '../access/role-mutation-sql';
+import { oauthAccountAuditEvidence } from '../../compliance/audit/audit';
+import { classFor, resolveDataClasses, classificationPolicyGuard, strongestClass } from '../../compliance/data-classes';
+import { abortIf } from '../../db/transaction-guard';
 import { isOwnAvatar } from './self-profile';
 
 interface OAuthAccountIdentity {

@@ -3,8 +3,8 @@ import type { AuditEnvelope, MutationAuditEvidence } from './audit';
 import { auditDeliveryEvidence } from './audit';
 import { abortIf } from '../../db/transaction-guard';
 import { recordAuditOutage } from './audit-outages';
-import { safeRoleAuditValue } from '../../auth/role-mutation-sql';
-import { validDenialDetail } from '../../auth/denial-contract';
+import { safeRoleAuditValue } from '../../auth/access/role-mutation-sql';
+import { validDenialDetail } from './denial-contract';
 
 export const AUDIT_OUTBOX_MAX_ATTEMPTS = 8;
 

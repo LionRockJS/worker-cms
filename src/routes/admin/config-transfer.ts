@@ -4,7 +4,7 @@ import { sign, verify } from 'hono/jwt';
 import type { Env, Variables } from '../../types';
 import type { AppContext } from '../../core/http/context';
 import { requirePermission } from '../../core/auth/guards';
-import { userCan } from '../../core/auth/permissions';
+import { userCan } from '../../core/auth/access/permissions';
 import { exportConfigPart, ExportHierarchyError, OversizedConfigRecord, type ExportPosition } from '../../core/config-export';
 import {
   MAX_CONFIG_BUNDLE_BYTES,

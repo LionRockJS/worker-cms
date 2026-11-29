@@ -1,4 +1,4 @@
-import type { PageAccessFilter } from '../../core/auth/page-access';
+import type { PageAccessFilter } from '../../core/auth/access/page-access';
 import { recordRead, ReadAuditUnavailableError } from '../../core/compliance/audit/access-log';
 
 /** Each returned type summary carries sensitivity from the same grouped read. */

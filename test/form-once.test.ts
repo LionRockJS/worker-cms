@@ -6,7 +6,7 @@ import {
   extractFormOnceToken,
   mintFormOnceToken,
   releaseFormOnceToken,
-} from '../src/core/auth/form-once';
+} from '../src/core/http/form-once';
 
 const SECRET = 'form-once-test-secret';
 

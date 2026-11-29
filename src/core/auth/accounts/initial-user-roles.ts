@@ -1,4 +1,4 @@
-import { safeRoleAuditValue } from './role-mutation-sql';
+import { safeRoleAuditValue } from '../access/role-mutation-sql';
 
 export interface InitialRoleIdentity {
   provider: string;
