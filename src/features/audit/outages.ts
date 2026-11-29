@@ -1,12 +1,12 @@
 import type { Env } from '../../types';
-import { auditStatement, type AuditActor, type AuditRow } from '../../core/db/audit';
-import { resolveDataClasses } from '../../core/db/data-classes';
+import { auditStatement, type AuditActor, type AuditRow } from '../../core/compliance/audit/audit';
+import { resolveDataClasses } from '../../core/compliance/data-classes';
 import { deliverOutageAlert, incidentKey, monitorSource, outageEnabled, OUTAGE_PREFIX, recordAuditOutage, reviewKey,
-  type AuditOutage, type AlertState } from '../../core/db/audit-outages';
+  type AuditOutage, type AlertState } from '../../core/compliance/audit/audit-outages';
 import { archiveHealth, reviewSignals, type ArchiveHealth } from './signals';
 import { deliverSignalAlerts, lastSignalReview, reviewOverdue } from './signal-review';
 import { hotDaysFor } from './sweep';
-import { assertRegulatedReady } from '../../core/http/regulated-profile';
+import { assertRegulatedReady } from '../../core/compliance/regulated-profile';
 
 const HEALTH_KEY = `${OUTAGE_PREFIX}health/latest.json`;
 export const OUTAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

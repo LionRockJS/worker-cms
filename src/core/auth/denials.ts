@@ -1,9 +1,9 @@
 import type { AppContext } from '../http/context';
 import { routePath } from 'hono/route';
-import { authDenialEnvelope, auditDeliveryEvidence, contextActor, type AuditActor } from '../db/audit';
-import { auditOutboxEvidence } from '../db/audit-mutation-outbox';
-import { recordAuditOutage } from '../db/audit-outages';
-import { sessionPolicy } from '../evidence/session-evidence';
+import { authDenialEnvelope, auditDeliveryEvidence, contextActor, type AuditActor } from '../compliance/audit/audit';
+import { auditOutboxEvidence } from '../compliance/audit/audit-mutation-outbox';
+import { recordAuditOutage } from '../compliance/audit/audit-outages';
+import { sessionPolicy } from '../compliance/evidence/session-evidence';
 import { safeRoleAuditValue } from './role-mutation-sql';
 import { denialPermission, denialReason, denialRoute, permissionDenialReason, validDenialDetail, type AuthDenialAction, type PermissionDenialReason } from './denial-contract';
 

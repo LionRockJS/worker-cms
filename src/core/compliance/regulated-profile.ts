@@ -1,5 +1,5 @@
 import type { Env } from '../../types';
-import { CONTAINER_KINDS, resolveDataClasses, type ContainerKind, type DataClassMap } from '../db/data-classes';
+import { CONTAINER_KINDS, resolveDataClasses, type ContainerKind, type DataClassMap } from './data-classes';
 import { parseSessionIdleTtl } from '../auth/sessions';
 
 export interface InventoryEntry { kind: ContainerKind; key: string; class: 'public' | 'pii' | 'phi' }

@@ -1,8 +1,8 @@
 import type { FeatureServiceEntry } from '../services';
 import type { Env } from '../../types';
-import { resolveDataClasses } from '../../core/db/data-classes';
+import { resolveDataClasses } from '../../core/compliance/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';
-import { beginSystemAuditedMutation } from '../../core/evidence/audited-mutation';
+import { beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation';
 import { cmsAdminJobMessage } from './queue';
 
 const CLEAR_LIMIT = 500;

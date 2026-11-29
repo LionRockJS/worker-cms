@@ -12,7 +12,7 @@ import { abortIf } from '../../core/db/transaction-guard';
 // lives here is the durability: the claim, the cursor, the running totals.
 
 import { coreExtensions } from '../../core/extensions';
-import { auditBackgroundReads } from '../../core/http/access-log';
+import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
 import { effectivePermissions, resolveRolePermissions } from '../../core/auth/roles';
 import type { Env, Permission } from '../../types';
 import {
@@ -36,7 +36,7 @@ import {
 } from './queue';
 import { prepareLocalBulkCheckpoint } from './local-bulk-checkpoint';
 import { appendQuery } from '../../core/http/forms';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 
 export async function runCmsAdminJob(env: Env, jobId: string): Promise<void> {
   // Keep durable work queued; do not claim it and convert containment into a

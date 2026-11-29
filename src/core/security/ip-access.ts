@@ -1,5 +1,5 @@
 import type { Env } from '../../types';
-import { splitRoles } from './roles';
+import { splitRoles } from '../auth/roles';
 
 interface Address { value: bigint; bits: number }
 

@@ -1,14 +1,14 @@
 import type { SubmissionIngestAuthority } from '../publication';
-import { auditBackgroundReads } from '../../core/http/access-log';
-import type { AuditActor } from '../../core/db/audit';
-import { classificationPolicyGuard, classFor, resolveDataClasses } from '../../core/db/data-classes';
+import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
+import type { AuditActor } from '../../core/compliance/audit/audit';
+import { classificationPolicyGuard, classFor, resolveDataClasses } from '../../core/compliance/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';
 import { fingerprint, guard, json, resultGuard, snapshot, snapshotRows, snapshotStatement } from '../../core/db/bounded-mutation';
-import { beginSystemAuditedMutation, type MutationGroup, type PlannedWrite } from '../../core/evidence/audited-mutation';
+import { beginSystemAuditedMutation, type MutationGroup, type PlannedWrite } from '../../core/compliance/evidence/audited-mutation';
 import { NEXT_SNAPSHOT_ID_SQL } from '../../core/pages/snapshot-id';
 import { readD1PageSource } from './d1';
 import { liveSourceReads } from './read-audit';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 // ============================================================
 // Generic submission ingest — published DB → draft pages.
 //

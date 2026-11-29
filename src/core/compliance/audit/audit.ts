@@ -21,12 +21,12 @@
 // any other identifier that erasure has to be able to reach.
 // ============================================================
 
-import { classificationPolicyFailureSql, type DataClassMap } from './data-classes';
-import type { Env, JWTPayload } from '../../types';
-import type { AppContext } from '../http/context';
+import { classificationPolicyFailureSql, type DataClassMap } from '../data-classes';
+import type { Env, JWTPayload } from '../../../types';
+import type { AppContext } from '../../http/context';
 import { recordAuditOutage } from './audit-outages';
-import { abortIf } from './transaction-guard';
-import { requestContext } from '../http/request-context';
+import { abortIf } from '../../db/transaction-guard';
+import { requestContext } from '../../http/request-context';
 
 /** Entity types whose changes are configuration rather than content. They get
  *  the longer `admin_config` retention: low volume, high forensic value. */

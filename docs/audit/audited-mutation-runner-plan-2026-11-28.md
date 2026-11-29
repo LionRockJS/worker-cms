@@ -4,7 +4,7 @@
 
 ## Goal
 
-Every audited D1 write states the same four things and lets one runner, [`audited-mutation.ts`](../../src/core/evidence/audited-mutation.ts), do the rest in a fixed order:
+Every audited D1 write states the same four things and lets one runner, [`audited-mutation.ts`](../../src/core/compliance/evidence/audited-mutation.ts), do the rest in a fixed order:
 
 | The writer declares | The runner owns |
 |---|---|
@@ -56,7 +56,7 @@ Line counts are the current file sizes. Estimates are engineering days, rough, a
 
 | Writer | Tests | Result |
 |---|---|---|
-| [Host settings](../../src/core/evidence/settings-mutation-evidence.ts) | `settings-mutation-evidence` | 70 → 49 lines. Round trips 7 → 5 (no-op 6 → 4) after reading the policy once |
+| [Host settings](../../src/core/compliance/evidence/settings-mutation-evidence.ts) | `settings-mutation-evidence` | 70 → 49 lines. Round trips 7 → 5 (no-op 6 → 4) after reading the policy once |
 
 ### Wave A1: signed-in admin, simple shape — done
 
@@ -107,13 +107,13 @@ Revisit only together with the deferred page pattern, and only if that design al
 
 Design: an **aggregate** for one draft page ([`page-snapshot.ts`](../../src/core/pages/page-snapshot.ts)), loaded through one small runner seam (**source**). The aggregate owns the rules page writers repeat by hand: write access checked before anything else is read, the one logged page read (keyed by page type and UUID), guards that the page, its links, its tags and its floor are unchanged, ID allocation for a new link, and a final floor that may rise but never fall. The runner gained only the seam (`tools.source`), `read: null` for snapshots that are guarded but not logged, and a read-only `tools.dataClass()`.
 
-First user: [page–tag association](../../src/core/evidence/tag-association-evidence.ts), 102 → 61 lines, with all 87 tests unchanged. Counted from code, an add drops from about 10 round trips to 7. Dropping the aggregate's floor check fails two tests. A new test revokes an editor's page ownership during the change and expects a 503 with no write and no event; it passes on the original writer and on the aggregate, and fails when the aggregate's page-access guard is dropped.
+First user: [page–tag association](../../src/core/compliance/evidence/tag-association-evidence.ts), 102 → 61 lines, with all 87 tests unchanged. Counted from code, an add drops from about 10 round trips to 7. Dropping the aggregate's floor check fails two tests. A new test revokes an editor's page ownership during the change and expects a 503 with no write and no event; it passes on the original writer and on the aggregate, and fails when the aggregate's page-access guard is dropped.
 
 Next candidates for the aggregate are the draft editor and the batch writer, which repeat the same guards. They also need request-buffered page reads, 409 and denial answers, and multi-page snapshots, so each is a separate decision.
 
 ## P1 draft editor on the page aggregate
 
-**Goal:** move [`saveDraftContent` and `removeDraftHistory`](../../src/core/evidence/mutation-evidence.ts) (147 lines; the page editor, quick create, restore and history deletion) onto `PageSnapshot`, so the second and largest page writer proves the aggregate generalizes. The runner stays as it is apart from one read mode.
+**Goal:** move [`saveDraftContent` and `removeDraftHistory`](../../src/core/compliance/evidence/mutation-evidence.ts) (147 lines; the page editor, quick create, restore and history deletion) onto `PageSnapshot`, so the second and largest page writer proves the aggregate generalizes. The runner stays as it is apart from one read mode.
 
 **Why this one next:** it runs inside a signed-in request, like tag association. The batch writer and the trash lifecycle also run from queued jobs with only `env` and a user. That is the environment-only context the runner deliberately excludes, so they wait for a separate decision (P3).
 
@@ -300,9 +300,9 @@ The state and identity evidence suite passed all **106 existing tests** in stand
 
 | Writer | Lines | Tests | Needs | Notes |
 |---|---|---|---|---|
-| [Page–tag association](../../src/core/evidence/tag-association-evidence.ts) | 102 | `page-tag-association-evidence` | page aggregate | **Done** (page pattern prototype) |
-| [Taxonomies and tags](../../src/core/evidence/taxonomy-mutation-evidence.ts) | 272 | `taxonomy-mutation-evidence`, `classification-policy-version`, `config-transfer` | E3, E15 | **Done** (P4). Exact generation advance and request-buffered reads. |
-| [Draft content and history](../../src/core/evidence/mutation-evidence.ts) | 147 | `content-mutation-evidence`, `quick-create-mutation-evidence` | E2, E3, E4, E6, E9 | **Done** (P1). Uses the page aggregate to guard content, versions, links, floors, and the owner policy. |
+| [Page–tag association](../../src/core/compliance/evidence/tag-association-evidence.ts) | 102 | `page-tag-association-evidence` | page aggregate | **Done** (page pattern prototype) |
+| [Taxonomies and tags](../../src/core/compliance/evidence/taxonomy-mutation-evidence.ts) | 272 | `taxonomy-mutation-evidence`, `classification-policy-version`, `config-transfer` | E3, E15 | **Done** (P4). Exact generation advance and request-buffered reads. |
+| [Draft content and history](../../src/core/compliance/evidence/mutation-evidence.ts) | 147 | `content-mutation-evidence`, `quick-create-mutation-evidence` | E2, E3, E4, E6, E9 | **Done** (P1). Uses the page aggregate to guard content, versions, links, floors, and the owner policy. |
 | [Trash routes](../../src/features/trash/routes.ts) | 232 | `page-lifecycle-mutation-evidence` | — | **Stays as is.** Hold changes are about six lines with no snapshot and no policy guard; the runner would only add guards |
 | [Audit administration](../../src/features/audit/routes.ts) | 319 | `audit-review`, `classification-policy-version` | — | **Stays as is.** `data_class.set` moves the policy version in its batch and answers a declassification with 409; already about 20 lines |
 
@@ -314,7 +314,7 @@ The state and identity evidence suite passed all **106 existing tests** in stand
 
 | Writer | Lines | Tests | Needs | Notes |
 |---|---|---|---|---|
-| [Batch weights, reorder and bulk edits](../../src/core/evidence/batch-mutation-evidence.ts) | 204 | `page-batch-mutation-evidence`, `bulk-publish-round-trips` | E5 `job`, E1, E2, E7 | Runner handles attributed batch and per-page receipts. Existing round-trip budget passed. |
+| [Batch weights, reorder and bulk edits](../../src/core/compliance/evidence/batch-mutation-evidence.ts) | 204 | `page-batch-mutation-evidence`, `bulk-publish-round-trips` | E5 `job`, E1, E2, E7 | Runner handles attributed batch and per-page receipts. Existing round-trip budget passed. |
 | [Job progress checkpoint](../../src/features/jobs/local-bulk-checkpoint.ts) | 47 | `page-batch-mutation-evidence` | E7 | Runs in the plan's `tail` before final verification. |
 | [Trash, restore and purge lifecycle](../../src/features/trash/lifecycle-mutation-evidence.ts) | 236 | `page-lifecycle-mutation-evidence`, `record-lifecycle`, `plugin-page-delete-evidence` | E5 `job`, E1, E11 | Runner checks exact outcome before publication withdrawal after a lost acknowledgement. |
 
@@ -376,7 +376,7 @@ The completed Wave D run passed **2,137 targeted tests** across 34 files in stan
 | Writer | Lines | Tests | Needs | Notes |
 |---|---|---|---|---|
 | [Identity disconnect and display name](../../src/core/auth/self-profile.ts) | 160 | `self-profile-mutation-audit` | E8 `outbox`, E5 `self` | Disconnect uses the outbox; a name edit uses the primary sink |
-| [Session removal](../../src/core/evidence/session-evidence.ts) | 99 | `session-lifecycle-evidence` | E8 `outbox`, `system` | Up to 50 receipts in one batch; delivery is left to the sweeper |
+| [Session removal](../../src/core/compliance/evidence/session-evidence.ts) | 99 | `session-lifecycle-evidence` | E8 `outbox`, `system` | Up to 50 receipts in one batch; delivery is left to the sweeper |
 | [Authentication denials](../../src/core/auth/denials.ts) | 58 | `auth-denial-evidence` | E8 | Standalone refusals with no business write. **Probably stays as is**: there is nothing for the runner to guard |
 | [Plugin sequences](../../src/features/plugins/sequence-evidence.ts) | 74 | `plugin-sequence-mutation-evidence`, `plugin-sequences` | E8 `planned` | Counter values live in the receipt detail |
 

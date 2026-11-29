@@ -7,7 +7,8 @@ import { availableFeatures, baselinePaths, buildCms, readManifest } from './tool
 import { assembleViews, availableViewFeatures } from './tools/build-views.mjs';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
-const dmsProfile = process.env.CMS_TEST_PROFILE === 'dms';
+const profile = process.env.CMS_TEST_PROFILE;
+const features = readManifest();
 
 // The migration assembler runs in Node, but the assembly tests run inside
 // workerd where there is no filesystem — so the SQL it produces is handed over
@@ -54,7 +55,9 @@ export default defineConfig({
           CANONICAL_ORIGIN: 'https://cms.example.com',
           SITE_TITLE: '0xCMS',
           TEST_MIGRATIONS: await readD1Migrations(path.join(rootDir, 'migrations')),
-          TEST_PUBLISHED_MIGRATIONS: dmsProfile ? [] : await readD1Migrations(path.join(rootDir, 'migrations/published')),
+          TEST_PUBLISHED_MIGRATIONS: features.publish ? await readD1Migrations(path.join(rootDir, 'migrations/published')) : [],
+          TEST_RETAINED_SCHEMA: process.env.CMS_TEST_RETAINED_SCHEMA === 'true',
+          TEST_DISABLED_FEATURES: Object.keys(features).filter((id) => !features[id]).join(','),
           TEST_COMMITTED_BASELINE: readFileSync(baselinePaths.cms, 'utf8'),
           TEST_ASSEMBLED_BASELINE: buildCms(readManifest()),
           TEST_ASSEMBLED_LEAN_BASELINE: buildCms(leanProfile),
@@ -70,6 +73,6 @@ export default defineConfig({
   ],
   test: {
     setupFiles: ['./test/setup.ts'],
-    include: dmsProfile ? ['test/profiles/dms.ts'] : ['test/**/*.test.ts'],
+    include: profile ? [`test/profiles/${profile}.ts`] : ['test/**/*.test.ts'],
   },
 });

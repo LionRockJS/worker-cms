@@ -18,8 +18,8 @@
 // ============================================================
 
 import { createMiddleware } from 'hono/factory';
-import type { Env, Variables } from '../../types';
-import { requestContext } from './request-context';
+import type { Env, Variables } from '../../../types';
+import { requestContext } from '../../http/request-context';
 import {
   classFor,
   failsClosed,
@@ -28,12 +28,12 @@ import {
   type ContainerKind,
   type DataClass,
   type DataClassMap,
-} from '../db/data-classes';
-import { contextActor, writeAuditRows, writeBackgroundAuditRows, type AuditActor, type AuditRow } from '../db/audit';
-import { wantsJsonResponse } from '../auth/guards';
-import type { AppContext } from './context';
-import { inventoried } from './regulated-profile';
-import { pageSensitivityFloors, typeSensitivityFloors } from '../db/sensitivity';
+} from '../data-classes';
+import { contextActor, writeAuditRows, writeBackgroundAuditRows, type AuditActor, type AuditRow } from './audit';
+import { wantsJsonResponse } from '../../auth/guards';
+import type { AppContext } from '../../http/context';
+import { inventoried } from '../regulated-profile';
+import { pageSensitivityFloors, typeSensitivityFloors } from '../sensitivity';
 
 /** Bound each evidence row, preserving larger identifier sets in linked parts. */
 const TARGET_ID_CAP = 100;

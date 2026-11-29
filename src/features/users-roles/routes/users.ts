@@ -1,12 +1,12 @@
 import { notice, readNotice } from '../../../core/http/notice';
-import { auditUnavailable, flushReadAudit, recordTableReads } from '../../../core/http/access-log';
+import { auditUnavailable, flushReadAudit, recordTableReads } from '../../../core/compliance/audit/access-log';
 // User administration — list users and assign their roles. Admin-gated
 // (users:manage). Users are created by OAuth login, not here.
 
 import { Hono } from 'hono';
 import { usersPage, userFormPage } from '../templates/users';
 import type { Env, Variables, User } from '../../../types';
-import { mutationAuditEvidence } from '../../../core/db/audit';
+import { mutationAuditEvidence } from '../../../core/compliance/audit/audit';
 import { abortIf } from '../../../core/db/transaction-guard';
 import { accessMutationClass, accessMutationUnavailable, unsafeAccessEvidence, authorizeAccessMutation } from '../mutation-audit';
 import { safeRoleAuditValue } from '../../../core/auth/role-mutation-sql';

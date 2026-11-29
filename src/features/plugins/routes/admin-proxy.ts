@@ -37,7 +37,7 @@ import {
   wantsCmsChrome,
 } from '../proxy';
 import { sanitizePluginHtmlFragment } from '../sanitize';
-import { buildContentSecurityPolicy } from '../../../core/http/headers';
+import { buildContentSecurityPolicy } from '../../../core/security/headers';
 import { currentCspNonce } from '../../../core/http/request-context';
 import { computeIntegrity, getAssetApproval, listApprovals } from '../assets';
 import {

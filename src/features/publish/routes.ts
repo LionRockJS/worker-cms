@@ -5,12 +5,12 @@ import type { Env, Variables } from '../../types';
 import { announcePageEvent } from '../../core/page-events';
 import { appendQuery, safeAdminReturnPath } from '../../core/http/forms';
 import { requirePermission } from '../../core/auth/guards';
-import { contextActor, logAudit } from '../../core/db/audit';
+import { contextActor, logAudit } from '../../core/compliance/audit/audit';
 import { publishFlash, publishPageToTargets, publishTagsToTargets, unpublishPageFromTargets } from './index';
 import { pullPublishedPageToDraft } from './pull';
-import { contentMutationUnavailable } from '../../core/evidence/mutation-evidence';
-import { RegulatedWritesUnavailableError } from '../../core/http/regulated-writes';
-import { ReadAuditUnavailableError } from '../../core/http/access-log';
+import { contentMutationUnavailable } from '../../core/compliance/evidence/mutation-evidence';
+import { RegulatedWritesUnavailableError } from '../../core/compliance/regulated-writes';
+import { ReadAuditUnavailableError } from '../../core/compliance/audit/access-log';
 import { isSubmissionMirror } from './submission-mirrors';
 
 export const publishRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

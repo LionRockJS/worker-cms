@@ -1,11 +1,11 @@
 import type { AppContext } from '../../core/http/context';
-import { beginAuditedMutation, type MutationPlan } from '../../core/evidence/audited-mutation';
-import type { ContainerKind } from '../../core/db/data-classes';
-import { contextActor } from '../../core/db/audit';
+import { beginAuditedMutation, type MutationPlan } from '../../core/compliance/evidence/audited-mutation';
+import type { ContainerKind } from '../../core/compliance/data-classes';
+import { contextActor } from '../../core/compliance/audit/audit';
 import { guard, json, resultGuard, type Row } from '../../core/db/bounded-mutation';
 import { nextIdSql } from '../../core/pages/snapshot-id';
-import { recordAuditOutage } from '../../core/db/audit-outages';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
+import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 import { clearConfigCache } from '../../core/db/content-config';
 import { PAGE_TYPE_EXTENSIONS_SETTING_KEY,type PageTypeExtension } from '../../core/db/page-type-store';
 

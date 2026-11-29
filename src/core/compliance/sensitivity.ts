@@ -1,6 +1,6 @@
 import type { Env } from '../../types';
 import type { DataClass } from './data-classes';
-import type { AuditRow } from './audit';
+import type { AuditRow } from './audit/audit';
 
 // Presence checks are part of classification admission, including on an
 // existing deployment with retained trash tables but the feature disabled.

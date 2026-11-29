@@ -22,7 +22,7 @@ import type {
 import type { LivePageSnapshot } from '../../../contracts/publish';
 import type { AppContext } from '../../../core/http/context';
 import { authenticatePlugin, forbiddenPageType, forbiddenPageTypeBody } from './auth';
-import { recordPageReads, recordRead, recordTagReads } from '../../../core/http/access-log';
+import { recordPageReads, recordRead, recordTagReads } from '../../../core/compliance/audit/access-log';
 import { countPageMetadata } from '../../../core/db/count-metadata';
 import { pluginReadActor as apiActor } from './read-audit';
 import {

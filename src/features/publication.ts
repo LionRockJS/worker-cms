@@ -1,5 +1,5 @@
 import type { Env, Page, PageVersion } from '../types';
-import type { AuditActor } from '../core/db/audit';
+import type { AuditActor } from '../core/compliance/audit/audit';
 import type { UiTranslator } from '../core/i18n';
 import type { AppContext } from '../core/http/context';
 import type { LivePageSnapshot, PagePublicationStatus } from '../contracts/publish';

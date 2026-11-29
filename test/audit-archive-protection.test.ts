@@ -10,7 +10,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { canonicalSegment, sweepAuditEvents, verifyAuditArchive } from '../src/features/audit/sweep';
 import { monitorAuditOutages, outagePage, readOutage } from '../src/features/audit/outages';
-import { OUTAGE_PREFIX } from '../src/core/db/audit-outages';
+import { OUTAGE_PREFIX } from '../src/core/compliance/audit/audit-outages';
 import type { Env } from '../src/types';
 
 const DAY = 86400_000;

@@ -1,11 +1,11 @@
-import { HOST_SETTINGS_KEYS, prepareHostSettingsMutation } from '../../core/evidence/settings-mutation-evidence';
+import { HOST_SETTINGS_KEYS, prepareHostSettingsMutation } from '../../core/compliance/evidence/settings-mutation-evidence';
 import { Hono } from 'hono';
 import { requirePermission } from '../../core/auth/guards';
 import { coreExtensions } from '../../core/extensions';
 import { localeRegistry } from '../../core/i18n';
 import { featureInstalled } from '../../features';
 import { featureAdminScreenProps, featureSystemSettingsWrites } from '../../features/services';
-import { systemSettingsPage } from '../../core/templates/settings';
+import { systemSettingsPage } from '../../core/view-models/settings';
 import type { Env, Variables } from '../../types';
 import { renderPage } from '../../core/render/chrome';
 import { customIconHref, MAX_ICON_SPRITE_BYTES, parseIconSprite } from '../../core/render/icon-sprite';

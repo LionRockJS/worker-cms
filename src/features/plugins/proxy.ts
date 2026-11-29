@@ -1,4 +1,4 @@
-import { timingSafeEqualStr } from '../../core/http/crypto';
+import { timingSafeEqualStr } from '../../core/security/crypto';
 export { timingSafeEqualStr };
 import type { Env, JWTPayload, Permission } from '../../types';
 import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../core/auth/roles';

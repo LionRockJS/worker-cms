@@ -15,7 +15,7 @@
 // ============================================================
 
 import type { Env } from '../../types';
-import { monitorSource } from '../../core/db/audit-outages';
+import { monitorSource } from '../../core/compliance/audit/audit-outages';
 import { verifyAuditArchive, type SealVerification } from './sweep';
 
 /** Records one actor may read from one classified container in a day before it

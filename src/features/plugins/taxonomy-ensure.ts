@@ -1,12 +1,12 @@
 import type { AppContext } from '../../core/http/context';
 import { resolveCmsConfig } from '../../core/db/content-config';
 import { guard, json, resultGuard, type Row } from '../../core/db/bounded-mutation';
-import { classFor, strongestClass } from '../../core/db/data-classes';
+import { classFor, strongestClass } from '../../core/compliance/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';
-import { beginServiceAuditedMutation } from '../../core/evidence/audited-mutation';
+import { beginServiceAuditedMutation } from '../../core/compliance/evidence/audited-mutation';
 import { nextIdSql } from '../../core/pages/snapshot-id';
-import { auditBackgroundReads } from '../../core/http/access-log';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
+import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 import { slugify } from '../../core/http/forms';
 import { noteActingUser, unavailable } from './evidence-common';
 import { assertPluginPageAuthority, type PluginPageMutationAuthority } from './page-update-evidence';

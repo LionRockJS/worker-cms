@@ -1,12 +1,12 @@
-import type { Env } from '../../types';
-import type { AppContext } from '../http/context';
-import type { AuthDbUser } from '../auth/sessions';
-import { safeRoleAuditValue } from '../auth/role-mutation-sql';
-import { classFor, resolveDataClasses } from '../db/data-classes';
-import { sessionAuditEnvelope } from '../db/audit';
-import { auditOutboxEvidence, drainAuditMutationOutbox } from '../db/audit-mutation-outbox';
-import { recordAuditOutage } from '../db/audit-outages';
-import { abortIf } from '../db/transaction-guard';
+import type { Env } from '../../../types';
+import type { AppContext } from '../../http/context';
+import type { AuthDbUser } from '../../auth/sessions';
+import { safeRoleAuditValue } from '../../auth/role-mutation-sql';
+import { classFor, resolveDataClasses } from '../data-classes';
+import { sessionAuditEnvelope } from '../audit/audit';
+import { auditOutboxEvidence, drainAuditMutationOutbox } from '../audit/audit-mutation-outbox';
+import { recordAuditOutage } from '../audit/audit-outages';
+import { abortIf } from '../../db/transaction-guard';
 
 export class SessionEvidenceUnavailableError extends Error {
   constructor() { super('Session lifecycle evidence unavailable'); }

@@ -1,7 +1,7 @@
 import { notice, readNotice } from '../../core/http/notice';
 import { accessCookieName, refreshCookieName, oauthStateCookieName, clearAuthCookie } from '../../core/auth/cookies';
 import { Hono } from 'hono';
-import { profilePage } from '../../core/templates/profile';
+import { profilePage } from '../../core/view-models/profile';
 import type { Env, Variables, User } from '../../types';
 import { renderPage } from '../../core/render/chrome';
 import { ROLE_LABELS } from '../../core/auth/roles';
@@ -9,10 +9,10 @@ import { allRoleOptions } from '../../core/auth/role-options';
 import { featureAdminScreenProps } from '../../features/services';
 import { localeRegistry, resolveUiLocale, setUiLocaleCookie } from '../../core/i18n';
 import { appendQuery, safeAdminReturnPath, str } from '../../core/http/forms';
-import { contextActor } from '../../core/db/audit';
-import { recordAuditOutage } from '../../core/db/audit-outages';
+import { contextActor } from '../../core/compliance/audit/audit';
+import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { disableOwnAccount, disconnectOwnIdentity, isOwnAvatar, OWN_AVATAR_MAX_LENGTH, OWN_AVATAR_PATTERN, updateOwnAvatar, updateOwnProfileName } from '../../core/auth/self-profile';
-import { recordTableReads } from '../../core/http/access-log';
+import { recordTableReads } from '../../core/compliance/audit/access-log';
 
 
 export const profileRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

@@ -1520,9 +1520,11 @@ must be globally unique** — a second `0002_add_index.sql` from a different
 feature would be silently treated as already applied. Prefix migration files
 with the feature id.
 
-`npm run check:profiles` executes every profile against an in-memory SQLite and
-verifies each feature is removable without breaking the rest; it runs as part
-of `npm test`.
+`npm run check:profiles` checks schema ownership and assembles valid profiles in
+in-memory SQLite as part of `npm test`. Run `npm run check:feature-off` to
+regenerate and bundle each single-feature-off profile and the all-off profile
+in a temporary workspace and exercise requests against each Worker. The all-off
+Worker is also tested against the retained full schema.
 
 `locales` and `locale_messages` are **core**, not a fragment: the admin chrome
 resolves the viewer's locale on every render, so the CMS cannot serve a page
@@ -1748,11 +1750,14 @@ features on and off.
 │   │   ├── schema.sql     # Core tables (users, pages, tags, roles, locales…)
 │   │   ├── views/         # The core slice of the view tree — layout, sections,
 │   │   │                  #   template maps, snippets, locales, browser scripts
-│   │   ├── templates/     # Server renderers for the core admin screens
-│   │   ├── http/          # Headers, rate limit, request context, D1 sessions, forms
+│   │   ├── view-models/   # Prepares data for the core admin screens
+│   │   ├── http/          # Request context, forms, body limits, response helpers
+│   │   ├── security/      # Security headers, origin checks, IP policy, rate limits
+│   │   ├── compliance/    # Regulated policy, classification, record holds,
+│   │   │                  #   audit recording and mutation evidence
 │   │   ├── auth/          # JWT, sessions, cookies, guards, roles, permissions
 │   │   ├── db/            # Page/tag stores, lect, search, settings, content
-│   │   │                  #   config, audit log, submission ingest, validation
+│   │   │                  #   config, D1 sessions, transaction guards, validation
 │   │   ├── render/        # Liquid, layout, admin chrome (buildBaseProps/renderPage)
 │   │   ├── pages/         # Bulk page actions (publish/unpublish/trash a set)
 │   │   └── durable-objects/  # PageSyncDO (live editing), FormOnceDO (form tokens)

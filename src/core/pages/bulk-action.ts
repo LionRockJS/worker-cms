@@ -1,5 +1,5 @@
 import { pageAccessFilter, type PageAccessFilter } from '../auth/page-access';
-import { applyLocalPageChanges, type LocalPageChange, type ContentBatchContext } from '../evidence/batch-mutation-evidence';
+import { applyLocalPageChanges, type LocalPageChange, type ContentBatchContext } from '../compliance/evidence/batch-mutation-evidence';
 // Applying one action to many pages: publish, unpublish, move to trash, change tags,
 // or replace text in draft content.
 //
@@ -15,10 +15,10 @@ import { publication, requireTrashLifecycle } from '../../features/services';
 import type { Env, JWTPayload, Page } from '../../types';
 import type { TrashedPageRef } from './trash-lifecycle';
 import { advancedSearchMatchingPageIds, type AdvancedSearchCriterion, type AdvancedSearchOperator } from '../db/search';
-import { logAuditBatch, type AuditActor } from '../db/audit';
+import { logAuditBatch, type AuditActor } from '../compliance/audit/audit';
 import { withDraftMetadata } from '../db/page-logic';
 import { safeParseLect, stringifyLect, type Lect } from '../db/lect';
-import { assertRegulatedWritesAllowed } from '../http/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../compliance/regulated-writes';
 
 /** The bulk actions a page listing offers. */
 export type BulkPageAction = 'publish' | 'unpublish' | 'delete' | 'add_tag' | 'remove_tag' | 'replace_text';

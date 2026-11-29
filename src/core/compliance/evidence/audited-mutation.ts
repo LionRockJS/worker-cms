@@ -1,14 +1,14 @@
-import type { Env, JWTPayload } from '../../types';
-import type { AppContext } from '../http/context';
-import type { AccessAuthorization } from '../auth/access-authorization';
+import type { Env, JWTPayload } from '../../../types';
+import type { AppContext } from '../../http/context';
+import type { AccessAuthorization } from '../../auth/access-authorization';
 import { captureMutationAuthority } from './mutation-authority';
-import { classFor, classificationPolicyGuard, strongestClass, type ContainerKind, type DataClass, type DataClassMap } from '../db/data-classes';
-import { attributedMutationAuditEvidence, contextActor, serviceMutationAuditEvidence, type AuditActor, type AuditEntry } from '../db/audit';
-import { abortIf } from '../db/transaction-guard';
-import { json, snapshotStatement, snapshotRows, guard } from '../db/bounded-mutation';
-import { auditBackgroundReads, flushReadAudit, recordRead, type PendingRead } from '../http/access-log';
-import { recordAuditOutage } from '../db/audit-outages';
-import { assertRegulatedWritesAllowed } from '../http/regulated-writes';
+import { classFor, classificationPolicyGuard, strongestClass, type ContainerKind, type DataClass, type DataClassMap } from '../data-classes';
+import { attributedMutationAuditEvidence, contextActor, serviceMutationAuditEvidence, type AuditActor, type AuditEntry } from '../audit/audit';
+import { abortIf } from '../../db/transaction-guard';
+import { json, snapshotStatement, snapshotRows, guard } from '../../db/bounded-mutation';
+import { auditBackgroundReads, flushReadAudit, recordRead, type PendingRead } from '../audit/access-log';
+import { recordAuditOutage } from '../audit/audit-outages';
+import { assertRegulatedWritesAllowed } from '../regulated-writes';
 
 /**
  * The standard recipe for one audited request, job or system mutation. A writer declares:

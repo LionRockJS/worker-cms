@@ -19,7 +19,7 @@ import { dbBlockTypeToContentTypes, listDbBlockTypes } from './block-type-store'
 import type { Env } from '../../types';
 import type { ContributedContentTypes as PluginContentTypes } from '../extensions';
 import { CONTENT_DEFAULT_LANGUAGE_SETTING_KEY, localeRegistry } from '../i18n';
-import { recordContributorReads, recordMetadataReads } from '../http/access-log';
+import { recordContributorReads, recordMetadataReads } from '../compliance/audit/access-log';
 import { PAGE_TYPE_EXTENSIONS_SETTING_KEY } from './page-type-store';
 
 const CONFIG_TTL_MS = 60_000;

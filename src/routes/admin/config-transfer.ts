@@ -11,15 +11,15 @@ import {
   ConfigTransferItemError, configBundleBytes, parseConfigBundle,
   type ConfigTransferBundle, type ConfigTransferPlanItem, type ConfigTransferSection,
 } from '../../core/config-transfer';
-import { TagParentCycleError } from '../../core/evidence/taxonomy-mutation-evidence';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
-import { flushReadAudit } from '../../core/http/access-log';
+import { TagParentCycleError } from '../../core/compliance/evidence/taxonomy-mutation-evidence';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
+import { flushReadAudit } from '../../core/compliance/audit/access-log';
 import { renderPage } from '../../core/render/chrome';
 import {
   configTransferPage,
   type ConfigTransferPreviewSection,
   type ConfigTransferResult,
-} from '../../core/templates/config-transfer';
+} from '../../core/view-models/config-transfer';
 import { featureConfigTransferSections } from '../../features/services';
 import { systemSettingsSection } from './config-transfer/system-settings';
 import { tagsSection } from './config-transfer/tags';

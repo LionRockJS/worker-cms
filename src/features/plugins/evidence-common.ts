@@ -4,12 +4,12 @@
 // registry row and identity pin that authenticated it.
 
 import type { AppContext } from '../../core/http/context';
-import { ServiceMutationUnavailableError, type AuditActor } from '../../core/db/audit';
-import { recordAuditOutage } from '../../core/db/audit-outages';
-import { resolveDataClasses, classFor, classificationPolicyGuard, strongestClass } from '../../core/db/data-classes';
+import { ServiceMutationUnavailableError, type AuditActor } from '../../core/compliance/audit/audit';
+import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
+import { resolveDataClasses, classFor, classificationPolicyGuard, strongestClass } from '../../core/compliance/data-classes';
 import { snapshot, guard, type Row } from '../../core/db/bounded-mutation';
-import { timingSafeEqualStr } from '../../core/http/crypto';
-import { auditBackgroundReads } from '../../core/http/access-log';
+import { timingSafeEqualStr } from '../../core/security/crypto';
+import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
 import type { PluginAuth } from './api/types';
 
 export const REGISTRY = ['id','uuid','created_at','updated_at','label','url','enabled','config','sort_order','secret'];

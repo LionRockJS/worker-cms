@@ -1,4 +1,4 @@
-import { recordTaxonomyReads } from '../../../core/http/access-log';
+import { recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
 import { actingUserId } from './create';
 // Content metadata and tag provisioning: what a plugin needs to build an
 // import UI (page types, blueprint fields, taxonomies) plus tag upsert.

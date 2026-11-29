@@ -1,6 +1,6 @@
 import { EXPORT_READ_BATCH } from '../../core/config-export';
 import { buildRolePermissions, ROLE_LABELS } from '../../core/auth/roles';
-import { recordMetadataReads } from '../../core/http/access-log';
+import { recordMetadataReads } from '../../core/compliance/audit/access-log';
 import type { FeatureServiceEntry } from '../services';
 import type { AppContext } from '../../core/http/context';
 import { ConfigTransferItemError, isRecord, planChange, skipItem, type ConfigTransferSection } from '../../core/config-transfer';

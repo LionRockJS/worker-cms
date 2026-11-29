@@ -8,7 +8,7 @@ does not cover.
 ## 1. Problem
 
 `audit_log` (`src/core/schema.sql:148`) is a **change log**, not an access log.
-`logAudit()` (`src/core/db/audit.ts`) is called from 61 sites, every one a
+`logAudit()` (`src/core/compliance/audit/audit.ts`) is called from 61 sites, every one a
 mutation. There are no read events, no authentication events, no request
 context, no reader, no retention policy and no integrity control. Four
 consequences:
@@ -350,7 +350,7 @@ is covered in `test/routes.test.ts`.
 **Phase 2 — classification and read logging** — done 2026-10-30.
 `data_classes`, the classification screen at `/admin/audit/classes`, the
 `accessLog` middleware mounted globally in `src/index.ts`, and `recordRead` /
-`recordPageReads` in `src/core/http/access-log.ts`. Handlers announce what they
+`recordPageReads` in `src/core/compliance/audit/access-log.ts`. Handlers announce what they
 returned; the middleware resolves classification once per request and writes
 the classified reads in one batch, so a handler cannot forget to check and a
 list costs one row.

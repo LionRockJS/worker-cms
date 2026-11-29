@@ -1,6 +1,6 @@
 import { hasReadablePage, pageAllowed, pagePolicy } from './page-access';
 import { adminReturnTo } from './return-to';
-import { accountIpAllowed, connectingIp } from './ip-access';
+import { accountIpAllowed, connectingIp } from '../security/ip-access';
 // ============================================================
 // Auth middleware – validates dual JWT on every protected route.
 //

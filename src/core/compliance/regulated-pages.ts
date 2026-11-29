@@ -22,7 +22,7 @@
 // published before it was classified has to stay possible.
 // ============================================================
 
-import { inventoried } from '../http/regulated-profile';
+import { inventoried } from './regulated-profile';
 import type { Env, Page } from '../../types';
 import { classFor, resolveDataClasses, type DataClassMap } from './data-classes';
 import { pageSensitivityFloors } from './sensitivity';

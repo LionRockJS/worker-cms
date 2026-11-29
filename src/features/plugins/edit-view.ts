@@ -1,4 +1,4 @@
-import { flushReadAudit } from '../../core/http/access-log';
+import { flushReadAudit } from '../../core/compliance/audit/access-log';
 import { auditPluginDisclosure } from './disclosure-audit';
 // ============================================================
 // Plugin-rendered page edit/create view.

@@ -3,7 +3,7 @@ import type { PageAccessFilter } from '../auth/page-access';
 // SQL stays raw here — this module just removes the duplication of issuing it.
 
 import type { Page, Tag, Taxonomy } from '../../types';
-import { recordPageReads, recordTableReads } from '../http/access-log';
+import { recordPageReads, recordTableReads } from '../compliance/audit/access-log';
 import { num } from '../http/forms';
 import { countPageMetadata } from './count-metadata';
 

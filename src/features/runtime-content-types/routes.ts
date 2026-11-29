@@ -15,7 +15,7 @@ import { cmsConfig, type CmsConfig } from '../../cms-config';
 import type { Env, Variables, Permission } from '../../types';
 import { coreExtensions, type ContentTypeContributorInfo } from '../../core/extensions';
 import { num, str } from '../../core/http/forms';
-import { recordTableReads, recordTaxonomyReads } from '../../core/http/access-log';
+import { recordTableReads, recordTaxonomyReads } from '../../core/compliance/audit/access-log';
 import { requirePermission } from '../../core/auth/guards';
 import { renderPage } from '../../core/render/chrome';
 import { userCan } from '../../core/auth/permissions';

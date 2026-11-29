@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { pruneExpiredAuditEvents, pruneWithoutArchive } from '../src/core/db/audit-retention';
+import { pruneExpiredAuditEvents, pruneWithoutArchive } from '../src/core/compliance/audit/audit-retention';
 
 const DAY = 86400_000;
 

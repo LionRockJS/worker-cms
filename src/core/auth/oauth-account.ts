@@ -4,8 +4,8 @@ import type { OAuthLinkSession } from './oauth-link-session';
 import { oauthLinkSessionGuard } from './oauth-link-session';
 import { identityGuard } from './oauth-identity-guard';
 import { safeRoleAuditValue } from './role-mutation-sql';
-import { oauthAccountAuditEvidence } from '../db/audit';
-import { classFor, resolveDataClasses, classificationPolicyGuard, strongestClass } from '../db/data-classes';
+import { oauthAccountAuditEvidence } from '../compliance/audit/audit';
+import { classFor, resolveDataClasses, classificationPolicyGuard, strongestClass } from '../compliance/data-classes';
 import { abortIf } from '../db/transaction-guard';
 import { isOwnAvatar } from './self-profile';
 

@@ -1,5 +1,5 @@
 import { requestPageFilter } from '../../core/auth/page-access';
-import { recordTagReads, recordTaxonomyReads } from '../../core/http/access-log';
+import { recordTagReads, recordTaxonomyReads } from '../../core/compliance/audit/access-log';
 // The advanced-search page controller.
 //
 // Lived in utils/admin-render.ts, which is why every admin route — trash,
@@ -9,7 +9,7 @@ import { recordTagReads, recordTaxonomyReads } from '../../core/http/access-log'
 import type { AppContext } from '../../core/http/context';
 import { advancedSearchPage, bulkReplacePreviewPage } from './template';
 import { num } from '../../core/http/forms';
-import { queryFingerprint, recordRead } from '../../core/http/access-log';
+import { queryFingerprint, recordRead } from '../../core/compliance/audit/access-log';
 import {
   advancedSearchOperator,
   advancedSearchOrder,

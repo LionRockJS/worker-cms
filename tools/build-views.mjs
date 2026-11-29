@@ -242,7 +242,7 @@ export function assembleViews(features) {
 
 /**
  * The `@source` list admin.css imports: the core tree (chrome, views and the
- * core server-side renderers under core/templates/), the admin routers, and one
+ * core server-side renderers under core/view-models/), the admin routers, and one
  * entry per enabled feature. A feature that is switched off
  * — or deleted — contributes no selectors, so the stylesheet shrinks with the
  * profile instead of carrying utilities only its screens ever used.

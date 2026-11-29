@@ -26,9 +26,9 @@
 // ============================================================
 
 import type { Env } from '../../types';
-import type { AuditRow } from '../../core/db/audit';
-import { monitorSource, recordAuditOutage } from '../../core/db/audit-outages';
-import { hotDaysFor, pruneExpiredAuditEvents } from '../../core/db/audit-retention';
+import type { AuditRow } from '../../core/compliance/audit/audit';
+import { monitorSource, recordAuditOutage } from '../../core/compliance/audit/audit-outages';
+import { hotDaysFor, pruneExpiredAuditEvents } from '../../core/compliance/audit/audit-retention';
 
 /** Events per segment. Bounded so one cron tick cannot exceed the CPU budget
  *  gzipping and hashing, nor D1's result-size limit reading them. */

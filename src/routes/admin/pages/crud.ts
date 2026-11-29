@@ -1,8 +1,8 @@
 import { notice, readNotice } from '../../../core/http/notice';
 import { canManagePageAccess, pagePolicy, requestPageAllowed, requestPageFilter } from '../../../core/auth/page-access';
-import { updateDraftWeights } from '../../../core/evidence/batch-mutation-evidence';
-import { saveDraftContent, removeDraftHistory, contentMutationUnavailable } from '../../../core/evidence/mutation-evidence';
-import { recordTagReads, recordTaxonomyReads } from '../../../core/http/access-log';
+import { updateDraftWeights } from '../../../core/compliance/evidence/batch-mutation-evidence';
+import { saveDraftContent, removeDraftHistory, contentMutationUnavailable } from '../../../core/compliance/evidence/mutation-evidence';
+import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
 // Page create / read / edit / update, plus the weight controls.
 //
 // NOTE on ordering: the static POST /pages/batch-weight and POST /pages/reorder
@@ -10,8 +10,8 @@ import { recordTagReads, recordTaxonomyReads } from '../../../core/http/access-l
 // a page id. All three live here so the order is local and visible.
 
 import { Hono } from 'hono';
-import { editorPage } from '../../../core/templates/editor';
-import { readPage } from '../../../core/templates/read';
+import { editorPage } from '../../../core/view-models/editor';
+import { readPage } from '../../../core/view-models/read';
 import { resolveCmsConfig } from '../../../core/db/content-config';
 import { announcePageEvent } from '../../../core/page-events';
 import { viewSourceFor } from '../../../core/render/view-source';
@@ -28,8 +28,8 @@ import { uiTranslator } from '../../../core/i18n';
 import { requirePermission } from '../../../core/auth/guards';
 import { userCan } from '../../../core/auth/permissions';
 import { notifyPageSaved } from '../../../core/db/page-store';
-import { contextActor } from '../../../core/db/audit';
-import { recordPageReads } from '../../../core/http/access-log';
+import { contextActor } from '../../../core/compliance/audit/audit';
+import { recordPageReads } from '../../../core/compliance/audit/access-log';
 import {
   defaultTimezone,
   editorPageData,

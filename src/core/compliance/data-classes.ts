@@ -17,9 +17,9 @@
 
 import type { Env } from '../../types';
 import { requestContext } from '../http/request-context';
-import { recordAuditOutage } from './audit-outages';
+import { recordAuditOutage } from './audit/audit-outages';
 import { sensitivitySchemaFailureSql } from './sensitivity';
-import { abortIf } from './transaction-guard';
+import { abortIf } from '../db/transaction-guard';
 
 export type ContainerKind = 'page_type' | 'taxonomy' | 'media_prefix' | 'plugin' | 'table';
 export type DataClass = 'pii' | 'phi';

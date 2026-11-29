@@ -4,7 +4,7 @@ import { beforeEach, afterEach, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import worker from '../src/index';
 import type { Env, Variables, JWTPayload } from '../src/types';
-import { resolveDataClasses, classificationPolicyGuard } from '../src/core/db/data-classes';
+import { resolveDataClasses, classificationPolicyGuard } from '../src/core/compliance/data-classes';
 import { registerOAuthUser } from '../src/core/auth/registration';
 import { linkOAuthIdentity, updateOAuthProfile } from '../src/core/auth/oauth-account';
 import { updateOwnProfileName, disconnectOwnIdentity } from '../src/core/auth/self-profile';

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import worker from '../src/index';
 import { createAuthSession, type IssuedAuthTokens } from '../src/core/auth/sessions';
 import { clearRolePermissionsCache } from '../src/core/auth/roles';
-import { OUTAGE_PREFIX } from '../src/core/db/audit-outages';
+import { OUTAGE_PREFIX } from '../src/core/compliance/audit/audit-outages';
 import { reviewSignals } from '../src/features/audit/signals';
 import { monitorAuditOutages } from '../src/features/audit/outages';
 import { deliverSignalAlerts, lastSignalReview, reviewOverdue, SIGNAL_REVIEW_ACTION } from '../src/features/audit/signal-review';

@@ -1,5 +1,5 @@
 import { adminReturnTo } from '../core/auth/return-to';
-import { accountIpAllowed, connectingIp } from '../core/auth/ip-access';
+import { accountIpAllowed, connectingIp } from '../core/security/ip-access';
 // ============================================================
 // OAuth 2.1 routes
 //   GET  /auth/login    – show the login page (HTML)
@@ -13,7 +13,7 @@ import { Hono } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { signJWT, verifyJWT } from '../core/auth/jwt';
 import { generateCodeVerifier, generateCodeChallenge, generateState } from '../core/auth/pkce';
-import { rateLimitByIP } from '../core/http/rate-limit';
+import { rateLimitByIP } from '../core/security/rate-limit';
 import {
   accessCookieName,
   clearAuthCookie,
@@ -27,11 +27,11 @@ import { recordAuthDenial } from '../core/auth/denials';
 import { registerOAuthUser } from '../core/auth/registration';
 import { linkOAuthIdentity, OAuthIdentityConflictError, updateOAuthProfile } from '../core/auth/oauth-account';
 import { currentOAuthLinkSession } from '../core/auth/oauth-link-session';
-import { recordAuditOutage } from '../core/db/audit-outages';
+import { recordAuditOutage } from '../core/compliance/audit/audit-outages';
 import { loadAppBrandingSettings } from '../core/db/settings';
 import { viewRevision } from '../core/http/view-revision';
 import { buildTranslationCatalog, resolveUiLocale } from '../core/i18n';
-import { LOGIN_ERRORS, loginPage } from '../core/templates/login';
+import { LOGIN_ERRORS, loginPage } from '../core/view-models/login';
 import type { Env, Variables, JWTPayload } from '../types';
 import type { AppContext } from '../core/http/context';
 import {

@@ -1,11 +1,11 @@
 import { requestPageFilter } from '../../core/auth/page-access';
-import { mutateHostPageTag } from '../../core/evidence/tag-association-evidence';
-import { rejectCrossSiteRequest } from '../../core/http/headers';
+import { mutateHostPageTag } from '../../core/compliance/evidence/tag-association-evidence';
+import { rejectCrossSiteRequest } from '../../core/security/headers';
 // Admin JSON API endpoints.
 
 import { Hono } from 'hono';
-import { recordRead, recordPageReads, recordTagReads, queryFingerprint } from '../../core/http/access-log';
-import { regulatedPages } from '../../core/db/regulated-pages';
+import { recordRead, recordPageReads, recordTagReads, queryFingerprint } from '../../core/compliance/audit/access-log';
+import { regulatedPages } from '../../core/compliance/regulated-pages';
 import { getLectLocalizedValue, safeParseLect } from '../../core/db/lect';
 import type { Env, Variables, Tag, Taxonomy, Page } from '../../types';
 import { num } from '../../core/http/forms';

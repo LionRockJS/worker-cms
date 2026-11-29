@@ -1,16 +1,16 @@
-import type { Page, PageVersion } from '../../types';
-import type { AppContext } from '../http/context';
-import type { ContainerKind } from '../db/data-classes';
-import { recordPolicyDenial } from '../auth/denials';
-import { contextActor } from '../db/audit';
-import { recordAuditOutage } from '../db/audit-outages';
-import { abortIf } from '../db/transaction-guard';
-import { DRAFT_CONTENT_FIELDS, pageSnapshot, type DraftContent } from '../pages/page-snapshot';
-import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../pages/snapshot-id';
+import type { Page, PageVersion } from '../../../types';
+import type { AppContext } from '../../http/context';
+import type { ContainerKind } from '../data-classes';
+import { recordPolicyDenial } from '../../auth/denials';
+import { contextActor } from '../audit/audit';
+import { recordAuditOutage } from '../audit/audit-outages';
+import { abortIf } from '../../db/transaction-guard';
+import { DRAFT_CONTENT_FIELDS, pageSnapshot, type DraftContent } from '../../pages/page-snapshot';
+import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../pages/snapshot-id';
 import { beginAuditedMutation, type DecideTools, type PlannedWrite } from './audited-mutation';
 import { ContentBatchEvidenceUnavailableError } from './batch-mutation-evidence';
 
-export type { DraftContent } from '../pages/page-snapshot';
+export type { DraftContent } from '../../pages/page-snapshot';
 
 const contentTables = ['pages', 'page_versions', 'page_tags', 'tags', 'taxonomies'];
 const contentAssignments = DRAFT_CONTENT_FIELDS.map(field => field + ' = ?').join(', ');

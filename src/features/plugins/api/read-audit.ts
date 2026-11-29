@@ -1,5 +1,5 @@
 import type { AppContext } from '../../../core/http/context';
-import type { AuditActor } from '../../../core/db/audit';
+import type { AuditActor } from '../../../core/compliance/audit/audit';
 import { actingUserId } from './create';
 
 /** The user is asserted by the authenticated contributor, not independently authenticated. */

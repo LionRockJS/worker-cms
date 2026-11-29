@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it } from 'vitest';
 import worker from '../src/index';
-import { regulatedRequestWriteBlocked, assertRegulatedWritesAllowed } from '../src/core/http/regulated-writes';
+import { regulatedRequestWriteBlocked, assertRegulatedWritesAllowed } from '../src/core/compliance/regulated-writes';
 import { createCustomRole, deleteCustomRole, saveRolePermissions } from '../src/features/users-roles/role-store';
 import { coreExtensions, registerCoreExtensions } from '../src/core/extensions';
 import { clearConfigCache } from '../src/core/db/content-config';

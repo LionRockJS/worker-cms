@@ -7,12 +7,12 @@ import { signJWT } from './auth-fixtures';
 import { verifyJWT } from '../src/core/auth/jwt';
 import { clearRolePermissionsCache } from '../src/core/auth/roles';
 import { captureAccessAuthorization } from '../src/core/auth/access-authorization';
-import { auditEvidence, mutationAuditEvidence } from '../src/core/db/audit';
+import { auditEvidence, mutationAuditEvidence } from '../src/core/compliance/audit/audit';
 import { roleRemovalAuditEvidence } from '../src/features/users-roles/mutation-audit';
 import { deleteCustomRole, readRolePermissionSnapshot, saveRolePermissions } from '../src/features/users-roles/role-store';
 import { Hono } from 'hono';
 import type { Variables } from '../src/types';
-import { drainAuditMutationOutbox } from '../src/core/db/audit-mutation-outbox';
+import { drainAuditMutationOutbox } from '../src/core/compliance/audit/audit-mutation-outbox';
 
 const actorId = 9901;
 const targetId = 9902;

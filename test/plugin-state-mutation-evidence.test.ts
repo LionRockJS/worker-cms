@@ -5,7 +5,7 @@ import worker from '../src/index';
 import { __injectPluginFetcher,__clearInjectedFetchers,clearManifestCache,getPlugins } from '../src/features/plugins/registry';
 import { clearConfigCache } from '../src/core/db/content-config';
 import { claimAutomaticPluginIdentity } from '../src/features/plugins/automatic-identity-evidence';
-import { ServiceMutationUnavailableError } from '../src/core/db/audit';
+import { ServiceMutationUnavailableError } from '../src/core/compliance/audit/audit';
 import type { PluginRecord } from '../src/features/plugins/types';
 import type { Env } from '../src/types';
 

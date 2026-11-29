@@ -10,11 +10,9 @@
 # requires review from code owners.
 
 # Audit, classification and the read/disclosure pipeline — the evidence path.
-# /src/core/db/audit.ts            OWNER
-# /src/core/db/audit-outages.ts    OWNER
-# /src/core/db/data-classes.ts     OWNER
-# /src/core/db/sensitivity.ts      OWNER
-# /src/core/http/                  OWNER
+# /src/core/compliance/           OWNER
+# /src/core/security/             OWNER
+# /src/core/http/                 OWNER
 # /src/features/audit/             OWNER
 
 # Anything that moves content or personal data out of the host.

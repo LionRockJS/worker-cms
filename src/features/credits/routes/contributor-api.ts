@@ -16,10 +16,10 @@ import type { Env, Variables } from '../../../types';
 import type { AppContext } from '../../../core/http/context';
 import { coreExtensions, type ApiCallerIdentity } from '../../../core/extensions';
 import { fingerprint } from '../../../core/db/bounded-mutation';
-import { ServiceMutationUnavailableError, serviceMutationAuditEvidence } from '../../../core/db/audit';
-import { classFor, resolveDataClasses, strongestClass, classificationPolicyGuard } from '../../../core/db/data-classes';
+import { ServiceMutationUnavailableError, serviceMutationAuditEvidence } from '../../../core/compliance/audit/audit';
+import { classFor, resolveDataClasses, strongestClass, classificationPolicyGuard } from '../../../core/compliance/data-classes';
 import { abortIf } from '../../../core/db/transaction-guard';
-import { auditBackgroundReads, recordRead, recordTableReads } from '../../../core/http/access-log';
+import { auditBackgroundReads, recordRead, recordTableReads } from '../../../core/compliance/audit/access-log';
 import { recordWalletReads } from '../read-audit';
 import type { CreditCurrency } from '../currencies';
 import {

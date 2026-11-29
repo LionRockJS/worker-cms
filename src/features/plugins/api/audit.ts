@@ -19,7 +19,7 @@
 //     (x-acting-user-id), marked unverified in the detail as everywhere else.
 //     A no-login link has no user: the plugin omits the header and names the
 //     link in the detail instead.
-//   - No email, ever (see core/db/audit.ts): a detail value that looks like
+//   - No email, ever (see core/compliance/audit/audit.ts): a detail value that looks like
 //     one is refused. Details are small flat scalars.
 //   - Classified pages keep their class's retention (phi fails closed, as for
 //     host reads). An unclassified page still records — the plugin asked —
@@ -31,11 +31,11 @@
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
 import type { AppContext } from '../../../core/http/context';
-import { writeAuditRows, type AuditRow } from '../../../core/db/audit';
-import { classFor, failsClosed, resolveDataClasses, retentionClassFor, strongestClass } from '../../../core/db/data-classes';
-import { pageSensitivityFloors } from '../../../core/db/sensitivity';
-import { auditUnavailable } from '../../../core/http/access-log';
-import { inventoried } from '../../../core/http/regulated-profile';
+import { writeAuditRows, type AuditRow } from '../../../core/compliance/audit/audit';
+import { classFor, failsClosed, resolveDataClasses, retentionClassFor, strongestClass } from '../../../core/compliance/data-classes';
+import { pageSensitivityFloors } from '../../../core/compliance/sensitivity';
+import { auditUnavailable } from '../../../core/compliance/audit/access-log';
+import { inventoried } from '../../../core/compliance/regulated-profile';
 import { authenticatePlugin } from './auth';
 import { pluginReadActor } from './read-audit';
 import { noteActingUser } from '../evidence-common';

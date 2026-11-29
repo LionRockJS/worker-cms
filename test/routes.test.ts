@@ -4,7 +4,7 @@ import { cmsConfig } from '../src/cms-config';
 import { hashToken, signJWT } from './auth-fixtures';
 import { unsigned } from './notice-fixtures';
 import { signedNotice } from '../src/core/http/notice';
-import { LOGIN_ERRORS } from '../src/core/templates/login';
+import { LOGIN_ERRORS } from '../src/core/view-models/login';
 import { blueprintToLect, stringifyLect } from '../src/core/db/lect';
 import { clearConfigCache } from '../src/core/db/content-config';
 import { __injectPluginFetcher, clearManifestCache } from './plugin-fixtures';

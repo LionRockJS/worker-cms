@@ -1,14 +1,14 @@
 import { readNotice } from '../../core/http/notice';
-import { TagParentCycleError,saveTag,deleteTag,saveTaxonomy,deleteTaxonomy,updateTagWeights } from '../../core/evidence/taxonomy-mutation-evidence';
-import { contentMutationUnavailable } from '../../core/evidence/mutation-evidence';
-import { recordTagReads, recordTaxonomyReads } from '../../core/http/access-log';
+import { TagParentCycleError,saveTag,deleteTag,saveTaxonomy,deleteTaxonomy,updateTagWeights } from '../../core/compliance/evidence/taxonomy-mutation-evidence';
+import { contentMutationUnavailable } from '../../core/compliance/evidence/mutation-evidence';
+import { recordTagReads, recordTaxonomyReads } from '../../core/compliance/audit/access-log';
 // Tag and taxonomy management.
 
 import { Hono } from 'hono';
-import { taxonomyFormPage, taxonomiesPage } from '../../core/templates/taxonomies';
-import type { TaxonomyFormData } from '../../core/templates/taxonomies';
-import { tagFormPage, tagsPage } from '../../core/templates/tags';
-import type { TagTaxonomyOption } from '../../core/templates/tags';
+import { taxonomyFormPage, taxonomiesPage } from '../../core/view-models/taxonomies';
+import type { TaxonomyFormData } from '../../core/view-models/taxonomies';
+import { tagFormPage, tagsPage } from '../../core/view-models/tags';
+import type { TagTaxonomyOption } from '../../core/view-models/tags';
 import {
   getLectLocalizedValue,
   mergeLects,
@@ -26,7 +26,7 @@ import {
 } from '../../core/http/forms';
 import type { FormValue } from '../../core/http/forms';
 import { ensureDefaultLectName } from '../../core/db/page-logic';
-import { contextActor } from '../../core/db/audit';
+import { contextActor } from '../../core/compliance/audit/audit';
 import { requirePermission } from '../../core/auth/guards';
 import { publication } from '../../features/services';
 import { renderPage } from '../../core/render/chrome';

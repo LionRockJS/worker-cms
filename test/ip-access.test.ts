@@ -4,7 +4,7 @@ import { beforeEach, expect, it } from 'vitest';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
 import { createAuthSession } from '../src/core/auth/sessions';
-import { accountIpAllowed, connectingIp, ipMatchesAllowlist, ipMatchesRoleAllowlists, parseIpAllowlist } from '../src/core/auth/ip-access';
+import { accountIpAllowed, connectingIp, ipMatchesAllowlist, ipMatchesRoleAllowlists, parseIpAllowlist } from '../src/core/security/ip-access';
 import { resolveRolePermissions } from '../src/core/auth/roles';
 
 let cookie: string;

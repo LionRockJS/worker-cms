@@ -34,7 +34,7 @@ import { listPlugins } from './store';
 import { authenticatePlugin } from './api/auth';
 import { snapshotPluginCredential } from './evidence-common';
 import { actingUserId } from './api/create';
-import { recordContributorReads } from '../../core/http/access-log';
+import { recordContributorReads } from '../../core/compliance/audit/access-log';
 
 registerCoreExtensions({
   async pluginPublishTargets(env: Env): Promise<PublishPluginTarget[]> {

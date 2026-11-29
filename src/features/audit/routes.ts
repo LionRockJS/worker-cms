@@ -13,10 +13,10 @@ import { archiveHealth, reviewSignals } from './signals';
 import type { Env, Variables } from '../../types';
 import { dashboardPagination, renderPage } from '../../core/render/chrome';
 import { dashboardPageNumber, dashboardPageSize } from '../../core/http/forms';
-import { contextActor, logAudit, mutationAuditEvidence, writeAuditRows } from '../../core/db/audit';
-import { auditUnavailable, recordRead, recordTableReads } from '../../core/http/access-log';
+import { contextActor, logAudit, mutationAuditEvidence, writeAuditRows } from '../../core/compliance/audit/audit';
+import { auditUnavailable, recordRead, recordTableReads } from '../../core/compliance/audit/access-log';
 import { abortIf } from '../../core/db/transaction-guard';
-import { outageEnabled, recordAuditOutage } from '../../core/db/audit-outages';
+import { outageEnabled, recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { outagePage, readOutage, reconcileOutage, type OutageReview } from './outages';
 import { lastSignalReview, REFERENCE_PATTERN, REVIEW_OUTCOMES, reviewIntervalDays, reviewOverdue, SIGNAL_REVIEW_ACTION,
   SIGNAL_REVIEW_TARGET, type ReviewOutcome } from './signal-review';
@@ -30,7 +30,7 @@ import {
   type ContainerKind,
   type DataClass,
   type DataClassRow,
-} from '../../core/db/data-classes';
+} from '../../core/compliance/data-classes';
 import { requirePermission } from '../../core/auth/guards';
 import { userCan } from '../../core/auth/permissions';
 

@@ -29,13 +29,13 @@ import { pluginAdapter } from './plugin-adapter';
 import { r2Adapter } from './r2';
 import { isSubmissionMirror, submissionMirrorIds } from './submission-mirrors';
 import { projectLect, publishLectRules } from './projection';
-import { regulatedPages } from '../../core/db/regulated-pages';
+import { regulatedPages } from '../../core/compliance/regulated-pages';
 import { auditPublishTransfer, auditWithdrawal, sendPublicationDelivery, PublicationDispatchRefusedError, withdrawalReads, type WithdrawalRead } from './audit';
-import type { AuditActor } from '../../core/db/audit';
-import { classFor, resolveDataClasses } from '../../core/db/data-classes';
-import { inventoried } from '../../core/http/regulated-profile';
+import type { AuditActor } from '../../core/compliance/audit/audit';
+import { classFor, resolveDataClasses } from '../../core/compliance/data-classes';
+import { inventoried } from '../../core/compliance/regulated-profile';
 import { auditLiveReads } from './read-audit';
-import { regulatedWritesBlocked } from '../../core/http/regulated-writes';
+import { regulatedWritesBlocked } from '../../core/compliance/regulated-writes';
 
 const refusal = (reason: PublishRefusal): PublishOutcome => (
   { targets: [], failures: [], refused: true, refusedReason: reason }

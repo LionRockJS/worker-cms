@@ -13,7 +13,7 @@
 
 import type { LivePageSnapshot, PublishAdapter, PublishSnapshot } from '../../contracts/publish';
 import { safeParseLect } from '../../core/db/lect';
-import { ReadAuditUnavailableError } from '../../core/http/access-log';
+import { ReadAuditUnavailableError } from '../../core/compliance/audit/access-log';
 
 interface IndexEntry {
   uuid: string;

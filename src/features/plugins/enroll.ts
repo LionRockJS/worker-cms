@@ -27,7 +27,7 @@ import type { PluginManifest, ResolvedPlugin } from './types';
 import { getSetting, saveSetting } from '../../core/db/settings';
 import { PLUGIN_ORIGIN, PLUGIN_PREFIX } from './registry';
 import { pluginTenantId, timingSafeEqualStr } from './proxy';
-import type { AuditActor } from '../../core/db/audit';
+import type { AuditActor } from '../../core/compliance/audit/audit';
 import { auditPluginManagement } from './disclosure-audit';
 
 /** How long a minted enrollment ticket stays redeemable. */

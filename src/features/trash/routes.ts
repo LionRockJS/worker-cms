@@ -1,6 +1,6 @@
 import { notice, readNotice } from '../../core/http/notice';
 import { pageAccessFilter } from '../../core/auth/page-access';
-import { recordPageReads } from '../../core/http/access-log';
+import { recordPageReads } from '../../core/compliance/audit/access-log';
 import { countPageMetadata } from '../../core/db/count-metadata';
 import { countTrashMetadataByType } from './queries';
 // Trash listing, restore-to-draft, and permanent delete.
@@ -11,13 +11,13 @@ import type { Env, Variables } from '../../types';
 import type { AppContext } from '../../core/http/context';
 import { mutatePageLifecycle, RecordHeldError } from './lifecycle-mutation-evidence';
 import { captureAccessAuthorization } from '../../core/auth/access-authorization';
-import { classFor, resolveDataClasses } from '../../core/db/data-classes';
-import { mutationAuditEvidence } from '../../core/db/audit';
+import { classFor, resolveDataClasses } from '../../core/compliance/data-classes';
+import { mutationAuditEvidence } from '../../core/compliance/audit/audit';
 import { dashboardPagination, renderPage } from '../../core/render/chrome';
 import { userCan } from '../../core/auth/permissions';
 import { dashboardPageNumber, dashboardPageSize } from '../../core/http/forms';
 import { requireAnyPermission, requirePermission } from '../../core/auth/guards';
-import { ACTIVE_HOLD, CLOSE_EXPIRED_HOLD, KEEP_UNTIL } from '../../core/db/record-holds';
+import { ACTIVE_HOLD, CLOSE_EXPIRED_HOLD, KEEP_UNTIL } from '../../core/compliance/record-holds';
 
 export const trashRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 

@@ -4,10 +4,10 @@ import { requirePermission } from '../../../core/auth/guards';
 import { recordPolicyDenial } from '../../../core/auth/denials';
 import { permissionsFor, splitRoles } from '../../../core/auth/roles';
 import { getRoleForEdit } from '../role-store';
-import { storedIpAllowlist, connectingIp, ipMatchesRoleAllowlists, parseIpAllowlist } from '../../../core/auth/ip-access';
-import { mutationAuditEvidence } from '../../../core/db/audit';
+import { storedIpAllowlist, connectingIp, ipMatchesRoleAllowlists, parseIpAllowlist } from '../../../core/security/ip-access';
+import { mutationAuditEvidence } from '../../../core/compliance/audit/audit';
 import { abortIf } from '../../../core/db/transaction-guard';
-import { auditUnavailable, flushReadAudit } from '../../../core/http/access-log';
+import { auditUnavailable, flushReadAudit } from '../../../core/compliance/audit/access-log';
 import { authorizeAccessMutation, accessMutationClass, accessMutationUnavailable } from '../mutation-audit';
 import type { AppContext } from '../../../core/http/context';
 

@@ -5,7 +5,7 @@ import {
   SIDEBAR_MENU_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY,
   customIconSpriteFromRaw, getSetting, normalizeAdminHomeSettings, normalizeAppBrandingSettings, normalizeSystemTimezone,
 } from '../../../core/db/settings';
-import { prepareHostSettingsMutation } from '../../../core/evidence/settings-mutation-evidence';
+import { prepareHostSettingsMutation } from '../../../core/compliance/evidence/settings-mutation-evidence';
 import { MAX_ICON_SPRITE_BYTES, parseIconSprite } from '../../../core/render/icon-sprite';
 
 // The sprite comes first so branding can refer to an imported custom icon.

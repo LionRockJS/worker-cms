@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { Env, Variables } from '../src/types';
-import { accessLog } from '../src/core/http/access-log';
+import { accessLog } from '../src/core/compliance/audit/access-log';
 import { requestContext } from '../src/core/http/request-context';
 import { getSetting } from '../src/core/db/settings';
 import { clearConfigCache, resolveCmsConfig } from '../src/core/db/content-config';

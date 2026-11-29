@@ -1,5 +1,5 @@
 import { USER_ROLES, type Env } from '../../types';
-import { recordMetadataReads } from '../http/access-log';
+import { recordMetadataReads } from '../compliance/audit/access-log';
 import { ROLE_LABELS } from './roles';
 
 /** All assignable roles (built-in + custom) as { name, label } for pickers. */

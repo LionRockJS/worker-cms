@@ -1,12 +1,12 @@
 import type { Env } from '../../types';
 import type { PluginRecord, PluginManifest } from './types';
 import { REGISTRY, IDENTITY } from './evidence-common';
-import { ServiceMutationUnavailableError, type AuditActor } from '../../core/db/audit';
-import { resolveDataClasses } from '../../core/db/data-classes';
+import { ServiceMutationUnavailableError, type AuditActor } from '../../core/compliance/audit/audit';
+import { resolveDataClasses } from '../../core/compliance/data-classes';
 import { guard, fingerprint, json, resultGuard, type Row } from '../../core/db/bounded-mutation';
-import { beginSystemAuditedMutation, type SnapshotSpec } from '../../core/evidence/audited-mutation';
-import { recordAuditOutage } from '../../core/db/audit-outages';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
+import { beginSystemAuditedMutation, type SnapshotSpec } from '../../core/compliance/evidence/audited-mutation';
+import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 
 const actor: AuditActor = { userId: null, roles: null, sessionSid: null, via: 'service:plugin-registry' };
 

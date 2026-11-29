@@ -5,7 +5,7 @@ import {
   rejectCrossSiteRequest,
   withSensitiveCacheHeaders,
   withSecurityHeaders,
-} from '../src/core/http/headers';
+} from '../src/core/security/headers';
 import { hasPermission, permissionsFor } from '../src/core/auth/roles';
 import {
   blueprintToLect,

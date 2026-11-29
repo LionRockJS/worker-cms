@@ -1,4 +1,4 @@
-import type { Env } from '../../types';
+import type { Env } from '../../../types';
 import type { AuditActor, AuditRow } from './audit';
 
 export const OUTAGE_PREFIX = 'audit-outages/';

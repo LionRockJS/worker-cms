@@ -1,4 +1,4 @@
-import { serviceMutationAuditEvidence } from '../../../core/db/audit';
+import { serviceMutationAuditEvidence } from '../../../core/compliance/audit/audit';
 import { unavailable } from '../evidence-common';
 import { capturePluginPageMutationAuthority } from '../page-update-evidence';
 import { legacyPageFilter } from '../../../core/auth/page-access';

@@ -9,7 +9,7 @@ import { cmsConfig } from '../../cms-config';
 import { listDbPageTypes, loadPageTypeExtensions, normalizedPageTypeExtension, PAGE_TYPE_EXTENSIONS_SETTING_KEY } from '../../core/db/page-type-store';
 import { listDbBlockTypes } from '../../core/db/block-type-store';
 import { clearConfigCache, resolveCmsConfig } from '../../core/db/content-config';
-import { recordMetadataReads, recordTableReads } from '../../core/http/access-log';
+import { recordMetadataReads, recordTableReads } from '../../core/compliance/audit/access-log';
 import { prepareRuntimeTypeMutation } from './mutation-evidence';
 import { validateTypeForm } from './validation';
 import { savePageTypeExtension } from './extension';

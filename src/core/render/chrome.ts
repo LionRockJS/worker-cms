@@ -35,7 +35,7 @@ import type { BaseTemplateProps, SidebarNavItem } from './layout';
 import { withActiveSidebarItems } from './sidebar';
 import { localeRegistry, resolveUiLocale } from '../i18n';
 import { featureInstalled, features } from '../../features';
-import { recordContributorReads, recordTableReads } from '../http/access-log';
+import { recordContributorReads, recordTableReads } from '../compliance/audit/access-log';
 
 /**
  * Builds the template props shared by every authenticated admin page:

@@ -22,9 +22,9 @@
 // already owes, and the failure says so instead of leaking quietly.
 // ============================================================
 
-import { inventoried } from '../../core/http/regulated-profile';
+import { inventoried } from '../../core/compliance/regulated-profile';
 import type { Env } from '../../types';
-import { classFor, resolveDataClasses } from '../../core/db/data-classes';
+import { classFor, resolveDataClasses } from '../../core/compliance/data-classes';
 
 /** What may be done with one object on an unauthenticated route. */
 export type MediaDisposition =

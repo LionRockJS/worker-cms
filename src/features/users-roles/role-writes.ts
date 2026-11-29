@@ -4,8 +4,8 @@
 
 import { PERMISSIONS } from '../../types';
 import type { Env, Permission } from '../../types';
-import { mutationAuditEvidence } from '../../core/db/audit';
-import { auditUnavailable, flushReadAudit } from '../../core/http/access-log';
+import { mutationAuditEvidence } from '../../core/compliance/audit/audit';
+import { auditUnavailable, flushReadAudit } from '../../core/compliance/audit/access-log';
 import { accessMutationClass, accessMutationUnavailable, unsafeAccessEvidence, authorizeAccessMutation } from './mutation-audit';
 import { safeRoleAuditValue } from '../../core/auth/role-mutation-sql';
 import { recordPolicyDenial } from '../../core/auth/denials';

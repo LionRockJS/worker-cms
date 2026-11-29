@@ -1,10 +1,10 @@
 import type { AppContext } from '../../core/http/context';
-import { beginAuditedMutation, type PlannedWrite } from '../../core/evidence/audited-mutation';
+import { beginAuditedMutation, type PlannedWrite } from '../../core/compliance/evidence/audited-mutation';
 import { recordPolicyDenial } from '../../core/auth/denials';
 import type { PermissionDenialReason } from '../../core/auth/denial-contract';
 import { abortIf } from '../../core/db/transaction-guard';
 import { fingerprint, json, resultGuard } from '../../core/db/bounded-mutation';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 import { clearConfigCache } from '../../core/db/content-config';
 import { CONTENT_DEFAULT_LANGUAGE_SETTING_KEY,DEFAULT_CONTENT_LANGUAGE,LocaleInputValidationError,defaultContentLanguageFromRows,normalizeLocaleCode,type LocaleRecord } from '../../core/i18n';
 import { normalizeLocaleInput, normalizeLocaleMessageInput } from './validation';

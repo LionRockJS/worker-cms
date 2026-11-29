@@ -6,10 +6,10 @@
 // under Admin → Holds.
 
 import type { AppContext } from '../../core/http/context';
-import { beginServiceAuditedMutation, type MutationGroup } from '../../core/evidence/audited-mutation';
-import { auditBackgroundReads, flushReadAudit } from '../../core/http/access-log';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
-import { ACTIVE_HOLD, CLOSE_EXPIRED_HOLD, KEEP_UNTIL } from '../../core/db/record-holds';
+import { beginServiceAuditedMutation, type MutationGroup } from '../../core/compliance/evidence/audited-mutation';
+import { auditBackgroundReads, flushReadAudit } from '../../core/compliance/audit/access-log';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
+import { ACTIVE_HOLD, CLOSE_EXPIRED_HOLD, KEEP_UNTIL } from '../../core/compliance/record-holds';
 import { pageTypeScopeAllows } from './page-types';
 import { capturePluginStoreAuthority, noteActingUser, unavailable } from './evidence-common';
 import type { PluginAuth } from './api/types';

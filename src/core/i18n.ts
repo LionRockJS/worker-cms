@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import type { Env } from '../types';
 import { getSetting } from './db/settings';
 import { coreExtensions } from './extensions';
-import { recordMetadataReads } from './http/access-log';
+import { recordMetadataReads } from './compliance/audit/access-log';
 
 export const DEFAULT_CONTENT_LANGUAGE = 'mis';
 export const CONTENT_DEFAULT_LANGUAGE_SETTING_KEY = 'content.default_language';

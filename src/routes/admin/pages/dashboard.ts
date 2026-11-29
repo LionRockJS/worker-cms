@@ -1,13 +1,13 @@
 import { readNotice } from '../../../core/http/notice';
 import { hasReadablePage, requestPageFilter } from '../../../core/auth/page-access';
-import { saveDraftContent, contentMutationUnavailable } from '../../../core/evidence/mutation-evidence';
-import { recordTagReads, recordTaxonomyReads } from '../../../core/http/access-log';
+import { saveDraftContent, contentMutationUnavailable } from '../../../core/compliance/evidence/mutation-evidence';
+import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
 // The dashboard and page listings: all pages, per-type lists, and the
 // create-by-type entry points.
 
 import { Hono } from 'hono';
-import { dashboardPage } from '../../../core/templates/dashboard';
-import { viewerHomePage } from '../../../core/templates/viewer-home';
+import { dashboardPage } from '../../../core/view-models/dashboard';
+import { viewerHomePage } from '../../../core/view-models/viewer-home';
 import { resolveCmsConfig } from '../../../core/db/content-config';
 import { featureInstalled } from '../../../features';
 import { advancedSearchPageTypes } from '../../../core/db/search';
@@ -20,7 +20,7 @@ import { coreExtensions } from '../../../core/extensions';
 import { type DashboardPageRow, publication, reservePageCreate } from '../../../features/services';
 import { lectFromForm, withDraftMetadata } from '../../../core/db/page-logic';
 import { editorTaxonomy, ensureUniqueDraftSlug, listDashboardDraftPages } from '../../../core/db/admin-queries';
-import { recordPageReads } from '../../../core/http/access-log';
+import { recordPageReads } from '../../../core/compliance/audit/access-log';
 import { dashboardPagination, renderPage } from '../../../core/render/chrome';
 import { uiTranslator } from '../../../core/i18n';
 import { userCan } from '../../../core/auth/permissions';

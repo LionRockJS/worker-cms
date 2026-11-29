@@ -1,11 +1,11 @@
-import type { ContainerKind, DataClass } from '../db/data-classes';
+import type { ContainerKind, DataClass } from '../compliance/data-classes';
 import type { Page } from '../../types';
 import type { AppContext } from '../http/context';
-import { classFor, strongestClass } from '../db/data-classes';
+import { classFor, strongestClass } from '../compliance/data-classes';
 import { guard, json, snapshotRows, snapshotStatement, type Row } from '../db/bounded-mutation';
 import { abortIf } from '../db/transaction-guard';
 import { pageAccessGuard, pageAllowed } from '../auth/page-access';
-import type { SnapshotSource } from '../evidence/audited-mutation';
+import type { SnapshotSource } from '../compliance/evidence/audited-mutation';
 
 const PAGE = ['id', 'uuid', 'page_type', 'updated_at'];
 export const PAGE_LINK = ['id', 'uuid', 'created_at', 'updated_at', 'page_id', 'tag_id', 'weight'];

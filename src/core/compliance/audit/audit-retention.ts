@@ -1,5 +1,5 @@
-import type { Env } from '../../types';
-import { regulatedWritesBlocked } from '../http/regulated-writes';
+import type { Env } from '../../../types';
+import { regulatedWritesBlocked } from '../regulated-writes';
 
 /**
  * Days each retention class stays queryable in D1. The archive keeps its own,

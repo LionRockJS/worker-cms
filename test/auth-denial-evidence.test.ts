@@ -7,7 +7,7 @@ import { issueAuthTokens, type IssuedAuthTokens } from '../src/core/auth/session
 import { clearRolePermissionsCache } from '../src/core/auth/roles';
 import { authMiddleware, requireAnyPermission, requirePermission } from '../src/core/auth/guards';
 import { recordAuthDenial, AuthDenialEvidenceUnavailableError } from '../src/core/auth/denials';
-import { drainAuditMutationOutbox } from '../src/core/db/audit-mutation-outbox';
+import { drainAuditMutationOutbox } from '../src/core/compliance/audit/audit-mutation-outbox';
 import { hashToken, signJWT } from '../src/core/auth/jwt';
 import type { Env, Variables } from '../src/types';
 

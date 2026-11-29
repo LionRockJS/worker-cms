@@ -24,7 +24,7 @@ Purge explicitly selects a recursive, cycle-safe descendant closure. Selected pa
 
 ## Guards, classification and bounds
 
-The P3 refactor uses the shared runner in `src/core/evidence/audited-mutation.ts` for host, claimed-job and plugin trash transactions. Related snapshots share policy-guarded D1 batches. When a claimed trash job loses the batch acknowledgement, the runner checks the exact receipt, current lease, access and the local source and destination state before the job can withdraw published pages.
+The P3 refactor uses the shared runner in `src/core/compliance/evidence/audited-mutation.ts` for host, claimed-job and plugin trash transactions. Related snapshots share policy-guarded D1 batches. When a claimed trash job loses the batch acknowledgement, the runner checks the exact receipt, current lease, access and the local source and destination state before the job can withdraw published pages.
 
 The transaction checks current account/session/role/grant catalogue authority and the exact classification generation. It checks the selected set, full source and destination pages, versions, links, current parent identities/types, unselected trash children, tag taxonomy identities, retained UUID floors and optional table presence. Final conditions check copied content and parent identity, complete version/link unions, removed sources, surviving detached children, exact receipts, current authority/policy and sensitivity-floor retention. Ignored/rewritten business or audit statements cannot leave a successful local receipt.
 

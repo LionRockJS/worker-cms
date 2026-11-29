@@ -1,11 +1,11 @@
-import { IpAccessUnavailableError } from './core/auth/ip-access';
-import { auditRequestFrom,ServiceMutationUnavailableError } from './core/db/audit';
-import { SettingsMutationUnavailableError } from './core/evidence/settings-mutation-evidence';
-import { PageTagEvidenceUnavailableError } from './core/evidence/tag-association-evidence';
+import { IpAccessUnavailableError } from './core/security/ip-access';
+import { auditRequestFrom,ServiceMutationUnavailableError } from './core/compliance/audit/audit';
+import { SettingsMutationUnavailableError } from './core/compliance/evidence/settings-mutation-evidence';
+import { PageTagEvidenceUnavailableError } from './core/compliance/evidence/tag-association-evidence';
 import { PageLifecycleUnavailableError } from './core/pages/trash-lifecycle';
-import { ContentBatchEvidenceUnavailableError } from './core/evidence/batch-mutation-evidence';
+import { ContentBatchEvidenceUnavailableError } from './core/compliance/evidence/batch-mutation-evidence';
 import { limitRequestBody, BodyTooLargeError } from './core/http/body-limit';
-import { baitPathBan } from './core/http/bait-paths';
+import { baitPathBan } from './core/security/bait-paths';
 // ============================================================
 // 0xCMS - main entry point
 //
@@ -26,21 +26,21 @@ import {
   rejectCrossOriginMutation,
   withSensitiveCacheHeaders,
   withSecurityHeaders,
-} from './core/http/headers';
-import { accessLog, auditUnavailable, ReadAuditUnavailableError } from './core/http/access-log';
-import { assertRegulatedReady } from './core/http/regulated-profile';
-import { assertRegulatedWritesAllowed, regulatedRequestWriteBlocked, RegulatedWritesUnavailableError } from './core/http/regulated-writes';
+} from './core/security/headers';
+import { accessLog, auditUnavailable, ReadAuditUnavailableError } from './core/compliance/audit/access-log';
+import { assertRegulatedReady } from './core/compliance/regulated-profile';
+import { assertRegulatedWritesAllowed, regulatedRequestWriteBlocked, RegulatedWritesUnavailableError } from './core/compliance/regulated-writes';
 import { featureInstalled } from './features';
 import { generateCspNonce, requestContext } from './core/http/request-context';
 import { viewRevision } from './core/http/view-revision';
 import type { Env, Variables, WorkerEnv } from './types';
-import { drainAuditMutationOutbox } from './core/db/audit-mutation-outbox';
-import { pruneWithoutArchive } from './core/db/audit-retention';
-import { SessionEvidenceUnavailableError } from './core/evidence/session-evidence';
+import { drainAuditMutationOutbox } from './core/compliance/audit/audit-mutation-outbox';
+import { pruneWithoutArchive } from './core/compliance/audit/audit-retention';
+import { SessionEvidenceUnavailableError } from './core/compliance/evidence/session-evidence';
 import { AuthDenialEvidenceUnavailableError } from './core/auth/denials';
 import { maintainSessionHygiene } from './core/auth/sessions';
 import { coreExtensions } from './core/extensions';
-import { withD1Sessions } from './core/http/d1-sessions';
+import { withD1Sessions } from './core/db/d1-sessions';
 import { loadCustomIconSprite } from './core/db/settings';
 import { CUSTOM_ICON_SPRITE_PATH } from './core/render/icon-sprite';
 

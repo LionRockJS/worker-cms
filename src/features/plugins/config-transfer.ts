@@ -10,7 +10,7 @@ import {
   ConfigTransferItemError, isRecord, planChange, skipItem,
   type ConfigTransferPlanItem, type ConfigTransferSection,
 } from '../../core/config-transfer';
-import { recordTableReads } from '../../core/http/access-log';
+import { recordTableReads } from '../../core/compliance/audit/access-log';
 import { listPlugins } from './store';
 import { normalizeUrl, readForm } from './registration-form';
 import { transferManifest } from './registry';

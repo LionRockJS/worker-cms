@@ -1,12 +1,12 @@
 import type { AppContext } from '../../core/http/context';
-import { beginAuditedMutation,type MutationPlan,type PlannedWrite,type SnapshotSpec } from '../../core/evidence/audited-mutation';
+import { beginAuditedMutation,type MutationPlan,type PlannedWrite,type SnapshotSpec } from '../../core/compliance/evidence/audited-mutation';
 import { splitRoles } from '../../core/auth/roles';
 import { recordPolicyDenial } from '../../core/auth/denials';
 import type { PermissionDenialReason } from '../../core/auth/denial-contract';
-import type { ContainerKind } from '../../core/db/data-classes';
+import type { ContainerKind } from '../../core/compliance/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';
 import { json,guard,resultGuard,type Row } from '../../core/db/bounded-mutation';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 import type { CreditCurrency } from './currencies';
 import { isCreditCurrency } from './currencies';
 

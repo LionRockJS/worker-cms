@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { applyMediaResponseHeaders, mediaObjectResponse } from '../security';
-import { recordRead } from '../../../core/http/access-log';
+import { recordRead } from '../../../core/compliance/audit/access-log';
 import { mediaDisposition } from '../regulated';
 import type { Env, Variables } from '../../../types';
 

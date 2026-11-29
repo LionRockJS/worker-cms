@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { auditBackgroundReads, type PendingRead } from '../src/core/http/access-log';
+import { auditBackgroundReads, type PendingRead } from '../src/core/compliance/audit/access-log';
 import type { Env } from '../src/types';
 
 const actor = { userId: 'manifest-user', roles: 'operator', sessionSid: null, via: 'manifest-source' };

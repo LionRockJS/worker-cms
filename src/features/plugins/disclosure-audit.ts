@@ -1,8 +1,8 @@
 import type { AppContext } from '../../core/http/context';
-import { contextActor, type AuditActor } from '../../core/db/audit';
+import { contextActor, type AuditActor } from '../../core/compliance/audit/audit';
 import type { Env } from '../../types';
-import { auditReads, auditUnavailable } from '../../core/http/access-log';
-import { auditOutboundIntent } from '../../core/http/outbound-audit';
+import { auditReads, auditUnavailable } from '../../core/compliance/audit/access-log';
+import { auditOutboundIntent } from '../../core/compliance/audit/outbound-audit';
 
 /** All authenticated plugin UI dispatches forward a user summary, including
  * client-view files and empty/new-page render contexts. */

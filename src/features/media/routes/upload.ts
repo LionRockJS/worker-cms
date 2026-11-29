@@ -6,8 +6,8 @@
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
 import { requirePermission } from '../../../core/auth/guards';
-import { rateLimitByIP } from '../../../core/http/rate-limit';
-import { logAudit } from '../../../core/db/audit';
+import { rateLimitByIP } from '../../../core/security/rate-limit';
+import { logAudit } from '../../../core/compliance/audit/audit';
 import { slugify, str } from '../../../core/http/forms';
 import { validateUpload } from '../security';
 import { mediaClassifier } from '../regulated';

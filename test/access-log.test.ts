@@ -277,7 +277,7 @@ describe('nested and administrative sensitive reads', () => {
     // dashboard pagination is intentionally capped at 100, so use its batch API.
     const { Hono } = await import('hono');
     const { requestContext } = await import('../src/core/http/request-context');
-    const { accessLog, recordPageReads } = await import('../src/core/http/access-log');
+    const { accessLog, recordPageReads } = await import('../src/core/compliance/audit/access-log');
     const app = new Hono();
     app.use('*', async (_, next) => { await requestContext.run({ cspNonce: '' }, () => next()); });
     app.use('*', accessLog);

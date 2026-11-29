@@ -1,9 +1,9 @@
 import type { AppContext } from '../../core/http/context';
-import type { AuditEntry } from '../../core/db/audit';
+import type { AuditEntry } from '../../core/compliance/audit/audit';
 import { guard, resultGuard, fingerprint } from '../../core/db/bounded-mutation';
-import { beginServiceAuditedMutation } from '../../core/evidence/audited-mutation';
+import { beginServiceAuditedMutation } from '../../core/compliance/evidence/audited-mutation';
 import { capturePluginStoreAuthority, noteActingUser, unavailable } from './evidence-common';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 import { MAX_STATE_KEYS_PER_PLUGIN, MAX_STATE_VALUE_BYTES, isValidStateKey, stateValueBytes } from './state';
 import type { PluginAuth } from './api/types';
 

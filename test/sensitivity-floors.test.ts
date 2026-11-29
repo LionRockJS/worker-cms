@@ -1,9 +1,9 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
-import { resolveDataClasses, classFor } from '../src/core/db/data-classes';
-import { pageSensitivityFloors } from '../src/core/db/sensitivity';
-import { prepareReadAudits } from '../src/core/http/access-log';
+import { resolveDataClasses, classFor } from '../src/core/compliance/data-classes';
+import { pageSensitivityFloors } from '../src/core/compliance/sensitivity';
+import { prepareReadAudits } from '../src/core/compliance/audit/access-log';
 import { publishPageToTargets } from '../src/features/publish';
 import { getLiveLect } from '../src/features/publish';
 import { createAdvancedSearchBulkActionJob, getAdminJob } from '../src/features/jobs/queue';
@@ -17,7 +17,7 @@ import type { Env } from '../src/types';
 import type { Page } from '../src/types';
 import { Hono } from 'hono';
 import { requestContext } from '../src/core/http/request-context';
-import { accessLog, recordPageReads } from '../src/core/http/access-log';
+import { accessLog, recordPageReads } from '../src/core/compliance/audit/access-log';
 
 const worker = (exports as unknown as { default: Fetcher }).default;
 const actor = { userId: '7002', roles: 'admin', sessionSid: null, via: null };

@@ -20,7 +20,7 @@ import {
   isCmsAdminJobMessage,
 } from './queue';
 import { runCmsAdminJob } from './runner';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 
 registerCoreExtensions({
   async handleQueueMessage(env: Env, body: unknown): Promise<boolean> {

@@ -1,6 +1,6 @@
 import type { Env, JWTPayload } from '../../types';
-import { serviceMutationAuditEvidence } from '../../core/db/audit';
-import { classFor, resolveDataClasses, strongestClass, type DataClass } from '../../core/db/data-classes';
+import { serviceMutationAuditEvidence } from '../../core/compliance/audit/audit';
+import { classFor, resolveDataClasses, strongestClass, type DataClass } from '../../core/compliance/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';
 import { appendQuery } from '../../core/http/forms';
 import { signedNotice } from '../../core/http/notice';

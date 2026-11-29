@@ -1,6 +1,6 @@
 import { exportRows, exportTree } from '../../core/config-export';
 import { getSetting } from '../../core/db/settings';
-import { recordMetadataReads } from '../../core/http/access-log';
+import { recordMetadataReads } from '../../core/compliance/audit/access-log';
 import { CONTENT_DEFAULT_LANGUAGE_SETTING_KEY, DEFAULT_CONTENT_LANGUAGE } from '../../core/i18n';
 import type { FeatureServiceEntry } from '../services';
 import type { AppContext } from '../../core/http/context';

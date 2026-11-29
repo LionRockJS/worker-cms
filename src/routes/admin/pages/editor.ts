@@ -1,7 +1,7 @@
-import { ACTIVE_HOLD } from '../../../core/db/record-holds';
+import { ACTIVE_HOLD } from '../../../core/compliance/record-holds';
 import { requestPageAllowed } from '../../../core/auth/page-access';
-import { recordTagReads, recordTaxonomyReads } from '../../../core/http/access-log';
-import { recordRead } from '../../../core/http/access-log';
+import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
+import { recordRead } from '../../../core/compliance/audit/access-log';
 // Shared editor rendering: the props the structured editor needs, plugin
 // edit/new/read view delegation, and page-version helpers.
 

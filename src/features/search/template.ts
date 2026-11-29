@@ -1,7 +1,7 @@
 import { featureInstalled } from '../index';
 import { adminLayout, type BaseTemplateProps } from '../../core/render/layout';
 import { renderView } from '../../core/render/liquid';
-import type { DashboardPage } from '../../core/templates/dashboard';
+import type { DashboardPage } from '../../core/view-models/dashboard';
 
 interface AdvancedSearchTagOption {
   id: number;

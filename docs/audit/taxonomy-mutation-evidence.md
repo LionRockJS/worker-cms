@@ -1,6 +1,6 @@
 # Durable taxonomy and tag mutation evidence
 
-Local W4b continuation, 2 November 2026, following `714b8a8`. Admin taxonomy/tag mutations now use `src/core/evidence/taxonomy-mutation-evidence.ts` for their local D1 changes. Publication follows the local commit and retains its separate protection/recovery contract.
+Local W4b continuation, 2 November 2026, following `714b8a8`. Admin taxonomy/tag mutations now use `src/core/compliance/evidence/taxonomy-mutation-evidence.ts` for their local D1 changes. Publication follows the local commit and retains its separate protection/recovery contract.
 
 | Covered operation | Atomic local evidence and state |
 |---|---|
@@ -16,7 +16,7 @@ Events use stable taxonomy/tag UUID targets. Known existing numeric IDs and affe
 
 ## Admission, concurrency and classification
 
-The P4 refactor passes the scoped snapshots, writes and final checks through `src/core/evidence/audited-mutation.ts`. The runner admits against the captured policy and checks the receipt and authorization against the exact expected post-write generation. Related UUID floors now load with the other scoped relationships, saving one D1 call per measured request.
+The P4 refactor passes the scoped snapshots, writes and final checks through `src/core/compliance/evidence/audited-mutation.ts`. The runner admits against the captured policy and checks the receipt and authorization against the exact expected post-write generation. Related UUID floors now load with the other scoped relationships, saving one D1 call per measured request.
 
 The service requires current `taxonomy:write` or `tag:write` authority as appropriate, with the owning unexpired session/token, stored actor role and complete role/grant catalogue rechecked in the transaction. Taxonomy authority continues to cover its associated regrouping; it does not become a general tag-management grant.
 

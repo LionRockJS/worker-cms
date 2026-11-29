@@ -4,10 +4,10 @@ import {
   ConfigTransferItemError, isRecord, planChange, skipItem,
   type ConfigTransferPlanItem, type ConfigTransferSection,
 } from '../../../core/config-transfer';
-import { contextActor } from '../../../core/db/audit';
+import { contextActor } from '../../../core/compliance/audit/audit';
 import { normalizeLect, safeParseLect, stringifyLect, type Lect } from '../../../core/db/lect';
-import { saveTag, TagParentCycleError } from '../../../core/evidence/taxonomy-mutation-evidence';
-import { recordTagReads } from '../../../core/http/access-log';
+import { saveTag, TagParentCycleError } from '../../../core/compliance/evidence/taxonomy-mutation-evidence';
+import { recordTagReads } from '../../../core/compliance/audit/access-log';
 import { slugify } from '../../../core/http/forms';
 import { publication } from '../../../features/services';
 

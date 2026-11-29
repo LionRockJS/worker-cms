@@ -1,5 +1,5 @@
 import type { Env } from '../../types';
-import { recordMetadataReads } from '../http/access-log';
+import { recordMetadataReads } from '../compliance/audit/access-log';
 import { isCustomIconId, type CustomIconId, type CustomIconSprite } from '../render/icon-sprite';
 
 export const SIDEBAR_MENU_SETTING_KEY = 'admin.sidebar_menu.hidden_items';

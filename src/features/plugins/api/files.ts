@@ -12,9 +12,9 @@ import type { Context } from 'hono';
 import type { Env, Variables } from '../../../types';
 import { authenticatePlugin } from './auth';
 import { listFilePrefixApprovals } from '../file-prefixes';
-import { resolveDataClasses } from '../../../core/db/data-classes';
-import { auditReads, auditUnavailable, type PendingRead } from '../../../core/http/access-log';
-import { inventoried } from '../../../core/http/regulated-profile';
+import { resolveDataClasses } from '../../../core/compliance/data-classes';
+import { auditReads, auditUnavailable, type PendingRead } from '../../../core/compliance/audit/access-log';
+import { inventoried } from '../../../core/compliance/regulated-profile';
 import { actingUserId } from './create';
 
 export const filesApiRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
