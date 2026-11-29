@@ -8,7 +8,7 @@ import type { Env, Variables } from '../../../types';
 import { authenticatePlugin, forbiddenPageType } from './auth';
 import { stringList } from './serialize';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
-import { editorTaxonomy } from '../../../core/pages/database/admin-queries';
+import { editorTaxonomy } from '../../../core/pages/database/page-queries';
 import { capturePluginPageMutationAuthority } from '../page-update-evidence';
 import { ensurePluginTags } from '../tag-ensure-evidence';
 import { ensurePluginTaxonomies } from '../taxonomy-ensure';

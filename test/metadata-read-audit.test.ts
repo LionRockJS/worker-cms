@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { Env, Variables } from '../src/types';
 import { accessLog } from '../src/core/compliance/audit/access-log';
 import { requestContext } from '../src/core/http/request-context';
-import { getSetting } from '../src/core/settings/settings';
+import { getSetting } from '../src/core/settings/database/store';
 import { clearConfigCache, resolveCmsConfig } from '../src/core/content-types/content-config';
 import { countPageMetadata } from '../src/core/pages/database/count-metadata';
 import { countTrashMetadataByType } from '../src/features/trash/queries';

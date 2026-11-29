@@ -4,7 +4,7 @@
 
 import type { Env } from '../../types';
 import type { ContributedCreditDef, CreditBillingMode, CreditChargeKind, CreditContributor } from './contracts';
-import { getSetting, saveSetting } from '../../core/settings/settings';
+import { getSetting, saveSetting } from '../../core/settings/database/store';
 import { DEFAULT_CREDIT_CURRENCY, isCreditCurrency, emptyCurrencyTotals, type CreditCurrency } from './currencies';
 
 /**

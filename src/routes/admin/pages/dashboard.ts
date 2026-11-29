@@ -19,12 +19,12 @@ import { dashboardPageHref, dashboardPageNumber, dashboardPageSize, dashboardSta
 import { coreExtensions } from '../../../core/extensions';
 import { type DashboardPageRow, publication, reservePageCreate } from '../../../features/services';
 import { lectFromForm, withDraftMetadata } from '../../../core/pages/page-logic';
-import { editorTaxonomy, ensureUniqueDraftSlug, listDashboardDraftPages } from '../../../core/pages/database/admin-queries';
+import { editorTaxonomy, ensureUniqueDraftSlug, listDashboardDraftPages } from '../../../core/pages/database/page-queries';
 import { recordPageReads } from '../../../core/compliance/audit/access-log';
 import { dashboardPagination, renderPage } from '../../../core/render/chrome';
 import { uiTranslator } from '../../../core/i18n';
 import { userCan } from '../../../core/auth/access/permissions';
-import { loadAdminHomeSettings } from '../../../core/settings/settings';
+import { loadAdminHomeSettings } from '../../../core/settings/admin-preferences';
 import { requirePageListing, requirePermission } from '../../../core/auth/access/guards';
 import type { AppContext } from '../../../core/http/context';
 

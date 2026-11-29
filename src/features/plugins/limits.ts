@@ -25,7 +25,7 @@ import type { Env } from '../../types';
 import type { PluginLimitDef, PluginLimitScope, PluginManifest, ResolvedPlugin } from './types';
 import { getPlugins } from './registry';
 import { listPageTypeApprovals } from './page-types';
-import { getSetting, saveSetting } from '../../core/settings/settings';
+import { getSetting, saveSetting } from '../../core/settings/database/store';
 import { safeParseLect } from '../../core/pages/lect';
 import { countPageMetadata } from '../../core/pages/database/count-metadata';
 

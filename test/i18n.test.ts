@@ -12,7 +12,8 @@ import {
   loadDefaultContentLanguage,
   listLocales,
 } from '../src/core/i18n';
-import { APP_ICON_OPTIONS, SIDEBAR_MENU_ITEMS } from '../src/core/settings/settings';
+import { APP_ICON_OPTIONS } from '../src/core/settings/icons';
+import { SIDEBAR_MENU_ITEMS } from '../src/core/settings/sidebar';
 import { USER_ROLES } from '../src/types';
 
 const cmsEnv = env as unknown as Env;

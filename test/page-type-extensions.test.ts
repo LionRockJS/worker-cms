@@ -9,7 +9,7 @@ import {
 } from '../src/core/content-types/database/page-type-store';
 import { cmsConfig } from '../src/cms-config';
 import type { CmsConfig } from '../src/cms-config';
-import { saveSetting } from '../src/core/settings/settings';
+import { saveSetting } from '../src/core/settings/database/store';
 
 const cmsEnv = env as unknown as Env;
 

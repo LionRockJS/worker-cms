@@ -1757,18 +1757,20 @@ features on and off.
 │   │   │                  #   audit recording and mutation evidence
 │   │   ├── auth/          # Admin authentication and authorization
 │   │   │   ├── accounts/  # OAuth, registration, and self-service profiles
+│   │   │   │   └── database/  # User display lookups
 │   │   │   ├── sessions/  # Authentication middleware, sessions, tokens, cookies
 │   │   │   └── access/    # Access guards, roles, permissions, and sync grants
 │   │   ├── db/            # Shared D1 sessions, transaction guards, mutation snapshots
 │   │   ├── render/        # Liquid, layout, admin chrome (buildBaseProps/renderPage)
-│   │   ├── pages/         # Lect, editing, validation, snapshots, bulk actions
+│   │   ├── pages/         # Lect, editing, validation, reordering, snapshots, bulk actions
 │   │   │   └── database/  # Page queries, counts, and persistence helpers
 │   │   ├── content-types/ # Effective content config and admin listings
 │   │   │   └── database/  # Page-type and block-type stores
 │   │   ├── search/        # Shared search and Chinese text matching
 │   │   │   └── database/  # Page search query builder and execution
-│   │   ├── settings/      # Stored admin preferences, defaults, and validation
-│   │   └── durable-objects/  # PageSyncDO (live editing), FormOnceDO (form tokens)
+│   │   ├── settings/      # Branding, icons, sidebar, and admin preferences
+│   │   │   └── database/  # Shared settings reads and writes
+│   │   └── durable-objects/  # Live editing, page-sync client, and form tokens
 │   ├── generated/         # GENERATED feature registries; do not edit
 │   ├── features/          # Optional; each directory is one switchable feature
 │   │   ├── publish/       # Publication pipeline, targets, routes and view fragments

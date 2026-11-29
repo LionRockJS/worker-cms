@@ -11,27 +11,37 @@ import { renderPage } from '../../core/render/chrome';
 import { customIconHref, MAX_ICON_SPRITE_BYTES, parseIconSprite } from '../../core/render/icon-sprite';
 import {
   APP_FONT_OPTIONS,
+  loadAppBrandingSettings,
+  normalizeAppBrandingSettings,
+  APP_BRANDING_SETTING_KEY,
+} from '../../core/settings/branding';
+import {
   APP_ICON_OPTIONS,
+  loadCustomIconSprite,
+  customIconSpriteFromRaw,
+  CUSTOM_ICON_SPRITE_SETTING_KEY,
+} from '../../core/settings/icons';
+import {
   SIDEBAR_MENU_ITEMS,
   installedMenuItems,
   menuItemFeature,
-  SYSTEM_TIMEZONE_OPTIONS,
   defaultPluginNavWeight,
-  loadAppBrandingSettings,
-  loadCustomIconSprite,
-  customIconSpriteFromRaw,
-  loadAdminHomeSettings,
   loadSidebarChromeSettings,
-  loadSystemTimezone,
-  normalizeSystemTimezone,
   pluginSidebarKey,
-  normalizeAdminHomeSettings,
-  normalizeAppBrandingSettings,
   buildSidebarMenuSettings,
   sidebarChromeSettingsFromRaw,
-  APP_BRANDING_SETTING_KEY, ADMIN_HOME_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY,
-  SIDEBAR_MENU_SETTING_KEY, DEFAULT_SYSTEM_TIMEZONE, CUSTOM_ICON_SPRITE_SETTING_KEY,
-} from '../../core/settings/settings';
+  SIDEBAR_MENU_SETTING_KEY,
+} from '../../core/settings/sidebar';
+import {
+  SYSTEM_TIMEZONE_OPTIONS,
+  loadAdminHomeSettings,
+  loadSystemTimezone,
+  normalizeSystemTimezone,
+  normalizeAdminHomeSettings,
+  ADMIN_HOME_SETTING_KEY,
+  SYSTEM_TIMEZONE_SETTING_KEY,
+  DEFAULT_SYSTEM_TIMEZONE,
+} from '../../core/settings/admin-preferences';
 
 export const settingsRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 

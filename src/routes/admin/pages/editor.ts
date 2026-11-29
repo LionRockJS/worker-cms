@@ -13,7 +13,7 @@ import type { Lect } from '../../../core/pages/lect';
 import type { Page, PageVersion } from '../../../types';
 import { editorsFromForm, nullableStr, num } from '../../../core/http/forms';
 import { blockNamesFor, blockPropsByName, blueprintPropsFor } from '../../../core/pages/page-logic';
-import { editorTaxonomy, parentPageOption } from '../../../core/pages/database/admin-queries';
+import { editorTaxonomy, parentPageOption } from '../../../core/pages/database/page-queries';
 import { publication } from '../../../features/services';
 import type { AppContext } from '../../../core/http/context';
 

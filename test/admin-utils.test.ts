@@ -13,7 +13,7 @@ import {
   strParam,
 } from '../src/core/http/forms';
 import { validatePageBasics } from '../src/core/pages/validation';
-import { planPageReorder } from '../src/core/pages/page-logic';
+import { planPageReorder } from '../src/core/pages/reorder';
 import { publicationStatusForPage } from '../src/features/publish/status';
 import {
   advancedSearchCondition,

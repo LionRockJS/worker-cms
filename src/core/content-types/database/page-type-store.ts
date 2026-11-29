@@ -10,7 +10,7 @@
 import type { BlueprintEntry, CmsConfig } from '../../../cms-config';
 import type { Env, PageType } from '../../../types';
 import type { ContributedContentTypes } from '../../extensions';
-import { getSetting } from '../../settings/settings';
+import { getSetting } from '../../settings/database/store';
 
 /** Loads database-defined page types, including retained rows in disabled profiles. */
 export async function listDbPageTypes(db: D1DatabaseClient): Promise<PageType[]> {

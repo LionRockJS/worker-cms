@@ -24,7 +24,7 @@
 
 import type { Env } from '../../types';
 import type { PluginManifest, ResolvedPlugin } from './types';
-import { getSetting, saveSetting } from '../../core/settings/settings';
+import { getSetting, saveSetting } from '../../core/settings/database/store';
 import { PLUGIN_ORIGIN, PLUGIN_PREFIX } from './registry';
 import { pluginTenantId, timingSafeEqualStr } from './proxy';
 import type { AuditActor } from '../../core/compliance/audit/audit';

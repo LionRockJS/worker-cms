@@ -1,10 +1,16 @@
 import type { AppContext } from '../../../core/http/context';
 import { isRecord, planChange, skipItem, type ConfigTransferPlanItem, type ConfigTransferSection } from '../../../core/config-transfer';
 import {
-  ADMIN_HOME_SETTING_KEY, APP_BRANDING_SETTING_KEY, CUSTOM_ICON_SPRITE_SETTING_KEY, SHOW_CREDITS_SETTING_KEY,
-  SIDEBAR_MENU_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY,
-  customIconSpriteFromRaw, getSetting, normalizeAdminHomeSettings, normalizeAppBrandingSettings, normalizeSystemTimezone,
-} from '../../../core/settings/settings';
+  ADMIN_HOME_SETTING_KEY,
+  SHOW_CREDITS_SETTING_KEY,
+  SYSTEM_TIMEZONE_SETTING_KEY,
+  normalizeAdminHomeSettings,
+  normalizeSystemTimezone,
+} from '../../../core/settings/admin-preferences';
+import { APP_BRANDING_SETTING_KEY, normalizeAppBrandingSettings } from '../../../core/settings/branding';
+import { CUSTOM_ICON_SPRITE_SETTING_KEY, customIconSpriteFromRaw } from '../../../core/settings/icons';
+import { SIDEBAR_MENU_SETTING_KEY } from '../../../core/settings/sidebar';
+import { getSetting } from '../../../core/settings/database/store';
 import { prepareHostSettingsMutation } from '../../../core/compliance/evidence/settings-mutation-evidence';
 import { MAX_ICON_SPRITE_BYTES, parseIconSprite } from '../../../core/render/icon-sprite';
 

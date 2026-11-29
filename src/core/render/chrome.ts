@@ -12,8 +12,8 @@ import type { Permission } from '../../types';
 import type { AppContext } from '../http/context';
 import { dashboardPageHref, userIdFromContext } from '../http/forms';
 import { coreExtensions } from '../extensions';
-import { fetchUserAvatar } from '../pages/database/admin-queries';
-import type { DashboardListResult } from '../pages/database/admin-queries';
+import { fetchUserAvatar } from '../auth/accounts/database/user-display';
+import type { DashboardListResult } from '../pages/database/page-queries';
 import { userPermissions } from '../auth/access/permissions';
 import { viewRevision } from '../http/view-revision';
 import { mintFormOnceToken } from '../http/form-once';
@@ -21,13 +21,13 @@ import {
   SIDEBAR_MENU_ITEMS,
   menuItemFeature,
   defaultPluginNavWeight,
-  loadAppBrandingSettings,
-  loadCustomIconSprite,
-  loadSystemTimezone,
   loadSidebarChromeSettings,
   pluginSidebarKey,
   type SidebarMenuItemKey,
-} from '../settings/settings';
+} from '../settings/sidebar';
+import { loadAppBrandingSettings } from '../settings/branding';
+import { loadCustomIconSprite } from '../settings/icons';
+import { loadSystemTimezone } from '../settings/admin-preferences';
 
 import { CORE_CLIENT_ASSETS } from './layout';
 import { customIconHref } from './icon-sprite';

@@ -45,13 +45,13 @@ import { advancedSearchOperator, advancedSearchOrder, advancedSearchSort, perfor
 import { blueprintToLect, mergeLects, safeParseLect, stringifyLect } from '../../../core/pages/lect';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { withDraftMetadata } from '../../../core/pages/page-logic';
-import { ensureUniqueDraftSlug } from '../../../core/pages/database/admin-queries';
+import { ensureUniqueDraftSlug } from '../../../core/pages/database/page-queries';
 import { slugify } from '../../../core/http/forms';
 import { pageTypeScopeAllows } from '../page-types';
 import { publication } from '../../services';
 import { deletePluginPages } from '../page-delete-evidence';
 import { duplicatePluginPages } from '../page-duplicate-evidence';
-import { notifyPageSaved } from '../../../core/pages/database/page-store';
+import { notifyPageSaved } from '../../../core/durable-objects/page-sync-client';
 import { capturePluginPageMutationAuthority, readPluginPageUpdateSources, commitPluginPageUpdates, type PluginPageUpdate, type PluginPageUpdateDenial } from '../page-update-evidence';
 
 const MAX_BATCH = 100;

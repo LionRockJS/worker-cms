@@ -41,7 +41,7 @@ import { AuthDenialEvidenceUnavailableError } from './core/compliance/audit/deni
 import { maintainSessionHygiene } from './core/auth/sessions/sessions';
 import { coreExtensions } from './core/extensions';
 import { withD1Sessions } from './core/db/d1-sessions';
-import { loadCustomIconSprite } from './core/settings/settings';
+import { loadCustomIconSprite } from './core/settings/icons';
 import { CUSTOM_ICON_SPRITE_PATH } from './core/render/icon-sprite';
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();

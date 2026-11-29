@@ -13,7 +13,7 @@
 // picks, and the dark/light blends stay next to the canvas they blend into.
 // ============================================================
 
-import { appFontStack, DEFAULT_PRIMARY_COLOR, normalizeHexColor } from '../settings/settings';
+import { appFontStack, DEFAULT_PRIMARY_COLOR, normalizeHexColor } from '../settings/branding';
 
 /** Canvas colours the faint accent tints blend into (see assets-source/admin.css).
  *  White doubles as the lightening end of the ramp for the `400` step. */

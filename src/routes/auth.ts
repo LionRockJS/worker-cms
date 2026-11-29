@@ -28,7 +28,7 @@ import { registerOAuthUser } from '../core/auth/accounts/registration';
 import { linkOAuthIdentity, OAuthIdentityConflictError, updateOAuthProfile } from '../core/auth/accounts/oauth-account';
 import { currentOAuthLinkSession } from '../core/auth/accounts/oauth-link-session';
 import { recordAuditOutage } from '../core/compliance/audit/audit-outages';
-import { loadAppBrandingSettings } from '../core/settings/settings';
+import { loadAppBrandingSettings } from '../core/settings/branding';
 import { viewRevision } from '../core/http/view-revision';
 import { buildTranslationCatalog, resolveUiLocale } from '../core/i18n';
 import { LOGIN_ERRORS, loginPage } from '../core/view-models/login';

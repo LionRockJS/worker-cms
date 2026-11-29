@@ -21,13 +21,20 @@ import { blueprintToLect, safeParseLect, stringifyLect } from '../../../core/pag
 import type { Env, Variables, Page, PageVersion } from '../../../types';
 import { appendQuery, dashboardPageNumber, dashboardPageSize, editorsFromForm, languageFromRequest, nullableStr, num, safeAdminReturnPath, str, userIdFromContext } from '../../../core/http/forms';
 import { validatePageBasics } from '../../../core/pages/validation';
-import { applyStructuredAction, isStructuredEditorAction, lectForPage, lectFromForm, planPageReorder, withDraftMetadata, type ReorderSequenceRow } from '../../../core/pages/page-logic';
-import { editorTaxonomy, ensureUniqueDraftSlug, fetchEditorUsers, fetchUserName, parentPageOption, resolveParentPageId } from '../../../core/pages/database/admin-queries';
+import { applyStructuredAction, isStructuredEditorAction, lectForPage, lectFromForm, withDraftMetadata } from '../../../core/pages/page-logic';
+import { planPageReorder, type ReorderSequenceRow } from '../../../core/pages/reorder';
+import {
+  editorTaxonomy,
+  ensureUniqueDraftSlug,
+  parentPageOption,
+  resolveParentPageId,
+} from '../../../core/pages/database/page-queries';
+import { fetchEditorUsers, fetchUserName } from '../../../core/auth/accounts/database/user-display';
 import { renderPage } from '../../../core/render/chrome';
 import { uiTranslator } from '../../../core/i18n';
 import { requirePermission } from '../../../core/auth/access/guards';
 import { userCan } from '../../../core/auth/access/permissions';
-import { notifyPageSaved } from '../../../core/pages/database/page-store';
+import { notifyPageSaved } from '../../../core/durable-objects/page-sync-client';
 import { contextActor } from '../../../core/compliance/audit/audit';
 import { recordPageReads } from '../../../core/compliance/audit/access-log';
 import {
@@ -234,7 +241,7 @@ pageCrudRoutes.post('/pages/batch-weight', requirePermission('content:write'), a
 
 // ── Drag-and-drop reorder ─────────────────────────────────────────────────────
 //
-// See planPageReorder (pages/page-logic.ts) for why the whole sequence is
+// See planPageReorder (pages/reorder.ts) for why the whole sequence is
 // renumbered instead of the visible window. Only single-page-type lists are
 // reorderable: on the all-types list a renumber would interleave unrelated
 // types, and on the live/scheduled/ended filters the rows come from the

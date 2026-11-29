@@ -12,7 +12,7 @@ import { uiTranslator } from '../../../core/i18n';
 import type { AppContext } from '../../../core/http/context';
 import { adminLayout, type BaseTemplateProps } from '../../../core/render/layout';
 import { renderView } from '../../../core/render/liquid';
-import { fetchEditorUsers } from '../../../core/pages/database/admin-queries';
+import { fetchEditorUsers } from '../../../core/auth/accounts/database/user-display';
 import { recordPageReads, recordTableReads } from '../../../core/compliance/audit/access-log';
 
 type Account = { id: number; name: string };

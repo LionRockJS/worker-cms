@@ -1,7 +1,7 @@
 import { getCookie, setCookie } from 'hono/cookie';
 import type { Context } from 'hono';
 import type { Env } from '../types';
-import { getSetting } from './settings/settings';
+import { getSetting } from './settings/database/store';
 import { coreExtensions } from './extensions';
 import { recordMetadataReads } from './compliance/audit/access-log';
 

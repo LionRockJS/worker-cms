@@ -28,7 +28,7 @@ import {
   parseAdvancedSearchCriteria,
 } from './query';
 import { resolveCmsConfig } from '../../core/content-types/content-config';
-import { editorTaxonomy } from '../../core/pages/database/admin-queries';
+import { editorTaxonomy } from '../../core/pages/database/page-queries';
 import { publication } from '../services';
 import { renderPage } from '../../core/render/chrome';
 import { coreExtensions } from '../../core/extensions';
