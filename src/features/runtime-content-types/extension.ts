@@ -3,7 +3,7 @@
 // routes.ts so services can use it without importing the routers.
 
 import { prepareRuntimeTypeMutation } from './mutation-evidence';
-import { clearConfigCache, resolveCmsConfig } from '../../core/db/content-config';
+import { clearConfigCache, resolveCmsConfig } from '../../core/content-types/content-config';
 import type { CmsConfig } from '../../cms-config';
 import type { AppContext } from '../../core/http/context';
 

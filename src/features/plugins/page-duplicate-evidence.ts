@@ -9,12 +9,12 @@ import { snapshot, guard, fingerprint, json, type Row } from '../../core/db/boun
 import { abortIf } from '../../core/db/transaction-guard';
 import { classFor,strongestClass } from '../../core/compliance/data-classes';
 import { auditBackgroundReads, auditReads, flushReadAudit } from '../../core/compliance/audit/access-log';
-import { countPageMetadata } from '../../core/db/count-metadata';
+import { countPageMetadata } from '../../core/pages/database/count-metadata';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
-import { blueprintToLect, mergeLects, safeParseLect, stringifyLect } from '../../core/db/lect';
-import { withDraftMetadata } from '../../core/db/page-logic';
-import { resolveCmsConfig } from '../../core/db/content-config';
+import { blueprintToLect, mergeLects, safeParseLect, stringifyLect } from '../../core/pages/lect';
+import { withDraftMetadata } from '../../core/pages/page-logic';
+import { resolveCmsConfig } from '../../core/content-types/content-config';
 import { slugify } from '../../core/http/forms';
 import { pageTypeScopeAllows } from './page-types';
 import { asFiniteNumber, coerceLect, collectionWhere, hasSubmittedValue } from './api/serialize';

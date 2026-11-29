@@ -1,10 +1,10 @@
-import type { PageAccessFilter } from '../auth/access/page-access';
+import type { PageAccessFilter } from '../../auth/access/page-access';
 // Centralized D1 access helpers used across the admin routes.
 // SQL stays raw here — this module just removes the duplication of issuing it.
 
-import type { Page, Tag, Taxonomy } from '../../types';
-import { recordPageReads, recordTableReads } from '../compliance/audit/access-log';
-import { num } from '../http/forms';
+import type { Page, Tag, Taxonomy } from '../../../types';
+import { recordPageReads, recordTableReads } from '../../compliance/audit/access-log';
+import { num } from '../../http/forms';
 import { countPageMetadata } from './count-metadata';
 
 export interface DashboardListResult {

@@ -1,10 +1,10 @@
 // Advanced-search request parsing and form view models. Only the search
 // screen reads these; the query engine and blueprint path specs stay in
-// core/db/search because plugins and jobs share them.
+// core/search/database/search because plugins and jobs share them.
 
 import type { Tag, Taxonomy } from '../../types';
 import { num, strParam } from '../../core/http/forms';
-import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../core/db/search';
+import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../core/search/database/search';
 
 export function parseAdvancedSearchCriteria(url: string): AdvancedSearchCriterion[] {
   const params = new URL(url).searchParams;

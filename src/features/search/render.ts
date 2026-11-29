@@ -19,7 +19,7 @@ import {
   advancedSearchSort,
   advancedSearchTargetPageTypes,
   performAdvancedSearch,
-} from '../../core/db/search';
+} from '../../core/search/database/search';
 import {
   advancedSearchFormCriteria,
   advancedSearchPageSize,
@@ -27,8 +27,8 @@ import {
   advancedSearchTagGroups,
   parseAdvancedSearchCriteria,
 } from './query';
-import { resolveCmsConfig } from '../../core/db/content-config';
-import { editorTaxonomy } from '../../core/db/admin-queries';
+import { resolveCmsConfig } from '../../core/content-types/content-config';
+import { editorTaxonomy } from '../../core/pages/database/admin-queries';
 import { publication } from '../services';
 import { renderPage } from '../../core/render/chrome';
 import { coreExtensions } from '../../core/extensions';
@@ -38,7 +38,7 @@ import {
   replaceLiteralText,
   resolveBulkTargetIds,
 } from '../../core/pages/bulk-action';
-import { safeParseLect } from '../../core/db/lect';
+import { safeParseLect } from '../../core/pages/lect';
 
 const BULK_REPLACE_PREVIEW_PAGE_LIMIT = 100;
 const BULK_REPLACE_PREVIEW_CHANGE_LIMIT = 500;

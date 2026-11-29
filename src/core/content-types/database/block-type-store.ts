@@ -4,12 +4,12 @@
 // A row in `block_types` is the runtime-editable equivalent of a
 // block defined in cms-config.ts `blocks`: a named blueprint that
 // merges into the effective CmsConfig's `blocks` map via
-// resolveCmsConfig() (src/core/db/content-config.ts).
+// resolveCmsConfig() (src/core/content-types/content-config.ts).
 // ============================================================
 
-import type { BlueprintEntry } from '../../cms-config';
-import type { BlockType } from '../../types';
-import type { ContributedContentTypes } from '../extensions';
+import type { BlueprintEntry } from '../../../cms-config';
+import type { BlockType } from '../../../types';
+import type { ContributedContentTypes } from '../../extensions';
 
 /** Loads database-defined block types, including retained rows in disabled profiles. */
 export async function listDbBlockTypes(db: D1DatabaseClient): Promise<BlockType[]> {

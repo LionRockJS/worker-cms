@@ -1,7 +1,7 @@
 import { notice, readNotice } from '../../core/http/notice';
 import { pageAccessFilter } from '../../core/auth/access/page-access';
 import { recordPageReads } from '../../core/compliance/audit/access-log';
-import { countPageMetadata } from '../../core/db/count-metadata';
+import { countPageMetadata } from '../../core/pages/database/count-metadata';
 import { countTrashMetadataByType } from './queries';
 // Trash listing, restore-to-draft, and permanent delete.
 

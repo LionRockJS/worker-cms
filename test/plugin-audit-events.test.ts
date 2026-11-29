@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import type { PluginManifest } from '../src/features/plugins/types';
 
 // Access a plugin records on pages it may read (/__cms/audit/events): written

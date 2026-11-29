@@ -15,7 +15,7 @@ import {
   postToLect,
   safeParseLect,
   stringifyLect,
-} from '../../core/db/lect';
+} from '../../core/pages/lect';
 import type { Env, Variables, Tag, Taxonomy } from '../../types';
 import {
   languageFromRequest,
@@ -25,15 +25,15 @@ import {
   str,
 } from '../../core/http/forms';
 import type { FormValue } from '../../core/http/forms';
-import { ensureDefaultLectName } from '../../core/db/page-logic';
+import { ensureDefaultLectName } from '../../core/pages/page-logic';
 import { contextActor } from '../../core/compliance/audit/audit';
 import { requirePermission } from '../../core/auth/access/guards';
 import { publication } from '../../features/services';
 import { renderPage } from '../../core/render/chrome';
 import { userCan } from '../../core/auth/access/permissions';
-import { resolveCmsConfig } from '../../core/db/content-config';
+import { resolveCmsConfig } from '../../core/content-types/content-config';
 import { coreExtensions } from '../../core/extensions';
-import { configOnlyTypes } from '../../core/db/type-admin';
+import { configOnlyTypes } from '../../core/content-types/type-admin';
 import type { AppContext } from '../../core/http/context';
 
 export const tagsRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

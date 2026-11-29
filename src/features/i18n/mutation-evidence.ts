@@ -5,7 +5,7 @@ import type { PermissionDenialReason } from '../../core/compliance/audit/denial-
 import { abortIf } from '../../core/db/transaction-guard';
 import { fingerprint, json, resultGuard } from '../../core/db/bounded-mutation';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
-import { clearConfigCache } from '../../core/db/content-config';
+import { clearConfigCache } from '../../core/content-types/content-config';
 import { CONTENT_DEFAULT_LANGUAGE_SETTING_KEY,DEFAULT_CONTENT_LANGUAGE,LocaleInputValidationError,defaultContentLanguageFromRows,normalizeLocaleCode,type LocaleRecord } from '../../core/i18n';
 import { normalizeLocaleInput, normalizeLocaleMessageInput } from './validation';
 

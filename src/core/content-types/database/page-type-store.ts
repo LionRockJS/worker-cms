@@ -4,13 +4,13 @@
 // A row in `page_types` is the runtime-editable equivalent of a
 // plugin content-type fragment: it is converted into the same
 // ContributedContentTypes shape and merged into the effective CmsConfig
-// by resolveCmsConfig() (src/core/db/content-config.ts).
+// by resolveCmsConfig() (src/core/content-types/content-config.ts).
 // ============================================================
 
-import type { BlueprintEntry, CmsConfig } from '../../cms-config';
-import type { Env, PageType } from '../../types';
-import type { ContributedContentTypes } from '../extensions';
-import { getSetting } from './settings';
+import type { BlueprintEntry, CmsConfig } from '../../../cms-config';
+import type { Env, PageType } from '../../../types';
+import type { ContributedContentTypes } from '../../extensions';
+import { getSetting } from '../../settings/settings';
 
 /** Loads database-defined page types, including retained rows in disabled profiles. */
 export async function listDbPageTypes(db: D1DatabaseClient): Promise<PageType[]> {

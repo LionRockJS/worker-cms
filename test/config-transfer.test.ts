@@ -3,10 +3,10 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import { __clearInjectedFetchers, __injectPluginFetcher, clearManifestCache } from '../src/features/plugins/registry';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
-import { APP_BRANDING_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY } from '../src/core/db/settings';
+import { APP_BRANDING_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY } from '../src/core/settings/settings';
 import { MAX_CONFIG_BUNDLE_BYTES } from '../src/core/config-transfer';
 import { MAX_CHANGES_PER_REQUEST } from '../src/routes/admin/config-transfer';
 

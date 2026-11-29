@@ -2,7 +2,7 @@ import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache } from './plugin-fixtures';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 
 const worker = (exports as unknown as { default: Fetcher }).default;
 let cookie: string;

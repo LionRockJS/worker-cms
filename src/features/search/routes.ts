@@ -7,7 +7,7 @@ import { requireTrashLifecycle } from '../services';
 
 import { Hono } from 'hono';
 import { requirePermission } from '../../core/auth/access/guards';
-import { resolveCmsConfig } from '../../core/db/content-config';
+import { resolveCmsConfig } from '../../core/content-types/content-config';
 import type { Env, Permission, Variables } from '../../types';
 import { coreExtensions } from '../../core/extensions';
 import {
@@ -25,7 +25,7 @@ import {
   advancedSearchOperator,
   advancedSearchSelectedPageType,
   advancedSearchTargetPageTypes,
-} from '../../core/db/search';
+} from '../../core/search/database/search';
 import { parseAdvancedSearchCriteria } from './query';
 
 export const searchRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

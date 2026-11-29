@@ -3,7 +3,7 @@ import { createExecutionContext,waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach,afterEach,expect,it } from 'vitest';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
-import { clearConfigCache,resolveCmsConfig } from '../src/core/db/content-config';
+import { clearConfigCache,resolveCmsConfig } from '../src/core/content-types/content-config';
 import { CONTENT_DEFAULT_LANGUAGE_SETTING_KEY,buildTranslationCatalog } from '../src/core/i18n';
 import type { Env } from '../src/types';
 

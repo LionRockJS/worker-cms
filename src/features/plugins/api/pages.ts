@@ -23,7 +23,7 @@ import type { LivePageSnapshot } from '../../../contracts/publish';
 import type { AppContext } from '../../../core/http/context';
 import { authenticatePlugin, forbiddenPageType, forbiddenPageTypeBody } from './auth';
 import { recordPageReads, recordRead, recordTagReads } from '../../../core/compliance/audit/access-log';
-import { countPageMetadata } from '../../../core/db/count-metadata';
+import { countPageMetadata } from '../../../core/pages/database/count-metadata';
 import { pluginReadActor as apiActor } from './read-audit';
 import {
   asFiniteNumber,
@@ -40,18 +40,18 @@ import {
 } from './serialize';
 import { createPages } from './create';
 import { emitPluginHooks } from './hooks';
-import { chineseSearchPattern } from '../../../core/db/chinese';
-import { advancedSearchOperator, advancedSearchOrder, advancedSearchSort, performAdvancedSearch } from '../../../core/db/search';
-import { blueprintToLect, mergeLects, safeParseLect, stringifyLect } from '../../../core/db/lect';
-import { resolveCmsConfig } from '../../../core/db/content-config';
-import { withDraftMetadata } from '../../../core/db/page-logic';
-import { ensureUniqueDraftSlug } from '../../../core/db/admin-queries';
+import { chineseSearchPattern } from '../../../core/search/chinese';
+import { advancedSearchOperator, advancedSearchOrder, advancedSearchSort, performAdvancedSearch } from '../../../core/search/database/search';
+import { blueprintToLect, mergeLects, safeParseLect, stringifyLect } from '../../../core/pages/lect';
+import { resolveCmsConfig } from '../../../core/content-types/content-config';
+import { withDraftMetadata } from '../../../core/pages/page-logic';
+import { ensureUniqueDraftSlug } from '../../../core/pages/database/admin-queries';
 import { slugify } from '../../../core/http/forms';
 import { pageTypeScopeAllows } from '../page-types';
 import { publication } from '../../services';
 import { deletePluginPages } from '../page-delete-evidence';
 import { duplicatePluginPages } from '../page-duplicate-evidence';
-import { notifyPageSaved } from '../../../core/db/page-store';
+import { notifyPageSaved } from '../../../core/pages/database/page-store';
 import { capturePluginPageMutationAuthority, readPluginPageUpdateSources, commitPluginPageUpdates, type PluginPageUpdate, type PluginPageUpdateDenial } from '../page-update-evidence';
 
 const MAX_BATCH = 100;

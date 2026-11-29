@@ -5,7 +5,7 @@ import worker from '../src/index';
 import { regulatedRequestWriteBlocked, assertRegulatedWritesAllowed } from '../src/core/compliance/regulated-writes';
 import { createCustomRole, deleteCustomRole, saveRolePermissions } from '../src/features/users-roles/role-store';
 import { coreExtensions, registerCoreExtensions } from '../src/core/extensions';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache, getPlugins } from '../src/features/plugins/registry';
 import { createAdvancedSearchBulkActionJob, createPluginAdminActionJob, getAdminJob } from '../src/features/jobs/queue';
 import { runCmsAdminJob } from '../src/features/jobs/runner';

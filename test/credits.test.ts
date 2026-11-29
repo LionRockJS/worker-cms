@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import { signJWT } from './auth-fixtures';
 import {
   adjustCredits,
@@ -18,7 +18,7 @@ import {
   transferSharedCredits,
 } from '../src/features/credits/service';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
-import { saveSetting, SHOW_CREDITS_SETTING_KEY } from '../src/core/db/settings';
+import { saveSetting, SHOW_CREDITS_SETTING_KEY } from '../src/core/settings/settings';
 import type { JWTPayload } from '../src/types';
 import type { PluginManifest } from '../src/features/plugins/types';
 import type { CreditContributor } from '../src/features/credits/contracts';

@@ -4,7 +4,7 @@ import { beforeEach,afterEach,expect,it,vi } from 'vitest';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import type { Env } from '../src/types';
 
 const fault='financial_evidence_fault';

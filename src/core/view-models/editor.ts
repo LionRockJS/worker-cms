@@ -7,9 +7,9 @@ import {
   getLectLocalizedValue,
   getLectPointer,
   getLectScalar,
-} from '../db/lect';
+} from '../pages/lect';
 import type { PagePublicationStatus } from '../../contracts/publish';
-import type { BlueprintProps, FieldProps, Lect, LectItem } from '../db/lect';
+import type { BlueprintProps, FieldProps, Lect, LectItem } from '../pages/lect';
 import type { CmsConfig } from '../../cms-config';
 import type { UiTranslator } from '../i18n';
 

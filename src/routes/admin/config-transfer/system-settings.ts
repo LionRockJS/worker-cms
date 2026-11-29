@@ -4,7 +4,7 @@ import {
   ADMIN_HOME_SETTING_KEY, APP_BRANDING_SETTING_KEY, CUSTOM_ICON_SPRITE_SETTING_KEY, SHOW_CREDITS_SETTING_KEY,
   SIDEBAR_MENU_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY,
   customIconSpriteFromRaw, getSetting, normalizeAdminHomeSettings, normalizeAppBrandingSettings, normalizeSystemTimezone,
-} from '../../../core/db/settings';
+} from '../../../core/settings/settings';
 import { prepareHostSettingsMutation } from '../../../core/compliance/evidence/settings-mutation-evidence';
 import { MAX_ICON_SPRITE_BYTES, parseIconSprite } from '../../../core/render/icon-sprite';
 

@@ -12,7 +12,7 @@ import { abortIf } from '../../core/db/transaction-guard';
 import { beginServiceAuditedMutation, beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation';
 import type { AppContext } from '../../core/http/context';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
-import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../core/db/search';
+import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../core/search/database/search';
 import type { BulkPageAction } from '../../core/pages/bulk-action';
 import type { CmsAdminJobMessage } from '../../core/extensions';
 

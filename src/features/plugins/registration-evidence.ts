@@ -8,7 +8,7 @@ import { nextIdSql } from '../../core/pages/snapshot-id';
 import { auditBackgroundReads,flushReadAudit } from '../../core/compliance/audit/access-log';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
-import { clearConfigCache } from '../../core/db/content-config';
+import { clearConfigCache } from '../../core/content-types/content-config';
 import { clearManifestCache } from './registry';
 import { generatePluginSecret,type PluginInput } from './store';
 import type { PluginRecord,PluginIdentityApproval } from './types';

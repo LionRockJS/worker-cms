@@ -5,15 +5,15 @@ import { recordRead } from '../../../core/compliance/audit/access-log';
 // Shared editor rendering: the props the structured editor needs, plugin
 // edit/new/read view delegation, and page-version helpers.
 
-import { resolveCmsConfig } from '../../../core/db/content-config';
+import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { coreExtensions } from '../../../core/extensions';
 import type { EditViewContext, ReadViewContext } from '../../../core/extensions';
-import { stringifyLect } from '../../../core/db/lect';
-import type { Lect } from '../../../core/db/lect';
+import { stringifyLect } from '../../../core/pages/lect';
+import type { Lect } from '../../../core/pages/lect';
 import type { Page, PageVersion } from '../../../types';
 import { editorsFromForm, nullableStr, num } from '../../../core/http/forms';
-import { blockNamesFor, blockPropsByName, blueprintPropsFor } from '../../../core/db/page-logic';
-import { editorTaxonomy, parentPageOption } from '../../../core/db/admin-queries';
+import { blockNamesFor, blockPropsByName, blueprintPropsFor } from '../../../core/pages/page-logic';
+import { editorTaxonomy, parentPageOption } from '../../../core/pages/database/admin-queries';
 import { publication } from '../../../features/services';
 import type { AppContext } from '../../../core/http/context';
 

@@ -14,10 +14,10 @@ import { coreExtensions, type PageEvent, type PageEventPage } from '../extension
 import { publication, requireTrashLifecycle } from '../../features/services';
 import type { Env, JWTPayload, Page } from '../../types';
 import type { TrashedPageRef } from './trash-lifecycle';
-import { advancedSearchMatchingPageIds, type AdvancedSearchCriterion, type AdvancedSearchOperator } from '../db/search';
+import { advancedSearchMatchingPageIds, type AdvancedSearchCriterion, type AdvancedSearchOperator } from '../search/database/search';
 import { logAuditBatch, type AuditActor } from '../compliance/audit/audit';
-import { withDraftMetadata } from '../db/page-logic';
-import { safeParseLect, stringifyLect, type Lect } from '../db/lect';
+import { withDraftMetadata } from './page-logic';
+import { safeParseLect, stringifyLect, type Lect } from './lect';
 import { assertRegulatedWritesAllowed } from '../compliance/regulated-writes';
 
 /** The bulk actions a page listing offers. */

@@ -1,5 +1,5 @@
 import type { AppContext } from '../../core/http/context';
-import { resolveCmsConfig } from '../../core/db/content-config';
+import { resolveCmsConfig } from '../../core/content-types/content-config';
 import { guard, json, resultGuard, type Row } from '../../core/db/bounded-mutation';
 import { classFor, strongestClass } from '../../core/compliance/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';

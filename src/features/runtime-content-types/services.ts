@@ -6,9 +6,9 @@ import {
   type ConfigTransferPlanItem, type ConfigTransferSection,
 } from '../../core/config-transfer';
 import { cmsConfig } from '../../cms-config';
-import { listDbPageTypes, loadPageTypeExtensions, normalizedPageTypeExtension, PAGE_TYPE_EXTENSIONS_SETTING_KEY } from '../../core/db/page-type-store';
-import { listDbBlockTypes } from '../../core/db/block-type-store';
-import { clearConfigCache, resolveCmsConfig } from '../../core/db/content-config';
+import { listDbPageTypes, loadPageTypeExtensions, normalizedPageTypeExtension, PAGE_TYPE_EXTENSIONS_SETTING_KEY } from '../../core/content-types/database/page-type-store';
+import { listDbBlockTypes } from '../../core/content-types/database/block-type-store';
+import { clearConfigCache, resolveCmsConfig } from '../../core/content-types/content-config';
 import { recordMetadataReads, recordTableReads } from '../../core/compliance/audit/access-log';
 import { prepareRuntimeTypeMutation } from './mutation-evidence';
 import { validateTypeForm } from './validation';

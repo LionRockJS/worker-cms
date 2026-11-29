@@ -24,7 +24,7 @@ import { recordContributorReads, recordMetadataReads, recordTableReads } from '.
 import { getIdentityForRow, listIdentityApprovals } from '../identity';
 import { str } from '../../../core/http/forms';
 import { getPlugins, clearManifestCache, pluginIdentityStates } from '../registry';
-import { clearConfigCache } from '../../../core/db/content-config';
+import { clearConfigCache } from '../../../core/content-types/content-config';
 import {
   listPlugins,
   getPlugin,

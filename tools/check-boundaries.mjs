@@ -27,11 +27,11 @@ const REGISTRY = 'src/features/index.ts';
 const ROUTERS = 'src/features/routers.ts';
 const SERVICES = 'src/features/services.ts';
 
-// Feature machinery the chrome must never pull in directly: every admin page
-// render would pay for it, and no admin page except one needs it.
+// Search and feature implementations that must stay out of the shared
+// admin chrome so ordinary admin screens do not load them.
 const FORBIDDEN_IN_CHROME = [
-  'src/core/db/search.ts',
-  'src/core/db/chinese.ts',
+  'src/core/search/database/search.ts',
+  'src/core/search/chinese.ts',
   'src/features/publish/index.ts',
   'src/features/publish/projection.ts',
   'src/features/search/template.ts',

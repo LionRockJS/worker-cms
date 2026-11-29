@@ -19,7 +19,7 @@ import type { JWTPayload } from '../types';
 import type { AppContext } from './http/context';
 import type { PublishAdapter, PublishLectRule, PublishPluginTarget } from '../contracts/publish';
 import type { BulkPageAction } from './pages/bulk-action';
-import type { AdvancedSearchCriterion, AdvancedSearchOperator } from './db/search';
+import type { AdvancedSearchCriterion, AdvancedSearchOperator } from './search/database/search';
 
 /** A sidebar entry contributed at runtime rather than declared in code. */
 export interface ContributedNavItem {

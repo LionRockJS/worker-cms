@@ -2,7 +2,7 @@ import type { Env, Page, PageVersion } from '../../types';
 import type { PagePublicationStatus } from '../../contracts/publish';
 import type { AuditActor } from '../../core/compliance/audit/audit';
 import type { EditorPublicationState } from '../publication';
-import { safeParseLect, stringifyLect } from '../../core/db/lect';
+import { safeParseLect, stringifyLect } from '../../core/pages/lect';
 import { getLiveLect, listLiveByTypes, liveMapForDraftPages } from './index';
 import { draftLectProjector } from './projection';
 

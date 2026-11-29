@@ -17,8 +17,9 @@ wrangler.production.toml
 src/core/views/locales/en.default.json
 *.p8
 
-# A bare `db` pattern in a global gitignore (e.g. ~/.gitignore_global) matches
-# this source directory, which silently kept src/core/db/data-classes.ts out of
-# a commit while it still built locally. Re-include it explicitly.
+# Global ignore patterns such as `db` or `database` can hide core source files.
+# Re-include these source directories explicitly.
 !src/core/db/
 !src/core/db/**
+!src/core/*/database/
+!src/core/*/database/**

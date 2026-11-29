@@ -49,7 +49,7 @@ A new core table `data_classes` maps a container to a class:
 
 It must be core, not part of `runtime-content-types`: that feature is optional
 (`cms.features.json`), and compiled base page types from
-`src/core/db/content-config.ts` exist without it. Classification has to work in
+`src/core/content-types/content-config.ts` exist without it. Classification has to work in
 either profile.
 
 Row-level sensitivity tests are rejected on purpose — they fail the moment a

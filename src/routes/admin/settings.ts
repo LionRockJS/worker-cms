@@ -31,7 +31,7 @@ import {
   sidebarChromeSettingsFromRaw,
   APP_BRANDING_SETTING_KEY, ADMIN_HOME_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY,
   SIDEBAR_MENU_SETTING_KEY, DEFAULT_SYSTEM_TIMEZONE, CUSTOM_ICON_SPRITE_SETTING_KEY,
-} from '../../core/db/settings';
+} from '../../core/settings/settings';
 
 export const settingsRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 

@@ -1,13 +1,13 @@
-import type { PageAccessFilter } from '../auth/access/page-access';
+import type { PageAccessFilter } from '../../auth/access/page-access';
 // Advanced-search option parsing, blueprint path-spec machinery, and SQL building.
 // Shared by the search route, plugin page queries, and bulk jobs.
 
-import { cmsConfig } from '../../cms-config';
-import type { BlueprintEntry, CmsConfig } from '../../cms-config';
-import type { Page } from '../../types';
-import { strParam } from '../http/forms';
-import { chineseSearchPattern } from './chinese';
-import { countPageMetadata } from './count-metadata';
+import { cmsConfig } from '../../../cms-config';
+import type { BlueprintEntry, CmsConfig } from '../../../cms-config';
+import type { Page } from '../../../types';
+import { strParam } from '../../http/forms';
+import { chineseSearchPattern } from '../chinese';
+import { countPageMetadata } from '../../pages/database/count-metadata';
 
 export type AdvancedSearchOperator = 'AND' | 'OR' | 'NOT';
 

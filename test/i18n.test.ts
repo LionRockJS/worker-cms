@@ -4,7 +4,7 @@ import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Env } from '../src/types';
-import { clearConfigCache, resolveCmsConfig } from '../src/core/db/content-config';
+import { clearConfigCache, resolveCmsConfig } from '../src/core/content-types/content-config';
 import {
   buildTranslationCatalog,
   CONTENT_DEFAULT_LANGUAGE_SETTING_KEY,
@@ -12,7 +12,7 @@ import {
   loadDefaultContentLanguage,
   listLocales,
 } from '../src/core/i18n';
-import { APP_ICON_OPTIONS, SIDEBAR_MENU_ITEMS } from '../src/core/db/settings';
+import { APP_ICON_OPTIONS, SIDEBAR_MENU_ITEMS } from '../src/core/settings/settings';
 import { USER_ROLES } from '../src/types';
 
 const cmsEnv = env as unknown as Env;

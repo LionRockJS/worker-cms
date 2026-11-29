@@ -6,8 +6,8 @@ import { guard, json, resultGuard, type Row } from '../../core/db/bounded-mutati
 import { nextIdSql } from '../../core/pages/snapshot-id';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
-import { clearConfigCache } from '../../core/db/content-config';
-import { PAGE_TYPE_EXTENSIONS_SETTING_KEY,type PageTypeExtension } from '../../core/db/page-type-store';
+import { clearConfigCache } from '../../core/content-types/content-config';
+import { PAGE_TYPE_EXTENSIONS_SETTING_KEY,type PageTypeExtension } from '../../core/content-types/database/page-type-store';
 
 type Table='page_types'|'block_types';
 const BASE=['id','uuid','created_at','updated_at','slug','name','blueprint','weight'];

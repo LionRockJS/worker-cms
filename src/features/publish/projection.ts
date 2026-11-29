@@ -13,7 +13,7 @@
 
 import type { Env } from '../../types';
 import { coreExtensions } from '../../core/extensions';
-import { safeParseLect, stringifyLect } from '../../core/db/lect';
+import { safeParseLect, stringifyLect } from '../../core/pages/lect';
 
 /** What survives publication for a page type: an allow-list, a deny-list, or
  *  neither (the whole lect is published). */

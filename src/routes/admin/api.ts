@@ -6,12 +6,12 @@ import { rejectCrossSiteRequest } from '../../core/security/headers';
 import { Hono } from 'hono';
 import { recordRead, recordPageReads, recordTagReads, queryFingerprint } from '../../core/compliance/audit/access-log';
 import { regulatedPages } from '../../core/compliance/regulated-pages';
-import { getLectLocalizedValue, safeParseLect } from '../../core/db/lect';
+import { getLectLocalizedValue, safeParseLect } from '../../core/pages/lect';
 import type { Env, Variables, Tag, Taxonomy, Page } from '../../types';
 import { num } from '../../core/http/forms';
 import { requirePageListing, requirePageSync, requirePermission } from '../../core/auth/access/guards';
 import type { AppContext } from '../../core/http/context';
-import { resolveCmsConfig } from '../../core/db/content-config';
+import { resolveCmsConfig } from '../../core/content-types/content-config';
 
 export const apiRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 

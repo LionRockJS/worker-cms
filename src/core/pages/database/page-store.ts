@@ -1,5 +1,5 @@
-import type { Env } from '../../types';
-import { nextIdSql } from '../pages/snapshot-id';
+import type { Env } from '../../../types';
+import { nextIdSql } from '../snapshot-id';
 
 export async function setDraftPageTags(
   db: D1DatabaseClient,

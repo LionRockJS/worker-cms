@@ -5,7 +5,7 @@
 
 import { adminLayout, type BaseTemplateProps } from '../../core/render/layout';
 import { renderView } from '../../core/render/liquid';
-import type { ConfigTypeRow } from '../../core/db/type-admin';
+import type { ConfigTypeRow } from '../../core/content-types/type-admin';
 
 /** Per-entity wording and view wiring for the shared type templates. */
 export interface TypeAdminCopy {

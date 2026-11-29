@@ -2,7 +2,7 @@ import { signJWT } from './auth-fixtures';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import { restoreTrashedPages } from './trash-fixtures';
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';
 

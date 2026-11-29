@@ -9,7 +9,7 @@ import type { CreditContributor,CreditPricingRow } from './contracts';
 import type { AppContext } from '../../core/http/context';
 import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../core/auth/access/roles';
 import type { Env } from '../../types';
-import { SHOW_CREDITS_SETTING_KEY } from '../../core/db/settings';
+import { SHOW_CREDITS_SETTING_KEY } from '../../core/settings/settings';
 import { loadShowCredits } from './settings';
 import { creditLedgerRowForView } from './ledger-view';
 import { recordTableReads } from '../../core/compliance/audit/access-log';

@@ -13,7 +13,7 @@ import {
   type PageFieldRenderModel,
 } from './editor';
 import type { Page, PageVersion, Tag, Taxonomy } from '../../types';
-import type { BlueprintProps, Lect } from '../db/lect';
+import type { BlueprintProps, Lect } from '../pages/lect';
 import type { CmsConfig } from '../../cms-config';
 import type { UiTranslator } from '../i18n';
 

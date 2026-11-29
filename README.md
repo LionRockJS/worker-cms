@@ -1759,10 +1759,15 @@ features on and off.
 │   │   │   ├── accounts/  # OAuth, registration, and self-service profiles
 │   │   │   ├── sessions/  # Authentication middleware, sessions, tokens, cookies
 │   │   │   └── access/    # Access guards, roles, permissions, and sync grants
-│   │   ├── db/            # Page/tag stores, lect, search, settings, content
-│   │   │                  #   config, D1 sessions, transaction guards, validation
+│   │   ├── db/            # Shared D1 sessions, transaction guards, mutation snapshots
 │   │   ├── render/        # Liquid, layout, admin chrome (buildBaseProps/renderPage)
-│   │   ├── pages/         # Bulk page actions (publish/unpublish/trash a set)
+│   │   ├── pages/         # Lect, editing, validation, snapshots, bulk actions
+│   │   │   └── database/  # Page queries, counts, and persistence helpers
+│   │   ├── content-types/ # Effective content config and admin listings
+│   │   │   └── database/  # Page-type and block-type stores
+│   │   ├── search/        # Shared search and Chinese text matching
+│   │   │   └── database/  # Page search query builder and execution
+│   │   ├── settings/      # Stored admin preferences, defaults, and validation
 │   │   └── durable-objects/  # PageSyncDO (live editing), FormOnceDO (form tokens)
 │   ├── generated/         # GENERATED feature registries; do not edit
 │   ├── features/          # Optional; each directory is one switchable feature

@@ -380,7 +380,7 @@ footer { margin-top: 40px; font-size: 14px; color: var(--dim); line-height: 1.5;
         <article class="card" data-f="dictionary" style="--c: var(--gold)">
           <div class="path">dictionary/</div>
           <h3>Search matching data</h3>
-          <p>Lookup tables for search, so a search in Simplified Chinese also finds Traditional text and the other way round. Generated from the OpenCC dictionaries and read by <code>src/core/db/chinese.ts</code>.</p>
+          <p>Lookup tables for search, so a search in Simplified Chinese also finds Traditional text and the other way round. Generated from the OpenCC dictionaries and read by <code>src/core/search/chinese.ts</code>.</p>
           <div class="cmd">→ copied to <code>dist/views/data/</code> · <code>npm run build:views</code></div>
         </article>
       </div>
@@ -463,7 +463,7 @@ footer { margin-top: 40px; font-size: 14px; color: var(--dim); line-height: 1.5;
       <tr data-f="views"><td>Change a screen's layout or wording</td><td style="--c: var(--purple)"><code>…/views/sections</code>, <code>…/views/locales</code></td></tr>
       <tr data-f="views"><td>Add a small browser script</td><td style="--c: var(--purple)"><code>…/views/assets/</code></td></tr>
       <tr data-f="assets"><td>Change admin styles or the rich-text editor</td><td style="--c: var(--orange)"><code>assets-source/</code></td></tr>
-      <tr data-f="dictionary"><td>Change how Chinese search matches</td><td style="--c: var(--gold)"><code>dictionary/</code>, <code>src/core/db/chinese.ts</code></td></tr>
+      <tr data-f="dictionary"><td>Change how Chinese search matches</td><td style="--c: var(--gold)"><code>dictionary/</code>, <code>src/core/search/chinese.ts</code></td></tr>
       <tr data-f="migrations"><td>Add a table or column</td><td style="--c: var(--pink)">the <code>schema.sql</code> beside the code, then <code>migrations/</code></td></tr>
       <tr data-f="features"><td>Switch a feature on or off</td><td style="--c: var(--text)"><code>cms.features.json</code>, then <code>npm run build</code></td></tr>
       <tr data-f="setup"><td>Set up a new site</td><td style="--c: var(--blue)"><code>npm run setup</code> (<code>tools/install.mjs</code>)</td></tr>

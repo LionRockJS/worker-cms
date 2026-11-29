@@ -18,8 +18,8 @@ import {
   mergeLects,
   postToLect,
   safeParseLect,
-} from '../src/core/db/lect';
-import { lectFromForm } from '../src/core/db/page-logic';
+} from '../src/core/pages/lect';
+import { lectFromForm } from '../src/core/pages/page-logic';
 import type { CmsConfig } from '../src/cms-config';
 
 describe('lect utilities', () => {

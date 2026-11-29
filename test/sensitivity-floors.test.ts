@@ -9,7 +9,7 @@ import { getLiveLect } from '../src/features/publish';
 import { createAdvancedSearchBulkActionJob, getAdminJob } from '../src/features/jobs/queue';
 import { runCmsAdminJob } from '../src/features/jobs/runner';
 import { ingestSubmissions } from '../src/features/publish/submission-ingest';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import { clearManifestCache, __clearInjectedFetchers, __injectPluginFetcher } from './plugin-fixtures';
 import { deliverHooks } from '../src/features/plugins/hooks';
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';

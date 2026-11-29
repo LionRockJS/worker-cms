@@ -1,6 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { resolveCmsConfig, clearConfigCache } from '../src/core/db/content-config';
+import { resolveCmsConfig, clearConfigCache } from '../src/core/content-types/content-config';
 import { clearManifestCache, getPlugins, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
 import { __injectPluginFetcher as injectUnapprovedPluginFetcher } from '../src/features/plugins/registry';
 import { deliverHook } from '../src/features/plugins/hooks';
