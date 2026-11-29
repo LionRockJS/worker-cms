@@ -1,6 +1,6 @@
 // Legacy storage helpers exercised by the trash compatibility tests.
 import type { Page, PageVersion, PageTag } from '../src/types';
-import { nextIdSql } from '../src/core/pages/snapshot-id';
+import { nextIdSql } from '../src/core/db/snapshot-id';
 
 /**
  * Soft-deletes a draft page: copies the page, its version history, and its tag

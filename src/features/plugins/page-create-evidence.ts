@@ -11,7 +11,7 @@ import { beginServiceAuditedMutation, type PlannedWrite, type MutationGroup } fr
 import { auditBackgroundReads, flushReadAudit } from '../../core/compliance/audit/access-log';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
-import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/pages/snapshot-id';
+import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/db/snapshot-id';
 import { createCandidate, limitsForPageType, scopeGroups, countLimitUsage, type LimitViolation, type NormalizedLimitDef } from './limits';
 import { pageTypeScopeAllows } from './page-types';
 import { REGISTRY, IDENTITY, noteActingUser } from './evidence-common';

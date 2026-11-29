@@ -5,12 +5,12 @@ import { recordPolicyDenial } from '../audit/denials';
 import { contextActor } from '../audit/audit';
 import { recordAuditOutage } from '../audit/audit-outages';
 import { abortIf } from '../../db/transaction-guard';
-import { DRAFT_CONTENT_FIELDS, pageSnapshot, type DraftContent } from '../../pages/page-snapshot';
-import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../pages/snapshot-id';
+import { DRAFT_CONTENT_FIELDS, pageSnapshot, type DraftContent } from '../../pages/database/page-snapshot';
+import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../db/snapshot-id';
 import { beginAuditedMutation, type DecideTools, type PlannedWrite } from './audited-mutation';
 import { ContentBatchEvidenceUnavailableError } from './batch-mutation-evidence';
 
-export type { DraftContent } from '../../pages/page-snapshot';
+export type { DraftContent } from '../../pages/database/page-snapshot';
 
 const contentTables = ['pages', 'page_versions', 'page_tags', 'tags', 'taxonomies'];
 const contentAssignments = DRAFT_CONTENT_FIELDS.map(field => field + ' = ?').join(', ');

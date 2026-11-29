@@ -159,3 +159,26 @@ export async function listDashboardDraftPagesByUuids(
     .all<Page>();
   return pages.results;
 }
+
+/** Draft rows for `ids`, in the order given, skipping ids that no longer exist. */
+export async function draftPagesByIds(db: D1DatabaseClient, ids: number[], access?: PageAccessFilter): Promise<Page[]> {
+  const pages: Page[] = [];
+  for (const chunk of chunks(ids)) {
+    if (!chunk.length) continue;
+    const placeholders = chunk.map(() => '?').join(',');
+    const rows = await db.prepare(`SELECT p.* FROM pages p WHERE id IN (${placeholders}) AND ${access?.sql ?? '1'}`)
+      .bind(...chunk, ...(access?.args ?? []))
+      .all<Page>();
+    pages.push(...rows.results);
+  }
+  const byId = new Map(pages.map((page) => [page.id, page]));
+  return ids.map((id) => byId.get(id)).filter((page): page is Page => !!page);
+}
+
+function chunks<T>(values: T[], size = 90): T[][] {
+  const result: T[][] = [];
+  for (let index = 0; index < values.length; index += size) {
+    result.push(values.slice(index, index + size));
+  }
+  return result;
+}

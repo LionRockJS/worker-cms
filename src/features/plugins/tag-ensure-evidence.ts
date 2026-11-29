@@ -6,7 +6,7 @@ import { serviceMutationAuditEvidence, ServiceMutationUnavailableError } from '.
 import { guard, resultGuard, json, fingerprint, type Row } from '../../core/db/bounded-mutation';
 import { abortIf } from '../../core/db/transaction-guard';
 import { beginServiceAuditedMutation, type MutationGroup } from '../../core/compliance/evidence/audited-mutation';
-import { nextIdSql } from '../../core/pages/snapshot-id';
+import { nextIdSql } from '../../core/db/snapshot-id';
 import { classFor,strongestClass } from '../../core/compliance/data-classes';
 import { auditBackgroundReads, flushReadAudit, recordTagReads } from '../../core/compliance/audit/access-log';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';

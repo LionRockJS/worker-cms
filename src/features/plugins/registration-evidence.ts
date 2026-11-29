@@ -4,7 +4,7 @@ import type { AppContext } from '../../core/http/context';
 import { classFor,classificationPolicyGuard,strongestClass,type ContainerKind } from '../../core/compliance/data-classes';
 import { captureMutationAuthority } from '../../core/compliance/evidence/mutation-authority';
 import { contextActor } from '../../core/compliance/audit/audit';
-import { nextIdSql } from '../../core/pages/snapshot-id';
+import { nextIdSql } from '../../core/db/snapshot-id';
 import { auditBackgroundReads,flushReadAudit } from '../../core/compliance/audit/access-log';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';

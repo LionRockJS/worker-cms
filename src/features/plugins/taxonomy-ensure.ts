@@ -4,7 +4,7 @@ import { guard, json, resultGuard, type Row } from '../../core/db/bounded-mutati
 import { classFor, strongestClass } from '../../core/compliance/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';
 import { beginServiceAuditedMutation } from '../../core/compliance/evidence/audited-mutation';
-import { nextIdSql } from '../../core/pages/snapshot-id';
+import { nextIdSql } from '../../core/db/snapshot-id';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 import { slugify } from '../../core/http/forms';

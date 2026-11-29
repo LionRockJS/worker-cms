@@ -21,7 +21,7 @@ import {
   str,
 } from '../../core/http/forms';
 import type { FormValue } from '../../core/http/forms';
-import { ensureDefaultLectName } from '../../core/pages/page-logic';
+import { ensureDefaultLectName } from '../../core/pages/editor';
 import { contextActor } from '../../core/compliance/audit/audit';
 import { requirePermission } from '../../core/auth/access/guards';
 import { publication } from '../../features/services';

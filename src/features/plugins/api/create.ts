@@ -11,7 +11,7 @@ import { emitPluginHooks } from './hooks';
 import { blueprintToLect } from '../../../core/pages/lect/blueprint';
 import { mergeLects, stringifyLect } from '../../../core/pages/lect/storage';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
-import { withDraftMetadata } from '../../../core/pages/page-logic';
+import { withDraftMetadata } from '../../../core/pages/draft-metadata';
 import { slugify } from '../../../core/http/forms';
 import { pageTypeScopeAllows } from '../page-types';
 import { reservePageCreates, type FeatureReservation } from '../../services';

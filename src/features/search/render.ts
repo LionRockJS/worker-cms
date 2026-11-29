@@ -28,16 +28,12 @@ import {
   parseAdvancedSearchCriteria,
 } from './query';
 import { resolveCmsConfig } from '../../core/content-types/content-config';
-import { editorTaxonomy } from '../../core/pages/database/page-queries';
+import { draftPagesByIds, editorTaxonomy } from '../../core/pages/database/page-queries';
 import { publication } from '../services';
 import { renderPage } from '../../core/render/chrome';
 import { coreExtensions } from '../../core/extensions';
-import {
-  draftPagesByIds,
-  previewLectTextReplacement,
-  replaceLiteralText,
-  resolveBulkTargetIds,
-} from '../../core/pages/bulk-action';
+import { resolveBulkTargetIds } from '../../core/pages/bulk-action';
+import { previewLectTextReplacement, replaceLiteralText } from '../../core/pages/lect/replace-text';
 import { safeParseLect } from '../../core/pages/lect/storage';
 
 const BULK_REPLACE_PREVIEW_PAGE_LIMIT = 100;

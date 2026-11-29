@@ -22,7 +22,8 @@ import { safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import type { Env, Variables, Page, PageVersion } from '../../../types';
 import { appendQuery, dashboardPageNumber, dashboardPageSize, editorsFromForm, languageFromRequest, nullableStr, num, safeAdminReturnPath, str, userIdFromContext } from '../../../core/http/forms';
 import { validatePageBasics } from '../../../core/pages/validation';
-import { applyStructuredAction, isStructuredEditorAction, lectForPage, lectFromForm, withDraftMetadata } from '../../../core/pages/page-logic';
+import { withDraftMetadata } from '../../../core/pages/draft-metadata';
+import { applyStructuredAction, isStructuredEditorAction, lectForPage, lectFromForm } from '../../../core/pages/editor';
 import { planPageReorder, type ReorderSequenceRow } from '../../../core/pages/reorder';
 import {
   editorTaxonomy,

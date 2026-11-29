@@ -14,7 +14,7 @@ import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 import { blueprintToLect } from '../../core/pages/lect/blueprint';
 import { mergeLects, safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
-import { withDraftMetadata } from '../../core/pages/page-logic';
+import { withDraftMetadata } from '../../core/pages/draft-metadata';
 import { resolveCmsConfig } from '../../core/content-types/content-config';
 import { slugify } from '../../core/http/forms';
 import { pageTypeScopeAllows } from './page-types';

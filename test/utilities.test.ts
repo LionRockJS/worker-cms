@@ -12,7 +12,7 @@ import { getLectBlocks, getLectItems, mergeLects, safeParseLect } from '../src/c
 import { getLectLocalizedValue, getLectPointer, getLectScalar } from '../src/core/pages/lect/fields';
 import { lectToPrint } from '../src/core/pages/lect/print';
 import { postToLect } from '../src/core/pages/lect/form';
-import { lectFromForm } from '../src/core/pages/page-logic';
+import { lectFromForm } from '../src/core/pages/editor';
 import type { CmsConfig } from '../src/cms-config';
 
 describe('lect utilities', () => {

@@ -3,7 +3,7 @@ import { beginAuditedMutation, type MutationPlan } from '../../core/compliance/e
 import type { ContainerKind } from '../../core/compliance/data-classes';
 import { contextActor } from '../../core/compliance/audit/audit';
 import { guard, json, resultGuard, type Row } from '../../core/db/bounded-mutation';
-import { nextIdSql } from '../../core/pages/snapshot-id';
+import { nextIdSql } from '../../core/db/snapshot-id';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 import { clearConfigCache } from '../../core/content-types/content-config';

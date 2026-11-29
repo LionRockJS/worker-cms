@@ -8,14 +8,6 @@ import { postToLect } from './lect/form';
 import { defaultLectItem, type Lect, type LectItem } from './lect/model';
 import { getLectBlocks, getLectItems, mergeLects, normalizeLect, safeParseLect } from './lect/storage';
 
-export function withDraftMetadata(lect: Lect, modifier: number): Lect {
-  return {
-    ...normalizeLect(lect),
-    _modifier: modifier,
-    _updated_at: new Date().toISOString(),
-  };
-}
-
 export function blueprintPropsFor(config: CmsConfig, pageType: string) {
   return getBlueprintProps(config.blueprint[pageType] ?? config.blueprint.default);
 }

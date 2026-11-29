@@ -11,7 +11,7 @@ import { timingSafeEqualStr } from '../../core/security/crypto';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
 import { beginServiceAuditedMutation, type PlannedWrite, type MutationGroup } from '../../core/compliance/evidence/audited-mutation';
 import { requestContext } from '../../core/http/request-context';
-import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/pages/snapshot-id';
+import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/db/snapshot-id';
 import { pageTypeScopeAllows } from './page-types';
 import { REGISTRY, IDENTITY, unavailable, noteActingUser } from './evidence-common';
 

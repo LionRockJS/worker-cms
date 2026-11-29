@@ -9,7 +9,7 @@ import { captureMutationAuthority } from '../../core/compliance/evidence/mutatio
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
 import type { AppContext } from '../../core/http/context';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
-import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/pages/snapshot-id';
+import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/db/snapshot-id';
 import { liveSourceReads } from './read-audit';
 
 const pageFields = ['uuid', 'created_at', 'updated_at', 'name', 'slug', 'weight', 'start', 'end', 'timezone',

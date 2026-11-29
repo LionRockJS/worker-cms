@@ -5,7 +5,7 @@ import { classificationPolicyGuard, classFor, resolveDataClasses } from '../../c
 import { abortIf } from '../../core/db/transaction-guard';
 import { fingerprint, guard, json, resultGuard, snapshot, snapshotRows, snapshotStatement } from '../../core/db/bounded-mutation';
 import { beginSystemAuditedMutation, type MutationGroup, type PlannedWrite } from '../../core/compliance/evidence/audited-mutation';
-import { NEXT_SNAPSHOT_ID_SQL } from '../../core/pages/snapshot-id';
+import { NEXT_SNAPSHOT_ID_SQL } from '../../core/db/snapshot-id';
 import { readD1PageSource } from './d1';
 import { liveSourceReads } from './read-audit';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';

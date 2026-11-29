@@ -20,9 +20,9 @@ import {
   bulkActionFlash,
   resolveBulkTargetIds,
   BULK_ACTION_PAGE_LIMIT,
-  draftPagesByIds,
   isLocalBulkEdit,
 } from '../../core/pages/bulk-action';
+import { draftPagesByIds } from '../../core/pages/database/page-queries';
 import {
   AdminJobOutcomeUnavailableError,
   claimAdminJob,
