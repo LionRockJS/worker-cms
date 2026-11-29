@@ -112,6 +112,15 @@ it('leaves a job queued when its claim receipt is rewritten, then permits retry'
   expect(await getAdminJob(env.DB, queued.id)).toMatchObject({ status: 'done', attempts: 1 });
 });
 
+it('rolls back a claim if a receipt trigger changes its saved payload', async () => {
+  const queued = await job();
+  await env.DB.prepare(`CREATE TRIGGER ${trigger} AFTER INSERT ON audit_events
+    WHEN NEW.action = 'job.claim' BEGIN UPDATE admin_jobs SET body = '{}' WHERE id = NEW.target_id; END`).run();
+  await expect(claimAdminJob(env, queued.id)).rejects.toThrow();
+  expect(await getAdminJob(env.DB, queued.id)).toMatchObject({ status: 'queued', attempts: 0, body: queued.body });
+  expect(await env.DB.prepare("SELECT event_id FROM audit_events WHERE action = 'job.claim'").first()).toBeNull();
+});
+
 it('recovers a lost claim acknowledgement and only dispatches the winning claim', async () => {
   await env.DB.prepare("INSERT INTO data_classes(container_kind, container_key, class) VALUES ('table', 'admin_jobs', 'pii')").run();
   const queued = await job();

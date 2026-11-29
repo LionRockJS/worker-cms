@@ -5,10 +5,11 @@
 // the entrypoint; everything about what a job *is* belongs here.
 
 import type { Env, JWTPayload } from '../../types';
-import { captureAccessAuthorization, captureSelfAuthorization } from '../../core/auth/access-authorization';
-import { contextActor, serviceMutationAuditEvidence } from '../../core/db/audit';
-import { classFor, resolveDataClasses } from '../../core/db/data-classes';
+import { captureAccessAuthorization, captureSelfAuthorization, type AccessAuthorization } from '../../core/auth/access-authorization';
+import { contextActor, type AuditActor } from '../../core/db/audit';
+import { resolveDataClasses } from '../../core/db/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';
+import { beginServiceAuditedMutation, beginSystemAuditedMutation } from '../../core/evidence/audited-mutation';
 import type { AppContext } from '../../core/http/context';
 import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
 import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../core/db/search';
@@ -114,6 +115,16 @@ function jobStateGuard(env: Env, row: AdminJobRow) {
   return abortIf(env, `NOT EXISTS (SELECT 1 FROM admin_jobs WHERE ${exactJob})`, jobValues(row));
 }
 
+const jobRunnerActor: AuditActor = { userId: null, roles: null, sessionSid: null, via: 'system:admin-job-runner' };
+
+async function beginJobMutation(env: Env, actor = jobRunnerActor, authorization?: AccessAuthorization, context?: AppContext) {
+  const policy = authorization?.policy ?? await resolveDataClasses(env, true);
+  if (!policy.ok) throw new Error('Job classification unavailable');
+  const authority = { actor, policy, check: () => authorization ? [authorization.guard()] : [] };
+  const spec = { snapshot: {}, classify: [['table', 'admin_jobs'] as ['table', string]] };
+  return context ? beginServiceAuditedMutation(context, spec, authority) : beginSystemAuditedMutation(env, spec, authority);
+}
+
 export async function createPluginAdminActionJob(env: Env, input: PluginAdminActionInput, context?: AppContext): Promise<AdminJobRecord> {
   return enqueue(env, input.user, {
     type: 'plugin_admin_action', plugin_id: input.pluginId, method: input.method, path: input.path,
@@ -146,17 +157,20 @@ async function enqueue(env: Env, user: JWTPayload,
     result_status: null, result_location: null, error: null, created_at: now, updated_at: now,
     started_at: null, completed_at: null,
   };
-  const policy = await resolveDataClasses(env, true);
   const actor = context ? contextActor(context) : { userId: user.sub, roles: user.role, sessionSid: user.sid ?? null, via: null };
-  const receipt = serviceMutationAuditEvidence(env, {
-    action: 'job.enqueue', entityType: 'admin_job', entityId: row.id, detail: { job_type: row.type, status: row.status },
-  }, actor, classFor(policy, 'table', 'admin_jobs') ?? 'none', policy, context);
-  await env.DB.batch([
-    ...(authority ? [authority.guard()] : []),
-    env.DB.prepare(`INSERT INTO admin_jobs (${jobFields.join(', ')}) VALUES (${jobFields.map(() => '?').join(', ')})`).bind(...jobValues(row)),
-    abortIf(env, 'changes() <> 1'), receipt.write, receipt.guard, jobStateGuard(env, row),
-    ...(authority ? [authority.guard()] : []),
-  ]);
+  const mutation = await beginJobMutation(env, actor, authority, context);
+  await mutation.commit((_rows, tools) => ({
+    groups: [{
+      writes: [{
+        sql: `INSERT INTO admin_jobs (${jobFields.join(', ')}) VALUES (${jobFields.map(() => '?').join(', ')})`,
+        args: jobValues(row),
+      }],
+      evidence: { dataClass: tools.dataClass(), entry: {
+        action: 'job.enqueue', entityType: 'admin_job', entityId: row.id, detail: { job_type: row.type, status: row.status },
+      } },
+    }],
+    expect: [jobStateGuard(env, row)],
+  }));
   return rowToRecord(row);
 }
 
@@ -174,18 +188,23 @@ export async function claimAdminJob(env: Env, id: string): Promise<AdminJobRecor
     ...before, status: 'running', attempts: before.attempts + 1, error: null,
     started_at: before.started_at ?? now, updated_at: now,
   };
-  const policy = await resolveDataClasses(env, true);
-  const receipt = serviceMutationAuditEvidence(env, {
-    action: 'job.claim', entityType: 'admin_job', entityId: id,
-    detail: { job_type: row.type, job_attempt: row.attempts, claim_id: claimId, status: row.status },
-  }, { userId: null, roles: null, sessionSid: null, via: 'system:admin-job-runner' },
-  classFor(policy, 'table', 'admin_jobs') ?? 'none', policy);
+  const mutation = await beginJobMutation(env);
+  const expect = [jobStateGuard(env, row)];
   try {
-    await db.batch([
-      db.prepare(`UPDATE admin_jobs SET status = 'running', attempts = ?, error = NULL, started_at = ?, updated_at = ?
-        WHERE ${exactJob}`).bind(row.attempts, row.started_at, now, ...jobValues(before)),
-      abortIf(env, 'changes() <> 1'), receipt.write, receipt.guard, jobStateGuard(env, row),
-    ]);
+    await mutation.commit((_rows, tools) => ({
+      groups: [{
+        writes: [{
+          sql: `UPDATE admin_jobs SET status = 'running', attempts = ?, error = NULL, started_at = ?, updated_at = ?
+            WHERE ${exactJob}`,
+          args: [row.attempts, row.started_at, now, ...jobValues(before)],
+        }],
+        evidence: { dataClass: tools.dataClass(), entry: {
+          action: 'job.claim', entityType: 'admin_job', entityId: id,
+          detail: { job_type: row.type, job_attempt: row.attempts, claim_id: claimId, status: row.status },
+        } },
+      }],
+      expect,
+    }));
   } catch (error) {
     // A duplicate consumer may have won while this worker was preparing the
     // claim. Only the worker whose receipt committed can recover a lost acknowledgement.
@@ -244,20 +263,24 @@ async function recordJobOutcome(env: Env, claim: AdminJobRecord, outcome: JobOut
         result_status: outcome.resultStatus, result_location: outcome.location, error: null, completed_at: now,
       } : outcome.status === 'queued' ? { body: outcome.body, error: null } : { error: outcome.error }),
     };
-    const policy = await resolveDataClasses(env, true);
-    const receipt = serviceMutationAuditEvidence(env, {
-      action: 'job.outcome', entityType: 'admin_job', entityId: claim.id,
-      detail: { transition_id: transitionId, job_type: claim.type, job_attempt: claim.attempts, status: row.status,
-        ...(outcome.status === 'done' ? { result_status: outcome.resultStatus } : {}) },
-    }, { userId: null, roles: null, sessionSid: null, via: 'system:admin-job-runner' },
-    classFor(policy, 'table', 'admin_jobs') ?? 'none', policy);
+    const mutation = await beginJobMutation(env);
+    const expect = [jobStateGuard(env, row)];
     try {
-      await db.batch([
-        db.prepare(`UPDATE admin_jobs SET status = ?, updated_at = ?, body = ?, result_status = ?,
-          result_location = ?, error = ?, completed_at = ? WHERE ${exactJob}`)
-          .bind(row.status, row.updated_at, row.body, row.result_status, row.result_location, row.error, row.completed_at, ...jobValues(before)),
-        abortIf(env, 'changes() <> 1'), receipt.write, receipt.guard, jobStateGuard(env, row),
-      ]);
+      await mutation.commit((_rows, tools) => ({
+        groups: [{
+          writes: [{
+            sql: `UPDATE admin_jobs SET status = ?, updated_at = ?, body = ?, result_status = ?,
+              result_location = ?, error = ?, completed_at = ? WHERE ${exactJob}`,
+            args: [row.status, row.updated_at, row.body, row.result_status, row.result_location, row.error, row.completed_at, ...jobValues(before)],
+          }],
+          evidence: { dataClass: tools.dataClass(), entry: {
+            action: 'job.outcome', entityType: 'admin_job', entityId: claim.id,
+            detail: { transition_id: transitionId, job_type: claim.type, job_attempt: claim.attempts, status: row.status,
+              ...(outcome.status === 'done' ? { result_status: outcome.resultStatus } : {}) },
+          } },
+        }],
+        expect,
+      }));
       return true;
     } catch (error) {
       const current = await db.prepare('SELECT * FROM admin_jobs WHERE id = ?').bind(claim.id).first<AdminJobRow>();

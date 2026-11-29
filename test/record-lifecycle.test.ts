@@ -262,4 +262,20 @@ describe('retention', () => {
       { id: 'old-queued', status: 'queued', body: 'name=Guest&email=guest@example.invalid', user_json: '{"sub":"1"}' },
     ]);
   });
+
+  it('rolls back retention if a receipt trigger changes the cleared job', async () => {
+    const old = new Date(Date.now() - 40 * 86_400_000).toISOString();
+    await env.DB.prepare(`INSERT INTO admin_jobs (id, type, status, body, user_json, created_at, updated_at)
+      VALUES ('retention-guard', 'plugin_admin_action', 'done', 'original', '{"sub":"1"}', ?, ?)`).bind(old, old).run();
+    await env.DB.prepare(`CREATE TRIGGER job_retention_fault AFTER INSERT ON audit_events
+      WHEN NEW.action = 'job.retention-clear' BEGIN UPDATE admin_jobs SET body='changed' WHERE id='retention-guard'; END`).run();
+    try {
+      await expect(jobsServices.scheduled!({ ...env, JOB_RETENTION_DAYS: '30' })).rejects.toThrow();
+      expect(await env.DB.prepare("SELECT body, user_json FROM admin_jobs WHERE id='retention-guard'").first())
+        .toEqual({ body: 'original', user_json: '{"sub":"1"}' });
+      expect(await env.DB.prepare("SELECT event_id FROM audit_events WHERE action='job.retention-clear'").first()).toBeNull();
+    } finally {
+      await env.DB.prepare('DROP TRIGGER job_retention_fault').run();
+    }
+  });
 });

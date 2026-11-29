@@ -37,10 +37,11 @@
 // ============================================================
 
 import type { Env } from '../../types';
-import { ServiceMutationUnavailableError, serviceMutationAuditEvidence } from '../../core/db/audit';
+import { ServiceMutationUnavailableError } from '../../core/db/audit';
 import { recordAuditOutage } from '../../core/db/audit-outages';
 import { classFor, resolveDataClasses, strongestClass } from '../../core/db/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';
+import { beginServiceAuditedMutation, beginSystemAuditedMutation } from '../../core/evidence/audited-mutation';
 import type { ApiCallerIdentity } from '../../core/extensions';
 import { auditBackgroundReads } from '../../core/http/access-log';
 import type { AppContext } from '../../core/http/context';
@@ -180,12 +181,13 @@ async function writeSubscriptionUsage(
     ? abortIf(env, `NOT EXISTS (SELECT 1 FROM credit_subscriptions WHERE ${lookup} AND id = ? AND ${matches})`,
       [...key, before.id, ...fields.map(field => before[field])])
     : abortIf(env, `EXISTS (SELECT 1 FROM credit_subscriptions WHERE ${lookup})`, key);
+  const values = fields.map(field => next[field]);
   const write = before
-    ? db.prepare(`UPDATE credit_subscriptions SET ${fields.map(field => `${field} = ?`).join(', ')} WHERE ${lookup}`)
-      .bind(...fields.map(field => next[field]), ...key)
-    : db.prepare(`INSERT INTO credit_subscriptions (user_id, plugin_id, credit_key, ${fields.join(', ')})
-        VALUES (?, ?, ?, ${fields.map(() => '?').join(', ')})`).bind(...key, ...fields.map(field => next[field]));
-  const receipt = serviceMutationAuditEvidence(env, {
+    ? { sql: `UPDATE credit_subscriptions SET ${fields.map(field => `${field} = ?`).join(', ')} WHERE ${lookup}`,
+        args: [...values, ...key] }
+    : { sql: `INSERT INTO credit_subscriptions (user_id, plugin_id, credit_key, ${fields.join(', ')})
+        VALUES (?, ?, ?, ${fields.map(() => '?').join(', ')})`, args: [...key, ...values] };
+  const entry = {
     action: 'credit.subscription-usage', entityType: 'credit_subscription', entityId: JSON.stringify(key),
     detail: { plugin_id: pluginId, credit_key: def.key, billed_user_id: input.userId,
       operation: !before ? 'create' : reset ? 'reactivate' : 'update',
@@ -194,18 +196,17 @@ async function writeSubscriptionUsage(
       status_before: before?.status ?? null, status_after: next.status,
       due_before: before?.next_charge_at ?? null, due_after: next.next_charge_at,
       last_mode_before: before?.last_mode ?? null, last_mode_after: next.last_mode },
-  }, authority.actor, dataClass, policy, c);
-  const result = await db.batch([
-    ...authority.check(),
-    snapshotGuard,
-    write, abortIf(env, 'changes() <> 1'), receipt.write, receipt.guard,
-    ...authority.check(),
-    abortIf(env, `NOT EXISTS (SELECT 1 FROM credit_subscriptions WHERE ${lookup} AND ${matches}
+  };
+  const mutation = await beginServiceAuditedMutation(c, { classify: [], snapshot: {} }, { ...authority, policy });
+  const [subscription] = await mutation.commit(() => ({
+    admit: [snapshotGuard],
+    groups: [{ writes: [write], evidence: { entry, dataClass } }],
+    expect: [abortIf(env, `NOT EXISTS (SELECT 1 FROM credit_subscriptions WHERE ${lookup} AND ${matches}
       AND id BETWEEN 1 AND 9007199254740991 AND (? IS NULL OR id = ?))`,
-    [...key, ...fields.map(field => next[field]), before?.id ?? null, before?.id ?? null]),
-    select(),
-  ]);
-  return { ok: true, subscription: result.at(-1)!.results[0] as CreditSubscriptionRow };
+    [...key, ...values, before?.id ?? null, before?.id ?? null])],
+    returning: { sql: `SELECT * FROM credit_subscriptions WHERE ${lookup}`, args: key },
+  }));
+  return { ok: true, subscription: subscription as unknown as CreditSubscriptionRow };
 }
 
 export async function listSubscriptionsForPlugin(
@@ -247,27 +248,32 @@ async function auditScheduleOutcome(env: Env, before: CreditSubscriptionRow,
   const db = env.DB;
   const next = { ...before, ...changes };
   const policy = await resolveDataClasses(env, true);
-  const receipt = serviceMutationAuditEvidence(env, {
+  if (!policy.ok) throw new Error('Subscription classification unavailable');
+  const mutation = await beginSystemAuditedMutation(env, {
+    snapshot: {}, classify: [['table', 'credit_subscriptions'], ['plugin', before.plugin_id]],
+  }, { actor: sweepActor, policy, check: () => [] });
+  const entry = {
     action: 'credit.subscription-schedule', entityType: 'credit_subscription', entityId: before.id,
     detail: { outcome, previous_status: before.status, status: next.status,
       due_before: before.next_charge_at, due_after: next.next_charge_at, last_mode: next.last_mode },
-  }, sweepActor, strongestClass([classFor(policy, 'table', 'credit_subscriptions'), classFor(policy, 'plugin', before.plugin_id)]), policy);
+  };
   const fields = Object.keys(changes) as Array<keyof typeof changes>;
+  const expected = () => scheduleGuard(env, next);
   try {
-    await db.batch([
-      db.prepare(`UPDATE credit_subscriptions SET ${fields.map(field => `${field} = ?`).join(', ')} WHERE ${scheduleMatch}`)
-        .bind(...fields.map(field => next[field]), ...scheduleValues(before)),
-      abortIf(env, 'changes() <> 1'), receipt.write, receipt.guard, scheduleGuard(env, next),
-    ]);
+    await mutation.commit((_rows, tools) => ({
+      groups: [{
+        writes: [{
+          sql: `UPDATE credit_subscriptions SET ${fields.map(field => `${field} = ?`).join(', ')} WHERE ${scheduleMatch}`,
+          args: [...fields.map(field => next[field]), ...scheduleValues(before)],
+        }],
+        evidence: { entry, dataClass: tools.dataClass() },
+      }],
+      expect: [expected()],
+      reconcile: receipts => [expected(), ...receipts],
+    }));
     return true;
   } catch (error) {
     const stored = await db.prepare('SELECT * FROM credit_subscriptions WHERE id = ?').bind(before.id).first<CreditSubscriptionRow>();
-    if (stored && scheduleFields.every(field => stored[field] === next[field])) {
-      try {
-        await db.batch([scheduleGuard(env, next), receipt.verify()]);
-        return true;
-      } catch { /* A concurrent writer can land the same state with its own receipt. */ }
-    }
     if (!stored || scheduleFields.some(field => stored[field] !== before[field])) return false;
     throw error;
   }

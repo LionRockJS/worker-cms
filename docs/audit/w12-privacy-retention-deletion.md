@@ -59,7 +59,7 @@ Both settings are off until a data owner sets a period ([wrangler.example.toml](
 | Setting | Effect |
 |---|---|
 | `TRASH_RETENTION_DAYS` | The trash offers **Purge expired**. It removes pages in trash longer than the period, except held ones, and the audit event records `retention_days`. An administrator runs it: purge needs a signed-in user's authority and evidence, so cron never purges content. |
-| `JOB_RETENTION_DAYS` | Cron clears the request body and user snapshot of admin jobs finished (`done` or `failed`) longer ago. The rest of the row stays as the record that the job ran. Queued and running jobs are untouched. |
+| `JOB_RETENTION_DAYS` | Cron clears the request body and user snapshot of admin jobs finished (`done` or `failed`) longer ago. The rest of the row stays as the record that the job ran. The [retention writer](../../src/features/jobs/services.ts) commits the clear and its receipt together through the audited mutation runner. |
 
 ## Verification
 

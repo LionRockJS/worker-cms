@@ -278,6 +278,33 @@ describe('sweepCreditSubscriptions — advance', () => {
     }
   });
 
+  it('recovers a schedule-only settlement after losing the acknowledgment', async () => {
+    await seedUser(PAYER_ID, 0);
+    expect((await reportUsage('record_storage', 10)).status).toBe(200);
+    const before = (await subscriptionRow('record_storage'))!;
+    const receiptCount = () => env.DB.prepare(`SELECT COUNT(*) FROM audit_events
+      WHERE action='credit.subscription-schedule' AND target_id=?`).bind(String(before.id)).first<number>('COUNT(*)');
+    let lost = false;
+    const DB = new Proxy(env.DB, {
+      get(target, key) {
+        if (key === 'batch') return async (statements: D1PreparedStatement[]) => {
+          const result = await target.batch(statements);
+          if (!lost && await receiptCount() === 1) {
+            lost = true;
+            throw new Error('Lost schedule acknowledgment');
+          }
+          return result;
+        };
+        const value = Reflect.get(target, key, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    expect(await sweepCreditSubscriptions({ ...env, DB })).toMatchObject({ processed: 1, pastDue: 1, failed: 0 });
+    expect(lost).toBe(true);
+    expect((await subscriptionRow('record_storage'))?.status).toBe('past_due');
+    expect(await receiptCount()).toBe(1);
+  });
+
   it('leaves a failed period due and bills the next subscription', async () => {
     await seedUser(PAYER_ID, 100);
     await reportUsage('record_storage', 100);

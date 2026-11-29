@@ -1,6 +1,6 @@
 # Audited mutation runner: porting plan
 
-**Status (29 November 2026)** Host settings, Waves A1 and C, the page–tag prototype and P1–P7 are complete. Wave C closes with two documented transaction boundaries. The standard full suite remains pending.
+**Status (29 November 2026)** Host settings, Waves A1, C and D, the page–tag prototype and P1–P7 are complete. Paid subscription settlement retains its documented debit transaction. The standard full suite remains pending.
 
 ## Goal
 
@@ -347,13 +347,29 @@ Hold placement, extension and expired-hold replacement stayed at 13 private-D1 c
 
 The targeted standalone workerd run passed **2,108 distinct tests** across 33 files, including the credentialed submission route. Removing the hold change-count guard broke the concurrent-extension tests. Removing final submission receipt verification let a later receipt rewrite an earlier one. Repository checks passed. Standard `npm test` remains blocked by the localhost listener restriction.
 
-### Wave D: system cron (about 1–2 days)
+### Wave D: system cron — complete
 
 | Writer | Lines | Tests | Needs | Notes |
 |---|---|---|---|---|
-| [Job retention](../../src/features/jobs/services.ts) | 65 | `record-lifecycle` | E5 `system` | Introduces the adapter |
-| [Job enqueue, claim and outcome](../../src/features/jobs/queue.ts) | 318 | `page-batch-mutation-evidence`, `sensitivity-floors` | E5 `system`, E11 | Claim recovery looks up its own `job.claim` receipt |
-| [Recurring billing](../../src/features/credits/subscriptions.ts) | 416 | `credit-subscriptions` | E5 `system` and `plugin`, E1 | Paid and schedule-only settlement, plus usage reports |
+| [Job retention](../../src/features/jobs/services.ts) | 77 | `record-lifecycle` | E5 `system` | **Done.** Reuses the system adapter, and commits the payload clear with its receipt and final state checks. |
+| [Job enqueue, claim and outcome](../../src/features/jobs/queue.ts) | 341 | `page-batch-mutation-evidence`, `sensitivity-floors` | E5 | **Done.** The runner commits each row change and receipt. Claim and outcome recovery retain their exact row and operation-ID checks, including the losing worker's return value. |
+| [Recurring billing](../../src/features/credits/subscriptions.ts) | 422 | `credit-subscriptions` | E1, E5, E11 | **Done with a transaction boundary.** Usage reports and schedule-only outcomes use the runner. Paid settlement shares the Wave C debit writer and retains its receipt-first transaction, which advances the billing date with the wallet debit and ledger entry. |
+
+Retention selects up to 500 eligible jobs using only their identifiers, statuses and timestamps. The runner checks that every selected job still matches, clears its request body and user snapshot, records the exact classified receipt, and verifies the final state. Idle scans stayed at one private-D1 call and active scans at three.
+
+The targeted standalone workerd run passed **2,109 tests**. The new retention rollback test also passed against the original writer and failed when the runner's final state check was disabled. Standard `npm test` remains blocked by the localhost listener restriction.
+
+| Queue and billing fixture | Private-D1 calls before → after |
+|---|---:|
+| Direct enqueue | 2 → 2 |
+| Claim | 3 → 3 |
+| Complete | 3 → 3 |
+| Plugin usage report | 21 → 21 |
+| Sweep with a schedule-only outcome | 15 → 15 |
+
+Request enqueue now reuses the policy already captured with session authority. Schedule-only recovery proves both the exact receipt and expected subscription row in one read-only batch. The caller distinguishes a stale subscription from a failed outcome if that proof fails.
+
+The completed Wave D run passed **2,137 targeted tests** across 34 files in standalone workerd. The new queue rollback and schedule acknowledgment tests passed on both the original and migrated writers. Removing the relevant assertion, authority recheck, or recovery caused the corresponding regression to fail. Repository checks passed.
 
 ### Wave E: outbox and counter sinks (about 1–2 days)
 

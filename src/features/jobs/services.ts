@@ -1,8 +1,8 @@
 import type { FeatureServiceEntry } from '../services';
 import type { Env } from '../../types';
-import { serviceMutationAuditEvidence } from '../../core/db/audit';
-import { classFor, resolveDataClasses } from '../../core/db/data-classes';
+import { resolveDataClasses } from '../../core/db/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';
+import { beginSystemAuditedMutation } from '../../core/evidence/audited-mutation';
 import { cmsAdminJobMessage } from './queue';
 
 const CLEAR_LIMIT = 500;
@@ -18,19 +18,31 @@ async function clearExpiredPayloads(env: Env, cutoff: string): Promise<number> {
   const jobs = JSON.stringify(results);
   const match = "admin_jobs.id = json_extract(j.value, '$.id') AND admin_jobs.status IS json_extract(j.value, '$.status') AND admin_jobs.updated_at IS json_extract(j.value, '$.updated_at')";
   const policy = await resolveDataClasses(env, true);
-  const receipt = serviceMutationAuditEvidence(env, {
-    action: 'job.retention-clear', entityType: 'admin_job',
-    detail: { cutoff, jobs: results.map(row => row.id), count: results.length, cleared_fields: ['body', 'user_json'] },
-  }, { userId: null, roles: null, sessionSid: null, via: 'system:job-retention' },
-  classFor(policy, 'table', 'admin_jobs') ?? 'none', policy);
-  await env.DB.batch([
-    env.DB.prepare(`UPDATE admin_jobs SET body = NULL, user_json = NULL
-      WHERE ${eligible} AND EXISTS (SELECT 1 FROM json_each(?) j WHERE ${match})`).bind(cutoff, jobs),
-    abortIf(env, 'changes() <> ?', [results.length]),
-    receipt.write, receipt.guard,
-    abortIf(env, `EXISTS (SELECT 1 FROM json_each(?) j WHERE NOT EXISTS (
-      SELECT 1 FROM admin_jobs WHERE ${match} AND body IS NULL AND user_json IS NULL))`, [jobs]),
-  ]);
+  if (!policy.ok) throw new Error('Job retention classification unavailable');
+  const mutation = await beginSystemAuditedMutation(env, { snapshot: {}, classify: [['table', 'admin_jobs']] }, {
+    actor: { userId: null, roles: null, sessionSid: null, via: 'system:job-retention' },
+    policy,
+    check: () => [],
+  });
+  await mutation.commit((_rows, tools) => ({
+    groups: [{
+      writes: [{
+        sql: `UPDATE admin_jobs SET body = NULL, user_json = NULL
+          WHERE ${eligible} AND EXISTS (SELECT 1 FROM json_each(?) j WHERE ${match})`,
+        args: [cutoff, jobs],
+        changes: results.length,
+      }],
+      evidence: {
+        dataClass: tools.dataClass(),
+        entry: {
+          action: 'job.retention-clear', entityType: 'admin_job',
+          detail: { cutoff, jobs: results.map(row => row.id), count: results.length, cleared_fields: ['body', 'user_json'] },
+        },
+      },
+    }],
+    expect: [abortIf(env, `EXISTS (SELECT 1 FROM json_each(?) j WHERE NOT EXISTS (
+      SELECT 1 FROM admin_jobs WHERE ${match} AND body IS NULL AND user_json IS NULL))`, [jobs])],
+  }));
   return results.length;
 }
 

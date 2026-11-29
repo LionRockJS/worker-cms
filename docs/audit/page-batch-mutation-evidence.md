@@ -36,6 +36,8 @@ A trusted queued job is a persisted delegation, not a replayed bearer credential
 
 Job events use `acting_via = job:<id>`, null HTTP metadata and explicit job/attempt correlation. Runner completion/requeue/failure updates now compare the claimed job before changing its state, so a stale worker cannot overwrite a newer attempt or modified payload/owner. This also protects runner finalization for other existing job types; it does not add durable external plugin mutation receipts.
 
+The Wave D [queue writer](../../src/features/jobs/queue.ts) submits enqueue, claim, and outcome mutations through the audited mutation runner. Recovery checks the persisted row and the original claim or transition ID. It preserves the distinction between an acknowledged winning transaction, a stale worker, and a failed write.
+
 Validation: **100 new batch-evidence regressions** pass. The integrated serial suite passed **1,860 tests across 77 files**, with no cancellation, uncaught-exception or unhandled-error diagnostic in its log. The final per-slice completeness assertions also passed in the 100-test focused run. Build, TypeScript, feature-profile, import-boundary, generated consistency and whitespace checks passed. These are local results, not deployed acceptance.
 
 ## Uncertainty and remaining work
