@@ -1,9 +1,10 @@
 import type { SubmissionIngestAuthority } from '../publication';
 import { auditBackgroundReads } from '../../core/http/access-log';
-import { serviceMutationAuditEvidence, type AuditActor } from '../../core/db/audit';
+import type { AuditActor } from '../../core/db/audit';
 import { classificationPolicyGuard, classFor, resolveDataClasses } from '../../core/db/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';
-import { fingerprint, guard, json, resultGuard, snapshot } from '../../core/db/bounded-mutation';
+import { fingerprint, guard, json, resultGuard, snapshot, snapshotRows, snapshotStatement } from '../../core/db/bounded-mutation';
+import { beginSystemAuditedMutation, type MutationGroup, type PlannedWrite } from '../../core/evidence/audited-mutation';
 import { NEXT_SNAPSHOT_ID_SQL } from '../../core/pages/snapshot-id';
 import { readD1PageSource } from './d1';
 import { liveSourceReads } from './read-audit';
@@ -133,12 +134,17 @@ export async function ingestSubmissions(
   const uuidArgs = [json(sourceRows.map(row => row.uuid))];
   const parentArgs = [json([...new Set(sourceRows.flatMap(row => row.page_id === null ? [] : [row.page_id]))])];
   const hasTrash = !!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='trash_pages'").first();
-  const [drafts, erased, trashed, parents] = await Promise.all([
-    snapshot<DraftIdentity>(context, 'pages', IDENTITY_FIELDS, UUID_SET, uuidArgs),
-    snapshot<{ uuid: string }>(context, 'submission_erasures', ['uuid'], UUID_SET, uuidArgs),
-    hasTrash ? snapshot<DraftIdentity>(context, 'trash_pages', IDENTITY_FIELDS, UUID_SET, uuidArgs) : [],
-    snapshot<DraftIdentity>(context, 'pages', IDENTITY_FIELDS, ID_SET, parentArgs),
+  const [, draftRows, erasureRows, parentRows, trashRows] = await db.batch<{ snapshot: string }>([
+    classificationPolicyGuard(env, policy),
+    snapshotStatement(context, 'pages', IDENTITY_FIELDS, UUID_SET, uuidArgs),
+    snapshotStatement(context, 'submission_erasures', ['uuid'], UUID_SET, uuidArgs),
+    snapshotStatement(context, 'pages', IDENTITY_FIELDS, ID_SET, parentArgs),
+    ...(hasTrash ? [snapshotStatement(context, 'trash_pages', IDENTITY_FIELDS, UUID_SET, uuidArgs)] : []),
   ]);
+  const drafts = snapshotRows<DraftIdentity>(IDENTITY_FIELDS, draftRows.results[0]);
+  const erased = snapshotRows<{ uuid: string }>(['uuid'], erasureRows.results[0]);
+  const parents = snapshotRows<DraftIdentity>(IDENTITY_FIELDS, parentRows.results[0]);
+  const trashed = trashRows ? snapshotRows<DraftIdentity>(IDENTITY_FIELDS, trashRows.results[0]) : [];
   const floorArgs = [json([...new Set([...sourceRows, ...parents].map(row => row.uuid))])];
   const floors = await snapshot<{ uuid: string; level: number }>(context, 'page_sensitivity_floors', ['uuid', 'level'], UUID_SET, floorArgs);
   if (floors.some(floor => floor.level !== 1 && floor.level !== 2)) throw new Error('Invalid submission floor');
@@ -195,43 +201,48 @@ export async function ingestSubmissions(
     abortIf(env, "(SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='trash_pages')<>?", [hasTrash ? 1 : 0]),
     ...(hasTrash ? [guard(context, 'trash_pages', IDENTITY_FIELDS, trashed, UUID_SET, uuidArgs)] : []),
   ];
-  const statements = [
-    ...authorityChecks(),
+  const admit = [
     ...stateChecks(),
     guard(context, 'settings', CURSOR_FIELDS, cursorRows, 'key=?', cursorArgs),
     guard(context, 'pages', IDENTITY_FIELDS, drafts, UUID_SET, uuidArgs),
     guard(context, 'page_sensitivity_floors', ['uuid', 'level'], floors, UUID_SET, floorArgs),
   ];
+  const leadingWrites: PlannedWrite[] = [];
   const raisedFloors = [...expectedFloors].filter(([uuid, level]) => !floors.some(floor => floor.uuid === uuid && floor.level === level));
   if (raisedFloors.length) {
-    statements.push(db.prepare(`INSERT INTO page_sensitivity_floors(uuid,level)
-      SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?) WHERE true
-      ON CONFLICT(uuid) DO UPDATE SET level=MAX(page_sensitivity_floors.level,excluded.level)`).bind(json(raisedFloors)));
+    leadingWrites.push({
+      sql: `INSERT INTO page_sensitivity_floors(uuid,level)
+        SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?) WHERE true
+        ON CONFLICT(uuid) DO UPDATE SET level=MAX(page_sensitivity_floors.level,excluded.level)`,
+      args: [json(raisedFloors)],
+      changes: raisedFloors.length,
+    });
   }
 
   for (const plan of plans) {
-    statements.push(
-      db.prepare(`INSERT INTO pages (${PAGE_FIELDS.join(',')}) VALUES (${PAGE_FIELDS.map(() => '?').join(',')})`)
-        .bind(plan.uuid, plan.created_at, plan.name, plan.slug, plan.weight, plan.start, plan.end, plan.timezone, plan.page_type, plan.lect, plan.page_id),
-      abortIf(env, 'changes()<>1'),
-      db.prepare(`INSERT INTO page_versions (id,uuid,page_id,lect,action)
-        VALUES (${NEXT_SNAPSHOT_ID_SQL},?,(SELECT id FROM pages WHERE uuid=?),?,'ingest-submission')`)
-        .bind(plan.versionUuid, plan.uuid, plan.lect),
-      abortIf(env, 'changes()<>1'),
-    );
+    leadingWrites.push({
+      sql: `INSERT INTO pages (${PAGE_FIELDS.join(',')}) VALUES (${PAGE_FIELDS.map(() => '?').join(',')})`,
+      args: PAGE_FIELDS.map(field => plan[field]),
+    }, {
+      sql: `INSERT INTO page_versions (id,uuid,page_id,lect,action)
+        VALUES (${NEXT_SNAPSHOT_ID_SQL},?,(SELECT id FROM pages WHERE uuid=?),?,'ingest-submission')`,
+      args: [plan.versionUuid, plan.uuid, plan.lect],
+    });
   }
   const cursorValue = json(nextCursor);
-  statements.push(db.prepare(`INSERT INTO settings(key,value) VALUES (?,?)
-    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP`).bind(CURSOR_SETTING_KEY, cursorValue),
-    abortIf(env, 'changes()<>1'));
+  leadingWrites.push({
+    sql: `INSERT INTO settings(key,value) VALUES (?,?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP`,
+    args: [CURSOR_SETTING_KEY, cursorValue],
+  });
 
   const operationId = crypto.randomUUID();
   const detail = { ...authority?.detail, operation_id: operationId, source: 'published_d1' };
-  const receipts = plans.map(plan => serviceMutationAuditEvidence(env, {
+  const groups: MutationGroup[] = plans.map(plan => ({ evidence: { dataClass, entry: {
     action: 'submission.ingest', entityType: 'page', entityId: plan.uuid,
     detail: { ...detail, version_uuid: plan.versionUuid, parent_id: plan.page_id },
-  }, actor, dataClass, policy));
-  receipts.push(serviceMutationAuditEvidence(env, {
+  } } }));
+  groups.push({ evidence: { dataClass, entry: {
     action: 'submission.ingest.batch', entityType: 'submission_ingest_operation', entityId: operationId,
     detail: {
       ...detail, scanned: result.scanned, more: result.more,
@@ -240,21 +251,19 @@ export async function ingestSubmissions(
       created_uuids: plans.map(plan => plan.uuid),
       skipped_uuids: sourceRows.slice(0, result.scanned).filter(row => blocked.has(row.uuid)).map(row => row.uuid),
     },
-  }, actor, dataClass, policy));
-  for (const receipt of receipts) statements.push(receipt.write, receipt.guard);
+  } } });
 
   const plannedArgs = [json(plans.map(plan => plan.uuid))];
-  statements.push(
+  const expect = [
     ...stateChecks(),
-    ...authorityChecks(),
     guard(context, 'pages', IDENTITY_FIELDS, drafts, `${UUID_SET} AND uuid NOT IN (SELECT value FROM json_each(?))`, [...uuidArgs, ...plannedArgs]),
     guard(context, 'page_sensitivity_floors', ['uuid', 'level'], [...expectedFloors].map(([uuid, level]) => ({ uuid, level })), UUID_SET, floorArgs),
     resultGuard(context, 'settings', CURSOR_FIELDS, [{ key: CURSOR_SETTING_KEY, value: cursorValue, created_at: cursorRows[0]?.created_at ?? null, updated_at: null }], clock.now, 'key=?', cursorArgs),
     abortIf(env, `EXISTS(SELECT 1 FROM pages WHERE ${UUID_SET} AND (typeof(id)<>'integer' OR id NOT BETWEEN 1 AND 9007199254740991))
       OR EXISTS(SELECT 1 FROM page_tags JOIN pages ON pages.id=page_tags.page_id WHERE pages.${UUID_SET})`, [...plannedArgs, ...plannedArgs]),
-  );
+  ];
   for (const plan of plans) {
-    statements.push(abortIf(env, `NOT EXISTS(SELECT 1 FROM pages
+    expect.push(abortIf(env, `NOT EXISTS(SELECT 1 FROM pages
         WHERE ${PAGE_FIELDS.map(field => `${field} IS ?`).join(' AND ')}
         AND creator IS NULL AND editors IS NULL AND updated_at BETWEEN ? AND CURRENT_TIMESTAMP)
       OR (SELECT COUNT(*) FROM page_versions WHERE page_id=(SELECT id FROM pages WHERE uuid=?))<>1
@@ -264,10 +273,13 @@ export async function ingestSubmissions(
         AND page_versions.created_at BETWEEN ? AND CURRENT_TIMESTAMP AND page_versions.updated_at BETWEEN ? AND CURRENT_TIMESTAMP)`,
     [...PAGE_FIELDS.map(field => plan[field]), clock.now, plan.uuid, plan.uuid, plan.versionUuid, plan.lect, clock.now, clock.now]));
   }
-  statements.push(...receipts.map(receipt => receipt.guard),
-    db.prepare(`SELECT id,uuid,name,slug,page_type FROM pages WHERE ${UUID_SET} ORDER BY created_at,uuid`).bind(...plannedArgs));
-  const committed = await db.batch(statements);
-  const pages = committed.at(-1)!.results as Array<{ id: number; uuid: string; page_type: string | null; name: string; slug: string }>;
+  const mutation = await beginSystemAuditedMutation(env, { snapshot: {}, classify: [] }, {
+    actor, policy, check: () => authority?.check() ?? [],
+  });
+  const pages = await mutation.commit(() => ({
+    admit, leadingWrites, groups, expect,
+    returning: { sql: `SELECT id,uuid,name,slug,page_type FROM pages WHERE ${UUID_SET} ORDER BY created_at,uuid`, args: plannedArgs },
+  })) as Array<{ id: number; uuid: string; page_type: string | null; name: string; slug: string }>;
   result.created = pages.length;
   for (const page of pages) {
     await coreExtensions().notifyPageEvent?.(env, undefined, 'submission', [page], actor);

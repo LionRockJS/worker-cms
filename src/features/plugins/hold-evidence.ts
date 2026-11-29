@@ -6,8 +6,7 @@
 // under Admin → Holds.
 
 import type { AppContext } from '../../core/http/context';
-import { serviceMutationAuditEvidence } from '../../core/db/audit';
-import { abortIf } from '../../core/db/transaction-guard';
+import { beginServiceAuditedMutation, type MutationGroup } from '../../core/evidence/audited-mutation';
 import { auditBackgroundReads, flushReadAudit } from '../../core/http/access-log';
 import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
 import { ACTIVE_HOLD, CLOSE_EXPIRED_HOLD, KEEP_UNTIL } from '../../core/db/record-holds';
@@ -48,7 +47,7 @@ export async function placePluginHolds(c: AppContext, auth: PluginAuth, holds: H
 
 async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
   authority: Awaited<ReturnType<typeof capturePluginStoreAuthority>>, retriesLeft: number): Promise<HoldResult[]> {
-  const { actor, policy, dataClass, pluginId } = authority;
+  const { actor, dataClass, pluginId } = authority;
   const ids = JSON.stringify(holds.map((hold) => hold.page_id));
   const pages = (await c.env.DB.prepare('SELECT id, uuid, page_type FROM pages WHERE id IN (SELECT value FROM json_each(?))').bind(ids)
     .all<{ id: number; uuid: string; page_type: string | null }>()).results;
@@ -64,7 +63,7 @@ async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
   const asserted = Number(c.req.header('x-acting-user-id'));
   const placedBy = Number.isSafeInteger(asserted) && asserted > 0 ? asserted : 0;
   const results: HoldResult[] = [];
-  const statements: D1PreparedStatement[] = [];
+  const groups: MutationGroup[] = [];
   const extensions: { id: number; keep_until: string }[] = [];
   for (const hold of holds) {
     const page = pages.find((entry) => entry.id === hold.page_id);
@@ -80,28 +79,39 @@ async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
         continue;
       }
       extensions.push({ id: current.id, keep_until: current.keep_until });
-      const receipt = serviceMutationAuditEvidence(c.env, { action: 'hold.extend', entityType: 'page', entityId: page.uuid, detail: { ...detail, hold_id: current.id, keep_until_before: current.keep_until } }, actor, dataClass, policy, c);
       // Compare with the date used in the receipt. A stale read rolls back the whole batch.
-      statements.push(
-        c.env.DB.prepare(`UPDATE record_holds SET keep_until = ?, reason = ?
-          WHERE id = ? AND placed_by_plugin = ? AND keep_until = ? AND ${ACTIVE_HOLD}`)
-          .bind(hold.keep_until, hold.reason, current.id, pluginId, current.keep_until),
-        abortIf(c.env, 'changes()<>1'), receipt.write, receipt.guard);
+      groups.push({
+        writes: [{
+          sql: `UPDATE record_holds SET keep_until = ?, reason = ?
+            WHERE id = ? AND placed_by_plugin = ? AND keep_until = ? AND ${ACTIVE_HOLD}`,
+          args: [hold.keep_until, hold.reason, current.id, pluginId, current.keep_until],
+        }],
+        evidence: { dataClass, entry: {
+          action: 'hold.extend', entityType: 'page', entityId: page.uuid,
+          detail: { ...detail, hold_id: current.id, keep_until_before: current.keep_until },
+        } },
+      });
       results.push({ page_id: hold.page_id, status: 'extended', keep_until: hold.keep_until });
       continue;
     }
-    const receipt = serviceMutationAuditEvidence(c.env, { action: 'hold.place', entityType: 'page', entityId: page.uuid, detail }, actor, dataClass, policy, c);
     // An expired hold still holds the page's one unreleased slot: close it first.
-    statements.push(
-      c.env.DB.prepare(CLOSE_EXPIRED_HOLD).bind(page.uuid),
-      abortIf(c.env, `EXISTS(SELECT 1 FROM record_holds WHERE page_uuid = ? AND ${ACTIVE_HOLD})`, [page.uuid]),
-      c.env.DB.prepare('INSERT INTO record_holds (page_uuid, reason, placed_by, placed_by_plugin, keep_until) VALUES (?, ?, ?, ?, ?)').bind(page.uuid, hold.reason, placedBy, pluginId, hold.keep_until),
-      abortIf(c.env, 'changes()<>1'), receipt.write, receipt.guard);
+    groups.push({
+      writes: [
+        { sql: CLOSE_EXPIRED_HOLD, args: [page.uuid], changes: 'zero-or-one' },
+        {
+          sql: `INSERT INTO record_holds (page_uuid, reason, placed_by, placed_by_plugin, keep_until)
+            SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM record_holds WHERE page_uuid = ? AND ${ACTIVE_HOLD})`,
+          args: [page.uuid, hold.reason, placedBy, pluginId, hold.keep_until, page.uuid],
+        },
+      ],
+      evidence: { dataClass, entry: { action: 'hold.place', entityType: 'page', entityId: page.uuid, detail } },
+    });
     results.push({ page_id: hold.page_id, status: 'placed', keep_until: hold.keep_until });
   }
-  if (!statements.length) return results;
+  if (!groups.length) return results;
+  const mutation = await beginServiceAuditedMutation(c, { classify: [], snapshot: {} }, authority);
   try {
-    await c.env.DB.batch([...authority.check(), ...statements, ...authority.check()]);
+    await mutation.commit(() => ({ groups, expect: [] }));
   } catch (error) {
     // abortIf raises malformed JSON on a failed guard, which rolls back D1's batch.
     // An ambiguous transport failure must never replay a batch.

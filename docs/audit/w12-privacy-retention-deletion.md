@@ -50,6 +50,7 @@ A hold blocks permanent deletion of one page until it's released. Holds are stor
 - **Race protection:** a hold placed between the read and the commit aborts the batch.
 - **Placing and releasing** need the new `records:hold` permission, which only administrators have by default. That keeps it apart from `trash:purge`. Each change is written with its audit receipt (`hold.place`, `hold.release`) in the same batch. A released hold is kept, recording who released it and when.
 - **Screens:** the trash list marks held pages and offers Hold per row. `/admin/holds` lists holds, places one by uuid and releases.
+- **Plugin placements and extensions:** the [plugin hold writer](../../src/features/plugins/hold-evidence.ts) uses the audited mutation runner. Expired-hold cleanup and the new hold commit with the receipt. A confirmed stale extension can replan against the current hold date.
 
 ### 3. Opt-in retention
 

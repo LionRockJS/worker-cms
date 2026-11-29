@@ -1,6 +1,6 @@
 # Audited mutation runner: porting plan
 
-**Status (29 November 2026)** Host settings, Wave A1, the page–tag prototype and P1–P7 are implemented. Targeted Workers regressions passed. The standard full suite remains pending.
+**Status (29 November 2026)** Host settings, Waves A1 and C, the page–tag prototype and P1–P7 are complete. Wave C closes with two documented transaction boundaries. The standard full suite remains pending.
 
 ## Goal
 
@@ -318,7 +318,7 @@ The state and identity evidence suite passed all **106 existing tests** in stand
 | [Job progress checkpoint](../../src/features/jobs/local-bulk-checkpoint.ts) | 47 | `page-batch-mutation-evidence` | E7 | Runs in the plan's `tail` before final verification. |
 | [Trash, restore and purge lifecycle](../../src/features/trash/lifecycle-mutation-evidence.ts) | 236 | `page-lifecycle-mutation-evidence`, `record-lifecycle`, `plugin-page-delete-evidence` | E5 `job`, E1, E11 | Runner checks exact outcome before publication withdrawal after a lost acknowledgement. |
 
-### Wave C: plugin credential (about 3–4 days)
+### Wave C: plugin credential — complete
 
 Request-based writers use the captured plugin credential authority, with a store-table option in [`evidence-common.ts`](../../src/features/plugins/evidence-common.ts). Automatic identity uses the host's system authority.
 
@@ -326,15 +326,26 @@ Request-based writers use the captured plugin credential authority, with a store
 |---|---|---|---|---|
 | [Automatic plugin identity](../../src/features/plugins/automatic-identity-evidence.ts) | 103 | `plugin-state-mutation-evidence`, `plugin-registration-evidence` | E5 system | **Done** (P7). Uses the system adapter with read-only winner recovery. |
 | [Plugin state](../../src/features/plugins/state-evidence.ts) | 100 | `plugin-state-mutation-evidence`, `plugin-state` | E1, E5 | **Done** (P6). Reuses the captured store authority. |
-| [Record holds](../../src/features/plugins/hold-evidence.ts) | 119 | `plugin-holds` | store option, E1 | |
+| [Record holds](../../src/features/plugins/hold-evidence.ts) | 129 | `plugin-holds` | E1, E5 | **Done.** The runner commits conditional expiry cleanup, placement/extension and receipts. The caller retains the bounded stale-extension replan. |
 | [Taxonomy ensure](../../src/features/plugins/taxonomy-ensure.ts) | 104 | `cms-api` | E1, E5 | **Done** (P5). Separate taxonomy approval and per-taxonomy receipts. |
 | [Tag ensure](../../src/features/plugins/tag-ensure-evidence.ts) | 172 | `plugin-tag-ensure-evidence`, `cms-api` | E1, E5, E9 | **Done** (P5). Per-tag and batch receipts, guarded return rows and outcome evidence. |
 | [Page update](../../src/features/plugins/page-update-evidence.ts) | 185 | `plugin-page-update-evidence` | E2, E4 | **Done** (P2). Keeps the highest audit `seq` as a concurrency witness. |
 | [Page create and duplicate](../../src/features/plugins/page-create-evidence.ts) | 199 | `plugin-page-create-evidence`, `plugin-page-duplicate-evidence` | E1, E2, E4 | **Done** (P2). Keeps quota, credit compensation and progress in the writer. |
 | [Page delete](../../src/features/plugins/page-delete-evidence.ts) | 113 | `plugin-page-delete-evidence` | Wave B lifecycle | **Done** (P3). Each content chunk commits through the lifecycle runner. The route retains operation intent and progress. |
-| [Metered debits](../../src/features/credits/debit-evidence.ts) and [contributor credits API](../../src/features/credits/routes/contributor-api.ts) | 506 | `plugin-credits`, `credits`, `diamond-credits` | E1 | Keyed replay must still prove the stored response in the debit batch |
-| [Plugin publish API](../../src/features/plugins/routes/publish-api.ts) | 157 | `outbound-publication-audit` | — | |
-| [Submission ingestion](../../src/features/publish/submission-ingest.ts) | 276 | `submission-ingest` | E10, `system` or `plugin` | Two entry points: scheduled service and plugin |
+| [Metered debits](../../src/features/credits/debit-evidence.ts) and [contributor credits API](../../src/features/credits/routes/contributor-api.ts) | 506 | `plugin-credits`, `credits`, `diamond-credits` | — | **Retains its transaction (rule 6).** The receipt precedes the debit. The keyed reply is captured before the balance changes, and settlement and ledger checks depend on statement order. A port would need receipt-first writes and dedicated transaction-time settlement and reply checks. |
+| [Plugin publish API](../../src/features/plugins/routes/publish-api.ts) | 157 | `outbound-publication-audit` | — | **Retains its delivery audit.** Intent is durable before dispatch. The outcome follows each destination response, including uncertain delivery. These boundaries span D1, R2 and plugin Workers. |
+| [Submission ingestion](../../src/features/publish/submission-ingest.ts) | 288 | `submission-ingest` | E1, E5, E6, E10 | **Done.** Cron and credentialed requests share the runner's private-D1 commit. Published-source reads precede it and submission hooks follow acknowledgment. |
+
+Hold placement, extension and expired-hold replacement stayed at 13 private-D1 calls. An unchanged hold stayed at 12. The runner accepts zero or one changed row for the expiry cleanup and requires exactly one for the placement or extension itself.
+
+| Submission fixture | Private-D1 calls before → after |
+|---|---:|
+| New mirror | 16 → 13 |
+| Classified mirror | 18 → 15 |
+| Already mirrored | 14 → 11 |
+| Idle tick | 2 → 2 |
+
+The targeted standalone workerd run passed **2,108 distinct tests** across 33 files, including the credentialed submission route. Removing the hold change-count guard broke the concurrent-extension tests. Removing final submission receipt verification let a later receipt rewrite an earlier one. Repository checks passed. Standard `npm test` remains blocked by the localhost listener restriction.
 
 ### Wave D: system cron (about 1–2 days)
 

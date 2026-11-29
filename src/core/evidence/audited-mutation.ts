@@ -99,8 +99,8 @@ export interface PlannedWrite {
   /** A document payload is bound directly without counting its
    *  contents against the row manifest budget. */
   args: WriteBinding[];
-  /** Rows this statement must change; defaults to 1. */
-  changes?: number;
+  /** Expected rows changed. Optional single-row cleanup may affect zero or one. */
+  changes?: number | 'zero-or-one';
 }
 
 /** A container to classify, or a class the writer derived from `tools.policy`
@@ -364,7 +364,7 @@ async function prepareAuditedMutation<S extends Record<string, SnapshotSpec>>(en
           });
         const prepareWrites = (writes: PlannedWrite[]) => writes.flatMap(({ sql, args, changes = 1 }) => [
           env.DB.prepare(sql).bind(...args.map(value => value !== null && typeof value === 'object' ? value.document : value)),
-          abortIf(env, 'changes() <> ?', [changes]),
+          changes === 'zero-or-one' ? abortIf(env, 'changes() > 1') : abortIf(env, 'changes() <> ?', [changes]),
         ]);
         const statements = [...admission(), ...plan.admit ?? []];
         const receiptChecks: D1PreparedStatement[] = [];
