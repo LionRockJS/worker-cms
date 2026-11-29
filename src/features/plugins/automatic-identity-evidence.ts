@@ -1,52 +1,103 @@
 import type { Env } from '../../types';
-import type { PluginRecord,PluginManifest } from './types';
-import { REGISTRY,IDENTITY } from './evidence-common';
-import { serviceMutationAuditEvidence,ServiceMutationUnavailableError,type AuditActor } from '../../core/db/audit';
-import { resolveDataClasses,classFor,classificationPolicyGuard,strongestClass } from '../../core/db/data-classes';
-import { snapshot,guard,fingerprint,json,resultGuard,type Row } from '../../core/db/bounded-mutation';
-import { abortIf } from '../../core/db/transaction-guard';
-import { auditBackgroundReads } from '../../core/http/access-log';
+import type { PluginRecord, PluginManifest } from './types';
+import { REGISTRY, IDENTITY } from './evidence-common';
+import { ServiceMutationUnavailableError, type AuditActor } from '../../core/db/audit';
+import { resolveDataClasses } from '../../core/db/data-classes';
+import { guard, fingerprint, json, resultGuard, type Row } from '../../core/db/bounded-mutation';
+import { beginSystemAuditedMutation, type SnapshotSpec } from '../../core/evidence/audited-mutation';
 import { recordAuditOutage } from '../../core/db/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
 
-const actor:AuditActor={userId:null,roles:null,sessionSid:null,via:'service:plugin-registry'};
-/** The enabled host registration authorizes TOFU, not a caller-supplied user
- * or secret. Keep the observed security binding across the manifest exchange. */
-export async function claimAutomaticPluginIdentity(env:Env,observed:PluginRecord,manifest:PluginManifest):Promise<boolean>{
+const actor: AuditActor = { userId: null, roles: null, sessionSid: null, via: 'service:plugin-registry' };
+
+/** The enabled host registration authorizes first use. Keep the observed
+ * security binding across the manifest exchange. */
+export async function claimAutomaticPluginIdentity(env: Env, observed: PluginRecord, manifest: PluginManifest): Promise<boolean> {
   assertRegulatedWritesAllowed(env);
-  try{
-    const db={env},policy=await resolveDataClasses(env,true);if(!policy.ok)throw new Error('Claim policy unavailable');
-    if(!Number.isSafeInteger(observed.id)||observed.id<=0||!/^[a-z][a-z0-9-]{0,63}$/.test(manifest.id))throw new Error('Unsafe claim');
-    const rows=await snapshot<Row>(db,'plugins',REGISTRY,'id=?',[observed.id]),current=rows[0];
-    if(!current||current.enabled!==1||['id','uuid','url','secret'].some(f=>current[f]!==observed[f as keyof PluginRecord]))throw new Error('Claim registration changed');
-    const where='plugin_row_id=? OR manifest_id=?',args=[observed.id,manifest.id];
-    const pins=await snapshot<Row>(db,'plugin_identity_approvals',IDENTITY,where,args);
-    const classes=['plugins','plugin_identity_approvals'].map(t=>classFor(policy,'table',t));for(const id of [manifest.id,...pins.map(p=>String(p.manifest_id))])classes.push(classFor(policy,'plugin',id));
-    const dataClass=strongestClass(classes);
-    await auditBackgroundReads(env,[{action:'plugin.identity-claim-source-read',kind:'table',key:'plugins',targetType:'plugin',ids:[String(observed.id)],count:1,minimumClass:dataClass==='none'?undefined:dataClass},
-      {action:'plugin.identity-claim-source-read',kind:'table',key:'plugin_identity_approvals',targetType:'plugin_identity',ids:pins.map(p=>String(p.plugin_row_id)),count:pins.length,minimumClass:dataClass==='none'?undefined:dataClass}],actor);
-    const authority=()=>[classificationPolicyGuard(env,policy),guard(db,'plugins',REGISTRY,rows,'id=?',[observed.id])];
-    if(pins.length){await env.DB.batch([...authority(),guard(db,'plugin_identity_approvals',IDENTITY,pins,where,args)]);return pins.some(p=>p.plugin_row_id===observed.id&&p.manifest_id===manifest.id);}
-    const clock=await env.DB.prepare('SELECT CURRENT_TIMESTAMP now').first<{now:string}>();if(!clock)throw new Error('Clock unavailable');
-    const detail={operation_id:crypto.randomUUID(),id:observed.id,claim_mode:'first_resolution',identity_fingerprint:await fingerprint(manifest.id),manifest_fingerprint:await fingerprint(json(manifest))};
-    const receipt=serviceMutationAuditEvidence(env,{action:'plugin.identity.claim',entityType:'plugin',entityId:String(current.uuid),detail},actor,dataClass,policy);
-    try{
-      await env.DB.batch([...authority(),guard(db,'plugin_identity_approvals',IDENTITY,[],where,args),
-        env.DB.prepare("INSERT INTO plugin_identity_approvals(plugin_row_id,manifest_id,approved_by) VALUES (?,?,'')").bind(observed.id,manifest.id),abortIf(env,'changes()<>1'),receipt.write,receipt.guard,
-        resultGuard(db,'plugin_identity_approvals',IDENTITY,[{plugin_row_id:observed.id,manifest_id:manifest.id,approved_by:'',created_at:null,updated_at:null}],clock.now,where,args),...authority()]);
-      return true;
-    }catch(error){
-      // A SQLite statement failure rolls back D1.batch. Join only a claim
-      // another caller has already committed; never replay a business write.
-      // Transport/lost-acknowledgment errors stay unavailable, even if a pin
-      // is now visible. Fresh read guards retain the original policy/registry.
-      if(!(error instanceof Error)||!/^D1_ERROR:.*SQLITE_/s.test(error.message))throw error;
-      const winner=await snapshot<Row>(db,'plugin_identity_approvals',IDENTITY,where,args);
-      if(!winner.some(p=>p.plugin_row_id===observed.id&&p.manifest_id===manifest.id))throw error;
-      await auditBackgroundReads(env,[{action:'plugin.identity-claim-source-read',kind:'table',key:'plugin_identity_approvals',targetType:'plugin_identity',ids:winner.map(p=>String(p.plugin_row_id)),count:winner.length,minimumClass:dataClass==='none'?undefined:dataClass}],actor);
-      await env.DB.batch([...authority(),guard(db,'plugin_identity_approvals',IDENTITY,winner,where,args)]);return true;
+  try {
+    if (!Number.isSafeInteger(observed.id) || observed.id <= 0 || !/^[a-z][a-z0-9-]{0,63}$/.test(manifest.id)) {
+      throw new Error('Unsafe claim');
     }
-  }catch{
-    await recordAuditOutage(env,'health',[],actor,undefined,{captureIncomplete:true});throw new ServiceMutationUnavailableError();
+    const policy = await resolveDataClasses(env, true);
+    if (!policy.ok) throw new Error('Claim policy unavailable');
+
+    const action = 'plugin.identity-claim-source-read';
+    const registryArgs = [observed.id];
+    const pinWhere = 'plugin_row_id=? OR manifest_id=?';
+    const pinArgs = [observed.id, manifest.id];
+    const pinSnapshot: SnapshotSpec = {
+      table: 'plugin_identity_approvals', fields: IDENTITY, where: pinWhere, args: pinArgs,
+      read: { action, kind: 'table', key: 'plugin_identity_approvals', targetType: 'plugin_identity', id: row => String(row.plugin_row_id) },
+    };
+    const claimClasses: Array<['table' | 'plugin', string]> = [
+      ['table', 'plugins'], ['table', 'plugin_identity_approvals'], ['plugin', manifest.id],
+    ];
+    const matches = (pins: Row[]) => pins.some(pin => pin.plugin_row_id === observed.id && pin.manifest_id === manifest.id);
+    const mutation = await beginSystemAuditedMutation(env, {
+      snapshot: {
+        registrations: {
+          table: 'plugins', fields: REGISTRY, where: 'id=?', args: registryArgs,
+          read: { action, kind: 'table', key: 'plugins', targetType: 'plugin', id: row => String(row.id) },
+        },
+        pins: pinSnapshot,
+      },
+      classify: ({ registrations, pins }) => {
+        const [current] = registrations;
+        if (current?.enabled !== 1 || (['id', 'uuid', 'url', 'secret'] as const).some(field => current[field] !== observed[field])) {
+          throw new Error('Claim registration changed');
+        }
+        return [...claimClasses, ...pins.map((pin): ['plugin', string] => ['plugin', String(pin.manifest_id)])];
+      },
+    }, { actor, policy, check: () => [] });
+
+    const { registrations, pins } = mutation.rows;
+    if (pins.length) {
+      await mutation.commit(() => null);
+      return matches(pins);
+    }
+    const registryGuard = () => guard({ env }, 'plugins', REGISTRY, registrations, 'id=?', registryArgs);
+    // Prepare the clock before the write batch eligible for winner recovery.
+    const clock = await env.DB.prepare('SELECT CURRENT_TIMESTAMP AS now').first<{ now: string }>();
+    if (!clock) throw new Error('Clock unavailable');
+    const detail = {
+      id: observed.id, claim_mode: 'first_resolution', identity_fingerprint: await fingerprint(manifest.id),
+      manifest_fingerprint: await fingerprint(json(manifest)),
+    };
+    const expectedPin = {
+      plugin_row_id: observed.id, manifest_id: manifest.id, approved_by: '', created_at: null, updated_at: null,
+    };
+    const expect = [
+      resultGuard({ env }, 'plugin_identity_approvals', IDENTITY, [expectedPin], clock.now, pinWhere, pinArgs),
+      registryGuard(),
+    ];
+
+    try {
+      await mutation.commit((_rows, tools) => ({
+        groups: [{
+          writes: [{ sql: "INSERT INTO plugin_identity_approvals(plugin_row_id,manifest_id,approved_by) VALUES (?,?,'')", args: pinArgs }],
+          evidence: {
+            entry: { action: 'plugin.identity.claim', entityType: 'plugin', entityId: String(registrations[0].uuid), detail },
+            dataClass: tools.dataClass(),
+          },
+        }],
+        expect,
+      }));
+    } catch (error) {
+      // A SQLite rollback permits a read-only check for a committed winner.
+      // An uncertain acknowledgment propagates to the outage path.
+      if (!(error instanceof Error) || !/^D1_ERROR:.*SQLITE_/s.test(error.message)) throw error;
+      const winner = await beginSystemAuditedMutation(env, {
+        snapshot: { pins: pinSnapshot },
+        classify: ({ pins }) => {
+          if (!matches(pins)) throw error;
+          return claimClasses;
+        },
+      }, { actor, policy, check: () => [registryGuard()] });
+      await winner.commit(() => null);
+    }
+    return true;
+  } catch {
+    await recordAuditOutage(env, 'health', [], actor, undefined, { captureIncomplete: true });
+    throw new ServiceMutationUnavailableError();
   }
 }

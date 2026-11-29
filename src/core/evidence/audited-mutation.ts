@@ -11,11 +11,11 @@ import { recordAuditOutage } from '../db/audit-outages';
 import { assertRegulatedWritesAllowed } from '../http/regulated-writes';
 
 /**
- * The standard recipe for one audited request or job mutation. A writer declares:
+ * The standard recipe for one audited request, job or system mutation. A writer declares:
  *
  *   permission  who may make the change: a capability of the session user,
  *               or 'self' for the user acting on their own account. A service
- *               writer supplies its captured credential principal and checks.
+ *               writer supplies its captured principal and authority checks.
  *   classify    which containers decide the evidence's data class (fixed,
  *               or from the snapshot rows; a plan may add more)
  *   snapshot    the rows the decision depends on, plus how their read is logged
@@ -214,6 +214,12 @@ export async function beginAuditedMutation<S extends Record<string, SnapshotSpec
 export async function beginServiceAuditedMutation<S extends Record<string, SnapshotSpec>>(c: AppContext, spec: SnapshotMutationSpec<S>,
   authority: MutationAuthority & { actor: AuditActor }) {
   return beginGroupedAuditedMutation(c.env, c, spec, authority, { actor: authority.actor });
+}
+
+/** System writers supply their service principal with no required HTTP context. */
+export async function beginSystemAuditedMutation<S extends Record<string, SnapshotSpec>>(env: Env, spec: SnapshotMutationSpec<S>,
+  authority: MutationAuthority & { actor: AuditActor }) {
+  return beginGroupedAuditedMutation(env, undefined, spec, authority, { actor: authority.actor });
 }
 
 /** Jobs supply existing subject and lease guards without constructing an HTTP request. */

@@ -1,6 +1,6 @@
 # Audited mutation runner: porting plan
 
-**Status (29 November 2026)** Host settings, Wave A1, the page–tag prototype and P1–P6 are implemented. Targeted Workers regressions passed. The standard full suite remains pending.
+**Status (29 November 2026)** Host settings, Wave A1, the page–tag prototype and P1–P7 are implemented. Targeted Workers regressions passed. The standard full suite remains pending.
 
 ## Goal
 
@@ -36,7 +36,7 @@ Each extension is added by the first writer that needs it (named in the "First u
 | E2 | Classification from rows | `classify` may be a function of the snapshot rows, and a plan may add containers, for page types, taxonomies and tag sets known only after reading | Runtime types (done) |
 | E3 | Read logging options | `read` becomes optional per snapshot, and can carry `uuidById` and page-type kinds so floor-aware page reads keep their exact evidence | Draft content |
 | E4 | Pre-write checks | `plan.admit` statements run after admission and before the writes (for example an ID allocator still matching what `decide` read) | Credits administration (done) |
-| E5 | Actor adapters | Signed-in writers use a capability or `self`. Request-based plugin writers supply their captured credential principal, classification and guards. Job writers use their captured subject and lease guards with optional request attribution. Store-table and system adapters remain separate. | Credits administration, plugin pages and claimed content jobs |
+| E5 | Actor adapters | Signed-in writers use a capability or `self`. Plugin writers supply their captured credential principal, classification and guards. Job writers use their captured subject and lease guards. System writers supply their service principal and policy without requiring an HTTP context. | Credits administration, plugin pages, claimed content jobs and automatic plugin identity |
 | E6 | Result rows | `returning` runs last. A session plan returns the first row and a service plan returns all rows. | Plugin registration and plugin page update (implemented) |
 | E7 | Trailing statements | A grouped plan can run checkpoint statements after its page receipts and before final state and receipt verification. | Batch edits (implemented) |
 | E8 | Sinks | `primary` (default), `outbox` (containment operations that must succeed during a primary audit outage, with delivery after commit) and `planned` (counter projections with a final guard) | `outbox`: identity disconnect; `planned`: plugin sequences |
@@ -167,6 +167,7 @@ The same HTTP fixtures executed the following D1 calls before and after P1. Thes
 | P4 | Taxonomies and tags | Implemented. Targeted verification passed. Standard full-suite verification is pending. |
 | P5 | Plugin taxonomy and tag ensure | Implemented. Targeted verification passed. Standard full-suite verification is pending. |
 | P6 | Plugin state PUT and DELETE | Implemented. Targeted verification passed. Standard full-suite verification is pending. |
+| P7 | Automatic plugin identity claims | Implemented. Targeted verification passed. Standard full-suite verification is pending. |
 
 #### P2 fit check
 
@@ -280,6 +281,21 @@ The existing service adapter accepts the store authority captured before body pa
 
 Both plugin state suites passed all **120 existing tests**, and **1,796 earlier regressions** passed in standalone workerd. Disabling the final authority check caused the credential and identity pin rollback tests to fail. Standard `npm test` remains blocked by the localhost listener restriction.
 
+#### P7 automatic plugin identity claims
+
+The system adapter uses the host plugin-registry principal and preserves request correlation when available. The runner reads the registration and relevant pins together under the captured policy. A new pin commits with its exact receipt and final checks on the pin and registration. Existing pins take a guarded read-only path.
+
+After a confirmed SQLite rollback, the writer uses a read-only runner plan to validate a matching winner against the original registration and policy. An uncertain acknowledgement returns unavailable. Each claim submits the insert once.
+
+| Writer fixture | D1 calls before → after |
+|---|---:|
+| New pin | 6 → 4 |
+| New PHI pin | 7 → 5 |
+| Matching or conflicting existing pin | 5 → 3 |
+| Join a confirmed concurrent winner | 9 → 6 |
+
+The state and identity evidence suite passed all **106 existing tests** in standalone workerd. The complete targeted regression run passed **1,916 tests**. Removing the runner's final state checks caused five identity regressions to fail. Standard `npm test` remains blocked by the localhost listener restriction.
+
 ### Wave A2: page and taxonomy writers
 
 | Writer | Lines | Tests | Needs | Notes |
@@ -304,11 +320,11 @@ Both plugin state suites passed all **120 existing tests**, and **1,796 earlier 
 
 ### Wave C: plugin credential (about 3–4 days)
 
-All of these authenticate a plugin by its registry row, secret and identity pin ([`evidence-common.ts`](../../src/features/plugins/evidence-common.ts)). That helper becomes the `pluginCredential` adapter (E5), and `capturePluginStoreAuthority` becomes its store-table option.
+Request-based writers use the captured plugin credential authority, with a store-table option in [`evidence-common.ts`](../../src/features/plugins/evidence-common.ts). Automatic identity uses the host's system authority.
 
 | Writer | Lines | Tests | Needs | Notes |
 |---|---|---|---|---|
-| [Automatic plugin identity](../../src/features/plugins/automatic-identity-evidence.ts) | 52 | `plugin-registration-evidence` | E5 `plugin` | Smallest; introduces the adapter |
+| [Automatic plugin identity](../../src/features/plugins/automatic-identity-evidence.ts) | 103 | `plugin-state-mutation-evidence`, `plugin-registration-evidence` | E5 system | **Done** (P7). Uses the system adapter with read-only winner recovery. |
 | [Plugin state](../../src/features/plugins/state-evidence.ts) | 100 | `plugin-state-mutation-evidence`, `plugin-state` | E1, E5 | **Done** (P6). Reuses the captured store authority. |
 | [Record holds](../../src/features/plugins/hold-evidence.ts) | 119 | `plugin-holds` | store option, E1 | |
 | [Taxonomy ensure](../../src/features/plugins/taxonomy-ensure.ts) | 104 | `cms-api` | E1, E5 | **Done** (P5). Separate taxonomy approval and per-taxonomy receipts. |

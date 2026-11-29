@@ -74,7 +74,10 @@ app.use('*', async (c, next) => {
       canonicalOrigin,
     );
     if (canonicalResponse) {
-      return withSensitiveCacheHeaders(withSecurityHeaders(canonicalResponse), c.req.raw);
+      return withSensitiveCacheHeaders(
+        withSecurityHeaders(canonicalResponse), 
+        c.req.raw
+      );
     }
   }
 
@@ -86,13 +89,19 @@ app.use('*', async (c, next) => {
   if (!path.startsWith('/__cms/') && !(path === '/auth/callback' && c.req.method === 'POST')) {
     const crossOriginMutation = rejectCrossOriginMutation(c.req.raw, canonicalOrigin ? [canonicalOrigin] : []);
     if (crossOriginMutation) {
-      return withSensitiveCacheHeaders(withSecurityHeaders(crossOriginMutation), c.req.raw);
+      return withSensitiveCacheHeaders(
+        withSecurityHeaders(crossOriginMutation),
+        c.req.raw
+      );
     }
   }
 
   const cspNonce = generateCspNonce();
   await requestContext.run({ cspNonce, auditRequest:auditRequestFrom(c) }, () => next());
-  c.res = withSensitiveCacheHeaders(withSecurityHeaders(c.res, cspNonce), c.req.raw);
+  c.res = withSensitiveCacheHeaders(
+    withSecurityHeaders(c.res, cspNonce),
+    c.req.raw
+  );
   return undefined;
 });
 
@@ -217,7 +226,7 @@ app.notFound(async (c) => {
 // ── Error handler ─────────────────────────────────────────────────────────────
 app.onError(async (err, c) => {
   if (err instanceof IpAccessUnavailableError) return c.json({ error: 'ip_access_policy_unavailable' }, 503, { 'Cache-Control': 'no-store' });
-  if(err instanceof ServiceMutationUnavailableError)return c.json({error:'service_mutation_unavailable'},503,{'Cache-Control':'no-store'});
+  if (err instanceof ServiceMutationUnavailableError)return c.json({error:'service_mutation_unavailable'},503,{'Cache-Control':'no-store'});
   if (err instanceof SettingsMutationUnavailableError) return c.json({ error: 'settings_change_unavailable' }, 503, { 'Cache-Control': 'no-store' });
   if (err instanceof PageTagEvidenceUnavailableError) return c.json({ error: 'page_tag_change_unavailable' }, 503, { 'Cache-Control': 'no-store' });
   if (err instanceof PageLifecycleUnavailableError) return c.json({ error: 'page_lifecycle_unavailable' }, 503, { 'Cache-Control': 'no-store' });
