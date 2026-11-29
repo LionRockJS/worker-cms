@@ -6,8 +6,8 @@
     "build:js": "esbuild richtext-md.js yjs.js --bundle --minify --format=iife --outdir=../dist/views/assets"
   },
   "dependencies": {
-    "dompurify": "^3.4.18",
-    "marked": "^18.2.1",
+    "dompurify": "^3.5.0",
+    "marked": "^18.3.0",
     "turndown": "^7.2.5",
     "yjs": "^13.6.33"
   },

@@ -33,7 +33,7 @@
     "check:export": "node --no-warnings tools/check-export.mjs"
   },
   "dependencies": {
-    "hono": "^4.13.19",
+    "hono": "^4.13.22",
     "saxes": "^6.0.0",
     "yjs": "^13.6.33"
   },
