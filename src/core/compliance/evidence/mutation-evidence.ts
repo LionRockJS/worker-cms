@@ -5,12 +5,12 @@ import { recordPolicyDenial } from '../audit/denials';
 import { contextActor } from '../audit/audit';
 import { recordAuditOutage } from '../audit/audit-outages';
 import { abortIf } from '../../db/transaction-guard';
-import { DRAFT_CONTENT_FIELDS, pageSnapshot, type DraftContent } from '../../pages/database/page-snapshot';
+import { DRAFT_CONTENT_FIELDS, contentSnapshot, type DraftContent } from '../../pages/database/content-snapshot';
 import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../db/snapshot-id';
 import { beginAuditedMutation, type DecideTools, type PlannedWrite } from './audited-mutation';
 import { ContentBatchEvidenceUnavailableError } from './batch-mutation-evidence';
 
-export type { DraftContent } from '../../pages/database/page-snapshot';
+export type { DraftContent } from '../../pages/database/content-snapshot';
 
 const contentTables = ['pages', 'page_versions', 'page_tags', 'tags', 'taxonomies'];
 const contentAssignments = DRAFT_CONTENT_FIELDS.map(field => field + ' = ?').join(', ');
@@ -35,8 +35,7 @@ function beginDraftMutation(c: AppContext, before?: Page, next?: DraftContent) {
 }
 
 async function loadDraftPage(c: AppContext, tools: DecideTools, before?: Page, tags?: unknown[]) {
-  const page = await tools.source(pageSnapshot(before ?? null, {
-    fields: 'content',
+  const page = await tools.source(contentSnapshot(before ?? null, {
     readAction: 'page.mutation-read',
     extraTagIds: tags,
   }));

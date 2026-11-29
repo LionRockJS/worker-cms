@@ -2,7 +2,7 @@ import type { AppContext } from '../../http/context';
 import type { ContainerKind } from '../data-classes';
 import { json, type Row } from '../../db/bounded-mutation';
 import { assertRegulatedWritesAllowed } from '../regulated-writes';
-import { pageSnapshot, PAGE_LINK } from '../../pages/database/page-snapshot';
+import { associationSnapshot, PAGE_LINK } from '../../pages/database/association-snapshot';
 import { beginAuditedMutation, type MutationPlan } from './audited-mutation';
 
 type Change = {action:'add';pageId:number;tagId:number}|{action:'remove';id:number};
@@ -31,7 +31,7 @@ export async function mutateHostPageTag(c:AppContext,change:Change):Promise<{id:
     }
     const pageId=change.action==='add'?change.pageId:Number(selected!.page_id);
     if(!Number.isSafeInteger(pageId)||pageId<=0)throw new Error('Association owner unavailable');
-    const snap=await tools.source(pageSnapshot(pageId,{readAction:'page.tag-association-read',extraTagIds:change.action==='add'?[change.tagId]:[]}));
+    const snap=await tools.source(associationSnapshot(pageId,{readAction:'page.tag-association-read',extraTagIds:change.action==='add'?[change.tagId]:[]}));
     if(snap===null){if(change.action==='remove')throw new Error('Association owner unavailable');return null;}
     if(snap==='denied')return null;
     const {page,links,tags}=snap;
