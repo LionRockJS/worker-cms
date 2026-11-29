@@ -9,13 +9,9 @@ import { taxonomyFormPage, taxonomiesPage } from '../../core/view-models/taxonom
 import type { TaxonomyFormData } from '../../core/view-models/taxonomies';
 import { tagFormPage, tagsPage } from '../../core/view-models/tags';
 import type { TagTaxonomyOption } from '../../core/view-models/tags';
-import {
-  getLectLocalizedValue,
-  mergeLects,
-  postToLect,
-  safeParseLect,
-  stringifyLect,
-} from '../../core/pages/lect';
+import { getLectLocalizedValue } from '../../core/pages/lect/fields';
+import { mergeLects, safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
+import { postToLect } from '../../core/pages/lect/form';
 import type { Env, Variables, Tag, Taxonomy } from '../../types';
 import {
   languageFromRequest,

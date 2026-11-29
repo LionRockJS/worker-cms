@@ -5,7 +5,8 @@ import {
   type ConfigTransferPlanItem, type ConfigTransferSection,
 } from '../../../core/config-transfer';
 import { contextActor } from '../../../core/compliance/audit/audit';
-import { normalizeLect, safeParseLect, stringifyLect, type Lect } from '../../../core/pages/lect';
+import { normalizeLect, safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
+import { type Lect } from '../../../core/pages/lect/model';
 import { saveTag, TagParentCycleError } from '../../../core/compliance/evidence/taxonomy-mutation-evidence';
 import { recordTagReads } from '../../../core/compliance/audit/access-log';
 import { slugify } from '../../../core/http/forms';

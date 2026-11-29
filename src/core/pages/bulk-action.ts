@@ -17,7 +17,8 @@ import type { TrashedPageRef } from './trash-lifecycle';
 import { advancedSearchMatchingPageIds, type AdvancedSearchCriterion, type AdvancedSearchOperator } from '../search/database/search';
 import { logAuditBatch, type AuditActor } from '../compliance/audit/audit';
 import { withDraftMetadata } from './page-logic';
-import { safeParseLect, stringifyLect, type Lect } from './lect';
+import { safeParseLect, stringifyLect } from './lect/storage';
+import { type Lect } from './lect/model';
 import { assertRegulatedWritesAllowed } from '../compliance/regulated-writes';
 
 /** The bulk actions a page listing offers. */

@@ -1,22 +1,12 @@
 // Lect / page-structure helpers used by the admin editor handlers.
 
-import { cmsConfig } from '../../cms-config';
-import type { CmsConfig } from '../../cms-config';
-import {
-  blockToLect,
-  blueprintToLect,
-  defaultLectItem,
-  getBlueprintProps,
-  getLectBlocks,
-  getLectItems,
-  getLectLocalizedValue,
-  mergeLects,
-  normalizeLect,
-  postToLect,
-  safeParseLect,
-} from './lect';
-import type { Lect, LectItem } from './lect';
+import { cmsConfig, type CmsConfig } from '../../cms-config';
 import { num, str } from '../http/forms';
+import { blockToLect, blueprintToLect, getBlueprintProps } from './lect/blueprint';
+import { getLectLocalizedValue } from './lect/fields';
+import { postToLect } from './lect/form';
+import { defaultLectItem, type Lect, type LectItem } from './lect/model';
+import { getLectBlocks, getLectItems, mergeLects, normalizeLect, safeParseLect } from './lect/storage';
 
 export function withDraftMetadata(lect: Lect, modifier: number): Lect {
   return {

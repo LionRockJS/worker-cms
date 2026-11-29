@@ -12,7 +12,7 @@
 // ============================================================
 
 import type { LivePageSnapshot, PublishAdapter, PublishSnapshot } from '../../contracts/publish';
-import { safeParseLect } from '../../core/pages/lect';
+import { safeParseLect } from '../../core/pages/lect/storage';
 import { ReadAuditUnavailableError } from '../../core/compliance/audit/access-log';
 
 interface IndexEntry {

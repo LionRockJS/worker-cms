@@ -26,7 +26,7 @@ import type { PluginLimitDef, PluginLimitScope, PluginManifest, ResolvedPlugin }
 import { getPlugins } from './registry';
 import { listPageTypeApprovals } from './page-types';
 import { getSetting, saveSetting } from '../../core/settings/database/store';
-import { safeParseLect } from '../../core/pages/lect';
+import { safeParseLect } from '../../core/pages/lect/storage';
 import { countPageMetadata } from '../../core/pages/database/count-metadata';
 
 /** Cap on manifest-declared limits honored per plugin. */

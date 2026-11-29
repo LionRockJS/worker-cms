@@ -3,8 +3,8 @@
 
 import type { Page } from '../../../types';
 import type { ApiPage, ApiPageTag, AdvancedSearchInput } from './types';
-import { safeParseLect } from '../../../core/pages/lect';
-import type { Lect } from '../../../core/pages/lect';
+import { safeParseLect } from '../../../core/pages/lect/storage';
+import type { Lect } from '../../../core/pages/lect/model';
 import type { AdvancedSearchCriterion } from '../../../core/search/database/search';
 
 // ── Serialization ─────────────────────────────────────────────────────────────

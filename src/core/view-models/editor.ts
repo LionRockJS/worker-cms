@@ -1,15 +1,11 @@
 import { adminLayout, escHtml, type BaseTemplateProps } from '../render/layout';
 import { renderView } from '../render/liquid';
 import type { Page, PageVersion, Tag, Taxonomy } from '../../types';
-import {
-  getLectBlocks,
-  getLectItems,
-  getLectLocalizedValue,
-  getLectPointer,
-  getLectScalar,
-} from '../pages/lect';
+import { getLectBlocks, getLectItems } from '../pages/lect/storage';
+import { getLectLocalizedValue, getLectPointer, getLectScalar } from '../pages/lect/fields';
 import type { PagePublicationStatus } from '../../contracts/publish';
-import type { BlueprintProps, FieldProps, Lect, LectItem } from '../pages/lect';
+import type { BlueprintProps, FieldProps } from '../pages/lect/blueprint';
+import type { Lect, LectItem } from '../pages/lect/model';
 import type { CmsConfig } from '../../cms-config';
 import type { UiTranslator } from '../i18n';
 

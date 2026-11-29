@@ -38,7 +38,7 @@ import {
   replaceLiteralText,
   resolveBulkTargetIds,
 } from '../../core/pages/bulk-action';
-import { safeParseLect } from '../../core/pages/lect';
+import { safeParseLect } from '../../core/pages/lect/storage';
 
 const BULK_REPLACE_PREVIEW_PAGE_LIMIT = 100;
 const BULK_REPLACE_PREVIEW_CHANGE_LIMIT = 500;

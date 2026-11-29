@@ -1763,6 +1763,7 @@ features on and off.
 │   │   ├── db/            # Shared D1 sessions, transaction guards, mutation snapshots
 │   │   ├── render/        # Liquid, layout, admin chrome (buildBaseProps/renderPage)
 │   │   ├── pages/         # Lect, editing, validation, reordering, snapshots, bulk actions
+│   │   │   ├── lect/      # Content model, field access, storage, and conversions
 │   │   │   └── database/  # Page queries, counts, and persistence helpers
 │   │   ├── content-types/ # Effective content config and admin listings
 │   │   │   └── database/  # Page-type and block-type stores

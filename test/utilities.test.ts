@@ -7,18 +7,11 @@ import {
   withSecurityHeaders,
 } from '../src/core/security/headers';
 import { hasPermission, permissionsFor } from '../src/core/auth/access/roles';
-import {
-  blueprintToLect,
-  getLectBlocks,
-  getLectItems,
-  getLectLocalizedValue,
-  getLectPointer,
-  getLectScalar,
-  lectToPrint,
-  mergeLects,
-  postToLect,
-  safeParseLect,
-} from '../src/core/pages/lect';
+import { blueprintToLect } from '../src/core/pages/lect/blueprint';
+import { getLectBlocks, getLectItems, mergeLects, safeParseLect } from '../src/core/pages/lect/storage';
+import { getLectLocalizedValue, getLectPointer, getLectScalar } from '../src/core/pages/lect/fields';
+import { lectToPrint } from '../src/core/pages/lect/print';
+import { postToLect } from '../src/core/pages/lect/form';
 import { lectFromForm } from '../src/core/pages/page-logic';
 import type { CmsConfig } from '../src/cms-config';
 
