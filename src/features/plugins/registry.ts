@@ -25,6 +25,7 @@ import { listEnabledPlugins, getPlugin } from './store';
 import { listIdentityApprovals } from './identity';
 import { claimAutomaticPluginIdentity } from './automatic-identity-evidence';
 import { regulatedWritesBlocked } from '../../core/compliance/regulated/writes';
+import { parseSensitiveFields } from '../../core/compliance/field-crypto/sensitive-fields';
 
 /** Reserved prefix every plugin Worker serves its CMS-facing endpoints under. */
 export const PLUGIN_PREFIX = '/__plugin';
@@ -225,6 +226,7 @@ function isPluginManifest(value: unknown): value is PluginManifest {
     for (const key of ['readTypes', 'writeTypes']) {
       if (contentTypes[key] !== undefined && !Array.isArray(contentTypes[key])) return false;
     }
+    try { parseSensitiveFields(contentTypes.sensitiveFields); } catch { return false; }
   }
   const manifest = value as unknown as PluginManifest;
   const declaredTrust = manifest.trustLevel ?? manifest.trust_level;
@@ -375,6 +377,7 @@ export async function getPlugins(env: Env): Promise<Array<ResolvedPlugin & {
         ...manifest.contentTypes,
         blueprint,
         publishLect: Object.fromEntries(Object.entries(manifest.contentTypes.publishLect ?? {}).filter(([type]) => owned.has(type))),
+        sensitiveFields: Object.fromEntries(Object.entries(manifest.contentTypes.sensitiveFields ?? {}).filter(([type]) => owned.has(type))),
       } : undefined,
     };
     return {

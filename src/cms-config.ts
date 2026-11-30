@@ -1,3 +1,5 @@
+import type { SensitiveFieldsDeclaration } from './contracts/sensitive-fields';
+
 export type BlueprintEntry = string | Record<string, BlueprintEntry[]>;
 
 export interface CmsConfig {
@@ -8,6 +10,8 @@ export interface CmsConfig {
   blockLists: Record<string, string[]>;
   taxonomies: Record<string, string>;
   taxonomyLists: Record<string, string[]>;
+  /** Lect fields sealed at rest, per page type (core/compliance/field-crypto/sensitive-fields.ts). */
+  sensitiveFields?: SensitiveFieldsDeclaration;
 }
 
 export const cmsConfig: CmsConfig = {

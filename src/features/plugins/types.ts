@@ -7,6 +7,7 @@
 
 import type { BlueprintEntry } from '../../cms-config';
 import type { PublishLectRule } from '../../contracts/publish';
+import type { SensitiveFieldsDeclaration } from '../../contracts/sensitive-fields';
 export type { PublishLectRule };
 
 export type PluginTrustLevel = 'server-only' | 'sandboxed-ui' | 'trusted-ui';
@@ -74,6 +75,12 @@ export interface PluginContentTypes {
    * plugin must not be able to thin out another plugin's published pages.
    */
   publishLect?: Record<string, PublishLectRule>;
+  /**
+   * Lect fields sealed at rest, per page type this plugin OWNS. Declarations
+   * for other types are ignored, and the deployment's own declaration of a type
+   * wins. An invalid declaration rejects the manifest.
+   */
+  sensitiveFields?: SensitiveFieldsDeclaration;
   /** Taxonomy definitions keyed by slug; values are display names. */
   taxonomies?: Record<string, string>;
   taxonomyLists?: Record<string, string[]>;

@@ -338,6 +338,10 @@ export interface Env {
   ADMIN_JOBS_QUEUE?: Queue<CmsAdminJobMessage>;
   /** HMAC-SHA256 secret for signing JWTs – set via `wrangler secret put JWT_SECRET` */
   JWT_SECRET: string;
+  /** JSON keyring for sealed lect fields: {kek:{current,keys}, idx:{current,keys}} (field-crypto/keyring.ts). */
+  PII_KEYRING?: string;
+  /** base64url 32-byte root wrapping page keys copied to the published DB for ciphertext-publishing types. */
+  PII_PUBLISH_KEK?: string;
   /**
    * Comma-separated list of enabled OAuth providers,
    * e.g. "github,google,microsoft,apple,eventuai".

@@ -1,7 +1,9 @@
 import type { Env } from '../../../types';
-import { CONTAINER_KINDS, type ContainerKind, type DataClassMap } from '../classification/model';
+import { CONTAINER_KINDS, classFor, type ContainerKind, type DataClassMap } from '../classification/model';
 import { resolveDataClasses } from '../classification/resolve';
 import { parseSessionIdleTtl } from './session-idle';
+import { parseKeyring, parsePublishKek } from '../field-crypto/keyring';
+import { resolveSensitiveFields, strongestFieldClass } from '../field-crypto/sensitive-fields';
 
 export interface InventoryEntry { kind: ContainerKind; key: string; class: 'public' | 'pii' | 'phi' }
 
@@ -55,6 +57,20 @@ export async function assertRegulatedReady(env: Env, auditInstalled: boolean): P
   for (const [key, value] of actual) if (declared.get(key) !== value) throw new Error('Regulated inventory disagrees with policy');
   for (const [key, value] of declared) if (value === 'public' ? actual.has(key) : actual.get(key) !== value) {
     throw new Error('Regulated inventory disagrees with policy');
+  }
+  // Sealed fields need their keys, and a type holding them is classified at
+  // least as strictly as its strictest field, so reading one is audited as such.
+  const sensitive = await resolveSensitiveFields(env);
+  const declarations = Object.entries(sensitive);
+  if (declarations.length) {
+    parseKeyring(env.PII_KEYRING);
+    if (declarations.some(([, declaration]) => declaration.publish === 'ciphertext')) parsePublishKek(env.PII_PUBLISH_KEK);
+    for (const [pageType, declaration] of declarations) {
+      const container = classFor(classes, 'page_type', pageType);
+      if (!container || (strongestFieldClass(declaration) === 'phi' && container !== 'phi')) {
+        throw new Error('Regulated page type is classified below its sensitive fields');
+      }
+    }
   }
   // Detect existing page/taxonomy containers omitted from the deployment inventory.
   for (const [sql, kind] of [

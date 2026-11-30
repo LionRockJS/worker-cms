@@ -35,6 +35,7 @@ import { authenticatePlugin } from './api/auth';
 import { snapshotPluginCredential } from './evidence-common';
 import { actingUserId } from './api/create';
 import { recordContributorReads } from '../../core/compliance/audit/access-log';
+import { parseSensitiveFields, type SensitiveFieldMap } from '../../core/compliance/field-crypto/sensitive-fields';
 
 registerCoreExtensions({
   async pluginPublishTargets(env: Env): Promise<PublishPluginTarget[]> {
@@ -95,6 +96,20 @@ registerCoreExtensions({
       }
     }
     return rules;
+  },
+
+  /** Same ownership rule as lectRules: only types the plugin's blueprint owns. */
+  async sensitiveFields(env: Env): Promise<SensitiveFieldMap> {
+    const declarations: SensitiveFieldMap = {};
+    for (const plugin of await getPlugins(env)) {
+      const owned = plugin.manifest.contentTypes?.blueprint ?? {};
+      const declared = parseSensitiveFields(plugin.manifest.contentTypes?.sensitiveFields);
+      for (const [pageType, declaration] of Object.entries(declared)) {
+        if (!Object.hasOwn(owned, pageType)) continue;
+        if (!Object.hasOwn(declarations, pageType)) declarations[pageType] = declaration;
+      }
+    }
+    return declarations;
   },
 
   async notifyPageEvent(env, user: JWTPayload | undefined, event, pages, actor): Promise<void> {

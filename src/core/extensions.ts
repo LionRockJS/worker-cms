@@ -18,6 +18,7 @@ import type { Env } from '../types';
 import type { JWTPayload } from '../types';
 import type { AppContext } from './http/context';
 import type { PublishAdapter, PublishLectRule, PublishPluginTarget } from '../contracts/publish';
+import type { SensitiveFieldMap } from '../contracts/sensitive-fields';
 import type { CmsAdminJobMessage } from '../types';
 
 export type { CmsAdminJobMessage };
@@ -239,6 +240,8 @@ export interface CoreExtensions {
   contentTypes?(env: Env): Promise<ContributedContentTypes[]>;
   /** Per-page-type rules for what survives publication. */
   lectRules?(env: Env): Promise<Record<string, PublishLectRule>>;
+  /** Sealed-field declarations for contributed page types the contributor owns. */
+  sensitiveFields?(env: Env): Promise<SensitiveFieldMap>;
   /** Announce a page lifecycle event. Must never throw or block the response. */
   notifyPageEvent?(env: Env, user: JWTPayload | undefined, event: PageEvent, pages: PageEventPage[], actor?: AuditActor): Promise<void>;
   /**
