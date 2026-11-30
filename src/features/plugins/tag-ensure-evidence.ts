@@ -44,7 +44,7 @@ export async function ensurePluginTags(c:AppContext,authority:PluginPageMutation
   const mutation=await beginServiceAuditedMutation(c,{
    classify:[],snapshot:{},
    unavailable:async (error,submitted)=>{
-    const rollbackKnown=error instanceof Error&&/^D1_ERROR:.*SQLITE_/s.test(error.message);
+    const rollbackKnown=error instanceof Error && /^D1_ERROR:.*SQLITE_/s.test(error.message);
     await recordFailure(authority.allowed.size&&submitted&&!rollbackKnown?'unknown':'not_committed');
     return new TagEnsureUnavailableError();
    },

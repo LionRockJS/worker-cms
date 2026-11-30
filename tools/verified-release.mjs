@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { cpSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -20,20 +19,8 @@ function run(args, cwd = root) {
 }
 
 export function artifactDigest(directory) {
-  const hash = createHash('sha256');
-  function walk(relative) {
-    for (const name of readdirSync(path.join(directory, relative)).sort()) {
-      const member = path.join(relative, name);
-      const file = path.join(directory, member);
-      const stat = lstatSync(file);
-      if (stat.isDirectory()) walk(member);
-      else if (stat.isFile()) {
-        hash.update(JSON.stringify([member.split(path.sep).join('/'), createHash('sha256').update(readFileSync(file)).digest('hex')]));
-      } else throw new Error(`Unsupported artifact member ${member}`);
-    }
-  }
-  walk('');
-  return hash.digest('hex');
+  const script = fileURLToPath(new URL('./artifact-digest.py', import.meta.url));
+  return execFileSync('python3', [script, directory], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
 const testKey = (file, name) => JSON.stringify([file, name]);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -52,7 +52,10 @@ test('hashes artifact contents and relative names and refuses external members',
   const dir = mkdtempSync(path.join(tmpdir(), 'w16-artifact-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(path.join(dir, 'worker.js'), 'verified');
+  mkdirSync(path.join(dir, 'assets'));
+  writeFileSync(path.join(dir, 'assets/logo.txt'), 'logo');
   const digest = artifactDigest(dir);
+  assert.equal(digest, '8d64535d91adbe123c50534c85f483c3aec5972650547a213a406f4265b486dc');
   writeFileSync(path.join(dir, 'worker.js'), 'modified');
   assert.notEqual(artifactDigest(dir), digest);
   symlinkSync('worker.js', path.join(dir, 'outside'));

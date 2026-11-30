@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, constants, fstatSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -113,13 +113,15 @@ test('CLI creates private output and rejects cross-tenant or shared storage', (t
   assert.equal(run('prepare', dir, tenant, input).length, 0);
   run('prepare', dir, tenant, input);
   const report = path.join(dir, 'accounting-request-1.txt');
-  assert.equal(statSync(report).mode & 0o777, 0o600);
+  const reportFd = openSync(report, constants.O_RDWR | constants.O_NOFOLLOW);
+  t.after(() => closeSync(reportFd));
+  assert.equal(fstatSync(reportFd).mode & 0o777, 0o600);
   assert.equal(statSync(path.join(dir, 'disclosures.sqlite')).mode & 0o777, 0o600);
-  assert.match(readFileSync(report, 'utf8'), /Recipient: Example recipient/);
+  assert.match(readFileSync(reportFd, 'utf8'), /Recipient: Example recipient/);
   writeFileSync(input, JSON.stringify({ tenant, reference: request.reference,
     respondedAt: '2026-02-02T00:00:00.000Z', deliveryRef: 'receipt-1' }));
   run('respond', dir, tenant, input);
-  writeFileSync(report, 'changed');
+  writeSync(reportFd, 'changed', 0, 'utf8');
   assert.throws(() => run('respond', dir, tenant, input), /report differs/);
   chmodSync(input, 0o644);
   assert.throws(() => run('prepare', dir, tenant, input), /private ledger directory and files/);

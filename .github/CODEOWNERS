@@ -32,6 +32,7 @@
 /wrangler.example.toml                @digi3colin @kohanajs
 /tools/deploy.mjs                     @digi3colin @kohanajs
 /tools/verified-release.mjs           @digi3colin @kohanajs
+/tools/artifact-digest.py             @digi3colin @kohanajs
 /tools/check-release-drill.mjs        @digi3colin @kohanajs
 /tools/check-requirements.mjs         @digi3colin @kohanajs
 /tools/check-application-security.mjs @digi3colin @kohanajs
