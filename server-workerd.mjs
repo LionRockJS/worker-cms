@@ -1,6 +1,7 @@
 // Generate a standalone workerd config, optionally build first or serve it.
 // Node/Miniflare are used during preparation only; the final server is workerd.
 import { localPluginViewsOptions } from './tools/local-plugin-views.mjs';
+import { localAuditBucketOptions } from './tools/local-audit-bucket.mjs';
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,6 +34,7 @@ const { workerOptions } = unstable_getMiniflareWorkerOptions("wrangler.toml");
 const localViews = localPluginViewsOptions();
 workerOptions.serviceBindings = { ...workerOptions.serviceBindings, ...localViews.serviceBindings };
 workerOptions.bindings = { ...workerOptions.bindings, ...localViews.bindings };
+workerOptions.r2Buckets = { ...workerOptions.r2Buckets, ...localAuditBucketOptions().r2Buckets };
 
 const canonical = (workerOptions.bindings?.CANONICAL_ORIGIN ?? "").trim().replace(/\/$/, "");
 const loopback = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);

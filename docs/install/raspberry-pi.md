@@ -83,6 +83,13 @@ Microsoft accept a `.local` callback; Google and Apple require a public domain
 (see [Public address with a Cloudflare Tunnel](#public-address-with-a-cloudflare-tunnel)).
 The comments in `cms.env.example` link to each provider's registration page.
 
+Also uncomment `AUDIT_BUCKET_NAME`. It turns on the audit archive: every five
+minutes the CMS seals audit events into a local R2 bucket in the data volume,
+then prunes them from the database once their retention window passes.
+Without it the audit log keeps growing and `/admin/audit/review` reports
+"Events waiting with nowhere to go". Pick the name once; changing it later
+starts an empty bucket and the earlier seals no longer verify.
+
 ## 6. HTTPS and nginx
 
 ```bash
@@ -336,9 +343,10 @@ arguments. [Step 10](#10-scheduled-jobs) runs it every night at 03:00.
 
 Each run appends one line to `~/cms-snapshots.log`. To change the defaults,
 pass a folder and a number of days in the crontab line (`crontab -e`), for
-example `d1-snapshot.sh /mnt/usb/cms 90`. These snapshots
-cover the databases only; uploaded media is in the volume too and needs the
-full backup above.
+example `d1-snapshot.sh /mnt/usb/cms 90`. With `AUDIT_BUCKET_NAME` set, each
+snapshot also holds the archived audit segments under `audit/`, the only copy
+of events pruned from the database. These snapshots do not include uploaded
+media; it is in the volume too and needs the full backup above.
 
 ## Memory
 

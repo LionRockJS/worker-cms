@@ -254,6 +254,13 @@ rather than silently lossy. Enable **Object Lock** on the bucket if the
 retention has to be one an operator cannot shorten; the seal chain makes
 tampering detectable, Object Lock makes it impossible.
 
+Self-hosted with Docker, set `AUDIT_BUCKET_NAME=worker-cms-audit` in `cms.env`
+instead: the container binds `AUDIT_BUCKET` to a local bucket of that name in
+the data volume, without editing `wrangler.toml`. A local bucket sits on the
+same disk as the database and has no Object Lock, so it bounds the database's
+size rather than protecting the trail; `docker/d1-snapshot.sh` copies its
+segments into each nightly snapshot.
+
 ### 5. Configure secrets
 
 ```bash
