@@ -6,7 +6,8 @@
 |---|---|
 | 0, A1, A2, B, C, D | **Done.** 23 writers use the runner (P1–P7, the page–tag prototype, record holds, submission ingestion and the Wave D cron writers included). The writers marked "stays as is" or "retains" keep their own transactions for the recorded reasons. |
 | E | **Evaluated 30 November: every writer stays as is.** Each conflicts with rule 1, 5 or 6 in a way a test pins; see Wave E. The `outbox` and `planned` sinks (E8) were therefore not built. |
-| A3, F | **Not started.** Both are decisions to record, not ports. |
+| A3 | **Decided 30 November: stays as is.** Receipts pinned by tests, SQL-projected receipts and delegation checks inside the decision; see Wave A3. |
+| F | **Not started.** A decision to record, not a port. |
 
 After the source folder restructure (through `8e6ae6a`), the standard `npm test` suite passed (4,060 tests across 114 files, with every repository check) and `check:feature-off` passed all 14 profiles. Both passed again on 30 November after the `docs/audit` regrouping.
 
@@ -322,9 +323,20 @@ The state and identity evidence suite passed all **106 existing tests** in stand
 | [Trash routes](../../../src/features/trash/routes.ts) | 234 | `page-lifecycle-mutation-evidence` | — | **Stays as is.** Hold changes are about six lines with no snapshot and no policy guard; the runner would only add guards |
 | [Audit administration](../../../src/features/audit/routes.ts) | 321 | `audit-review`, `classification-policy-version` | — | **Stays as is.** `data_class.set` moves the policy version in its batch and answers a declassification with 409; already about 20 lines |
 
-### Wave A3: users and roles — not started (about 1–2 days; decision first)
+### Wave A3: users and roles — decided: stays as is (30 November 2026)
 
-[`role-writes.ts`](../../../src/features/users-roles/role-writes.ts), [`roles.ts`](../../../src/features/users-roles/routes/roles.ts), [`users.ts`](../../../src/features/users-roles/routes/users.ts) and [`ip-access.ts`](../../../src/features/users-roles/routes/ip-access.ts) (about 700 lines; tests `role-mutation-audit`, `role-store`, `ip-access`, `initial-user-roles`). These build receipts with `mutationAuditSelect`, which writes one receipt per affected row from SQL inside the batch (for example, every user losing a deleted role). **Decision gate:** add a receipt-from-SQL variant to the runner (E1b), or leave this family as is. Recommendation: leave it unless Wave A2 shows the declarations staying small, because its SQL-projected receipts are already a single coherent pattern.
+[`role-writes.ts`](../../../src/features/users-roles/role-writes.ts), [`roles.ts`](../../../src/features/users-roles/routes/roles.ts), [`users.ts`](../../../src/features/users-roles/routes/users.ts) and [`ip-access.ts`](../../../src/features/users-roles/routes/ip-access.ts) (706 lines, with [`role-store.ts`](../../../src/features/users-roles/role-store.ts) and [`mutation-audit.ts`](../../../src/features/users-roles/mutation-audit.ts) another 333; tests `role-mutation-audit`, `role-store`, `ip-access`, `initial-user-roles`). The gate was: add a receipt-from-SQL variant to the runner (E1b), or leave this family as is.
+
+**Decision: leave it, and do not build E1b.** Wave A2 did shrink its declarations, but this family fails other rules first:
+
+| Writer | Blocking rule | Why |
+|---|---|---|
+| Role permissions, user role change, user deletion | 1 | `role-mutation-audit` pins each receipt's detail exactly (`role.update`, `user.roles`, `user.delete`), and the runner adds `operation_id` to every receipt. |
+| Role deletion | 6 | One `user.roles` receipt per affected user is projected from SQL inside the batch by `mutationAuditSelect`. The runner needs each receipt known before the batch (E1b). |
+| Every delegated write | 6 | A user manager may only assign roles within their own permissions. That check (`canManageRoleValue` in `users.ts`, the subset check in `role-writes.ts`) reads the captured authority's `admin`, `permissions` and `roleMap` while deciding and records a policy denial. The runner's decide tools expose only the policy, so a port needs the authority passed into `decide`. |
+| Role create, IP access | — | Could fit on their own, but moving two writers out of a family that otherwise stays splits one coherent pattern in two for little gain. |
+
+Revisit only if the `operation_id` behavior decision (see Wave E) is taken and a later writer also needs authority inside `decide`.
 
 ### Wave B: queued jobs — done (P3)
 
