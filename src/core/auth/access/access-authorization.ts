@@ -1,4 +1,3 @@
-import { storedIpAllowlist } from '../../security/ip-allowlist';
 import { ipMatchesRoleAllowlists } from './ip-policy';
 import type { Env, JWTPayload, Permission } from '../../../types';
 import { buildRolePermissions, effectivePermissions, splitRoles } from './roles';
@@ -60,9 +59,10 @@ async function captureAuthorization(env: Env, actor: JWTPayload, permission: Acc
   const effective = effectivePermissions(roleMap, user.role);
   const actorRoles = splitRoles(user.role);
   const admin = actorRoles.includes('admin');
-  const ipAllowed = !sessionRequired || user.ip_unrestricted === 1 || ipMatchesRoleAllowlists(context?.auditRequest?.sourceIp ?? null, managed
-    .filter(role => actorRoles.includes(role.name))
-    .map(role => storedIpAllowlist(role.ip_allowlist)));
+  const ipAllowed = !sessionRequired || user.ip_unrestricted === 1 || ipMatchesRoleAllowlists(
+    context?.auditRequest?.sourceIp ?? null,
+    managed.filter(role => actorRoles.includes(role.name)),
+  );
   return {
     capability: permission,
     allowed: ipAllowed && (admin || ((permission === 'authenticated' || effective.has(permission)) &&

@@ -41,8 +41,7 @@ ipAccessRoutes.post('/roles/:name/ip-access', requirePermission('roles:manage'),
   if (!actor.ip_unrestricted && splitRoles(actor.role).includes(name)) {
     const otherPolicies = await c.env.DB.prepare('SELECT ip_allowlist FROM roles WHERE name != ? AND name IN (SELECT value FROM json_each(?))')
       .bind(name, JSON.stringify(splitRoles(actor.role))).all<{ ip_allowlist: string }>();
-    const proposed = [...otherPolicies.results.map(row => storedIpAllowlist(row.ip_allowlist)), entries];
-    if (!ipMatchesRoleAllowlists(connectingIp(c.req.raw.headers), proposed)) {
+    if (!ipMatchesRoleAllowlists(connectingIp(c.req.raw.headers), otherPolicies.results, entries)) {
       return c.text('Your combined role IP lists must allow your current IP to avoid locking yourself out', 400);
     }
   }
@@ -83,7 +82,7 @@ ipAccessRoutes.post('/users/:id/ip-access', requirePermission('users:manage'), a
   if (id === c.get('user').sub && !unrestricted) {
     const policies = await c.env.DB.prepare('SELECT ip_allowlist FROM roles WHERE name IN (SELECT value FROM json_each(?))')
       .bind(JSON.stringify(splitRoles(before.role))).all<{ ip_allowlist: string }>();
-    if (!ipMatchesRoleAllowlists(connectingIp(c.req.raw.headers), policies.results.map(row => storedIpAllowlist(row.ip_allowlist)))) {
+    if (!ipMatchesRoleAllowlists(connectingIp(c.req.raw.headers), policies.results)) {
       return c.text('Your current IP must match your role policies before removing your exemption', 400);
     }
   }

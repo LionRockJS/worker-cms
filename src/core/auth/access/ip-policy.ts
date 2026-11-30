@@ -4,10 +4,17 @@ import { splitRoles } from './roles';
 
 /** Combine restricted roles. Empty lists contribute no addresses; when every
  * role is unrestricted the combined list is empty and access remains unrestricted.
- * Callers parse every stored list before evaluating, so corrupt policy fails closed.
+ * Decode every stored list before matching, so one matching role cannot hide a
+ * malformed policy. A role edit can supply its already-validated replacement
+ * alongside the stored lists for the other roles.
  */
-export function ipMatchesRoleAllowlists(ip: string | null, lists: readonly (readonly string[])[]): boolean {
-  return ipMatchesAllowlist(ip, lists.flat());
+export function ipMatchesRoleAllowlists(
+  ip: string | null,
+  roles: readonly { ip_allowlist: string }[],
+  proposedAllowlist: readonly string[] = [],
+): boolean {
+  const storedEntries = roles.flatMap(role => storedIpAllowlist(role.ip_allowlist));
+  return ipMatchesAllowlist(ip, [...storedEntries, ...proposedAllowlist]);
 }
 
 export class IpAccessUnavailableError extends Error {
@@ -31,5 +38,5 @@ async function readAccountIpAllowed(env: Env, userId: string | number, ip: strin
   const roles = splitRoles(user.role);
   const rows = await env.DB.prepare('SELECT ip_allowlist FROM roles WHERE name IN (SELECT value FROM json_each(?))')
     .bind(JSON.stringify(roles)).all<{ ip_allowlist: string }>();
-  return ipMatchesRoleAllowlists(ip, rows.results.map(row => storedIpAllowlist(row.ip_allowlist)));
+  return ipMatchesRoleAllowlists(ip, rows.results);
 }
