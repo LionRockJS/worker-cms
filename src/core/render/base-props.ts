@@ -10,7 +10,7 @@ import { localeRegistry, resolveUiLocale } from '../i18n';
 import { loadSystemTimezone } from '../settings/system-timezone';
 import { loadAppBrandingSettings } from '../settings/branding';
 import { loadCustomIconSprite } from '../settings/icons';
-import { loadSidebarChromeSettings } from '../settings/sidebar';
+import { loadSidebarChromeSettings } from '../settings/sidebar/preferences';
 import { CORE_CLIENT_ASSETS } from './layout';
 import type { BaseTemplateProps } from './layout-types';
 import { buildSidebarProps } from './sidebar-items';

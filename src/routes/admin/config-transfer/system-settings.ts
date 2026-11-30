@@ -1,5 +1,7 @@
 import type { AppContext } from '../../../core/http/context';
-import { isRecord, planChange, skipItem, type ConfigTransferPlanItem, type ConfigTransferSection } from '../../../core/config-transfer';
+import { isRecord } from '../../../core/config-transfer/bundle';
+import { planChange, skipItem } from '../../../core/config-transfer/import-plan';
+import type { ConfigTransferPlanItem, ConfigTransferSection } from '../../../core/config-transfer/contracts';
 import {
   ADMIN_HOME_SETTING_KEY,
   APP_BRANDING_SETTING_KEY,

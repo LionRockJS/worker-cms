@@ -1,13 +1,12 @@
-import { exportRows, exportTree } from '../../core/config-transfer/export';
+import { exportRows, exportTree } from '../../core/config-transfer/export/readers';
 import { getSetting } from '../../core/settings/database/store';
 import { recordMetadataReads } from '../../core/compliance/audit/access-log';
 import { CONTENT_DEFAULT_LANGUAGE_SETTING_KEY, DEFAULT_CONTENT_LANGUAGE } from '../../core/i18n';
 import type { FeatureServiceEntry } from '../services';
 import type { AppContext } from '../../core/http/context';
-import {
-  ConfigTransferItemError, isRecord, planChange, skipItem,
-  type ConfigTransferPlanItem, type ConfigTransferSection,
-} from '../../core/config-transfer';
+import { ConfigTransferItemError, planChange, skipItem } from '../../core/config-transfer/import-plan';
+import { isRecord } from '../../core/config-transfer/bundle';
+import type { ConfigTransferPlanItem, ConfigTransferSection } from '../../core/config-transfer/contracts';
 import { LocaleInputValidationError, listLocaleMessages, localeRegistry, type LocaleRecord } from '../../core/i18n';
 import { mutateLocaleAdmin } from './mutation-evidence';
 import { normalizeLocaleInput, normalizeLocaleMessageInput } from './validation';

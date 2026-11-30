@@ -1,6 +1,6 @@
 import type { Env } from '../../types';
 import { isCustomIconId } from '../render/icon-sprite';
-import { getSetting, saveSetting } from './database/store';
+import { getSetting } from './database/store';
 import { isAppIcon, loadCustomIconSprite, type AppIcon } from './icons';
 import { APP_BRANDING_SETTING_KEY } from './keys';
 
@@ -75,13 +75,6 @@ export async function loadAppBrandingSettings(env: Env, fallbackName = '0xCMS', 
   } catch (error) {
     return defaults;
   }
-}
-
-export async function saveAppBrandingSettings(env: Env, input: { appName: unknown; appIcon: unknown; primaryColor?: unknown; appFont?: unknown }, fallbackName = '0xCMS'): Promise<AppBrandingSettings> {
-  const sprite = await loadCustomIconSprite(env);
-  const settings = normalizeAppBrandingSettings(input, fallbackName, new Set(sprite?.icons));
-  await saveSetting(env, APP_BRANDING_SETTING_KEY, JSON.stringify(settings));
-  return settings;
 }
 
 export function normalizeAppBrandingSettings(input: { appName: unknown; appIcon: unknown; primaryColor?: unknown; appFont?: unknown }, fallbackName = '0xCMS', customIcons?: ReadonlySet<string>): AppBrandingSettings {

@@ -23,11 +23,13 @@ import {
   installedMenuItems,
   menuItemFeature,
   defaultPluginNavWeight,
-  loadSidebarChromeSettings,
   pluginSidebarKey,
+} from '../../core/settings/sidebar/catalog';
+import {
   buildSidebarMenuSettings,
+  loadSidebarChromeSettings,
   sidebarChromeSettingsFromRaw,
-} from '../../core/settings/sidebar';
+} from '../../core/settings/sidebar/preferences';
 import {
   SYSTEM_TIMEZONE_OPTIONS,
   loadSystemTimezone,

@@ -1,9 +1,11 @@
-import { EXPORT_READ_BATCH } from '../../core/config-transfer/export';
+import { EXPORT_READ_BATCH } from '../../core/config-transfer/export/readers';
 import { buildRolePermissions, ROLE_LABELS } from '../../core/auth/access/roles';
 import { recordMetadataReads } from '../../core/compliance/audit/access-log';
 import type { FeatureServiceEntry } from '../services';
 import type { AppContext } from '../../core/http/context';
-import { ConfigTransferItemError, isRecord, planChange, skipItem, type ConfigTransferSection } from '../../core/config-transfer';
+import { ConfigTransferItemError, planChange, skipItem } from '../../core/config-transfer/import-plan';
+import { isRecord } from '../../core/config-transfer/bundle';
+import type { ConfigTransferSection } from '../../core/config-transfer/contracts';
 import { PERMISSIONS, USER_ROLES } from '../../types';
 import { safeRoleAuditValue } from '../../core/compliance/audit/role-mutation-sql';
 import { getRoleForEdit } from './role-store';

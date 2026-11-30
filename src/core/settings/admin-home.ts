@@ -1,5 +1,5 @@
 import type { Env } from '../../types';
-import { getSetting, saveSetting } from './database/store';
+import { getSetting } from './database/store';
 import { ADMIN_HOME_SETTING_KEY } from './keys';
 
 export interface AdminHomeSettings {
@@ -16,12 +16,6 @@ export async function loadAdminHomeSettings(env: Env): Promise<AdminHomeSettings
   } catch (error) {
     return defaultAdminHomeSettings();
   }
-}
-
-export async function saveAdminHomeSettings(env: Env, input: { href: unknown }): Promise<AdminHomeSettings> {
-  const settings = normalizeAdminHomeSettings(input);
-  await saveSetting(env, ADMIN_HOME_SETTING_KEY, JSON.stringify(settings));
-  return settings;
 }
 
 export function normalizeAdminHomeSettings(input: { href: unknown }): AdminHomeSettings {

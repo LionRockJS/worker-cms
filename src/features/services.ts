@@ -7,7 +7,7 @@
 
 import { PageLifecycleUnavailableError, type TrashLifecycleService } from '../core/pages/trash-lifecycle';
 import type { HostSettingWrite } from '../core/compliance/evidence/settings-mutation-evidence';
-import type { ConfigTransferSection } from '../core/config-transfer';
+import type { ConfigTransferSection } from '../core/config-transfer/contracts';
 import type { AppContext } from '../core/http/context';
 import type { PublicationService } from './publication';
 import type { Env } from '../types';

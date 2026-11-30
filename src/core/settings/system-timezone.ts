@@ -1,5 +1,5 @@
 import type { Env } from '../../types';
-import { getSetting, saveSetting } from './database/store';
+import { getSetting } from './database/store';
 import { SYSTEM_TIMEZONE_SETTING_KEY } from './keys';
 
 export const DEFAULT_SYSTEM_TIMEZONE = '+0000';
@@ -41,11 +41,4 @@ export function normalizeSystemTimezone(value: unknown): string | null {
 
 export async function loadSystemTimezone(env: Env): Promise<string> {
   return normalizeSystemTimezone(await getSetting(env, SYSTEM_TIMEZONE_SETTING_KEY)) ?? DEFAULT_SYSTEM_TIMEZONE;
-}
-
-export async function saveSystemTimezone(env: Env, value: unknown): Promise<string> {
-  const timeZone = normalizeSystemTimezone(value);
-  if (!timeZone) throw new Error('Invalid system timezone');
-  await saveSetting(env, SYSTEM_TIMEZONE_SETTING_KEY, timeZone);
-  return timeZone;
 }

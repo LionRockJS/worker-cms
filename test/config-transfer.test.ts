@@ -7,7 +7,7 @@ import { clearConfigCache } from '../src/core/content-types/content-config';
 import { __clearInjectedFetchers, __injectPluginFetcher, clearManifestCache } from '../src/features/plugins/registry';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { APP_BRANDING_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY } from '../src/core/settings/keys';
-import { MAX_CONFIG_BUNDLE_BYTES } from '../src/core/config-transfer';
+import { MAX_CONFIG_BUNDLE_BYTES } from '../src/core/config-transfer/bundle';
 import { MAX_CHANGES_PER_REQUEST } from '../src/routes/admin/config-transfer';
 
 const TABLES = ['audit_events', 'data_classes', 'plugin_identity_approvals', 'plugins', 'settings', 'sessions', 'user_oauth_identities',

@@ -1,10 +1,9 @@
-import { exportRows } from '../../core/config-transfer/export';
+import { exportRows } from '../../core/config-transfer/export/readers';
 import type { FeatureServiceEntry } from '../services';
 import type { AppContext } from '../../core/http/context';
-import {
-  ConfigTransferItemError, isRecord, planChange, skipItem,
-  type ConfigTransferPlanItem, type ConfigTransferSection,
-} from '../../core/config-transfer';
+import { ConfigTransferItemError, planChange, skipItem } from '../../core/config-transfer/import-plan';
+import { isRecord } from '../../core/config-transfer/bundle';
+import type { ConfigTransferPlanItem, ConfigTransferSection } from '../../core/config-transfer/contracts';
 import { cmsConfig } from '../../cms-config';
 import { listDbPageTypes, loadPageTypeExtensions, normalizedPageTypeExtension, PAGE_TYPE_EXTENSIONS_SETTING_KEY } from '../../core/content-types/database/page-type-store';
 import { listDbBlockTypes } from '../../core/content-types/database/block-type-store';

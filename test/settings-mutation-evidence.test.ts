@@ -12,7 +12,7 @@ import {
   SIDEBAR_MENU_SETTING_KEY,
   SYSTEM_TIMEZONE_SETTING_KEY,
 } from '../src/core/settings/keys';
-import { sidebarChromeSettingsFromRaw } from '../src/core/settings/sidebar';
+import { sidebarChromeSettingsFromRaw } from '../src/core/settings/sidebar/preferences';
 import type { Env,Variables } from '../src/types';
 
 let cookie='',counter=0;

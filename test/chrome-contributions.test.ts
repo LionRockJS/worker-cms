@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { features } from '../src/features';
-import { installedMenuItems, menuItemFeature, SIDEBAR_MENU_ITEMS } from '../src/core/settings/sidebar';
+import { installedMenuItems, menuItemFeature, SIDEBAR_MENU_ITEMS } from '../src/core/settings/sidebar/catalog';
 import { SHOW_CREDITS_SETTING_KEY } from '../src/core/settings/keys';
 import type { JWTPayload } from '../src/types';
 

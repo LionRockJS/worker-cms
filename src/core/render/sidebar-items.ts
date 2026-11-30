@@ -8,9 +8,9 @@ import {
   defaultPluginNavWeight,
   menuItemFeature,
   pluginSidebarKey,
-  type SidebarChromeSettings,
   type SidebarMenuItemKey,
-} from '../settings/sidebar';
+} from '../settings/sidebar/catalog';
+import type { SidebarChromeSettings } from '../settings/sidebar/preferences';
 import { customIconHref } from './icon-sprite';
 import type { SidebarNavItem } from './layout-types';
 import { withActiveSidebarItems } from './sidebar';

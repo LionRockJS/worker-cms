@@ -1,9 +1,8 @@
 import type { Tag } from '../../../types';
-import { exportTree } from '../../../core/config-transfer/export';
-import {
-  ConfigTransferItemError, isRecord, planChange, skipItem,
-  type ConfigTransferPlanItem, type ConfigTransferSection,
-} from '../../../core/config-transfer';
+import { exportTree } from '../../../core/config-transfer/export/readers';
+import { ConfigTransferItemError, planChange, skipItem } from '../../../core/config-transfer/import-plan';
+import { isRecord } from '../../../core/config-transfer/bundle';
+import type { ConfigTransferPlanItem, ConfigTransferSection } from '../../../core/config-transfer/contracts';
 import { contextActor } from '../../../core/compliance/audit/envelope';
 import { normalizeLect, safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import { type Lect } from '../../../core/pages/lect/model';
