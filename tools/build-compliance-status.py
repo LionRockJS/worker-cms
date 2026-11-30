@@ -65,7 +65,7 @@ iso_in = {
  'A.8.20': ('Origin checks, HTTPS-only plugin URLs, fetch deadlines, <code>redirect: manual</code>.', 'Deployed gateway/egress policy.'),
  'A.8.21': ('Authenticated plugin transport with per-registration shared secrets.', 'Provider assurance and service review.'),
  'A.8.22': ('Separate D1/R2 bindings per purpose. Account isolation unverified.', 'Verified account/network isolation.'),
- 'A.8.24': ('HMAC-signed tokens with minimum key length, SHA-256 hashing of refresh IDs and tickets, HSTS preload. Declared lect fields are encrypted with per-page AES-256-GCM keys, wrapped by a versioned key-encryption key (AES-KW). D1/R2 storage encryption is platform-managed.', 'Approved key policy; verified key lifecycle.'),
+ 'A.8.24': ('HMAC-signed tokens with minimum key length, SHA-256 hashing of refresh IDs and tickets, HSTS preload. Declared lect fields are encrypted with per-page AES-256-GCM keys, wrapped by a versioned key-encryption key (AES-KW). A scheduled sweep re-wraps page keys under the current key-encryption key and re-indexes blind tokens from older index versions. D1/R2 storage encryption is platform-managed.', 'Approved key policy; verified key lifecycle.'),
  'A.8.25': ('W14 gates, CI type-check and tests on every PR, one change walked from requirement to rollback.', 'Threat review operating on real changes.'),
  'A.8.26': ('<code>security-requirements.json</code> (16 requirements) checked by <code>tools/check-requirements.mjs</code> in <code>npm test</code>. The W15 baseline links controls and risks to required tests, checked in CI.', 'Requirements approved and linked to acceptance evidence.'),
  'A.8.27': ('Feature boundaries enforced by <code>check-boundaries.mjs</code>; layering documented.', 'Reviewed trust/data-flow design.'),
@@ -209,7 +209,7 @@ iso_plan = {
  'A.8.20': ('code', 'Harden egress/SSRF boundaries; verify gateway rules.'),
  'A.8.21': ('owner', 'Provider assurance and service review.'),
  'A.8.22': ('code', 'Validate separate resources and credentials per environment.'),
- 'A.8.24': ('owner', 'Approve the key policy; confirm platform TLS and at-rest encryption. Field-encryption keys and backfill also apply.'),
+ 'A.8.24': ('owner', 'Approve the key policy; confirm platform TLS and at-rest encryption. Provision field-encryption keys per deployment and rehearse a key rotation.'),
  'A.8.25': ('owner', 'Verify branch and deployment authorization in GitHub and Cloudflare.'),
  'A.8.26': ('owner', 'Owners approve the requirements, the W15 baseline and its release targets.'),
  'A.8.27': ('code', 'Trust/data-flow design with boundary tests.'),
@@ -322,8 +322,8 @@ hipaa = [
   'Inactivity measured from user input; keepalives and hidden tabs do not extend it; tokens and sockets stop at the deadline (F6 closed in source).',
   'Approve the idle interval; verify on the release candidate.'),
  ('§164.312(a)(2)(iv)', 'Encryption and decryption', 'partial',
-  'Declared lect fields are sealed per page on every write, opened or masked on read, searchable through a blind token index, and stripped or kept as ciphertext on publish (<code>src/core/compliance/field-crypto/</code>). D1/R2 encryption at rest is platform-managed.',
-  'Declare fields and provision keys per deployment; backfill values written before a field was declared; addressable-spec decision.'),
+  'Declared lect fields are sealed per page on every write, opened or masked on read, searchable through a blind token index, and stripped or kept as ciphertext on publish (<code>src/core/compliance/field-crypto/</code>). A scheduled sweep seals values written before a field was declared, across pages, versions, trash and published copies (<code>src/core/pages/sealed-field-sweep.ts</code>). D1/R2 encryption at rest is platform-managed.',
+  'Declare fields and provision keys per deployment; confirm the sweep completes; addressable-spec decision.'),
  ('§164.312(b)', 'Audit controls', 'partial',
   'Classification fails closed, transactional audit receipts, archive with external checkpoints.',
   'W4b R3–R6 external effects; archive binding deployed.'),
@@ -375,7 +375,7 @@ hipaa_plan = {
  '§164.312(a)(2)(i)': ('owner', 'Confirm no shared accounts in each deployment.', ['W9']),
  '§164.312(a)(2)(ii)': ('owner', 'Approve the recovery path and rehearse scoped access, revocation and audit review.', ['W17']),
  '§164.312(a)(2)(iii)': ('deploy', 'Approve the idle interval; verify on the release candidate.', ['W6']),
- '§164.312(a)(2)(iv)': ('code', 'Backfill values written before declaration. Write the field-encryption design into <code>docs/audit</code>; it is not there yet.', ['W9']),
+ '§164.312(a)(2)(iv)': ('deploy', 'Declare fields and provision keys in each deployment, let the sweep finish and rehearse a key rotation. The field-encryption design is not yet written into <code>docs/audit</code>.', ['W9']),
  '§164.312(b)': ('code', 'Finish R3–R6; deploy the archive binding and bucket lock.', ['W4', 'R3–R6', 'W5']),
  '§164.312(c)(1–2)': ('owner', 'Integrity checks are part of the staged restore drill.', ['W11']),
  '§164.312(d)': ('owner', 'Decide MFA policy (W9 finding 1); MFA in the Eventuai provider would be code in <code>oauth/</code>.', ['W9']),
@@ -639,7 +639,7 @@ footer a {{ color: var(--muted); }}
   <div class="fix" id="t-hipaa">{simple_table(hipaa, hipaa_out, 'Citation', hipaa_plan)}</div>
 
   <footer>
-    Reviewed on 1 Dec 2026 at <code>0d3b7f1</code>. In-scope ISO statuses come from <a href="compliance/control-register.json"><code>compliance/control-register.json</code></a> (baseline <code>b123ea7</code>); rows marked Δ reflect code committed after that baseline (551d117), and A.8.7 is shown as partial where the register still says gap. Also drawn from the <a href="audit/reviews/iso-27001-implementation-scope-2026-11-30.md">30 November scope review</a>, the <a href="audit/reviews/iso-27001-coverage-review-2026-11-03.md">3 November coverage review</a>, the <a href="audit/plans/compliance-implementation-plan-2026-10-30.md">implementation plan</a> and the W5–W14 workstream records under <code>docs/audit/workstreams/</code>.
+    Reviewed on 1 Dec 2026 at <code>94ed442</code>. In-scope ISO statuses come from <a href="compliance/control-register.json"><code>compliance/control-register.json</code></a> (baseline <code>b123ea7</code>); rows marked Δ reflect code committed after that baseline (551d117), and A.8.7 is shown as partial where the register still says gap. Also drawn from the <a href="audit/reviews/iso-27001-implementation-scope-2026-11-30.md">30 November scope review</a>, the <a href="audit/reviews/iso-27001-coverage-review-2026-11-03.md">3 November coverage review</a>, the <a href="audit/plans/compliance-implementation-plan-2026-10-30.md">implementation plan</a> and the W5–W14 workstream records under <code>docs/audit/workstreams/</code>.
   </footer>
 </main>
 <script>
