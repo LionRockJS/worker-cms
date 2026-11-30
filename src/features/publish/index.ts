@@ -28,7 +28,7 @@ import { coreExtensions } from '../../core/extensions';
 import { pluginAdapter } from './plugin-adapter';
 import { r2Adapter } from './r2';
 import { isSubmissionMirror, submissionMirrorIds } from './submission-mirrors';
-import { publishedPageKeys, publishProjector } from './projection';
+import { publishedPageKeys, publishProjector, sealedFields, type SealedFields } from './projection';
 import { regulatedPages } from '../../core/compliance/regulated/pages';
 import { auditPublishTransfer, auditWithdrawal, sendPublicationDelivery, PublicationDispatchRefusedError, withdrawalReads, type WithdrawalRead } from './audit';
 import type { AuditActor } from '../../core/compliance/audit/types';
@@ -44,7 +44,7 @@ const refusal = (reason: PublishRefusal): PublishOutcome => (
 
 const DEFAULT_TARGETS = 'd1';
 
-export async function getPublishAdapters(env: Env): Promise<PublishAdapter[]> {
+export async function getPublishAdapters(env: Env, fields: SealedFields = sealedFields(env)): Promise<PublishAdapter[]> {
   const adapters: PublishAdapter[] = [];
 
   const targets = (env.PUBLISH_TARGETS ?? DEFAULT_TARGETS)
@@ -54,7 +54,7 @@ export async function getPublishAdapters(env: Env): Promise<PublishAdapter[]> {
 
   for (const target of targets) {
     if (target === 'd1') {
-      if (env.PUBLISHED_DB) adapters.push(d1Adapter(env.PUBLISHED_DB, (pages) => publishedPageKeys(env, pages)));
+      if (env.PUBLISHED_DB) adapters.push(d1Adapter(env.PUBLISHED_DB, (pages) => publishedPageKeys(env, pages, fields)));
       else console.error('Publish target "d1" requires the PUBLISHED_DB binding');
     } else if (target === 'r2') {
       if (env.PUBLISH_BUCKET) adapters.push(r2Adapter(env.PUBLISH_BUCKET));
@@ -84,12 +84,12 @@ export async function getPublishAdapters(env: Env): Promise<PublishAdapter[]> {
  * that goes on to use the same Page objects (lifecycle hooks, audit) still sees
  * the unthinned draft lect.
  */
-async function buildSnapshots(env: Env, pages: Page[]): Promise<PublishSnapshot[]> {
+async function buildSnapshots(env: Env, pages: Page[], fields: SealedFields = sealedFields(env)): Promise<PublishSnapshot[]> {
   if (!pages.length) return [];
 
   // Data minimization: project the lect BEFORE fan-out so every publish
   // target (D1, R2, plugin targets) receives the same thinned snapshot.
-  const project = await publishProjector(env);
+  const project = await publishProjector(env, fields);
   const tagsByPage = await readSnapshotTags(env, pages.map((page) => page.id));
   const publishedAt = new Date().toISOString();
 
@@ -236,8 +236,9 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
   if (regulated.unavailable) return refusal('classification_unavailable');
   if (regulated.ids.has(page.id)) return refusal('regulated');
 
-  const snapshot = (await buildSnapshots(env, [page]))[0];
-  const adapters = await getPublishAdapters(env);
+  const fields = sealedFields(env);
+  const snapshot = (await buildSnapshots(env, [page], fields))[0];
+  const adapters = await getPublishAdapters(env, fields);
   return runOnAll(adapters, async (adapter) => {
     const delivery = await auditPublishTransfer(env, adapter, 'page', [snapshot.page], snapshot.tagCatalogue, actor, [snapshot]);
     await sendPublicationDelivery(env, delivery, () => adapter.publish(snapshot));
@@ -266,7 +267,8 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
 export async function publishPagesToTargets(env: Env, pages: Page[], actor?: AuditActor, beforeDispatch?: (uuids: string[]) => Promise<void>): Promise<BulkPublishOutcome> {
   if (regulatedWritesBlocked(env)) return { targets: [], failures: [], published: [], refused: pages,
     refusedRegulated: [], refusedReason: 'writes_unavailable' };
-  const adapters = await getPublishAdapters(env);
+  const fields = sealedFields(env);
+  const adapters = await getPublishAdapters(env, fields);
   const targets = adapters.map((adapter) => adapter.id);
   const empty = { targets, failures: [], published: [], refused: [], refusedRegulated: [] };
   if (!pages.length) return empty;
@@ -289,7 +291,7 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
     return { targets, failures: [], published: publishable, refused, refusedRegulated };
   }
 
-  const snapshots = await buildSnapshots(env, publishable);
+  const snapshots = await buildSnapshots(env, publishable, fields);
   const failures: string[] = [];
   const results = await Promise.allSettled(adapters.map(async (adapter) => {
     if (adapter.publishMany) {

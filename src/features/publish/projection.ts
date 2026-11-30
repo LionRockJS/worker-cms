@@ -41,6 +41,15 @@ export async function draftLectProjector(
   return publishProjector(env);
 }
 
+/** Sealed-field declarations resolved at most once, shared by one publish
+ *  operation's projection and key copy (each resolve reads the plugin registry). */
+export type SealedFields = () => Promise<LectFieldCrypto>;
+
+export function sealedFields(env: Env): SealedFields {
+  let resolved: Promise<LectFieldCrypto> | undefined;
+  return () => resolved ??= LectFieldCrypto.forEnv(env);
+}
+
 /**
  * Everything publication does to a lect: the owning plugin's keep/drop rule,
  * then the host's sealed-field rule — declared fields are stripped unless the
@@ -49,9 +58,10 @@ export async function draftLectProjector(
  */
 export async function publishProjector(
   env: Env,
+  fields: SealedFields = sealedFields(env),
 ): Promise<(page: { page_type?: string | null; lect?: string | null }) => string | null> {
-  const [rules, fields] = await Promise.all([publishLectRules(env), LectFieldCrypto.forEnv(env)]);
-  return (page) => fields.projectForPublish(page.page_type ?? null, projectLect(page.lect ?? null, rules[page.page_type ?? '']));
+  const [rules, crypto] = await Promise.all([publishLectRules(env), fields()]);
+  return (page) => crypto.projectForPublish(page.page_type ?? null, projectLect(page.lect ?? null, rules[page.page_type ?? '']));
 }
 
 /**
@@ -65,8 +75,9 @@ export async function publishProjector(
 export async function publishedPageKeys(
   env: Env,
   pages: Array<{ uuid: string; page_type: string | null }>,
+  sealed: SealedFields = sealedFields(env),
 ): Promise<Map<string, Array<{ version: number; wrapped_dek: string }>> | null> {
-  const fields = await LectFieldCrypto.forEnv(env);
+  const fields = await sealed();
   if (!fields.hasDeclarations) return null;
   const keys = new Map(pages.map((page) => [page.uuid, [] as Array<{ version: number; wrapped_dek: string }>]));
   const ciphertext = pages.filter((page) => fields.publishesCiphertext(page.page_type)).map((page) => page.uuid);
