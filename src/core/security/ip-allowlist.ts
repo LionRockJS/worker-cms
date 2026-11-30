@@ -1,6 +1,3 @@
-import type { Env } from '../../types';
-import { splitRoles } from '../auth/access/roles';
-
 interface Address { value: bigint; bits: number }
 
 /** Strict literals only: no DNS, ports, zones, integer/octal IPv4 or URL syntax. */
@@ -59,45 +56,8 @@ export function ipMatchesAllowlist(ip: string | null, entries: readonly string[]
   });
 }
 
-/** Combine restricted roles. Empty lists contribute no addresses; when every
- * role is unrestricted the combined list is empty and access remains unrestricted.
- * Callers parse every stored list before evaluating, so corrupt policy fails closed.
- */
-export function ipMatchesRoleAllowlists(ip: string | null, lists: readonly (readonly string[])[]): boolean {
-  return ipMatchesAllowlist(ip, lists.flat());
-}
-
 export function storedIpAllowlist(value: string): string[] {
   const parsed: unknown = JSON.parse(value);
   if (!Array.isArray(parsed) || parsed.some(entry => typeof entry !== 'string')) throw new Error('Invalid stored IP policy');
   return parseIpAllowlist(parsed.join('\n'));
-}
-
-/** Cloudflare supplies the connecting IP. Never trust X-Forwarded-For. */
-export function connectingIp(headers: Headers): string | null {
-  return headers.get('CF-Connecting-IP');
-}
-
-export class IpAccessUnavailableError extends Error {
-  constructor() { super('IP access policy unavailable'); }
-}
-
-/** Fresh policy on every protected request, including existing sessions.
- * Any restricted role may allow the IP; unrestricted roles cannot bypass restrictions.
- * Missing IPs fail closed for restricted accounts; malformed policies throw.
- */
-export async function accountIpAllowed(env: Env, userId: string | number, ip: string | null): Promise<boolean> {
-  try { return await readAccountIpAllowed(env, userId, ip); }
-  catch { throw new IpAccessUnavailableError(); }
-}
-
-async function readAccountIpAllowed(env: Env, userId: string | number, ip: string | null): Promise<boolean> {
-  const user = await env.DB.prepare('SELECT role, ip_unrestricted FROM users WHERE id = ?').bind(userId)
-    .first<{ role: string; ip_unrestricted: number }>();
-  if (!user) return false;
-  if (user.ip_unrestricted === 1) return true;
-  const roles = splitRoles(user.role);
-  const rows = await env.DB.prepare('SELECT ip_allowlist FROM roles WHERE name IN (SELECT value FROM json_each(?))')
-    .bind(JSON.stringify(roles)).all<{ ip_allowlist: string }>();
-  return ipMatchesRoleAllowlists(ip, rows.results.map(row => storedIpAllowlist(row.ip_allowlist)));
 }

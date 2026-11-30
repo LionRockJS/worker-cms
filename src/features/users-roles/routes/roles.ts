@@ -2,7 +2,7 @@
 // Admin-gated (roles:manage). The 'admin' role is all-powerful and locked.
 
 import { Hono } from 'hono';
-import { storedIpAllowlist } from '../../../core/security/ip-access';
+import { storedIpAllowlist } from '../../../core/security/ip-allowlist';
 import { roleFormPage, rolesPage, type PermissionGroup } from '../templates/roles';
 import { PERMISSIONS, PERMISSION_DESCRIPTIONS, USER_ROLES } from '../../../types';
 import type { Env, Variables, Permission } from '../../../types';

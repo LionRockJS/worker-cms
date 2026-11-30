@@ -183,7 +183,7 @@ footer code { color: var(--muted); }
           <li><code>http/request-context.ts</code><span>per-request store, CSP nonce, pending reads</span></li>
           <li><code>http/forms.ts</code> <code>form-once/</code><span>form parsing, single-use tokens</span></li>
           <li><code>http/crypto.ts</code><span>constant-time string compare</span></li>
-          <li><code>http/body-limit.ts</code> <code>request-body-limit.ts</code> <code>error-response.ts</code> <code>notice.ts</code> <code>view-revision.ts</code><span>request edges</span></li>
+          <li><code>http/body-limit.ts</code> <code>request-body-limit.ts</code> <code>client-ip.ts</code> <code>error-response.ts</code> <code>notice.ts</code> <code>view-revision.ts</code><span>request edges</span></li>
           <li><code>db/d1-sessions.ts</code><span>D1 read-replica sessions</span></li>
           <li><code>db/transaction-guard.ts</code> <code>bounded-mutation.ts</code> <code>snapshot-id.ts</code><span>safe writes</span></li>
         </ul></div>
@@ -219,9 +219,9 @@ footer code { color: var(--muted); }
       <div class="cols">
         <div><h4>Holds</h4><ul>
           <li><code>auth/sessions/</code><span>authenticate, cookies, JWT, sessions</span></li>
-          <li><code>auth/access/</code><span>roles, permissions, page-access, guards</span></li>
+          <li><code>auth/access/</code><span>roles, permissions, page access, IP policy, guards</span></li>
           <li><code>auth/accounts/</code><span>OAuth, registration, profile</span></li>
-          <li><code>security/</code><span>ip-access, rate-limit, bait-paths, headers</span></li>
+          <li><code>security/</code><span>IP allowlists, request security, upload scanning</span></li>
           <li><code>settings/</code><span>branding, sidebar, icons, preferences, store</span></li>
         </ul></div>
         <div class="deps"><h4>Imports today</h4><ul>

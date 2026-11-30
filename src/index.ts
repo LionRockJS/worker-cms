@@ -1,4 +1,4 @@
-import { IpAccessUnavailableError } from './core/security/ip-access';
+import { IpAccessUnavailableError } from './core/auth/access/ip-policy';
 import { auditRequestFrom } from './core/compliance/audit/envelope';
 import { ServiceMutationUnavailableError } from './core/compliance/audit/receipts';
 import { SettingsMutationUnavailableError } from './core/compliance/evidence/settings-mutation-evidence';

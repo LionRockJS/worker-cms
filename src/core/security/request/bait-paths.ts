@@ -18,7 +18,7 @@
 import { createMiddleware } from 'hono/factory';
 import type { Env, Variables } from '../../../types';
 import { accessCookieName, readAuthCookie, refreshCookieName } from '../../auth/sessions/cookies';
-import { connectingIp } from '../ip-access';
+import { connectingIp } from '../../http/client-ip';
 import { verifyJWT } from '../../auth/sessions/jwt';
 import { recordAuthDenial } from '../../compliance/audit/denials';
 import type { AppContext } from '../../http/context';

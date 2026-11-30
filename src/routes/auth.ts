@@ -1,5 +1,6 @@
 import { adminReturnTo } from '../core/auth/sessions/return-to';
-import { accountIpAllowed, connectingIp } from '../core/security/ip-access';
+import { accountIpAllowed } from '../core/auth/access/ip-policy';
+import { connectingIp } from '../core/http/client-ip';
 // ============================================================
 // OAuth 2.1 routes
 //   GET  /auth/login    – show the login page (HTML)

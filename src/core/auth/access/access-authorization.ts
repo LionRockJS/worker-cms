@@ -1,4 +1,5 @@
-import { ipMatchesRoleAllowlists, storedIpAllowlist } from '../../security/ip-access';
+import { storedIpAllowlist } from '../../security/ip-allowlist';
+import { ipMatchesRoleAllowlists } from './ip-policy';
 import type { Env, JWTPayload, Permission } from '../../../types';
 import { buildRolePermissions, effectivePermissions, splitRoles } from './roles';
 import { safeRoleAuditValue } from '../../compliance/audit/role-mutation-sql';

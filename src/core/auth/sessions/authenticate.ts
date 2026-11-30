@@ -3,7 +3,8 @@ import type { Env, JWTPayload, Variables } from '../../../types';
 import { recordAuthDenial, recordPolicyDenial } from '../../compliance/audit/denials';
 import type { AppContext } from '../../http/context';
 import { jsonError, wantsJsonResponse } from '../../http/error-response';
-import { accountIpAllowed, connectingIp } from '../../security/ip-access';
+import { accountIpAllowed } from '../access/ip-policy';
+import { connectingIp } from '../../http/client-ip';
 import {
   accessCookieName,
   clearAuthCookie,

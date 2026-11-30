@@ -1,4 +1,5 @@
 import type { JWTPayload } from '../../../types';
+import { connectingIp } from '../../http/client-ip';
 import type { AppContext } from '../../http/context';
 import type { AuditActor, AuditEntry, AuditEnvelope, AuditRequest, AuditRow, EventClass } from './types';
 
@@ -51,7 +52,7 @@ export function auditRequestFrom(c: AppContext): AuditRequest {
   const headers = c.req.raw.headers;
   return {
     requestId: headers.get('cf-ray'),
-    sourceIp: headers.get('cf-connecting-ip'),
+    sourceIp: connectingIp(headers),
     userAgent: headers.get('user-agent')?.slice(0, USER_AGENT_LIMIT) ?? null,
   };
 }

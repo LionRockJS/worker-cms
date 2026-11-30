@@ -1,5 +1,6 @@
 import { regulatedWritesBlocked } from '../../compliance/regulated/writes';
-import { accountIpAllowed, connectingIp } from '../../security/ip-access';
+import { accountIpAllowed } from '../access/ip-policy';
+import { connectingIp } from '../../http/client-ip';
 import type { AuthDbUser, Env, JWTPayload } from '../../../types';
 import { generateTokenId, hashToken, signJWT, verifyJWT } from './jwt';
 import type { AppContext } from '../../http/context';
