@@ -66,6 +66,7 @@
     "blockTypes": "區塊類型",
     "content": "檔案",
     "credits": "點數摘要",
+    "erasure": "資料刪除",
     "languages": "語言",
     "pageTypes": "頁面類型",
     "pages": "頁面",
@@ -265,6 +266,7 @@
     },
     "menu": {
       "audit_description": "誰在何時做了什麼——管理變更、登入與被拒絕的存取。",
+      "erasure_description": "銷毀頁面金鑰以刪除某人的加密欄位。",
       "blockTypes_description": "資料庫區塊設定連結。",
       "content_description": "儲存桶中的媒體檔案及引用它們的頁面。",
       "credits_description": "各外掛程式的收費操作及實際價格。",
@@ -595,5 +597,28 @@
     "viewer_home.apps_hint": "請從導覽列使用可用應用程式，或在下方開啟個人資料。",
     "viewer_home.heading": "需要存取權限",
     "viewer_home.message": "您已登入，但您的帳戶尚無存取 CMS 內容的權限。請聯絡管理員申請存取權限。"
+  },
+  "erasure": {
+    "title": "資料刪除",
+    "description": "找出在加密欄位中存有某人資料的頁面，然後銷毀這些頁面的金鑰。被刪除頁面的所有加密值（草稿、版本記錄、垃圾桶、已發佈副本及備份）將無法再讀取。此操作無法復原。",
+    "value": "電郵、電話、證件號碼或姓名",
+    "find": "搜尋頁面",
+    "select": "選取",
+    "page": "頁面",
+    "matched_fields": "符合的欄位",
+    "status": "狀態",
+    "held": "已保留 — 請先解除保留",
+    "in_trash": "在垃圾桶中",
+    "draft": "草稿",
+    "no_matches": "沒有頁面在可搜尋的加密欄位中存有此值。",
+    "warning": "刪除會銷毀所選頁面的加密金鑰並清除其加密欄位，頁面的其他內容會保留。請輸入 ERASE 以確認。",
+    "confirm_label": "輸入 ERASE 以確認",
+    "erase": "刪除所選",
+    "erased": "已刪除頁面",
+    "published_copies": "已清除的發佈副本",
+    "refused_held": "已拒絕的保留頁面",
+    "confirm_required": "請輸入 ERASE 以確認刪除。",
+    "none_selected": "請至少選取一個頁面。",
+    "reveal_required": "刪除需要查看個人資料的權限（pii:reveal）。"
   }
 }

@@ -66,6 +66,7 @@
     "blockTypes": "区块类型",
     "content": "文件",
     "credits": "点数摘要",
+    "erasure": "数据删除",
     "languages": "语言",
     "pageTypes": "页面类型",
     "pages": "页面",
@@ -265,6 +266,7 @@
     },
     "menu": {
       "audit_description": "谁在何时做了什么——管理变更、登录与被拒绝的访问。",
+      "erasure_description": "销毁页面密钥以删除某人的加密字段。",
       "blockTypes_description": "数据库区块设置链接。",
       "content_description": "存储桶中的媒体文件及引用它们的页面。",
       "credits_description": "各插件的收费操作和实际价格。",
@@ -595,5 +597,28 @@
     "viewer_home.apps_hint": "请从导航栏使用可用应用，或在下方打开个人资料。",
     "viewer_home.heading": "需要访问权限",
     "viewer_home.message": "您已登录，但您的账户尚无访问 CMS 内容的权限。请联系管理员申请访问权限。"
+  },
+  "erasure": {
+    "title": "数据删除",
+    "description": "找出在加密字段中存有某人数据的页面，然后销毁这些页面的密钥。被删除页面的所有加密值（草稿、版本记录、回收站、已发布副本及备份）将无法再读取。此操作无法撤销。",
+    "value": "邮箱、电话、证件号码或姓名",
+    "find": "搜索页面",
+    "select": "选择",
+    "page": "页面",
+    "matched_fields": "匹配的字段",
+    "status": "状态",
+    "held": "已保留 — 请先解除保留",
+    "in_trash": "在回收站中",
+    "draft": "草稿",
+    "no_matches": "没有页面在可搜索的加密字段中存有此值。",
+    "warning": "删除会销毁所选页面的加密密钥并清除其加密字段，页面的其他内容会保留。请输入 ERASE 以确认。",
+    "confirm_label": "输入 ERASE 以确认",
+    "erase": "删除所选",
+    "erased": "已删除页面",
+    "published_copies": "已清除的发布副本",
+    "refused_held": "已拒绝的保留页面",
+    "confirm_required": "请输入 ERASE 以确认删除。",
+    "none_selected": "请至少选择一个页面。",
+    "reveal_required": "删除需要查看个人数据的权限（pii:reveal）。"
   }
 }

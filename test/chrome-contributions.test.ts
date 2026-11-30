@@ -175,7 +175,7 @@ describe('sidebar menu items by profile', () => {
   it('drops feature-owned entries in a core-only profile', () => {
     // Nothing installed: only entries with no `feature` tag survive.
     const keys = installedMenuItems((feature) => feature === undefined).map((item) => item.key);
-    expect(keys).toEqual(['pages', 'tags', 'taxonomies', 'system']);
+    expect(keys).toEqual(['pages', 'tags', 'taxonomies', 'system', 'erasure']);
     for (const key of ['plugins', 'credits', 'trash', 'users', 'roles', 'languages', 'content', 'pageTypes', 'blockTypes']) {
       expect(keys).not.toContain(key);
     }

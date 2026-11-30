@@ -36,6 +36,7 @@ export const PERMISSIONS = [
   'credits:share',    // transfer a shared wallet balance to a user
   'audit:read',       // read the audit log (the reading is itself audited)
   'pii:reveal',       // see personal data in clear rather than masked
+  'pii:erase',        // destroy the keys of a person's encrypted fields (irreversible)
   'records:hold',     // place and release holds that block permanent deletion
 ] as const;
 
@@ -64,6 +65,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'credits:share': 'Transfer a shared wallet balance to a user',
   'audit:read': 'Read the audit log',
   'pii:reveal': 'See personal data in clear (names, email, phone) rather than masked',
+  'pii:erase': "Erase a person's encrypted fields by destroying their pages' keys (irreversible)",
   'records:hold': 'Place and release holds that block permanent deletion',
 };
 

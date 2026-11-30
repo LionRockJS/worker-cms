@@ -22,6 +22,7 @@ export const SIDEBAR_MENU_ITEMS = [
   { key: 'content', label: 'Files', description: 'Media files in the bucket and the pages that reference them.', href: '/admin/settings/content', icon: 'folder', group: 'settings', defaultWeight: 80, feature: 'media' },
   { key: 'trash', label: 'Trash', description: 'Deleted content review link.', href: '/admin/trash', icon: 'trash', group: 'main', defaultWeight: 40, feature: 'trash' },
   { key: 'audit', label: 'Audit Log', description: 'Who did what, when — admin mutations, sign-ins and refused access.', href: '/admin/audit', icon: 'clock', group: 'settings', defaultWeight: 75, feature: 'audit' },
+  { key: 'erasure', label: 'Data Erasure', description: "Erase a person's encrypted fields by destroying their pages' keys.", href: '/admin/erasure', icon: 'eye-off', group: 'settings', defaultWeight: 77 },
 ] as const;
 
 export type SidebarMenuItemKey = typeof SIDEBAR_MENU_ITEMS[number]['key'];
