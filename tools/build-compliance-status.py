@@ -1,0 +1,667 @@
+# Builds docs/compliance-status.html: ISO 27001 Annex A (93), ISO 27034 and HIPAA
+# implementation status, with out-of-scope rows greyed out and a Plan column.
+# In-scope ISO statuses come from docs/compliance/control-register.json; every other
+# note, status and plan below is hand-maintained. Re-check them against the code,
+# the workstream records and the register before regenerating for a new review.
+#
+# Usage: python3 tools/build-compliance-status.py [out.html] [control-register.json]
+import html, json, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+E = html.escape
+OUT = sys.argv[1] if len(sys.argv) > 1 else ROOT / 'docs/compliance-status.html'
+REG = json.load(open(sys.argv[2] if len(sys.argv) > 2 else ROOT / 'docs/compliance/control-register.json'))
+reg = {c['id']: c for c in REG['controls']}
+
+# ---------------------------------------------------------------- ISO 27001
+# (id, title, status, note, close, delta) for in-scope; status overrides register only where code moved on.
+iso_in = {
+ 'A.5.3': ('Capability roles exist; publication approvals record <code>approved_by</code>. Nothing stops the proposer approving their own high-risk change.', 'Conflicting-duties policy; self-approval block for selected changes, with bypass tests.'),
+ 'A.5.7': ('Dependabot and CodeQL supply advisories. Nothing maps them to deployed versions or records triage.', 'Feeds mapped to deployed assets; named analyst triage and recorded action.'),
+ 'A.5.9': ('<code>docs/compliance/asset-inventory.json</code> (103 assets) is reconciled against bindings and schema by <code>tools/check-inventory.mjs</code>. Every asset is unowned.', 'Owners assigned; demonstrated update process.'),
+ 'A.5.12': ('PII/PHI container classification, sensitivity floors, and classification lookup that fails closed (finding F2 closed).', 'Approved classification inventory and controlled reclassification.'),
+ 'A.5.13': ('Classes exist on containers but are not carried into exports, file metadata or every admin screen.', 'Approved label scheme with propagation tests.'),
+ 'A.5.14': ('Publication projection and PHI publish gate. <b>Since the register (551d117):</b> destination/shape approval rules in <code>src/features/publish/approvals.ts</code>, enforced when <code>PUBLISH_APPROVALS_REQUIRED=true</code> (migration 0012).', 'Approved destinations and purposes; deployed complete-snapshot tests.'),
+ 'A.5.15': ('Every route requires a capability via <code>requirePermission</code>; role overrides and custom roles; page ownership and edit grants for record-level access.', 'Approved access matrix; deployed permitted/denied tests.'),
+ 'A.5.16': ('Unique internal user IDs linked to OAuth accounts; account disable. <b>Since the register (551d117):</b> last sign-in per account (migration 0013) for access review.', 'Joiner/mover/leaver evidence.'),
+ 'A.5.17': ('Signed tokens with minimum secret length, hashed refresh-token IDs, rotation; secrets held in Worker env.', 'Rotation and compromise-recovery runbook exercised.'),
+ 'A.5.18': ('Roles evaluated live on every request; demotion and removal revoke sessions; role changes audited in the same transaction.', 'Access review records; offboarding timing evidence.'),
+ 'A.5.19': ('<code>supplier-register.json</code> lists 9 suppliers and is validated by the inventory check. No assessment recorded.', 'Supplier risk assessments and scheduled reviews.'),
+ 'A.5.20': ('Seven supplier agreements are <code>not-evidenced</code>; two are <code>not-required</code> with reasons.', 'Executed security terms (and BAAs where PHI flows).'),
+ 'A.5.21': ('Lockfile, Dependabot, SRI hash-pinned plugin assets with approval. No SBOM or build provenance.', 'SBOM/provenance and reviewed dependency/plugin intake.'),
+ 'A.5.23': ('Wrangler configs, a shared-responsibility matrix (W10) and a local exit drill (<code>npm run check:export</code>).', 'Approved service configuration; exercised exit.'),
+ 'A.5.24': ('Draft response plan (W13) and a completed technical alert-to-investigation exercise.', 'Owners, contacts, objectives and a tabletop.'),
+ 'A.5.25': ('Audit signals, a signal review screen and canary/bait-path events.', 'Human severity decisions on record.'),
+ 'A.5.26': ('Session revocation, account disable and plugin approval revocation serve as containment tools.', 'Authorized response and recovery records.'),
+ 'A.5.28': ('Hash-chained seals sent to an external <code>/checkpoints</code> receiver; each archived object carries its chain link.', 'Deployed receiver the CMS cannot write; bucket lock; retrieval exercise.'),
+ 'A.5.29': ('Regulated readiness returns 503 when prerequisites fail; W11 disruption tests show it fails closed.', 'Approved emergency-operation procedure.'),
+ 'A.5.30': ('D1 export integrity check and one local restore drill. No RPO/RTO and no copy outside the platform.', 'Approved objectives and a successful recovery exercise.'),
+ 'A.5.32': ('Dependency manifest and lockfile only.', 'Licence inventory, notices and CI licence policy; legal confirmation.'),
+ 'A.5.33': ('Retention classes, record holds, archive-before-prune with read-back verification. Ordinary deployments can still run without an archive.', 'Approved retention/hold policy; archive and recovery tests in deployment.'),
+ 'A.5.34': ('Classification, PHI publish gate, server-side masking, a deletion map (W12) and publication approvals (551d117).', 'Approved purposes, retention and request procedures.'),
+ 'A.5.36': ('Machine-checkable gates in <code>npm test</code>: profiles, boundaries, generated output, inventory, requirements. No exception-expiry check.', 'Periodic human compliance review and time-bounded exceptions.'),
+ 'A.6.7': ('HSTS, CSP and per-account IP restrictions. No identity-aware gateway or device posture check.', 'Gateway/device controls and remote-work procedure.'),
+ 'A.6.8': ('Signals cover machine events only; there is no workforce reporting channel.', 'Reporting channel and demonstrated response.'),
+ 'A.7.7': ('Inactivity logout (W6) and client-side table concealment.', 'Clear-desk and workstation rules.'),
+ 'A.8.2': ('<code>admin</code> holds every capability; privileged role changes are audited and revoke sessions.', 'Reviewed privileged membership.'),
+ 'A.8.3': ('Private media is authorized before delivery (W2, finding F3 closed); page ownership and edit grants.', 'Deployed verification of private delivery.'),
+ 'A.8.4': ('<code>.github/rulesets/main.json</code>: PR review, last-push approval, required checks, no force-push or deletion. <code>CODEOWNERS</code> has every rule commented out, so code-owner review enforces nothing.', 'Real CODEOWNERS entries; verified GitHub membership and bypass list.'),
+ 'A.8.5': ('OAuth sign-in, signed tokens validated against live sessions, inactivity timeout measured from user input (W6), IP restrictions. No host MFA or step-up.', 'IdP MFA evidence; idle interval approved; bypass tests.'),
+ 'A.8.6': ('Body size limits, rate limiter, plugin deadlines and bounded batches. No load tests or capacity budget.', 'Measured load tests and scaling/alert response.'),
+ 'A.8.7': ('<b>Since the register (551d117):</b> <code>src/core/security/upload-scan.ts</code> holds uploads in the request until a <code>MEDIA_SCANNER</code> binding returns a 204 with a matching SHA-256 when <code>MEDIA_SCAN_REQUIRED=true</code>. Magic-byte and MIME checks. Register still says <i>gap</i>.', 'Approved scanner bound and exercised in staging.'),
+ 'A.8.8': ('CodeQL, Dependabot, and <code>npm audit --audit-level=high</code> as a required CI check.', 'Triage deadlines and exception register.'),
+ 'A.8.9': ('Profile, boundary and generated-output checks; the deploy gate reads the target database schema.', 'Configuration baseline and deployed drift detection.'),
+ 'A.8.10': ('Trash, deletion map, holds, opt-in retention and a synthetic lifecycle test.', 'End-to-end deletion including copies and backup expiry.'),
+ 'A.8.11': ('<code>src/core/render/privacy.ts</code> masks server-side on the users list, dashboard, role-edit form and read-only page views unless the user holds <code>pii:reveal</code>. Plugin views, exports and APIs are not covered.', 'Field-level disclosure policy for remaining surfaces.'),
+ 'A.8.12': ('Public/private boundary, PHI publication refusal and destination approvals (551d117).', 'Negative disclosure tests in deployment.'),
+ 'A.8.13': ('Cloudflare D1 Time Travel only. No independent copy of D1 or R2 media.', 'Independent backups and a measured restore.'),
+ 'A.8.14': ('Platform-provided; no failover architecture in source.', 'Provider redundancy evidence and failover test.'),
+ 'A.8.15': ('W4b commits most writers with their audit receipt in one transaction; jobs, ingestion and billing too. External effects and recovery (R3–R6) remain.', 'Finish R3–R6; retention evidence.'),
+ 'A.8.16': ('Audit outage monitor, archive incidents, alert delivery, bait-path events.', 'Alert reaches an owner; acknowledgements retained.'),
+ 'A.8.17': ('Server timestamps and event sequences; host clocks are provider-managed.', 'Provider clock assurance; skew tests.'),
+ 'A.8.18': ('Install, migrate and deploy tools take explicit targets. Utility use is not audited.', 'Restricted cloud/DB/CI utility access with audit.'),
+ 'A.8.19': ('<code>tools/deploy.mjs</code> refuses a dirty tree or unpushed commit, runs type-check, tests and schema check, and tags the version with the commit. <code>wrangler deploy</code> can still be run directly.', 'Deployment permissions restricted to the gated path.'),
+ 'A.8.20': ('Origin checks, HTTPS-only plugin URLs, fetch deadlines, <code>redirect: manual</code>.', 'Deployed gateway/egress policy.'),
+ 'A.8.21': ('Authenticated plugin transport with per-registration shared secrets.', 'Provider assurance and service review.'),
+ 'A.8.22': ('Separate D1/R2 bindings per purpose. Account isolation unverified.', 'Verified account/network isolation.'),
+ 'A.8.24': ('HMAC-signed tokens with minimum key length, SHA-256 hashing of refresh IDs and tickets, HSTS preload. Storage encryption is platform-managed.', 'Approved key policy; verified key lifecycle.'),
+ 'A.8.25': ('W14 gates, CI type-check and tests on every PR, one change walked from requirement to rollback.', 'Threat review operating on real changes.'),
+ 'A.8.26': ('<code>security-requirements.json</code> (16 requirements) checked by <code>tools/check-requirements.mjs</code> in <code>npm test</code>.', 'Requirements approved and linked to acceptance evidence.'),
+ 'A.8.27': ('Feature boundaries enforced by <code>check-boundaries.mjs</code>; layering documented.', 'Reviewed trust/data-flow design.'),
+ 'A.8.28': ('Bound SQL parameters, CSP nonces, origin guards, sanitization, size limits; CodeQL.', 'Adopted patterns and review of representative changes.'),
+ 'A.8.29': ('Vitest suites for identity, CSP, regulated profile, publication, audit outages and more; required in CI and in the deploy gate.', 'Release-specific results and defect disposition.'),
+ 'A.8.30': ('Applies only if development is outsourced; plugin contributions go through review.', 'Vendor terms where applicable.'),
+ 'A.8.31': ('Tests run in the local Workers runtime; <code>wrangler.toml</code> is a template, real config in separate files.', 'Isolated resources and credentials verified.'),
+ 'A.8.32': ('Gated deploy, upgrade-path check, schema check and rollback-hazard listing.', 'Staging rehearsal and exercised rollback.'),
+ 'A.8.33': ('Synthetic fixtures. No secret/PHI detection in fixtures.', 'Fixture scanning and test-data lifecycle.'),
+ 'A.8.34': ('A security probe script exists; no target allowlist or read-only mode.', 'Authorized audit-test scope and safeguards.'),
+}
+status_override = {'A.8.7': 'partial'}
+working_tree = {'A.5.14', 'A.5.16', 'A.5.34', 'A.8.7', 'A.8.12'}
+
+DOC = 'Documentation / process'
+EXT = 'External control'
+iso_out = [
+ ('A.5.1', 'Policies for information security', DOC, 'Management approves and communicates policy. A file in the repo is not approval.'),
+ ('A.5.2', 'Information security roles and responsibilities', DOC, 'Management assigns authority. The repo can only hold the register.'),
+ ('A.5.4', 'Management responsibilities', DOC, 'Managers enforce duties; no application behaviour involved.'),
+ ('A.5.5', 'Contact with authorities', DOC, 'Authorized staff keep contacts and notify regulators.'),
+ ('A.5.6', 'Contact with special interest groups', DOC, 'Staff membership of security communities.'),
+ ('A.5.8', 'Information security in project management', DOC, 'Project owners apply risk milestones; templates only.'),
+ ('A.5.10', 'Acceptable use of information and assets', DOC, 'Workforce acknowledgement and enforcement happen outside the CMS.'),
+ ('A.5.11', 'Return of assets', DOC, 'IT/HR collect devices. Session revocation is covered under A.5.18.'),
+ ('A.5.22', 'Monitoring and review of supplier services', DOC, 'Supplier owner reviews service changes; register already covered by A.5.19.'),
+ ('A.5.27', 'Learning from incidents', DOC, 'Post-incident reviews are a people process.'),
+ ('A.5.31', 'Legal, statutory, regulatory and contractual requirements', DOC, 'Legal/privacy determine obligations and jurisdiction.'),
+ ('A.5.35', 'Independent review of information security', DOC, 'Needs a qualified independent reviewer; self-tests cannot establish independence.'),
+ ('A.5.37', 'Documented operating procedures', DOC, 'Operators execute runbooks and record outcomes.'),
+ ('A.6.1', 'Screening', EXT, 'HR performs background checks. No CMS enforcement is appropriate.'),
+ ('A.6.2', 'Terms and conditions of employment', DOC, 'HR/legal execute contracts; they must not live in the repo.'),
+ ('A.6.3', 'Awareness, education and training', DOC, 'Training delivery and attendance records.'),
+ ('A.6.4', 'Disciplinary process', EXT, 'HR and management own it.'),
+ ('A.6.5', 'Responsibilities after termination or change of employment', DOC, 'HR/legal communicate continuing duties; access removal is A.5.18.'),
+ ('A.6.6', 'Confidentiality or non-disclosure agreements', DOC, 'Legal executes NDAs; code cannot make them enforceable.'),
+ ('A.7.1', 'Physical security perimeters', EXT, 'Serverless on Cloudflare; facilities are the provider\'s and the customer\'s.'),
+ ('A.7.2', 'Physical entry', EXT, 'Building access control and records.'),
+ ('A.7.3', 'Securing offices, rooms and facilities', EXT, 'Facility safeguards.'),
+ ('A.7.4', 'Physical security monitoring', EXT, 'CCTV and alarms.'),
+ ('A.7.5', 'Protecting against physical and environmental threats', EXT, 'Provider/customer fire and flood protection.'),
+ ('A.7.6', 'Working in secure areas', EXT, 'Facility rules and supervision.'),
+ ('A.7.8', 'Equipment siting and protection', EXT, 'IT/facility safeguards.'),
+ ('A.7.9', 'Security of assets off-premises', EXT, 'Device custody, encryption and loss procedures.'),
+ ('A.7.10', 'Storage media', EXT, 'Physical media lifecycle. Logical deletion is A.8.10.'),
+ ('A.7.11', 'Supporting utilities', EXT, 'Power and cooling are provider-managed.'),
+ ('A.7.12', 'Cabling security', EXT, 'Provider/customer installation.'),
+ ('A.7.13', 'Equipment maintenance', EXT, 'Hardware maintenance records.'),
+ ('A.7.14', 'Secure disposal or re-use of equipment', EXT, 'Physical sanitization. Logical deletion is not a substitute.'),
+ ('A.8.1', 'User endpoint devices', EXT, 'Endpoint management (MDM, encryption, patching). CMS headers only support it.'),
+ ('A.8.23', 'Web filtering', EXT, 'Corporate DNS/proxy filtering. SSRF protection in the CMS is a different control (A.8.20).'),
+]
+assert len(iso_in) == 59 and len(iso_out) == 34
+
+def theme(cid):
+    return {'5': 'Organizational', '6': 'People', '7': 'Physical', '8': 'Technological'}[cid.split('.')[1]]
+
+def key(cid):
+    return tuple(int(x) for x in cid[2:].split('.'))
+
+iso_rows = []
+for cid, (note, close) in iso_in.items():
+    c = reg[cid]
+    st = status_override.get(cid, c['source'])
+    group = {'original': 'Original 27', 'repo-led': 'Repo-led', 'hybrid': 'Hybrid'}[c['group']]
+    iso_rows.append(dict(id=cid, title=c['title'], theme=theme(cid), scope=group, status=st,
+                         reg=c['source'], note=note, close=close, wt=cid in working_tree))
+for cid, title, kind, reason in iso_out:
+    iso_rows.append(dict(id=cid, title=title, theme=theme(cid), scope=kind, status='out', reg=None,
+                         note=reason, close='', wt=False))
+iso_rows.sort(key=lambda r: key(r['id']))
+assert len(iso_rows) == 93 and len({r['id'] for r in iso_rows}) == 93
+
+# ---------------------------------------------------------------- plan column
+# kind: code = code still to write and planned; deploy = built, awaiting deployment acceptance;
+#       owner = only owner decisions or evidence left; none = no plan covers it.
+PLAN_DOC = 'audit/plans/compliance-implementation-plan-2026-10-30.md'
+WS = {'W5': 'w5-archive-protection', 'W6': 'w6-session-inactivity', 'W7': 'w7-release-acceptance',
+      'W8': 'w8-inventory-and-register', 'W9': 'w9-identity-access-crypto', 'W10': 'w10-supplier-cloud-governance',
+      'W11': 'w11-backup-continuity', 'W12': 'w12-privacy-retention-deletion', 'W13': 'w13-incident-readiness',
+      'W14': 'w14-secure-development'}
+EXTRA = {'R3–R6': 'audit/plans/w4b-remaining-scope-2026-11-02.md',
+         '27034 remediation': 'audit/reviews/iso-27034-code-matrix.md#remediation-plan'}
+
+def pkg_link(p):
+    if p in WS:
+        return f'<a href="audit/workstreams/{WS[p]}.md">{p}</a>'
+    if p in EXTRA:
+        return f'<a href="{EXTRA[p]}">{p}</a>'
+    return f'<a href="{PLAN_DOC}">{p}</a>'
+
+iso_plan = {
+ 'A.5.3': ('code', 'Block self-approval and stale approval for selected high-risk changes, with bypass tests.'),
+ 'A.5.7': ('code', 'Correlate advisory feeds with deployed versions and open triage items.'),
+ 'A.5.9': ('owner', 'Assign an owner to each asset; sample one new, changed and retired asset.'),
+ 'A.5.12': ('deploy', 'Approve the classification inventory; staging acceptance.'),
+ 'A.5.13': ('code', 'Carry labels into exports, file metadata and remaining screens.'),
+ 'A.5.14': ('deploy', 'Approve destination rules, set <code>PUBLISH_APPROVALS_REQUIRED</code>, run staging tests.'),
+ 'A.5.15': ('owner', 'Access owner approves each deployment\'s role matrix.'),
+ 'A.5.16': ('owner', 'Exercise joiner/mover/leaver; set <code>ALLOWED_EMAIL_DOMAINS</code>.'),
+ 'A.5.17': ('owner', 'Rotate <code>JWT_SECRET</code> once in staging; give every plugin its own secret.'),
+ 'A.5.18': ('owner', 'Run one access review using the new last-sign-in data.'),
+ 'A.5.19': ('owner', 'Supplier risk assessments and review schedule.'),
+ 'A.5.20': ('owner', 'Execute agreements, and BAAs where PHI flows.'),
+ 'A.5.21': ('code', 'SBOM, build provenance and dependency/plugin intake review.'),
+ 'A.5.23': ('owner', 'Approve the service configuration; exit drill from a production export.'),
+ 'A.5.24': ('owner', 'Approve the response plan and contacts; run a tabletop.'),
+ 'A.5.25': ('owner', 'Severity criteria and a triage exercise. Incident-system integration is optional code.'),
+ 'A.5.26': ('owner', 'Exercise audited containment with an authorized incident lead.'),
+ 'A.5.28': ('deploy', 'Deploy the checkpoint receiver and bucket lock; retrieval exercise.'),
+ 'A.5.29': ('owner', 'Approve emergency operation; decide whether a read-only mode is needed.'),
+ 'A.5.30': ('code', 'Automate independent D1 and R2 copies once the destination is chosen; staged restore.'),
+ 'A.5.32': ('code', 'Licence inventory, notices and a CI licence policy.'),
+ 'A.5.33': ('deploy', 'Bind <code>AUDIT_BUCKET</code>, set bucket lock, approve retention periods.'),
+ 'A.5.34': ('owner', 'Approve purposes, retention and the individual-request procedure.'),
+ 'A.5.36': ('code', 'Exception-expiry checks alongside the existing gates.'),
+ 'A.6.7': ('code', 'Integrate an approved identity/device gateway; test alternate-origin bypass.'),
+ 'A.6.8': ('code', 'Reporting link with acknowledgement and routing.'),
+ 'A.7.7': ('owner', 'Clear-desk and workstation rules; approve the idle interval.'),
+ 'A.8.2': ('owner', 'List Cloudflare and GitHub admins; review privileged membership.'),
+ 'A.8.3': ('deploy', 'Verify private delivery and <code>CANONICAL_ORIGIN</code> in each deployment.'),
+ 'A.8.4': ('owner', 'Fill <code>CODEOWNERS</code> with real logins; verify ruleset bypass list.'),
+ 'A.8.5': ('owner', 'Decide MFA policy (W9 finding 1). MFA in the Eventuai provider would be code in <code>oauth/</code>.'),
+ 'A.8.6': ('code', 'Load tests, capacity budgets and backlog metrics.'),
+ 'A.8.7': ('deploy', 'Choose and bind an approved scanner; exercise it in staging.'),
+ 'A.8.8': ('code', 'Policy check with severity thresholds and expiring exceptions.'),
+ 'A.8.9': ('code', 'Configuration baseline and deployed drift comparison.'),
+ 'A.8.10': ('owner', 'Approve retention; run the lifecycle on staging.'),
+ 'A.8.11': ('code', 'Extend masking to plugin views, exports and APIs. Waits on a field-level disclosure policy.'),
+ 'A.8.12': ('deploy', 'Negative disclosure tests against the deployed approvals.'),
+ 'A.8.13': ('code', 'Scheduled D1 exports plus an R2 copy with a read-only token. Waits on the destination choice.'),
+ 'A.8.14': ('code', 'Dependency-failure tests and idempotent recovery; provider evidence.'),
+ 'A.8.15': ('code', 'Writer packages R3–R6: local coverage, external-effect receipts, retry, reconciliation.'),
+ 'A.8.16': ('deploy', 'A test incident reaches an owner and is acknowledged.'),
+ 'A.8.17': ('code', 'UTC/ordering/skew tests.'),
+ 'A.8.18': ('code', 'Explicit targets and audit evidence for privileged utilities.'),
+ 'A.8.19': ('owner', 'Restrict deploy credentials so only the gated path can deploy.'),
+ 'A.8.20': ('code', 'Harden egress/SSRF boundaries; verify gateway rules.'),
+ 'A.8.21': ('owner', 'Provider assurance and service review.'),
+ 'A.8.22': ('code', 'Validate separate resources and credentials per environment.'),
+ 'A.8.24': ('owner', 'Approve the key policy; confirm platform TLS and at-rest encryption. Field encryption phases 2–6 also apply.'),
+ 'A.8.25': ('owner', 'Verify branch and deployment authorization in GitHub and Cloudflare.'),
+ 'A.8.26': ('owner', 'Owners approve the 16 requirements and their acceptance tests.'),
+ 'A.8.27': ('code', 'Trust/data-flow design with boundary tests.'),
+ 'A.8.28': ('code', 'Codified patterns plus focused static and negative tests.'),
+ 'A.8.29': ('owner', 'Retain release-specific results and defect disposition.'),
+ 'A.8.30': ('owner', 'Confirm whether development is outsourced.'),
+ 'A.8.31': ('code', 'Make test scripts reject production targets.'),
+ 'A.8.32': ('deploy', 'Staging rollback rehearsal (W7 checklist).'),
+ 'A.8.33': ('code', 'Detect secrets and PHI in fixtures.'),
+ 'A.8.34': ('code', 'Target allowlist, read-only mode and cleanup for probes.'),
+}
+assert set(iso_plan) == set(iso_in)
+for r in iso_rows:
+    if r['status'] != 'out':
+        c = reg[r['id']]
+        pk = ([c['workGroup']] if c.get('workGroup') else []) + c['packages']
+        if r['id'] == 'A.8.15':
+            pk.append('R3–R6')
+        r['plan'] = iso_plan[r['id']] + (pk,)
+
+# ---------------------------------------------------------------- ISO 27034
+iso34 = [
+ ('Part 2 · Organization Normative Framework', 'Framework', 'partial',
+  '<code>check-inventory.mjs</code> validates Annex A IDs and requires owner, reviewer and verified evidence before a control is marked effective.',
+  'No ISO 27034 control library, approval or review history; all entries unowned.'),
+ ('Part 3 §6.1 · Application requirements, environment and risks', 'Framework', 'partial',
+  'Inventory reconciliation; regulated admission compares declared data classes with live classification.',
+  'No mapping from threats to risks, treatment and selected controls.'),
+ ('Part 3 §6.2 · Targeted Level of Trust', 'Framework', 'not-evidenced',
+  '<code>cms.features.json</code> and regulated readiness distinguish builds and runtime prerequisites.',
+  'No owner-approved target per release profile. <code>REGULATED_MODE=true</code> alone is not a target.'),
+ ('Part 3 §6.3 · Application Normative Framework and ASC selection', 'Framework', 'partial',
+  'Feature assembly, runtime readiness and <code>security-requirements.json</code> (16 requirements, checked in <code>npm test</code>) tie behaviour to conditions.',
+  'No versioned selection linking each risk to control, owner, test and expected result.'),
+ ('Part 3 §6.4 · Implement and operate controls', 'Framework', 'partial',
+  'HTTP, queue and scheduled entry points run admission, containment and maintenance logic.',
+  'Active profile in a deployment, alert delivery and operator response are unproven.'),
+ ('Part 3 §6.5 · Verify controls and achieved trust', 'Framework', 'partial',
+  'CI runs type-check, tests and upgrade path; CodeQL; <code>npm audit</code> is now a required check; <code>npm run deploy</code> runs type-check, tests and schema check before deploying.',
+  'No release verifier comparing results to an approved target; direct <code>wrangler deploy</code> still possible.'),
+ ('ASC · Reject invalid or revoked admin credentials', 'Control activity', 'implemented',
+  'Admin router mounts auth middleware; guard checks token type and live session or rotates refresh token.',
+  'Covered by <code>test/identity-assurance.test.ts</code>.'),
+ ('ASC · Restrict browser script execution', 'Control activity', 'implemented',
+  'Per-request CSP nonce and response security headers (<code>src/core/security/request/response-headers.ts</code>).',
+  'Covered by <code>test/csp-jwt.test.ts</code>.'),
+ ('ASC · Refuse service when regulated prerequisites fail', 'Control activity', 'implemented',
+  'Readiness requires audit feature, archive binding, secret length, idle timeout, canonical HTTPS origin and consistent classification; returns 503.',
+  'Implemented when regulated mode is enabled. <code>test/regulated-profile.test.ts</code>.'),
+ ('ASC · Prevent publication of PHI', 'Control activity', 'implemented',
+  'Classification gate on single and bulk publish. Destination/shape approvals added in 551d117.',
+  '<code>test/publish-regulated.test.ts</code>. Approvals need deployment acceptance.'),
+ ('ASC · Detect and reconcile audit outages', 'Control activity', 'implemented',
+  'Outage monitor probes audit store and journal; review records reconcile incidents.',
+  'Implemented when monitoring is enabled. <code>test/audit-outages.test.ts</code>.'),
+ ('ASC · Detect vulnerable changes and dependencies', 'Control activity', 'partial',
+  'CodeQL; <code>npm audit --audit-level=high</code> blocks; ruleset requires the <code>audit</code> check.',
+  'No finding-disposition or expiring-exception policy.'),
+ ('ASC · Keep the security baseline consistent across builds', 'Control activity', 'implemented',
+  'Profile, boundary and generated-output checkers run in <code>npm test</code>.',
+  'Checks consistency, not release trust.'),
+]
+iso34_out = [
+ ('Part 5 · Protocols and ASC data structure', 'Out of scope',
+  'Defines an XML structure for exchanging ASC libraries between organizations. We do not exchange control libraries.'),
+ ('Part 6 · Case studies', 'Out of scope', 'Informative examples only; no requirements to implement.'),
+ ('Part 7 · Assurance prediction framework', 'Out of scope',
+  'Predicts trust for a new application from an existing validated one. We assess the CMS directly.'),
+]
+
+# ---------------------------------------------------------------- HIPAA
+hipaa = [
+ ('§164.308(a)(1)(ii)(A–B)', 'Risk analysis and management', 'supporting',
+  'Asset inventory (103 assets) reconciled in CI; technical assessments and remediation plan.',
+  'Enterprise ePHI risk analysis and treatment decisions with owners.'),
+ ('§164.308(a)(1)(ii)(D)', 'Information system activity review', 'partial',
+  'Audit viewer, signal review screen, bait-path events, outage monitoring; most writers durable (W4b).',
+  'Review schedule and records; finish W4b R3–R6.'),
+ ('§164.308(a)(3)', 'Workforce security', 'implemented',
+  'Roles, account disable, session revocation on removal or demotion; last sign-in tracking (551d117).',
+  'Termination timing and clearance evidence.'),
+ ('§164.308(a)(4)', 'Information access management', 'implemented',
+  'Capability guards, live role evaluation, page ownership and edit grants.',
+  'Approved job-duty access matrix.'),
+ ('§164.308(a)(6)', 'Security incident procedures', 'supporting',
+  'Attributable audit trail, alert delivery, technical incident exercise (W13).',
+  'Approved response plan and tabletop.'),
+ ('§164.308(a)(7)(ii)(A)', 'Data backup plan', 'supporting',
+  'Page versions; D1 export integrity check; platform Time Travel.',
+  'Independent copies of D1 and R2 media with restore evidence.'),
+ ('§164.308(a)(7)(ii)(B–C)', 'Disaster recovery and emergency mode', 'supporting',
+  'Regulated mode fails closed (503) when prerequisites are missing; disruption tests.',
+  'Approved recovery plan, RPO/RTO and drill.'),
+ ('§164.308(a)(7)(ii)(D–E)', 'Contingency testing and criticality', 'supporting',
+  'One local restore drill (W11).',
+  'Criticality analysis and production-like exercise.'),
+ ('§164.308(a)(8)', 'Evaluation', 'supporting',
+  'CI, CodeQL, security test suites and these reviews.',
+  'Periodic technical and non-technical evaluation.'),
+ ('§164.312(a)(1)', 'Access control', 'implemented',
+  'Private media authorized before delivery (F3 closed), capability guards, record-level grants.',
+  'Deployed negative tests.'),
+ ('§164.312(a)(2)(i)', 'Unique user identification', 'implemented',
+  'Internal user IDs and session-linked audit actors.',
+  'No shared accounts in practice.'),
+ ('§164.312(a)(2)(ii)', 'Emergency access procedure', 'not-evidenced',
+  'No break-glass feature in source.',
+  'Documented emergency access path with logging and review.'),
+ ('§164.312(a)(2)(iii)', 'Automatic logoff', 'implemented',
+  'Inactivity measured from user input; keepalives and hidden tabs do not extend it; tokens and sockets stop at the deadline (F6 closed in source).',
+  'Approve the idle interval; verify on the release candidate.'),
+ ('§164.312(a)(2)(iv)', 'Encryption and decryption', 'not-evidenced',
+  'Field-encryption primitives (keyring, per-page keys, seal/open) exist in <code>src/core/compliance/field-crypto/</code> but no write or read path uses them yet. D1/R2 encryption at rest is platform-managed.',
+  'Platform encryption and key evidence; addressable-spec decision.'),
+ ('§164.312(b)', 'Audit controls', 'partial',
+  'Classification fails closed, transactional audit receipts, archive with external checkpoints.',
+  'W4b R3–R6 external effects; archive binding deployed.'),
+ ('§164.312(c)(1–2)', 'Integrity of ePHI', 'supporting',
+  'Page versions; hash chain protects audit evidence, not content.',
+  'Integrity checks on transfer and restore.'),
+ ('§164.312(d)', 'Person or entity authentication', 'partial',
+  'OAuth, signed tokens, live session validation, IP restrictions. No host MFA.',
+  'IdP MFA evidence and bypass tests.'),
+ ('§164.312(e)(1–2)', 'Transmission security', 'implemented',
+  'Canonical HTTPS origin, HSTS preload, authenticated plugin transport.',
+  'TLS on every deployed ePHI path verified.'),
+ ('§§164.502, 164.514(d)', 'Permitted uses and minimum necessary', 'partial',
+  'PHI publish gate, destination/shape approvals (551d117), server-side masking on core screens.',
+  'Approved purposes; masking for plugin views, exports and APIs.'),
+ ('§§164.524, 164.526', 'Individual access and amendment', 'supporting',
+  'Editing and version history.',
+  'Request handling procedure and timelines.'),
+ ('§164.528', 'Accounting of disclosures', 'supporting',
+  'Publication intent/outcome and outbound transfer audit records.',
+  'Disclosure-accounting workflow with recipient and purpose.'),
+ ('§§164.400–414', 'Breach notification', 'supporting',
+  'Audit evidence supports investigation.',
+  'Breach assessment and notification procedure.'),
+]
+hipaa_out = [
+ ('§164.308(a)(2)', 'Assigned security responsibility', 'Naming a security official is an organizational appointment; no code path.'),
+ ('§164.308(a)(5)', 'Security awareness and training', 'Workforce training. Log-in monitoring, the one technical part, is covered by §164.308(a)(1)(ii)(D).'),
+ ('§§164.308(b), 164.314(a)', 'Business associate agreements', 'Contracts held by legal. The supplier register tracks status under ISO A.5.20.'),
+ ('§164.310(a)', 'Facility access controls', 'Physical safeguard; facilities belong to Cloudflare and the customer.'),
+ ('§164.310(b–c)', 'Workstation use and security', 'Endpoint policy and physical workstation safeguards are IT-managed.'),
+ ('§164.310(d)', 'Device and media controls', 'Physical device and media custody. Logical deletion is covered under ISO A.8.10.'),
+ ('§164.316(a–b)', 'Policies, procedures and documentation', 'Approved policies and six-year retention are organizational records.'),
+]
+
+
+# HIPAA / 27034 plan: (kind, text, packages)
+hipaa_plan = {
+ '§164.308(a)(1)(ii)(A–B)': ('owner', 'Enterprise ePHI risk analysis. Repository risk records are proposed in the 27034 remediation but not scheduled.', ['W8', '27034 remediation']),
+ '§164.308(a)(1)(ii)(D)': ('code', 'Finish writer packages R3–R6; set a review schedule.', ['W4', 'R3–R6', 'W13']),
+ '§164.308(a)(3)': ('owner', 'Exercise the account lifecycle in a deployment.', ['W9']),
+ '§164.308(a)(4)': ('owner', 'Approve the job-duty access matrix.', ['W9']),
+ '§164.308(a)(6)': ('owner', 'Approve the response plan; run a tabletop.', ['W13']),
+ '§164.308(a)(7)(ii)(A)': ('code', 'Automate independent D1 and R2 copies once the destination is chosen.', ['W11']),
+ '§164.308(a)(7)(ii)(B–C)': ('owner', 'Approve RPO/RTO; decide on an emergency read-only mode.', ['W11']),
+ '§164.308(a)(7)(ii)(D–E)': ('owner', 'Staged restore from a production copy, timed against the RTO.', ['W11']),
+ '§164.308(a)(8)': ('owner', 'Periodic evaluation records.', ['W7', 'W14']),
+ '§164.312(a)(1)': ('deploy', 'Deployed negative tests for private delivery.', ['W2', 'W9']),
+ '§164.312(a)(2)(i)': ('owner', 'Confirm no shared accounts in each deployment.', ['W9']),
+ '§164.312(a)(2)(ii)': ('none', 'No plan or workstream covers a break-glass procedure.', []),
+ '§164.312(a)(2)(iii)': ('deploy', 'Approve the idle interval; verify on the release candidate.', ['W6']),
+ '§164.312(a)(2)(iv)': ('code', 'Field encryption phases 2–6 (write/read wiring, blind index, publish, backfill) not started; phase 1 is in 7dbe9ce. The design is not yet written into <code>docs/audit</code>.', ['W9']),
+ '§164.312(b)': ('code', 'Finish R3–R6; deploy the archive binding and bucket lock.', ['W4', 'R3–R6', 'W5']),
+ '§164.312(c)(1–2)': ('owner', 'Integrity checks are part of the staged restore drill.', ['W11']),
+ '§164.312(d)': ('owner', 'Decide MFA policy (W9 finding 1); MFA in the Eventuai provider would be code in <code>oauth/</code>.', ['W9']),
+ '§164.312(e)(1–2)': ('deploy', 'Verify TLS and <code>CANONICAL_ORIGIN</code> on every deployed path.', ['W9']),
+ '§§164.502, 164.514(d)': ('code', 'Masking for plugin views, exports and APIs; approve purposes and destination rules.', ['G3', 'W3', 'W12']),
+ '§§164.524, 164.526': ('owner', 'Write the individual-request procedure.', ['W12']),
+ '§164.528': ('none', 'No work package covers a disclosure-accounting workflow.', []),
+ '§§164.400–414': ('none', 'W13 covers incident response, not breach assessment or notification.', []),
+}
+assert set(hipaa_plan) == {h[0] for h in hipaa}, set(hipaa_plan) ^ {h[0] for h in hipaa}
+NOT_SCHED = ('none', 'Proposed in the 27034 remediation plan; not in the shared plan\'s sequence or sizing.', ['27034 remediation'])
+iso34_plan = {
+ 'Part 2': NOT_SCHED, 'Part 3 §6.1': NOT_SCHED, 'Part 3 §6.2': NOT_SCHED, 'Part 3 §6.3': NOT_SCHED,
+ 'Part 3 §6.4': ('none', 'Deployment profile check and alert drill are proposed in the 27034 remediation; the alert drill overlaps W13.', ['27034 remediation', 'W13']),
+ 'Part 3 §6.5': ('none', 'Release verifier is proposed in the 27034 remediation; W14 gates would feed it.', ['27034 remediation', 'W14']),
+ 'Reject invalid or revoked admin credentials': ('owner', 'Release acceptance evidence.', ['W7', 'W9']),
+ 'Restrict browser script execution': ('owner', 'Release acceptance evidence.', ['W7']),
+ 'Refuse service when regulated prerequisites fail': ('owner', 'Release acceptance evidence.', ['W7']),
+ 'Prevent publication of PHI': ('deploy', 'Approve destination rules; staging tests.', ['W3']),
+ 'Detect and reconcile audit outages': ('deploy', 'Alert reaches an owner and is acknowledged.', ['W5', 'W13']),
+ 'Detect vulnerable changes and dependencies': ('code', 'Policy check with severity thresholds and expiring exceptions.', ['G1', 'W14']),
+ 'Keep the security baseline consistent across builds': ('owner', 'Release acceptance evidence.', ['W7']),
+}
+
+# ---------------------------------------------------------------- render (code-layers.html style)
+LABEL = {'implemented': 'Implemented', 'partial': 'Partial', 'supporting': 'Supporting only',
+         'gap': 'Gap', 'not-evidenced': 'Not evidenced', 'not-assessed': 'Not assessed', 'out': 'Out of scope'}
+COLOR = {'implemented': 'green', 'partial': 'gold', 'supporting': 'blue', 'gap': 'pink',
+         'not-evidenced': 'purple', 'not-assessed': 'orange', 'out': 'dim'}
+ORDER = ['implemented', 'partial', 'supporting', 'gap', 'not-evidenced', 'not-assessed', 'out']
+
+def badge(s):
+    return f'<span class="badge" style="--c: var(--{COLOR[s]})">{LABEL[s]}</span>'
+
+def filters(statuses, table_id, themes=False):
+    btns = ''.join(
+        f'<button type="button" class="pill" data-status="{s}" style="--c: var(--{COLOR[s]})">'
+        f'<span class="dot"></span>{LABEL[s]} <b>{statuses.count(s)}</b></button>'
+        for s in ORDER if statuses.count(s))
+    theme = ('<label class="ctl">Theme <select class="theme"><option value="">All</option><option>Organizational</option>'
+             '<option>People</option><option>Physical</option><option>Technological</option></select></label>') if themes else ''
+    return (f'<div class="filters" data-for="{table_id}">{btns}'
+            f'<label class="ctl"><input type="checkbox" class="show-out" checked> Show out of scope</label>{theme}</div>')
+
+def bar(statuses):
+    return '<div class="bar">' + ''.join(
+        f'<span style="flex:{statuses.count(s)}; background: var(--{COLOR[s]})" title="{LABEL[s]}: {statuses.count(s)}"></span>'
+        for s in ORDER if statuses.count(s)) + '</div>'
+
+PKIND = {'code': ('Code planned', 'cyan'), 'deploy': ('Built · deploy pending', 'green'),
+         'owner': ('Owner action', 'soft'), 'none': ('Not planned', 'pink')}
+
+def plan_cell(plan):
+    kind, text, pk = plan
+    label, color = PKIND[kind]
+    links = ' '.join(pkg_link(x) for x in pk)
+    return (f'<td class="plan"><span class="pk" style="--c: var(--{color})">{label}</span> {text}'
+            + (f'<small class="pkgs">{links}</small>' if links else '') + '</td>')
+
+def iso_table():
+    rows = []
+    for r in iso_rows:
+        out = r['status'] == 'out'
+        wt = ' <span class="wt" title="Committed after the register baseline (551d117); register not yet updated">Δ</span>' if r['wt'] else ''
+        regnote = f'<small>register: {LABEL[r["reg"]].lower()}</small>' if r['reg'] and r['reg'] != r['status'] else ''
+        detail = (f'<td colspan="3"><span class="why">Why out of scope</span> {r["note"]}</td>' if out
+                  else f'<td>{r["note"]}</td><td>{r["close"]}</td>{plan_cell(r["plan"])}')
+        rows.append(f'<tr class="{"out" if out else ""}" data-status="{r["status"]}" data-theme="{r["theme"]}">'
+                    f'<td class="id">{r["id"]}{wt}</td><td class="name">{E(r["title"])}<small>{r["theme"]} · {E(r["scope"])}</small></td>'
+                    f'<td>{badge(r["status"])}{regnote}</td>{detail}</tr>')
+    return ('<table class="matrix"><thead><tr><th>Control</th><th>Title</th><th>Status</th>'
+            '<th>What the code does today</th><th>Still needed to close</th><th>Plan</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table>')
+
+def simple_table(items, outs, head1, plans, by_title=False):
+    rows = []
+    for ref, title, st, now, left in items:
+        plan = plans[title if by_title and ref == 'ASC' else ref]
+        rows.append(f'<tr data-status="{st}"><td class="id">{ref}</td><td class="name">{title}</td><td>{badge(st)}</td><td>{now}</td><td>{left}</td>{plan_cell(plan)}</tr>')
+    for ref, title, why in outs:
+        rows.append(f'<tr class="out" data-status="out"><td class="id">{ref}</td><td class="name">{title}</td><td>{badge("out")}</td>'
+                    f'<td colspan="3"><span class="why">Why out of scope</span> {why}</td></tr>')
+    return (f'<table class="matrix"><thead><tr><th>{head1}</th><th>Area</th><th>Status</th><th>What the code does today</th>'
+            '<th>Still needed</th><th>Plan</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table>')
+
+iso_st = [r['status'] for r in iso_rows]
+i34_st = [x[2] for x in iso34] + ['out'] * len(iso34_out)
+h_st = [x[2] for x in hipaa] + ['out'] * len(hipaa_out)
+i34_render = [(a.split(' · ')[0], a.split(' · ')[1], s, n, l) for (a, kind, s, n, l) in iso34]
+i34_out_render = [(a.split(' · ')[0], a.split(' · ')[1], why) for (a, _, why) in iso34_out]
+in_iso = [r for r in iso_rows if r['status'] != 'out']
+impl = sum(1 for r in in_iso if r['status'] == 'implemented')
+
+legend = ''.join(f'<span>{badge(s)} {d}</span>' for s, d in [
+    ('implemented', 'the cited code path does it; deployment evidence still needed'),
+    ('partial', 'implemented with a named gap'),
+    ('supporting', 'a feature helps; the control is mainly a process'),
+    ('not-evidenced', 'no evidence reviewed, not a finding of absence'),
+    ('not-assessed', 'code may contribute; not yet assessed'),
+    ('out', 'no meaningful CMS enforcement'),
+]) + ''.join(f'<span><span class="pk" style="--c: var(--{PKIND[k][1]}); display:inline; margin:0">{PKIND[k][0]}</span> {d}</span>' for k, d in [
+    ('code', 'code still to write, in a work package'),
+    ('deploy', 'code done; needs deployment acceptance'),
+    ('owner', 'only decisions or evidence left'),
+    ('none', 'no plan covers it'),
+]) + '<span><span class="wt">Δ</span> committed after the register baseline; register not yet updated</span>'
+
+page = f'''<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMS Compliance Status</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500&display=swap">
+<style>
+/* Where the code stands against ISO 27001 Annex A, ISO 27034 and HIPAA.
+   Reviewed from the working tree on 2026-11-30; in-scope ISO statuses come from
+   docs/compliance/control-register.json. "Implemented" means implemented in source. */
+:root {{
+  --ink: #0d0d10; --panel: #17171c; --page: #000;
+  --text: #fff; --soft: #c9c9d1; --muted: #8f8f9b; --dim: #5d5d68; --hair: rgba(255,255,255,.1);
+  --pink: #ff0062; --orange: #fda602; --cyan: #7ce7f9; --green: #7cf9bf; --purple: #a97cf9; --blue: #7c9ef9; --gold: #ffc93c;
+  --font: "Barlow Semi Condensed", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}}
+* {{ box-sizing: border-box; }}
+body {{ margin: 0; background: var(--page); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; padding: 32px 16px 64px; }}
+main {{ width: min(100%, 1180px); margin-inline: auto; }}
+a {{ color: inherit; }}
+
+header .tag {{ display: flex; align-items: center; gap: 12px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }}
+header .tag .rule {{ width: 44px; height: 2px; background: var(--cyan); }}
+h1 {{ margin: 14px 0 0; font-size: clamp(34px, 5vw, 56px); font-weight: 300; line-height: 1.02; letter-spacing: -.015em; }}
+header p {{ margin: 12px 0 0; max-width: 780px; font-size: 18px; font-weight: 300; line-height: 1.45; color: var(--soft); }}
+header b {{ color: var(--text); font-weight: 500; }}
+h2 {{ margin: 0; font-size: 26px; font-weight: 400; }}
+code {{ font: 13px var(--mono); color: var(--text); }}
+
+.section-head {{ display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 48px 0 14px; flex-wrap: wrap; }}
+.section-head p {{ margin: 0; color: var(--muted); font-size: 15px; max-width: 640px; }}
+
+/* ── summary ── */
+.rules {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 28px; }}
+.rule-card {{ background: var(--panel); border-radius: 16px; padding: 16px 18px; box-shadow: inset 0 0 0 1.5px var(--hair); text-decoration: none; display: block; }}
+a.rule-card:hover {{ box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cyan) 55%, transparent); }}
+.rule-card .n {{ font-size: 13px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); }}
+.rule-card .big {{ margin-top: 4px; font-size: 44px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }}
+.rule-card .big small {{ font-size: 20px; color: var(--muted); }}
+.rule-card p {{ margin: 6px 0 0; font-size: 16px; font-weight: 300; line-height: 1.45; color: var(--soft); }}
+.rule-card b {{ color: var(--text); font-weight: 500; }}
+.bar {{ display: flex; gap: 2px; height: 6px; margin-top: 12px; border-radius: 3px; overflow: hidden; }}
+.bar span {{ display: block; min-width: 3px; }}
+
+.callout {{ margin-top: 12px; background: var(--panel); border-radius: 16px; padding: 16px 18px; box-shadow: inset 0 0 0 1.5px var(--hair); border-left: 4px solid var(--gold); }}
+.callout p {{ margin: 0; font-size: 16px; font-weight: 300; line-height: 1.5; color: var(--soft); max-width: 960px; }}
+.callout p + p {{ margin-top: 8px; }}
+.callout b {{ color: var(--text); font-weight: 500; }}
+
+.badge {{ display: inline-block; font-size: 12px; font-weight: 500; letter-spacing: .06em; padding: 1px 8px; border-radius: 999px; color: var(--c); box-shadow: inset 0 0 0 1.2px currentColor; white-space: nowrap; }}
+.wt {{ display: inline-block; font: 500 11px var(--mono); color: var(--cyan); padding: 0 5px; border-radius: 6px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 50%, transparent); cursor: help; vertical-align: 1px; }}
+.legend {{ display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 14px; font-size: 14px; color: var(--muted); }}
+.legend span {{ display: inline-flex; align-items: center; gap: 8px; }}
+
+/* ── filters ── */
+.filters {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }}
+.pill {{ font: 13px var(--font); color: var(--soft); background: rgba(255,255,255,.05); border: 0; border-radius: 999px; padding: 4px 11px; box-shadow: inset 0 0 0 1px var(--hair); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }}
+.pill b {{ color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }}
+.pill .dot {{ width: 8px; height: 8px; border-radius: 50%; background: var(--c); }}
+.pill[aria-pressed="true"] {{ box-shadow: inset 0 0 0 1.5px var(--c); color: var(--text); }}
+.ctl {{ margin-left: 10px; font-size: 14px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }}
+.ctl select {{ font: 13px var(--font); background: var(--panel); color: var(--text); border: 0; border-radius: 8px; padding: 3px 8px; box-shadow: inset 0 0 0 1px var(--hair); }}
+
+/* ── matrices ── */
+.fix {{ background: var(--panel); border-radius: 16px; padding: 6px 20px 10px; box-shadow: inset 0 0 0 1.5px var(--hair); }}
+.matrix {{ width: 100%; border-collapse: collapse; font-size: 14.5px; }}
+.matrix th, .matrix td {{ padding: 9px 10px; text-align: left; vertical-align: top; border-top: 1px solid var(--hair); }}
+.matrix thead th {{ font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border-top: 0; }}
+.matrix td {{ font-weight: 300; color: var(--soft); line-height: 1.45; }}
+.matrix td code {{ overflow-wrap: anywhere; }}
+.matrix td b {{ color: var(--text); font-weight: 500; }}
+.matrix td small {{ display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }}
+.matrix .id {{ font: 13px var(--mono); color: var(--cyan); overflow-wrap: normal; word-break: keep-all; }}
+.matrix .name {{ color: var(--text); font-weight: 400; min-width: 170px; }}
+.matrix th:nth-child(4), .matrix td:nth-child(4) {{ width: 28%; }}
+.matrix th:nth-child(5), .matrix td:nth-child(5) {{ width: 18%; }}
+.matrix th:nth-child(6), .matrix td:nth-child(6) {{ width: 22%; }}
+.pk {{ display: block; margin-bottom: 3px; font-size: 12px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--c); }}
+.matrix .pkgs a {{ font: 12px var(--mono); color: var(--muted); margin-right: 6px; }}
+.matrix .pkgs a:hover {{ color: var(--text); }}
+.matrix tr.out td {{ color: var(--dim); background: rgba(255,255,255,.015); }}
+.matrix tr.out .id, .matrix tr.out .name {{ color: var(--dim); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.18); }}
+.matrix tr.out .name small {{ color: var(--dim); }}
+.matrix tr.out td[colspan] {{ color: var(--muted); }}
+.matrix tr.out .why {{ color: var(--dim); }}
+.matrix tr.out code {{ color: var(--muted); }}
+.why {{ display: inline-block; margin-right: 6px; font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }}
+.hidden {{ display: none; }}
+
+.note {{ margin: 12px 0 0; font-size: 14px; color: var(--muted); line-height: 1.5; max-width: 880px; }}
+footer {{ margin-top: 44px; font-size: 14px; color: var(--dim); line-height: 1.55; max-width: 880px; }}
+footer code {{ color: var(--muted); }}
+footer a {{ color: var(--muted); }}
+
+@media (max-width: 820px) {{
+  .matrix thead {{ display: none; }}
+  .matrix, .matrix tbody, .matrix tr, .matrix td {{ display: block; width: auto !important; }}
+  .matrix td {{ border: 0; padding: 2px 0; }}
+  .matrix tr {{ border-top: 1px solid var(--hair); padding: 10px 0; }}
+  .ctl {{ margin-left: 0; }}
+}}
+@media print {{
+  body {{ background: #fff; color: #000; }}
+  .filters {{ display: none; }}
+}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="tag"><span class="rule"></span>0xCMS · Compliance status</div>
+    <h1>What the code implements today</h1>
+    <p>The <b>93 ISO/IEC 27001:2022 Annex A controls</b>, the <b>ISO/IEC 27034</b> application-security process and the <b>HIPAA</b> requirement areas we track, each with its current status in source. <b>Grey rows are outside the CMS implementation scope</b>, and each one says why.</p>
+  </header>
+
+  <div class="rules">
+    <a class="rule-card" href="#iso27001"><div class="n">ISO 27001 Annex A</div><div class="big">{len(in_iso)}<small> / 93 in scope</small></div><p><b>{impl}</b> implemented in source · <b>0</b> effective</p>{bar(iso_st)}</a>
+    <a class="rule-card" href="#iso27034"><div class="n">ISO 27034</div><div class="big">{len(iso34)}<small> / {len(iso34)+len(iso34_out)} in scope</small></div><p><b>{i34_st.count('implemented')}</b> implemented · process rows and code controls</p>{bar(i34_st)}</a>
+    <a class="rule-card" href="#hipaa"><div class="n">HIPAA</div><div class="big">{len(hipaa)}<small> / {len(hipaa)+len(hipaa_out)} in scope</small></div><p><b>{h_st.count('implemented')}</b> implemented · Security and Privacy Rule areas</p>{bar(h_st)}</a>
+  </div>
+
+  <div class="callout">
+    <p><b>Implemented means implemented in source.</b> No control is effective yet. All 59 in-scope ISO controls still need an owner, an independent reviewer and verified deployment evidence in the <a href="compliance/control-register.json">control register</a>.</p>
+    <p><b>Out of scope is not an SoA exclusion.</b> It means this repository cannot implement the control. Each grey control still needs an applicability decision from its organizational owner. Titles are paraphrased; confirm them against the licensed standards.</p>
+  </div>
+
+  <div class="legend">{legend}</div>
+
+  <div class="section-head" id="iso27001">
+    <h2>ISO/IEC 27001:2022 Annex A · 93 controls</h2>
+    <p>59 in the repository plan: 27 originally assessed, 13 repo-led, 19 hybrid. The other 34 are 17 documentation or process controls and 17 external controls (<a href="audit/reviews/iso-27001-remaining-controls-evaluation-2026-10-30.md">feasibility evaluation</a>).</p>
+  </div>
+  {filters(iso_st, 't-iso', themes=True)}
+  <div class="fix" id="t-iso">{iso_table()}</div>
+
+  <div class="section-head" id="iso27034">
+    <h2>ISO/IEC 27034 · application security</h2>
+    <p>Process rows map to 27034-2 and 27034-3 §§6.1–6.5; the rest are application security controls in the code. Refreshed from the <a href="audit/reviews/iso-27034-code-matrix.md">4 November matrix</a>: the dependency audit now blocks and <code>npm run deploy</code> runs the test gates.</p>
+  </div>
+  {filters(i34_st, 't-34')}
+  <div class="fix" id="t-34">{simple_table(i34_render, i34_out_render, 'Reference', iso34_plan, by_title=True)}</div>
+
+  <div class="section-head" id="hipaa">
+    <h2>HIPAA · Security and Privacy Rule</h2>
+    <p>Refreshed from the <a href="audit/reviews/hipaa-control-matrix-2026-10-30.md">30 October matrix</a>. F2, F3 and F6 are closed in source; F1 publication approvals landed in 551d117; F4 is partly open. Applicability depends on the covered-entity or business-associate role.</p>
+  </div>
+  {filters(h_st, 't-hipaa')}
+  <div class="fix" id="t-hipaa">{simple_table(hipaa, hipaa_out, 'Citation', hipaa_plan)}</div>
+
+  <footer>
+    Reviewed on 30 Nov 2026 at <code>1baa215</code>. In-scope ISO statuses come from <a href="compliance/control-register.json"><code>compliance/control-register.json</code></a> (baseline <code>b123ea7</code>); rows marked Δ reflect code committed after that baseline (551d117), and A.8.7 is shown as partial where the register still says gap. Also drawn from the <a href="audit/reviews/iso-27001-implementation-scope-2026-11-30.md">30 November scope review</a>, the <a href="audit/reviews/iso-27001-coverage-review-2026-11-03.md">3 November coverage review</a>, the <a href="audit/plans/compliance-implementation-plan-2026-10-30.md">implementation plan</a> and the W5–W14 workstream records under <code>docs/audit/workstreams/</code>.
+  </footer>
+</main>
+<script>
+document.querySelectorAll('.filters').forEach(bar => {{
+  const table = document.getElementById(bar.dataset.for);
+  let status = '';
+  const apply = () => {{
+    const showOut = bar.querySelector('.show-out').checked;
+    const theme = bar.querySelector('.theme')?.value || '';
+    table.querySelectorAll('tbody tr').forEach(tr => {{
+      const s = tr.dataset.status;
+      tr.classList.toggle('hidden', (status && s !== status) || (!showOut && s === 'out') || (theme && tr.dataset.theme !== theme));
+    }});
+    bar.querySelectorAll('.pill').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.status === status)));
+  }};
+  bar.addEventListener('click', e => {{
+    const b = e.target.closest('.pill');
+    if (!b) return;
+    status = status === b.dataset.status ? '' : b.dataset.status;
+    apply();
+  }});
+  bar.addEventListener('change', apply);
+  apply();
+}});
+</script>
+</body>
+</html>
+'''
+open(OUT, 'w').write(page)
+print('ok', len(in_iso), impl, {s: iso_st.count(s) for s in ORDER})
