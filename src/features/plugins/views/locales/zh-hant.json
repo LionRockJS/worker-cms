@@ -132,6 +132,7 @@
     "sections_plugin_credits.save_prices": "儲存價格",
     "sections_plugin_credits.this_plugin_declares_no_chargeable_actions": "此外掛程式未宣告任何收費操作。",
     "sections_plugin_credits.this_plugin_is_not_reachable_right_now_so_its_declared_credit_costs_can_": "目前無法連線至此外掛程式，因此無法列出其宣告的點數費用。",
+    "sections_plugin_form.advanced_settings": "進階設定",
     "sections_plugin_form.base_url": "基礎網址",
     "sections_plugin_form.cancel": "取消",
     "sections_plugin_form.config_json": "設定 JSON",

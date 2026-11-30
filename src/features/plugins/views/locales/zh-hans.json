@@ -132,6 +132,7 @@
     "sections_plugin_credits.save_prices": "保存价格",
     "sections_plugin_credits.this_plugin_declares_no_chargeable_actions": "此插件未声明任何计费操作。",
     "sections_plugin_credits.this_plugin_is_not_reachable_right_now_so_its_declared_credit_costs_can_": "当前无法连接此插件，因此无法列出其声明的点数费用。",
+    "sections_plugin_form.advanced_settings": "高级设置",
     "sections_plugin_form.base_url": "基础网址",
     "sections_plugin_form.cancel": "取消",
     "sections_plugin_form.config_json": "配置 JSON",
