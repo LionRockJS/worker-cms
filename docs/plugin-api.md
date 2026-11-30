@@ -192,7 +192,7 @@ size/batch limits. File access can return 403 `file_storage_not_enabled` or
 Optional features and deployment policy can restrict the available operations.
 Regulated mode currently holds business mutations, ingestion and recurring
 billing; audit/classification failures can also refuse otherwise authorized
-operations. See [the regulated profile](audit/regulated-profile.md).
+operations. See [the regulated profile](audit/runbooks/regulated-profile.md).
 
 Host state is opaque JSON for host-owned settings and relationships, not a
 credential store; use plugin Worker secrets for credentials. State is removed
