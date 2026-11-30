@@ -102,6 +102,21 @@ async function mapPath(node: unknown, previous: unknown, path: string[], visit: 
   return { ...node, [key]: next };
 }
 
+/** The non-empty scalar leaves under `path`, language maps flattened. */
+function leavesAt(node: unknown, path: string[]): Scalar[] {
+  if (!isRecord(node)) return [];
+  const [segment, ...rest] = path;
+  const array = segment.endsWith('[*]');
+  const key = array ? segment.slice(0, -3) : segment;
+  const value = node[key];
+  if (!rest.length) {
+    const found = isScalar(value) ? [value] : isRecord(value) ? Object.values(value).filter(isScalar) : [];
+    return found.filter((leaf) => leaf !== null && leaf !== '');
+  }
+  if (array) return Array.isArray(value) ? value.flatMap((item) => leavesAt(item, rest)) : [];
+  return leavesAt(value, rest);
+}
+
 /** Removes the leaves under `path` from `node` in place. */
 function deletePath(node: unknown, path: string[]): void {
   if (!isRecord(node)) return;
@@ -166,6 +181,39 @@ export class LectFieldCrypto {
     if (!stripped.length) return lect;
     for (const field of stripped) deletePath(parsed, field.split('.'));
     return JSON.stringify(parsed);
+  }
+
+  /** Page types that declare sealed fields. */
+  declaredTypes(): string[] {
+    return Object.keys(this.declarations);
+  }
+
+  /** A short digest of the declarations: sweeps restart when it changes. */
+  async fingerprint(): Promise<string> {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(this.declarations)));
+    return [...new Uint8Array(digest).slice(0, 8)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  /** Whether a declared field of this lect still holds a value in clear. */
+  hasPlaintext(pageType: string | null, lect: string | null): boolean {
+    const declaration = this.declaration(pageType);
+    const parsed = parse(lect);
+    if (!declaration || !parsed) return false;
+    return Object.keys(declaration.fields).some((field) => leavesAt(parsed, field.split('.')).some((leaf) => !isSealed(leaf)));
+  }
+
+  /**
+   * Whether a published copy holds something publication would not put
+   * there now: a value of a stripped field, or a value in clear.
+   */
+  needsPublishFix(pageType: string | null, lect: string | null): boolean {
+    const declaration = this.declaration(pageType);
+    const parsed = parse(lect);
+    if (!declaration || !parsed) return false;
+    return Object.keys(declaration.fields).some((field) => {
+      const leaves = leavesAt(parsed, field.split('.'));
+      return fieldPublishMode(declaration, field) === 'strip' ? leaves.length > 0 : leaves.some((leaf) => !isSealed(leaf));
+    });
   }
 
   /** Whether published copies of this type carry sealed values, and so need keys. */

@@ -134,8 +134,10 @@ describe('seal and open', () => {
 
   it('detects tampering', async () => {
     const sealed = String(await sealValue(keys, context, 'alice@example.com'));
-    const last = sealed.at(-1) === 'A' ? 'B' : 'A';
-    await expectCode(openValue(keys, context, sealed.slice(0, -1) + last), 'seal_invalid');
+    // Not the last character: its low bits can be padding the decoder ignores.
+    const at = sealed.length - 5;
+    const flipped = sealed[at] === 'A' ? 'B' : 'A';
+    await expectCode(openValue(keys, context, sealed.slice(0, at) + flipped + sealed.slice(at + 1)), 'seal_invalid');
   });
 
   it('keeps the stored ciphertext when the value is unchanged', async () => {

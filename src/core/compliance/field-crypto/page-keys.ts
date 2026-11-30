@@ -111,6 +111,33 @@ export class PageKeys {
     return exported;
   }
 
+  /**
+   * Re-wraps up to `limit` live keys held under a kek version other than the
+   * current one: the whole of a root-key rotation, since sealed values name a
+   * page key version, never a kek. Keys under a version no longer in the
+   * keyring cannot be read and are left for review. Returns how many moved.
+   */
+  async rewrapStale(limit: number): Promise<number> {
+    const current = this.keyring.kek.current;
+    const readable = [...this.keyring.kek.keys.keys()].filter((kid) => kid !== current);
+    if (!readable.length) return 0;
+    const rows = await this.db.prepare(`SELECT ${COLUMNS} FROM page_keys WHERE wrapped_dek IS NOT NULL
+      AND kek_kid IN (SELECT value FROM json_each(?)) LIMIT ?`).bind(JSON.stringify(readable), limit).all<PageKeyRow>();
+    if (!rows.results.length) return 0;
+    const target = await wrappingKey(this.keyring, current);
+    const statements = await Promise.all(rows.results.map(async (row) => {
+      const dek = await crypto.subtle.unwrapKey('raw', base64urlDecode(row.wrapped_dek!), await wrappingKey(this.keyring, row.kek_kid), 'AES-KW',
+        { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+      const wrapped = base64urlEncode(new Uint8Array(await crypto.subtle.wrapKey('raw', dek, target, 'AES-KW')));
+      // Guarded on the row being unchanged, so a concurrent shred wins.
+      return this.db.prepare(`UPDATE page_keys SET kek_kid = ?, wrapped_dek = ?
+        WHERE page_uuid = ? AND version = ? AND kek_kid = ? AND wrapped_dek = ?`)
+        .bind(current, wrapped, row.page_uuid, row.version, row.kek_kid, row.wrapped_dek);
+    }));
+    for (let i = 0; i < statements.length; i += INSERT_BATCH) await this.db.batch(statements.slice(i, i + INSERT_BATCH));
+    return rows.results.length;
+  }
+
   /** Reads the keys of many pages in one query, so a list costs no query per row. */
   async preload(pageUuids: string[]): Promise<void> {
     const uuids = [...new Set(pageUuids)];
