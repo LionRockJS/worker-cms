@@ -1,7 +1,8 @@
 import type { Env } from '../../types';
-import type { AuditActor } from '../../core/db/audit';
-import { resolveDataClasses } from '../../core/db/data-classes';
-import { auditBackgroundReads, recordRead, ReadAuditUnavailableError, type PendingRead } from '../../core/http/access-log';
+import type { AuditActor } from '../../core/compliance/audit/types';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
+import { auditBackgroundReads, recordRead, ReadAuditUnavailableError } from '../../core/compliance/audit/access-log';
+import type { PendingRead } from '../../core/compliance/audit/types';
 import { requestContext } from '../../core/http/request-context';
 import type { LivePageSnapshot, PublishAdapter } from '../../contracts/publish';
 

@@ -61,6 +61,7 @@
     "sections_users.balance": "余额",
     "sections_users.change": "变动",
     "sections_users.delete": "删除",
+    "sections_users.download_access_review": "下载访问审查（CSV）",
     "sections_users.email": "电子邮件",
     "sections_users.identity": "登录身份",
     "sections_users.name": "名称",

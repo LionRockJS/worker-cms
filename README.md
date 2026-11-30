@@ -103,6 +103,7 @@ copy the current published rows into `cms-published`.
 ### 3. Run migrations
 
 ```bash
+npm run build:migrations
 npx wrangler d1 migrations apply cms
 npx wrangler d1 migrations apply cms-published
 ```
@@ -422,7 +423,7 @@ Adding an existing user to this setting does not promote them; use Users
 administration for existing accounts. Removing an entry does not revoke a grant
 already applied. This works without the optional Users/Roles admin feature.
 
-To promote an account created without a grant, update its role to `admin` in the CMS database. Multiple roles can be stored as a comma-separated list, for example `admin,viewer`:
+To promote an account created without a grant, update its role to `admin` in the CMS database. Multiple roles can be stored as a comma-separated list, for example `admin,viewer`. A direct database change bypasses the audit log, so record who made it and when in your change record:
 
 ```bash
 npx wrangler d1 execute cms --remote \
@@ -534,11 +535,13 @@ The [Dockerfile](Dockerfile) runs `server.mjs` on Node 26 in one container. The
 image holds only the built bundle (`dist/`), the migrations, `wrangler.toml`,
 `cms.features.json` and Wrangler (which brings Miniflare and workerd); no source
 code ships in it. A [workflow](.github/workflows/docker.yml) publishes it for
-`linux/amd64` and `linux/arm64` on every push to `development`:
+`linux/amd64` and `linux/arm64` on every push to `development` and `main`,
+once the commit passes CI:
 
 | Tag | Meaning |
 | --- | --- |
-| `ghcr.io/lionrockjs/0xcms:development` | The newest build; what `compose.yaml` pulls by default |
+| `ghcr.io/lionrockjs/0xcms:development` | The newest build of `development`; what `compose.yaml` pulls by default |
+| `ghcr.io/lionrockjs/0xcms:latest` | The newest build of `main`, so each merged pull request |
 | `ghcr.io/lionrockjs/0xcms:sha-<commit>` | That exact build. It never moves, so pin or roll back to it |
 
 The published image is built from `wrangler.example.toml` and the committed
@@ -556,7 +559,21 @@ cp cms.env.example cms.env && chmod 600 cms.env
 `BASE_URL` is the origin browsers use. At start the entrypoint derives
 `CANONICAL_ORIGIN` and `OAUTH_REDIRECT_URI` (`<BASE_URL>/auth/callback`) from it,
 so one image serves any host. Optional compose settings: `CMS_TAG` (image tag,
-default `development`) and `CMS_PORT` (host port, default `8787`).
+default `development`), `CMS_PORT` (host port, default `8787`),
+`CMS_MEMORY_LIMIT` (hard memory cap, default `1g`; past it the CMS is killed
+and restarted) and `CMS_RUNTIME` (below).
+
+**Runtime.** By default (`CMS_RUNTIME=miniflare`) the container runs
+`server.mjs`, which keeps Node and Miniflare resident beside workerd. With
+`CMS_RUNTIME=workerd`, Node only writes a standalone config with
+`server-workerd.mjs` and exits, and [docker/workerd.sh](docker/workerd.sh)
+keeps workerd running without Miniflare. It also runs the scheduled jobs and
+restarts workerd in place on `SIGUSR2`. Plain workerd has no Images binding, so
+[docker/resize.mjs](docker/resize.mjs), a small Node server that loads `sharp`
+on first use, resizes media previews behind the `IMAGE_RESIZER` binding;
+`RESIZE_PORT=0` turns it off, and previews then fall back to the originals, as
+they do whenever the resizer fails. On a Raspberry Pi 4 the container idles at
+about 80 MiB (about 110 MiB once previews have been resized) instead of 320 MiB.
 
 In `cms.env`, set `JWT_SECRET` (the container refuses to start without it), then
 uncomment `ENABLED_PROVIDERS` and the credentials for each provider. The file
@@ -590,6 +607,18 @@ Objects and queue state live in the `cms-state` volume (`/app/.wrangler/state`),
 so they survive updates and recreation; back up that volume. `server.mjs` fires
 the `*/N` cron triggers itself.
 
+**Operations.** Three scripts run on the host, from the checkout:
+
+| Script | Does |
+| --- | --- |
+| [docker/update.sh](docker/update.sh) | Pulls the checkout and the image, recreates the container only if the image changed, waits until the CMS answers, and prints the commits it moved between |
+| [docker/d1-snapshot.sh](docker/d1-snapshot.sh) | Copies the live D1 databases to standalone SQLite files in a dated folder (`VACUUM INTO`, CMS keeps running) and deletes snapshots older than 30 days; for a nightly cron job |
+| [docker/memory-check.sh](docker/memory-check.sh) | Once the container uses 720 MiB, sends `SIGUSR2`, which makes `server.mjs` replace its workerd runtime in place (serving again in seconds, container kept); at most once per 15 minutes; for a cron job every 5 minutes |
+
+[docs/install/raspberry-pi.md](docs/install/raspberry-pi.md) sets all of this up on a
+Raspberry Pi running Ubuntu, including the crontab, nginx and a self-signed
+certificate for `https://cms.local`.
+
 **Reverse proxy.** `compose.yaml` publishes the port on `127.0.0.1` only, because
 Docker's published ports bypass the host firewall. Put an HTTPS proxy on the
 same host in front of it. [docker/nginx/cms.conf](docker/nginx/cms.conf) is a
@@ -609,7 +638,7 @@ in `cms.env` to the path inside the container.
 npm run deploy
 ```
 
-This deploys only a committed revision that has been pushed to its upstream branch. It runs the type check and the full test suite first, and tags the Worker version with the commit. Pass Wrangler options after `--`, for example `npm run deploy -- -c wrangler.production.toml`. See [docs/audit/w14-secure-development.md](docs/audit/w14-secure-development.md) for rollback.
+This deploys only a committed revision that has been pushed to its upstream branch. It runs the type check and the full test suite first, and tags the Worker version with the commit. Pass Wrangler options after `--`, for example `npm run deploy -- -c wrangler.production.toml`. See [docs/audit/workstreams/w14-secure-development.md](docs/audit/workstreams/w14-secure-development.md) for rollback.
 
 ---
 
@@ -1178,7 +1207,7 @@ volumes.
   goes idle. Activity is observed when the access token is refreshed, so a
   session can be refused before its nominal deadline, never after it. A
   regulated deployment must set the value explicitly. See
-  [docs/audit/w6-session-inactivity.md](docs/audit/w6-session-inactivity.md).
+  [docs/audit/workstreams/w6-session-inactivity.md](docs/audit/workstreams/w6-session-inactivity.md).
   Existing sockets recheck authorization, including the idle deadline, before
   messages and deliveries, and sweep connections every 60 seconds.
 - Personal data (names, email, phone) is masked **server-side** on the users
@@ -1194,7 +1223,7 @@ volumes.
   Page types. Trusted plugin UI also requires host approval in the plugin edit
   form. Unapproved UI is sandboxed; custom page editors remain unavailable
   until both UI trust and page access are approved.
-- See [security update rollout](docs/audit/security-update-2026-09-07.md) before
+- See [security update rollout](docs/audit/reviews/security-update-2026-09-07.md) before
   deploying this update, especially for cache invalidation and plugin setup.
 - Plugin URL validation rejects obvious private-address literals, but it is not
   a complete DNS-rebinding defense. Only users with `plugin:manage` should
@@ -1441,10 +1470,10 @@ and R2 data and external copies in place. A legacy submission mirror cannot
 be permanently purged in the DMS build because its public source may still
 need to be erased.
 
-To add publishing to a database first installed in DMS mode, generate and
-apply the private migration with `npm run build:migrations -- --enable publish`.
-Enable the feature, configure the publish bindings, and apply the published
-database baseline for a new published database. Run
+To add publishing to a database first installed in DMS mode, enable the feature
+and run `npm run build:migrations` to assemble the existing publish enable
+migration. Configure the publish bindings and apply the private migrations and
+the published database baseline. Run
 `npm run check:dms-profile` to verify the disabled build with isolated
 local bindings.
 
@@ -1483,18 +1512,22 @@ is skipped. Emit an additive migration instead:
 npm run build:migrations -- --enable credits
 ```
 
-That writes `migrations/000N_enable_credits.sql` from the same fragment. The
-fragments are idempotent (`CREATE ... IF NOT EXISTS`, `INSERT OR IGNORE`), so
-applying it to a database that already has the tables is a no-op.
+That writes `migrations/feature-enables/000N_enable_credits.sql` from the same
+fragment. The normal migration build copies it into Wrangler's flat directory
+only when credits are enabled. The fragments are idempotent
+(`CREATE ... IF NOT EXISTS`, `INSERT OR IGNORE`), so applying one to a database
+that already has the tables is a no-op.
 
 Because all features share one `d1_migrations` table, **migration filenames
 must be globally unique** — a second `0002_add_index.sql` from a different
 feature would be silently treated as already applied. Prefix migration files
 with the feature id.
 
-`npm run check:profiles` executes every profile against an in-memory SQLite and
-verifies each feature is removable without breaking the rest; it runs as part
-of `npm test`.
+`npm run check:profiles` checks schema ownership and assembles valid profiles in
+in-memory SQLite as part of `npm test`. Run `npm run check:feature-off` to
+regenerate and bundle each single-feature-off profile and the all-off profile
+in a temporary workspace and exercise requests against each Worker. The all-off
+Worker is also tested against the retained full schema.
 
 `locales` and `locale_messages` are **core**, not a fragment: the admin chrome
 resolves the viewer's locale on every render, so the CMS cannot serve a page
@@ -1720,14 +1753,32 @@ features on and off.
 │   │   ├── schema.sql     # Core tables (users, pages, tags, roles, locales…)
 │   │   ├── views/         # The core slice of the view tree — layout, sections,
 │   │   │                  #   template maps, snippets, locales, browser scripts
-│   │   ├── templates/     # Server renderers for the core admin screens
-│   │   ├── http/          # Headers, rate limit, request context, D1 sessions, forms
-│   │   ├── auth/          # JWT, sessions, cookies, guards, roles, permissions
-│   │   ├── db/            # Page/tag stores, lect, search, settings, content
-│   │   │                  #   config, audit log, submission ingest, validation
+│   │   ├── view-models/   # Prepares data for the core admin screens
+│   │   ├── http/          # Request context, forms, body limits, response helpers
+│   │   ├── security/      # Security headers, origin checks, IP policy, rate limits
+│   │   ├── compliance/    # Regulated policy, classification, record holds,
+│   │   │                  #   audit recording and mutation evidence
+│   │   │   ├── classification/    # Policy resolution, transaction guards, and retained floors
+│   │   │   ├── evidence/pages/     # Draft content, batch edits, and tag associations
+│   │   │   ├── evidence/taxonomy/  # Taxonomy snapshots and tag and taxonomy writes
+│   │   │   └── regulated/          # Deployment inventory, write containment, and protected pages
+│   │   ├── auth/          # Admin authentication and authorization
+│   │   │   ├── accounts/  # OAuth, registration, and self-service profiles
+│   │   │   │   └── database/  # User display lookups
+│   │   │   ├── sessions/  # Authentication middleware, sessions, tokens, cookies
+│   │   │   └── access/    # Access guards, roles, permissions, and sync grants
+│   │   ├── db/            # Shared D1 sessions, transaction guards, mutation snapshots, ID allocation
 │   │   ├── render/        # Liquid, layout, admin chrome (buildBaseProps/renderPage)
-│   │   ├── pages/         # Bulk page actions (publish/unpublish/trash a set)
-│   │   └── durable-objects/  # PageSyncDO (live editing), FormOnceDO (form tokens)
+│   │   ├── pages/         # Lect, editing, draft metadata, validation, reordering, bulk actions
+│   │   │   ├── lect/      # Content model, field access, storage, and conversions
+│   │   │   └── database/  # Page queries, counts, and mutation snapshots
+│   │   ├── content-types/ # Effective content config and admin listings
+│   │   │   └── database/  # Page-type and block-type stores
+│   │   ├── search/        # Shared search and Chinese text matching
+│   │   │   └── database/  # Page search query builder and execution
+│   │   ├── settings/      # Branding, icons, sidebar, and admin preferences
+│   │   │   └── database/  # Shared settings reads and writes
+│   │   └── durable-objects/  # Live editing, page-sync client, and form tokens
 │   ├── generated/         # GENERATED feature registries; do not edit
 │   ├── features/          # Optional; each directory is one switchable feature
 │   │   ├── publish/       # Publication pipeline, targets, routes and view fragments
@@ -1763,7 +1814,13 @@ features on and off.
 ├── cms.env.example        # Container secrets template -> cms.env (gitignored)
 ├── docker/
 │   ├── entrypoint.sh      # BASE_URL -> origin settings, migrations, then serve
+│   ├── workerd.sh         # CMS_RUNTIME=workerd: run workerd, the resizer, cron and restarts
+│   ├── resize.mjs         # CMS_RUNTIME=workerd: thumbnail service behind IMAGE_RESIZER
 │   ├── runtime-lock.mjs   # Wrangler's slice of package-lock.json for the image
+│   ├── update.sh          # Host: pull the newest image and restart if it changed
+│   ├── d1-snapshot.sh     # Host (cron): dated D1 snapshots, 30-day retention
+│   ├── d1-snapshot.mjs    # Writes the snapshots; run inside a throwaway container
+│   ├── memory-check.sh    # Host (cron): restart workerd in place past 720 MiB
 │   └── nginx/cms.conf     # TLS reverse proxy example for the container
 ├── .github/workflows/docker.yml  # Publishes the multi-arch image to GHCR
 ├── package.json
@@ -1812,4 +1869,4 @@ the assembler.)
 
 ## Regulated deployments
 
-For the opt-in readiness, explicit container inventory and write containment pending durable mutation evidence, see [Regulated deployment profile](docs/audit/regulated-profile.md). Regulated mode currently permits protected reads and designated containment/maintenance operations; content/configuration writes, queued jobs, ingestion and recurring billing stay held. Prepare queue consumers and required pinned plugin identities before activation. See [P0 progress](docs/audit/compliance-p0-progress-2026-10-30.md) for implemented safeguards, verification and remaining coverage.
+For the opt-in readiness, explicit container inventory and write containment pending durable mutation evidence, see [Regulated deployment profile](docs/audit/runbooks/regulated-profile.md). Regulated mode currently permits protected reads and designated containment/maintenance operations; content/configuration writes, queued jobs, ingestion and recurring billing stay held. Prepare queue consumers and required pinned plugin identities before activation. See [P0 progress](docs/audit/reviews/compliance-p0-progress-2026-10-30.md) for implemented safeguards, verification and remaining coverage.

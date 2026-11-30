@@ -14,7 +14,7 @@ import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
 import { unsigned } from './notice-fixtures';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import type { JWTPayload } from '../src/types';
 
 const IncomingRequest = Request;
@@ -277,7 +277,7 @@ describe('nested and administrative sensitive reads', () => {
     // dashboard pagination is intentionally capped at 100, so use its batch API.
     const { Hono } = await import('hono');
     const { requestContext } = await import('../src/core/http/request-context');
-    const { accessLog, recordPageReads } = await import('../src/core/http/access-log');
+    const { accessLog, recordPageReads } = await import('../src/core/compliance/audit/access-log');
     const app = new Hono();
     app.use('*', async (_, next) => { await requestContext.run({ cspNonce: '' }, () => next()); });
     app.use('*', accessLog);

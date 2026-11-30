@@ -7,9 +7,9 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import worker from '../src/index';
-import { createAuthSession, type IssuedAuthTokens } from '../src/core/auth/sessions';
-import { verifyJWT } from '../src/core/auth/jwt';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { createAuthSession, type IssuedAuthTokens } from '../src/core/auth/sessions/sessions';
+import { verifyJWT } from '../src/core/auth/sessions/jwt';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import type { Env } from '../src/types';
 
 const user = { id: 9901, email: 'identity-assurance@example.invalid', name: 'Identity assurance', role: 'admin' };

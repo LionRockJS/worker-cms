@@ -1,4 +1,4 @@
-import { legacyPageFilter } from '../../core/auth/page-access';
+import { legacyPageFilter } from '../../core/auth/access/page-access';
 // ============================================================
 // Lifecycle hook dispatch — fans a CMS event out to every plugin
 // that subscribed to it in its manifest.
@@ -14,8 +14,8 @@ import type { PluginHookEvent } from './types';
 import { pluginsForHook, pluginById, PLUGIN_ORIGIN, PLUGIN_PREFIX } from './registry';
 import { pluginTenantId } from './proxy';
 import { auditHookDelivery } from './hook-audit';
-import type { AuditActor } from '../../core/db/audit';
-import { logAudit } from '../../core/db/audit';
+import type { AuditActor } from '../../core/compliance/audit/types';
+import { logAudit } from '../../core/compliance/audit/writers';
 
 /** A minimal page snapshot delivered to plugins. Plugins receive whatever the
  *  triggering handler has on hand — `id` is always present. */

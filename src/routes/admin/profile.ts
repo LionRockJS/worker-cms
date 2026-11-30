@@ -1,18 +1,19 @@
 import { notice, readNotice } from '../../core/http/notice';
-import { accessCookieName, refreshCookieName, oauthStateCookieName, clearAuthCookie } from '../../core/auth/cookies';
+import { accessCookieName, refreshCookieName, oauthStateCookieName, clearAuthCookie } from '../../core/auth/sessions/cookies';
 import { Hono } from 'hono';
-import { profilePage } from '../../core/templates/profile';
+import { profilePage } from '../../core/view-models/profile';
 import type { Env, Variables, User } from '../../types';
 import { renderPage } from '../../core/render/chrome';
-import { ROLE_LABELS } from '../../core/auth/roles';
-import { allRoleOptions } from '../../core/auth/role-options';
+import { ROLE_LABELS } from '../../core/auth/access/roles';
+import { allRoleOptions } from '../../core/auth/access/role-options';
 import { featureAdminScreenProps } from '../../features/services';
 import { localeRegistry, resolveUiLocale, setUiLocaleCookie } from '../../core/i18n';
-import { appendQuery, safeAdminReturnPath, str } from '../../core/http/forms';
-import { contextActor } from '../../core/db/audit';
-import { recordAuditOutage } from '../../core/db/audit-outages';
-import { disableOwnAccount, disconnectOwnIdentity, isOwnAvatar, OWN_AVATAR_MAX_LENGTH, OWN_AVATAR_PATTERN, updateOwnAvatar, updateOwnProfileName } from '../../core/auth/self-profile';
-import { recordTableReads } from '../../core/http/access-log';
+import { appendQuery, safeAdminReturnPath } from '../../core/http/urls';
+import { str } from '../../core/http/forms';
+import { contextActor } from '../../core/compliance/audit/envelope';
+import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
+import { disableOwnAccount, disconnectOwnIdentity, isOwnAvatar, OWN_AVATAR_MAX_LENGTH, OWN_AVATAR_PATTERN, updateOwnAvatar, updateOwnProfileName } from '../../core/auth/accounts/self-profile';
+import { recordTableReads } from '../../core/compliance/audit/access-log';
 
 
 export const profileRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

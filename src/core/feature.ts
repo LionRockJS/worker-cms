@@ -11,7 +11,7 @@
 // generated from the manifest.
 
 import type { AppContext } from './http/context';
-import type { BaseTemplateProps } from './render/layout';
+import type { BaseTemplateProps } from './render/layout-types';
 
 export interface CmsFeature {
   /** Matches the feature id in cms.features.json. */

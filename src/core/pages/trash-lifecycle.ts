@@ -1,12 +1,14 @@
 import type { Env, JWTPayload } from '../../types';
-import type { AuditActor } from '../db/audit';
+import type { AuditActor } from '../compliance/audit/types';
+import type { DataClassMap } from '../compliance/classification/model';
 import type { AppContext } from '../http/context';
-import type { ContentBatchContext } from '../evidence/batch-mutation-evidence';
+import type { ContentBatchContext } from '../compliance/evidence/pages/batch';
 
 /** Trusted service adapter, constructed by the credential-owning feature.
  * The trash service never resolves contributor credentials or manufactures a CMS user. */
 export interface ServiceTrashAuthority {
   actor: AuditActor;
+  policy: DataClassMap;
   check: () => D1PreparedStatement[];
   allows: (pageType: string) => boolean;
   dataClass: 'none'|'pii'|'phi';

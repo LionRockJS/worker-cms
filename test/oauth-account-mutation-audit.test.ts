@@ -2,8 +2,8 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import worker from '../src/index';
-import { createAuthSession } from '../src/core/auth/sessions';
-import { signJWT } from '../src/core/auth/jwt';
+import { createAuthSession } from '../src/core/auth/sessions/sessions';
+import { signJWT } from '../src/core/auth/sessions/jwt';
 import type { Env } from '../src/types';
 
 const id = 8901;

@@ -2,19 +2,20 @@
 // Admin-gated (roles:manage). The 'admin' role is all-powerful and locked.
 
 import { Hono } from 'hono';
-import { storedIpAllowlist } from '../../../core/auth/ip-access';
+import { storedIpAllowlist } from '../../../core/security/ip-allowlist';
 import { roleFormPage, rolesPage, type PermissionGroup } from '../templates/roles';
 import { PERMISSIONS, PERMISSION_DESCRIPTIONS, USER_ROLES } from '../../../types';
 import type { Env, Variables, Permission } from '../../../types';
-import { slugify, str } from '../../../core/http/forms';
-import { mutationAuditEvidence } from '../../../core/db/audit';
-import { auditUnavailable, flushReadAudit } from '../../../core/http/access-log';
+import { slugify } from '../../../core/http/slugs';
+import { str } from '../../../core/http/forms';
+import { mutationAuditEvidence } from '../../../core/compliance/audit/receipts';
+import { auditUnavailable, flushReadAudit } from '../../../core/compliance/audit/access-log';
 import { accessMutationClass, accessMutationUnavailable, roleRemovalAuditEvidence, unsafeAccessEvidence, authorizeAccessMutation } from '../mutation-audit';
-import { safeRoleAuditValue } from '../../../core/auth/role-mutation-sql';
-import { requirePermission } from '../../../core/auth/guards';
-import { recordPolicyDenial } from '../../../core/auth/denials';
+import { safeRoleAuditValue } from '../../../core/compliance/audit/role-mutation-sql';
+import { requirePermission } from '../../../core/auth/access/guards';
+import { recordPolicyDenial } from '../../../core/compliance/audit/denials';
 import { renderPage } from '../../../core/render/chrome';
-import { clearRolePermissionsCache, splitRoles } from '../../../core/auth/roles';
+import { clearRolePermissionsCache, splitRoles } from '../../../core/auth/access/roles';
 import {
   deleteCustomRole,
   getRoleForEdit,

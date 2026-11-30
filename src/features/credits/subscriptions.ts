@@ -37,7 +37,16 @@
 // ============================================================
 
 import type { Env } from '../../types';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
+import { ServiceMutationUnavailableError } from '../../core/compliance/audit/receipts';
+import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
+import { classFor, strongestClass } from '../../core/compliance/classification/model';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
+import { abortIf } from '../../core/db/transaction-guard';
+import { beginServiceAuditedMutation, beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
+import type { ApiCallerIdentity } from '../../core/extensions';
+import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
+import type { AppContext } from '../../core/http/context';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import type { CreditBillingMode } from './contracts';
 import { type EffectiveCredit, creditContributors, currencyLabel, effectiveCreditsFor, spendCredits } from './service';
 
@@ -109,45 +118,96 @@ export type UsageReportResult =
  * cancel at the boundary.
  */
 export async function reportSubscriptionUsage(
-  env: Env,
+  c: AppContext, caller: ApiCallerIdentity,
   input: { userId: number; credit: EffectiveCredit; quantity: number; now?: Date },
 ): Promise<UsageReportResult> {
+  assertRegulatedWritesAllowed(c.env);
+  try {
+    return await writeSubscriptionUsage(c, caller, input);
+  } catch {
+    await recordAuditOutage(c.env, 'health', [], undefined, undefined, { captureIncomplete: true });
+    throw new ServiceMutationUnavailableError();
+  }
+}
+
+async function writeSubscriptionUsage(
+  c: AppContext, caller: ApiCallerIdentity,
+  input: { userId: number; credit: EffectiveCredit; quantity: number; now?: Date },
+): Promise<UsageReportResult> {
+  const { env } = c;
+  const db = env.DB;
   const now = input.now ?? new Date();
+  const updatedAt = sqliteDate(now);
   const quantity = Math.trunc(input.quantity);
   const { pluginId, def } = input.credit;
-
-  if (quantity <= 0) {
-    const row = await env.DB.prepare(
-      `UPDATE credit_subscriptions SET quantity = 0, updated_at = ?
-        WHERE user_id = ? AND plugin_id = ? AND credit_key = ? AND status != 'canceled'
-        RETURNING *`,
-    ).bind(sqliteDate(now), input.userId, pluginId, def.key).first<CreditSubscriptionRow>();
-    return { ok: true, subscription: row ?? null };
+  if (pluginId !== caller.callerId || def.charge !== 'recurring' || !caller.captureMutationAuthority ||
+    !Number.isSafeInteger(input.userId) || input.userId <= 0 || !Number.isSafeInteger(quantity) || quantity < 0 || quantity > 1_000_000_000) {
+    throw new Error('Subscription authority unavailable');
+  }
+  const authority = await caller.captureMutationAuthority();
+  const policy = await resolveDataClasses(env, true);
+  const dataClass = strongestClass([classFor(policy, 'plugin', pluginId),
+    ...['credit_subscriptions', 'users', 'plugins', 'plugin_identity_approvals'].map(table => classFor(policy, 'table', table))]);
+  const key = [input.userId, pluginId, def.key];
+  const lookup = 'user_id = ? AND plugin_id = ? AND credit_key = ?';
+  const select = () => db.prepare(`SELECT * FROM credit_subscriptions WHERE ${lookup}`).bind(...key);
+  const before = await select().first<CreditSubscriptionRow>();
+  if (quantity === 0 && (!before || before.status === 'canceled')) return { ok: true, subscription: null };
+  if (quantity > 0 && !await db.prepare('SELECT id FROM users WHERE id = ?').bind(input.userId).first()) {
+    return { ok: false, error: 'unknown_user' };
   }
 
-  // Advance bills the coming month immediately (the sweep picks the row up on
-  // its next tick); arrears bills once the first month has elapsed.
-  const firstChargeAt = def.billing === 'arrears' ? addMonthsUTC(now, 1) : now;
+  if (before) await auditBackgroundReads(env, [{
+    action: 'credit.subscription-usage-source', kind: 'table', key: 'credit_subscriptions', targetType: 'credit_subscription',
+    ids: [String(before.id)], count: 1, minimumClass: dataClass === 'none' ? undefined : dataClass,
+  }], authority.actor, { exact: true });
 
-  const user = await env.DB.prepare('SELECT id FROM users WHERE id = ?').bind(input.userId).first<{ id: number }>();
-  if (!user) return { ok: false, error: 'unknown_user' };
-
-  const row = await env.DB.prepare(
-    `INSERT INTO credit_subscriptions (user_id, plugin_id, credit_key, quantity, peak_quantity, status, next_charge_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)
-     ON CONFLICT(user_id, plugin_id, credit_key) DO UPDATE SET
-       quantity = excluded.quantity,
-       peak_quantity = CASE WHEN status = 'canceled' THEN excluded.quantity ELSE MAX(peak_quantity, excluded.quantity) END,
-       next_charge_at = CASE WHEN status = 'canceled' THEN excluded.next_charge_at ELSE next_charge_at END,
-       last_mode = CASE WHEN status = 'canceled' THEN NULL ELSE last_mode END,
-       status = CASE WHEN status = 'canceled' THEN 'active' ELSE status END,
-       updated_at = excluded.updated_at
-     RETURNING *`,
-  ).bind(
-    input.userId, pluginId, def.key, quantity, quantity,
-    sqliteDate(firstChargeAt), sqliteDate(now), sqliteDate(now),
-  ).first<CreditSubscriptionRow>();
-  return { ok: true, subscription: row ?? null };
+  const reset = !before || before.status === 'canceled';
+  const next = {
+    quantity,
+    peak_quantity: reset ? quantity : quantity === 0 ? before.peak_quantity : Math.max(before.peak_quantity, quantity),
+    status: reset ? 'active' : before.status,
+    next_charge_at: reset ? sqliteDate(def.billing === 'arrears' ? addMonthsUTC(now, 1) : now) : before.next_charge_at,
+    last_charged_at: before?.last_charged_at ?? null,
+    last_mode: reset ? null : before.last_mode,
+    created_at: before?.created_at ?? updatedAt,
+    updated_at: updatedAt,
+  };
+  // Use the entire observed billing state for the CAS. A concurrent settlement
+  // or report can change the peak or next charge while this item is being planned.
+  const fields = ['quantity', 'peak_quantity', 'status', 'next_charge_at', 'last_charged_at',
+    'last_mode', 'created_at', 'updated_at'] as const;
+  const matches = fields.map(field => `${field} IS ?`).join(' AND ');
+  const snapshotGuard = before
+    ? abortIf(env, `NOT EXISTS (SELECT 1 FROM credit_subscriptions WHERE ${lookup} AND id = ? AND ${matches})`,
+      [...key, before.id, ...fields.map(field => before[field])])
+    : abortIf(env, `EXISTS (SELECT 1 FROM credit_subscriptions WHERE ${lookup})`, key);
+  const values = fields.map(field => next[field]);
+  const write = before
+    ? { sql: `UPDATE credit_subscriptions SET ${fields.map(field => `${field} = ?`).join(', ')} WHERE ${lookup}`,
+        args: [...values, ...key] }
+    : { sql: `INSERT INTO credit_subscriptions (user_id, plugin_id, credit_key, ${fields.join(', ')})
+        VALUES (?, ?, ?, ${fields.map(() => '?').join(', ')})`, args: [...key, ...values] };
+  const entry = {
+    action: 'credit.subscription-usage', entityType: 'credit_subscription', entityId: JSON.stringify(key),
+    detail: { plugin_id: pluginId, credit_key: def.key, billed_user_id: input.userId,
+      operation: !before ? 'create' : reset ? 'reactivate' : 'update',
+      quantity_before: before?.quantity ?? null, quantity_after: next.quantity,
+      peak_before: before?.peak_quantity ?? null, peak_after: next.peak_quantity,
+      status_before: before?.status ?? null, status_after: next.status,
+      due_before: before?.next_charge_at ?? null, due_after: next.next_charge_at,
+      last_mode_before: before?.last_mode ?? null, last_mode_after: next.last_mode },
+  };
+  const mutation = await beginServiceAuditedMutation(c, { classify: [], snapshot: {} }, { ...authority, policy });
+  const [subscription] = await mutation.commit(() => ({
+    admit: [snapshotGuard],
+    groups: [{ writes: [write], evidence: { entry, dataClass } }],
+    expect: [abortIf(env, `NOT EXISTS (SELECT 1 FROM credit_subscriptions WHERE ${lookup} AND ${matches}
+      AND id BETWEEN 1 AND 9007199254740991 AND (? IS NULL OR id = ?))`,
+    [...key, ...values, before?.id ?? null, before?.id ?? null])],
+    returning: { sql: `SELECT * FROM credit_subscriptions WHERE ${lookup}`, args: key },
+  }));
+  return { ok: true, subscription: subscription as unknown as CreditSubscriptionRow };
 }
 
 export async function listSubscriptionsForPlugin(
@@ -170,6 +230,54 @@ export interface SweepResult {
   canceled: number;
   deferred: number;
   failed: number;
+}
+
+type ScheduleOutcome = 'deferred' | 'canceled' | 'past_due' | 'settled_without_debit';
+const scheduleFields = ['id', 'user_id', 'plugin_id', 'credit_key', 'quantity', 'peak_quantity', 'status', 'next_charge_at',
+  'last_charged_at', 'last_mode', 'created_at', 'updated_at'] as const;
+const scheduleMatch = scheduleFields.map(field => `${field} IS ?`).join(' AND ');
+const scheduleValues = (row: CreditSubscriptionRow) => scheduleFields.map(field => row[field]);
+const sweepActor = { userId: null, roles: null, sessionSid: null, via: 'system:credit-subscriptions' };
+
+function scheduleGuard(env: Env, row: CreditSubscriptionRow) {
+  return abortIf(env, `NOT EXISTS (SELECT 1 FROM credit_subscriptions WHERE ${scheduleMatch})`, scheduleValues(row));
+}
+
+async function auditScheduleOutcome(env: Env, before: CreditSubscriptionRow,
+  changes: Partial<Pick<CreditSubscriptionRow, 'status' | 'next_charge_at' | 'updated_at' | 'last_charged_at' | 'last_mode' | 'peak_quantity'>>,
+  outcome: ScheduleOutcome): Promise<boolean> {
+  const db = env.DB;
+  const next = { ...before, ...changes };
+  const policy = await resolveDataClasses(env, true);
+  if (!policy.ok) throw new Error('Subscription classification unavailable');
+  const mutation = await beginSystemAuditedMutation(env, {
+    snapshot: {}, classify: [['table', 'credit_subscriptions'], ['plugin', before.plugin_id]],
+  }, { actor: sweepActor, policy, check: () => [] });
+  const entry = {
+    action: 'credit.subscription-schedule', entityType: 'credit_subscription', entityId: before.id,
+    detail: { outcome, previous_status: before.status, status: next.status,
+      due_before: before.next_charge_at, due_after: next.next_charge_at, last_mode: next.last_mode },
+  };
+  const fields = Object.keys(changes) as Array<keyof typeof changes>;
+  const expected = () => scheduleGuard(env, next);
+  try {
+    await mutation.commit((_rows, tools) => ({
+      groups: [{
+        writes: [{
+          sql: `UPDATE credit_subscriptions SET ${fields.map(field => `${field} = ?`).join(', ')} WHERE ${scheduleMatch}`,
+          args: [...fields.map(field => next[field]), ...scheduleValues(before)],
+        }],
+        evidence: { entry, dataClass: tools.dataClass() },
+      }],
+      expect: [expected()],
+      reconcile: receipts => [expected(), ...receipts],
+    }));
+    return true;
+  } catch (error) {
+    const stored = await db.prepare('SELECT * FROM credit_subscriptions WHERE id = ?').bind(before.id).first<CreditSubscriptionRow>();
+    if (!stored || scheduleFields.some(field => stored[field] !== before[field])) return false;
+    throw error;
+  }
 }
 
 /**
@@ -199,20 +307,17 @@ export async function sweepCreditSubscriptions(env: Env, opts: { now?: Date } = 
     try {
       // Amount and mode were calculated from this snapshot. A report or another
       // sweep can change billing fields between the due query and the write.
-      const current = `id = ? AND next_charge_at = ? AND status = ? AND quantity = ?
-        AND peak_quantity = ? AND last_charged_at IS ? AND last_mode IS ?`;
-      const bindings = [row.id, row.next_charge_at, row.status, row.quantity,
-        row.peak_quantity, row.last_charged_at, row.last_mode];
+      const bindings = scheduleValues(row);
+      const updated_at = sqliteDate(now);
 
       const contributor = contributors.get(row.plugin_id);
       if (!contributor) {
         // Unreachable or disabled — likely transient, so defer without touching
         // status; a permanently removed plugin keeps deferring hourly until an
         // admin clears it or it comes back.
-        const deferred = await env.DB.prepare(
-          `UPDATE credit_subscriptions SET next_charge_at = ?, updated_at = ? WHERE ${current} RETURNING id`,
-        ).bind(sqliteDate(new Date(now.getTime() + HOUR_MS)), sqliteDate(now), ...bindings).first();
-        if (deferred) result.deferred += 1;
+        if (await auditScheduleOutcome(env, row, {
+          next_charge_at: sqliteDate(new Date(now.getTime() + HOUR_MS)), updated_at,
+        }, 'deferred')) result.deferred += 1;
         continue;
       }
 
@@ -225,10 +330,7 @@ export async function sweepCreditSubscriptions(env: Env, opts: { now?: Date } = 
       if (!credit || credit.def.charge !== 'recurring') {
         // The manifest is authoritative: the cost no longer exists, so the
         // subscription ends. A future usage report recreates it.
-        const canceled = await env.DB.prepare(
-          `UPDATE credit_subscriptions SET status = 'canceled', updated_at = ? WHERE ${current} RETURNING id`,
-        ).bind(sqliteDate(now), ...bindings).first();
-        if (canceled) result.canceled += 1;
+        if (await auditScheduleOutcome(env, row, { status: 'canceled', updated_at }, 'canceled')) result.canceled += 1;
         continue;
       }
 
@@ -260,16 +362,13 @@ export async function sweepCreditSubscriptions(env: Env, opts: { now?: Date } = 
       // when the resulting date is still past due.
       let nextAt = addMonthsUTC(parseSqliteDate(row.next_charge_at), 1);
       if (nextAt.getTime() <= now.getTime()) nextAt = addMonthsUTC(now, 1);
-      const advance = (afterDebit: boolean) => env.DB.prepare(
-        `UPDATE credit_subscriptions
-            SET next_charge_at = ?, last_charged_at = ?, last_mode = ?, updated_at = ?,
-                peak_quantity = quantity,
-                status = CASE WHEN quantity = 0 THEN 'canceled' ELSE 'active' END
-          WHERE ${current}${afterDebit ? ' AND changes() = 1' : ''}
-          RETURNING id`,
-      ).bind(sqliteDate(nextAt), sqliteDate(now), mode, sqliteDate(now), ...bindings);
-
+      const next = {
+        next_charge_at: sqliteDate(nextAt), last_charged_at: updated_at, last_mode: mode, updated_at,
+        peak_quantity: row.quantity, status: row.quantity === 0 ? 'canceled' as const : 'active' as const,
+      };
+      if (!Number.isSafeInteger(amount) || amount < 0) throw new Error('Invalid settlement amount');
       if (amount > 0) {
+        const policy = await resolveDataClasses(env, true);
         const charge = await spendCredits(env, {
           userId: row.user_id,
           amount,
@@ -286,28 +385,30 @@ export async function sweepCreditSubscriptions(env: Env, opts: { now?: Date } = 
           note,
           createdBy: 'system:cron',
           settlement: {
-            eligible: `EXISTS (SELECT 1 FROM credit_subscriptions WHERE ${current})`,
+            eligible: `EXISTS (SELECT 1 FROM credit_subscriptions WHERE ${scheduleMatch})`,
             bindings,
-            advance: advance(true),
+            advance: env.DB.prepare(`UPDATE credit_subscriptions SET next_charge_at = ?, last_charged_at = ?,
+              last_mode = ?, updated_at = ?, peak_quantity = ?, status = ? WHERE ${scheduleMatch} AND changes() = 1`)
+              .bind(next.next_charge_at, next.last_charged_at, next.last_mode, next.updated_at, next.peak_quantity, next.status, ...bindings),
+            verify: scheduleGuard(env, { ...row, ...next }),
           },
+          evidence: { actor: sweepActor, policy, action: 'credit.subscription-settlement', target: String(row.id),
+            detail: { plugin_id: row.plugin_id, credit_key: row.credit_key, due_before: row.next_charge_at,
+              due_after: next.next_charge_at, mode, status: next.status } },
         });
         if (!charge.ok) {
           // A stale snapshot cannot debit any wallet or change the schedule.
           // A genuine decline keeps the billing state and schedules a retry.
           const status = charge.error === 'unknown_user' ? 'canceled' : 'past_due';
           const retryAt = status === 'canceled' ? row.next_charge_at : sqliteDate(new Date(now.getTime() + DAY_MS));
-          const declined = await env.DB.prepare(
-            `UPDATE credit_subscriptions SET status = ?, next_charge_at = ?, updated_at = ?
-              WHERE ${current} RETURNING id`,
-          ).bind(status, retryAt, sqliteDate(now), ...bindings).first();
-          if (declined) {
+          if (await auditScheduleOutcome(env, row, { status, next_charge_at: retryAt, updated_at }, status)) {
             if (status === 'canceled') result.canceled += 1;
             else result.pastDue += 1;
           }
           continue;
         }
         result.charged += 1;
-      } else if (!await advance(false).first()) {
+      } else if (!await auditScheduleOutcome(env, row, next, 'settled_without_debit')) {
         continue;
       }
 

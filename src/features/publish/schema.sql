@@ -11,3 +11,11 @@ CREATE TABLE IF NOT EXISTS submission_erasures (
     erased_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_submission_erasures_pending ON submission_erasures (requested_at) WHERE erased_at IS NULL;
+
+-- Append-only policy revisions. An empty rules array revokes all approvals.
+CREATE TABLE IF NOT EXISTS publication_approvals (
+    version INTEGER PRIMARY KEY CHECK (version > 0),
+    rules TEXT NOT NULL CHECK (json_valid(rules) AND json_type(rules) = 'array'),
+    approved_by INTEGER NOT NULL,
+    approved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

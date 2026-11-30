@@ -89,6 +89,17 @@ CREATE INDEX IF NOT EXISTS idx_page_tags_tag_id ON page_tags(tag_id);
 CREATE INDEX IF NOT EXISTS idx_tags_taxonomy_slug_weight_name ON tags(taxonomy_slug, weight, name);
 CREATE INDEX IF NOT EXISTS idx_tags_parent_tag ON tags(parent_tag);
 
+-- Data keys for sealed lect fields of page types that publish ciphertext,
+-- wrapped under PII_PUBLISH_KEK (src/features/publish/projection.ts). Named
+-- apart from the host's own page_keys so this database can also be the next
+-- host's working set. Replaced on every publish of the page, removed on unpublish.
+CREATE TABLE IF NOT EXISTS published_page_keys (
+    page_uuid TEXT NOT NULL,
+    version INTEGER NOT NULL CHECK(version >= 1),
+    wrapped_dek TEXT NOT NULL,
+    PRIMARY KEY(page_uuid, version)
+) WITHOUT ROWID;
+
 CREATE TRIGGER IF NOT EXISTS pages_updated_at AFTER UPDATE ON pages WHEN old.updated_at < CURRENT_TIMESTAMP BEGIN
     UPDATE pages SET updated_at = CURRENT_TIMESTAMP WHERE id = old.id;
 END;

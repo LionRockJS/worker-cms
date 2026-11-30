@@ -1,16 +1,16 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
-import { resolveDataClasses, classFor } from '../src/core/db/data-classes';
-import { pageSensitivityFloors } from '../src/core/db/sensitivity';
-import { prepareReadAudits } from '../src/core/http/access-log';
+import { resolveDataClasses } from '../src/core/compliance/classification/resolve';
+import { classFor } from '../src/core/compliance/classification/model';
+import { pageSensitivityFloors } from '../src/core/compliance/classification/sensitivity-floors';
+import { prepareReadAudits } from '../src/core/compliance/audit/read-classification';
 import { publishPageToTargets } from '../src/features/publish';
 import { getLiveLect } from '../src/features/publish';
 import { createAdvancedSearchBulkActionJob, getAdminJob } from '../src/features/jobs/queue';
 import { runCmsAdminJob } from '../src/features/jobs/runner';
-import { pullPublishedPageToDraft } from '../src/features/publish/pull';
 import { ingestSubmissions } from '../src/features/publish/submission-ingest';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import { clearManifestCache, __clearInjectedFetchers, __injectPluginFetcher } from './plugin-fixtures';
 import { deliverHooks } from '../src/features/plugins/hooks';
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';
@@ -18,7 +18,7 @@ import type { Env } from '../src/types';
 import type { Page } from '../src/types';
 import { Hono } from 'hono';
 import { requestContext } from '../src/core/http/request-context';
-import { accessLog, recordPageReads } from '../src/core/http/access-log';
+import { accessLog, recordPageReads } from '../src/core/compliance/audit/access-log';
 
 const worker = (exports as unknown as { default: Fetcher }).default;
 const actor = { userId: '7002', roles: 'admin', sessionSid: null, via: null };
@@ -156,8 +156,13 @@ it.each(['pull', 'ingest'])('preserves actual published-only taxonomy sensitivit
   await env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (7030, 'incoming-floor', 'Incoming private', 'incoming-floor', 'article', '{}')").run();
   await env.PUBLISHED_DB.prepare("INSERT INTO tags (id, name, slug, taxonomy_slug) VALUES (7011, 'Private association', 'private-association', 'clinical')").run();
   await env.PUBLISHED_DB.prepare('INSERT INTO page_tags (page_id, tag_id) VALUES (7030, 7011)').run();
-  if (operation === 'pull') expect((await pullPublishedPageToDraft(env as Env, 'incoming-floor', actor))?.created).toBe(true);
-  else expect((await ingestSubmissions(env)).created).toBe(1);
+  if (operation === 'pull') {
+    expect((await admin('/pages/pull/incoming-floor', new URLSearchParams())).status).toBe(302);
+    expect(await env.DB.prepare("SELECT data_class, retention_class FROM audit_events WHERE action = 'page.pull' AND target_id = 'incoming-floor'").first())
+      .toEqual({ data_class: 'phi', retention_class: 'phi_mutation' });
+  } else {
+    expect((await ingestSubmissions(env)).created).toBe(1);
+  }
   expect(await floor('incoming-floor')).toBe('phi');
   const page = await env.DB.prepare("SELECT id FROM pages WHERE uuid = 'incoming-floor'").first<{ id: number }>();
   expect((await publishPageToTargets(env, page!.id, actor))?.refused).toBe(true);
@@ -285,10 +290,13 @@ it.each(['d1', 'r2'])('keeps %s live snapshots private after their source associ
 
 it('stops a queued bulk mutation when its retained private read cannot persist', async () => {
   await associate(); await classify('taxonomy', 'clinical'); await env.DB.prepare('DELETE FROM page_tags').run();
-  const job = await createAdvancedSearchBulkActionJob(env.DB, { action: 'replace_text', scope: 'selected', ids: [7000], pageTypes: ['article'], criteria: [], operator: 'AND', targetTagIds: [],
+  const job = await createAdvancedSearchBulkActionJob(env, { action: 'replace_text', scope: 'selected', ids: [7000], pageTypes: ['article'], criteria: [], operator: 'AND', targetTagIds: [],
     searchText: 'historic', replacementText: 'Changed', returnTo: '/admin', user: { sub: '7002', name: 'Operator', email: 'operator@example.invalid', role: 'admin', type: 'access', exp: 9999999999 } });
-  await failAudit(); await runCmsAdminJob(env, job.id);
+  // Only the read evidence fails: the claim and failure receipts must still commit.
+  await env.DB.prepare("CREATE TRIGGER floor_audit_fail BEFORE INSERT ON audit_events WHEN NEW.action = 'page.batch-mutation-read' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END").run();
+  await runCmsAdminJob(env, job.id);
   expect((await getAdminJob(env.DB, job.id))?.status).toBe('failed');
+  expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'page.batch-mutation-read'").first<{ n: number }>())?.n).toBe(0);
   expect((await env.DB.prepare('SELECT lect FROM pages WHERE id = 7000').first<{ lect: string }>())?.lect).toContain('historic-private-value');
 });
 

@@ -1,0 +1,118 @@
+// Read-only page view: the same structured content the editor shows, rendered
+// as static text instead of form inputs. See routes/admin/pages/crud.ts
+// (GET /pages/:id/read). Rendered by sections/read.liquid from the plain view
+// model built here — no snippet loading, CRDT, or presence — so it is safe to
+// show a page without any risk of accidental edits.
+
+import { publication } from '../../../features/services';
+import { adminLayout } from '../../render/admin-layout';
+import type { BaseTemplateProps } from '../../render/layout-types';
+import { renderView } from '../../render/client-view';
+import { renderStructuredEditor, type StructuredEditorInput } from '../structured-content/model';
+import { readFieldsets } from './fieldsets';
+import type { Page, PageVersion, Tag, Taxonomy } from '../../../types';
+import type { UiTranslator } from '../../i18n';
+
+/** Trims a stored 'YYYY-MM-DD HH:MM:SS' timestamp to minute precision for display. */
+function displayDate(value: string | null | undefined): string {
+  const text = (value ?? '').toString().trim();
+  return text ? text.slice(0, 16) : '';
+}
+
+function editorChips(editors: string | null | undefined): string[] {
+  return (editors ?? '')
+    .split(',')
+    .map((editor) => editor.trim())
+    .filter(Boolean);
+}
+
+export async function readPage(
+  views: Fetcher,
+  opts: BaseTemplateProps & {
+    page: Page;
+    modifierName?: string;
+    version?: PageVersion;
+    isVersionPreview?: boolean;
+    liveVersionId?: number;
+    parentPages: Page[];
+    tags: Tag[];
+    taxonomies: Taxonomy[];
+    selectedTagIds: number[];
+    /** Where the back arrow returns to (e.g. a plugin dashboard). Defaults to /admin. */
+    backHref?: string;
+    /** Server-side UI-string lookup (see uiTranslator); labels fall back to English. */
+    t: UiTranslator;
+    /** Resolved editor display names (see fetchEditorUsers); falls back to raw ids. */
+    pageAccessHref?: string;
+    canEdit?: boolean;
+    editorUsers?: Array<{ id: number; name: string }>;
+    structured: StructuredEditorInput;
+  },
+): Promise<string> {
+  const {
+    page,
+    modifierName,
+    version,
+    isVersionPreview = false,
+    liveVersionId,
+    parentPages,
+    tags,
+    taxonomies,
+    selectedTagIds,
+    backHref = '/admin',
+    structured,
+    t,
+  } = opts;
+
+  const model = renderStructuredEditor(structured);
+  const language = structured.language;
+  const pageTitle = `View: ${page.name}`;
+  const readBase = `/admin/pages/${page.id}/read`;
+  const versionParam = isVersionPreview && version ? `&version=${version.id}` : '';
+  const parent = parentPages.find((candidate) => candidate.id === page.page_id);
+  const selected = new Set(selectedTagIds);
+
+  const body = await renderView(views, '/templates/read.json', {
+    pageName: page.name,
+    backHref,
+    editHref: opts.canEdit !== false ? `/admin/pages/${page.id}/edit` : '',
+    pageAccessHref: opts.pageAccessHref ?? '',
+    readBase,
+    versionCreatedAt: isVersionPreview && version ? version.created_at : '',
+    meta: {
+      slug: `/${page.slug}`,
+      type: page.page_type ?? 'default',
+      weight: String(page.weight),
+      parent: parent ? `/${parent.slug}` : '',
+      start: displayDate(page.start),
+      end: displayDate(page.end),
+      timezone: page.timezone ?? '',
+      editors: opts.editorUsers?.map((editor) => editor.name) ?? editorChips(page.editors),
+      modifier: modifierName ?? '',
+    },
+    // Language switcher: static links, since there is nothing to submit.
+    languages: model.languageOptions.map((option) => ({
+      value: option.value,
+      selected: option.selected,
+      href: `${readBase}?language=${encodeURIComponent(option.value)}${versionParam}`,
+    })),
+    structured: readFieldsets(model),
+    // Selected tags grouped by taxonomy.
+    tagGroups: taxonomies
+      .map((taxonomy) => ({
+        name: taxonomy.name,
+        tags: tags.filter((tag) => tag.taxonomy_slug === taxonomy.slug && selected.has(tag.id)).map((tag) => tag.name),
+      }))
+      .filter((group) => group.tags.length),
+    // Version history — links open each version read-only.
+    liveBadgeHtml: liveVersionId === undefined ? '' : publication()?.renderLiveVersionBadge(t) ?? '',
+    versions: structured.versions.map((entry) => ({
+      label: `${entry.created_at}${entry.action ? ` - ${entry.action}` : ''}`,
+      href: `${readBase}?version=${entry.id}&language=${encodeURIComponent(language)}`,
+      active: version?.id === entry.id,
+      live: entry.id === liveVersionId,
+    })),
+  });
+
+  return adminLayout(views, opts, { title: pageTitle, body });
+}

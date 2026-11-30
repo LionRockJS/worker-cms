@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import { declaredCredits, getCreditBalance } from '../src/features/credits/service';
 import {
   addMonthsUTC,
@@ -206,6 +206,28 @@ describe('POST /__cms/credits/usage', () => {
     expect(await subscriptionRow('record_storage')).toBeNull();
   });
 
+  it('rolls back usage if its receipt is ignored or the caller loses its credential', async () => {
+    expect((await reportUsage('record_storage', 7)).status).toBe(200);
+    const before = await subscriptionRow('record_storage');
+    for (const fault of [
+      "BEFORE INSERT ON audit_events WHEN NEW.action='credit.subscription-usage' BEGIN SELECT RAISE(IGNORE); END",
+      "AFTER INSERT ON audit_events WHEN NEW.action='credit.subscription-usage' BEGIN UPDATE plugins SET enabled=0; END",
+    ]) {
+      await env.DB.prepare(`CREATE TRIGGER subscription_usage_fault ${fault}`).run();
+      try {
+        expect((await reportUsage('record_storage', 10)).status).toBe(503);
+        expect(await subscriptionRow('record_storage')).toEqual(before);
+      } finally {
+        await env.DB.prepare('DROP TRIGGER subscription_usage_fault').run();
+      }
+    }
+    expect((await reportUsage('record_storage', 10)).status).toBe(200);
+    const row = await env.DB.prepare("SELECT actor_user_id, acting_via, detail FROM audit_events WHERE action='credit.subscription-usage' ORDER BY seq DESC LIMIT 1")
+      .first<{ actor_user_id: string | null; acting_via: string; detail: string }>();
+    expect(row).toMatchObject({ actor_user_id: null, acting_via: expect.stringMatching(/^plugin:/) });
+    expect(JSON.parse(row!.detail)).toMatchObject({ billed_user_id: PAYER_ID, quantity_before: 7, quantity_after: 10 });
+  });
+
   it('rejects unknown keys, non-recurring keys, and unknown users', async () => {
     expect((await reportUsage('nope', 10)).status).toBe(400);
     const metered = await reportUsage('send_edm', 10);
@@ -238,6 +260,49 @@ describe('sweepCreditSubscriptions — advance', () => {
     const later = await sweepCreditSubscriptions(env, { now: new Date(addMonthsUTC(new Date(), 1).getTime() + 60_000) });
     expect(later.charged).toBe(1);
     expect(await getCreditBalance(env, PAYER_ID)).toBe(300);
+  });
+
+  it.each([500, 0])('rolls back a paid or declined settlement when its receipt is missing (balance %s)', async balance => {
+    await seedUser(PAYER_ID, balance);
+    expect((await reportUsage('record_storage', 10)).status).toBe(200);
+    const before = await subscriptionRow('record_storage');
+    await env.DB.prepare(`CREATE TRIGGER subscription_sweep_fault BEFORE INSERT ON audit_events
+      WHEN NEW.action IN ('credit.subscription-settlement', 'credit.subscription-schedule') BEGIN SELECT RAISE(IGNORE); END`).run();
+    try {
+      expect((await sweepCreditSubscriptions(env)).failed).toBe(1);
+      expect(await subscriptionRow('record_storage')).toEqual(before);
+      expect(await getCreditBalance(env, PAYER_ID)).toBe(balance);
+      expect(await ledgerRows(PAYER_ID)).toEqual([]);
+    } finally {
+      await env.DB.prepare('DROP TRIGGER subscription_sweep_fault').run();
+    }
+  });
+
+  it('recovers a schedule-only settlement after losing the acknowledgment', async () => {
+    await seedUser(PAYER_ID, 0);
+    expect((await reportUsage('record_storage', 10)).status).toBe(200);
+    const before = (await subscriptionRow('record_storage'))!;
+    const receiptCount = () => env.DB.prepare(`SELECT COUNT(*) FROM audit_events
+      WHERE action='credit.subscription-schedule' AND target_id=?`).bind(String(before.id)).first<number>('COUNT(*)');
+    let lost = false;
+    const DB = new Proxy(env.DB, {
+      get(target, key) {
+        if (key === 'batch') return async (statements: D1PreparedStatement[]) => {
+          const result = await target.batch(statements);
+          if (!lost && await receiptCount() === 1) {
+            lost = true;
+            throw new Error('Lost schedule acknowledgment');
+          }
+          return result;
+        };
+        const value = Reflect.get(target, key, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    expect(await sweepCreditSubscriptions({ ...env, DB })).toMatchObject({ processed: 1, pastDue: 1, failed: 0 });
+    expect(lost).toBe(true);
+    expect((await subscriptionRow('record_storage'))?.status).toBe('past_due');
+    expect(await receiptCount()).toBe(1);
   });
 
   it('leaves a failed period due and bills the next subscription', async () => {

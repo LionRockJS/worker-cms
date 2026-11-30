@@ -57,6 +57,15 @@ CREATE TABLE IF NOT EXISTS sessions(
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
+-- 2b. Last sign-in per account, for access review (A.5.18). Written with each
+--     new session in the same transaction as its auth.login receipt. Kept out
+--     of users so a sign-in is never a profile change.
+CREATE TABLE IF NOT EXISTS user_sign_ins(
+    user_id INTEGER PRIMARY KEY,
+    last_sign_in_at DATETIME NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
 -- 3. Multiple OAuth identities linked to one CMS user.
 CREATE TABLE IF NOT EXISTS user_oauth_identities(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -203,7 +212,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
 
 -- 9b. Audit events – supersedes audit_log. One stream for mutations, reads,
 --     authentication and exports, carrying the request context a compliance
---     audit asks for. See docs/audit/access-logging-design-2026-10-29.md.
+--     audit asks for. See docs/audit/plans/access-logging-design-2026-10-29.md.
 --     audit_log is left in place as history; nothing writes to it any more.
 CREATE TABLE IF NOT EXISTS audit_events (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,   -- orders events written in the same millisecond
@@ -420,6 +429,32 @@ CREATE TABLE IF NOT EXISTS page_sensitivity_floors (
   uuid TEXT PRIMARY KEY NOT NULL,
   level INTEGER NOT NULL CHECK(level IN (1, 2))
 );
+
+-- Per-page data keys for sealed lect fields (src/core/compliance/field-crypto).
+-- Keyed by page UUID with no foreign key, so keys survive trash and restore.
+-- Shredding clears wrapped_dek and keeps the row as the record of erasure.
+CREATE TABLE IF NOT EXISTS page_keys (
+  page_uuid TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK(version >= 1),
+  kek_kid INTEGER NOT NULL CHECK(kek_kid >= 1),
+  wrapped_dek TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  shredded_at DATETIME,
+  CHECK((wrapped_dek IS NULL) = (shredded_at IS NOT NULL)),
+  PRIMARY KEY(page_uuid, version)
+) WITHOUT ROWID;
+
+-- Blind search index over sealed lect fields (src/core/search/blind-index.ts):
+-- HMAC tokens of normalized grams, no plaintext. Keyed by page UUID so rows
+-- survive trash and restore; rebuilt after every write, removed on purge.
+CREATE TABLE IF NOT EXISTS page_blind_tokens (
+  page_uuid TEXT NOT NULL,
+  field TEXT NOT NULL,
+  idx_kid INTEGER NOT NULL CHECK(idx_kid >= 1),
+  token TEXT NOT NULL,
+  PRIMARY KEY(field, idx_kid, token, page_uuid)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_page_blind_tokens_page ON page_blind_tokens(page_uuid);
 
 CREATE VIEW IF NOT EXISTS sensitivity_page_sources AS
 SELECT p.uuid, f.level, f.container_kind, f.container_key FROM pages p
@@ -1034,6 +1069,14 @@ CREATE TABLE IF NOT EXISTS submission_erasures (
     erased_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_submission_erasures_pending ON submission_erasures (requested_at) WHERE erased_at IS NULL;
+
+-- Append-only policy revisions. An empty rules array revokes all approvals.
+CREATE TABLE IF NOT EXISTS publication_approvals (
+    version INTEGER PRIMARY KEY CHECK (version > 0),
+    rules TEXT NOT NULL CHECK (json_valid(rules) AND json_type(rules) = 'array'),
+    approved_by INTEGER NOT NULL,
+    approved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 
 -- Feature: runtime-content-types — runtime-editable page and block types.
 -- feature: runtime-content-types

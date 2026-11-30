@@ -8,7 +8,7 @@ import { capturePluginStateAuthority,mutatePluginState } from '../state-evidence
 
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
-import { recordRead, recordTableReads } from '../../../core/http/access-log';
+import { recordRead, recordTableReads } from '../../../core/compliance/audit/access-log';
 import { actingUserId } from './create';
 import type { AppContext } from '../../../core/http/context';
 import { authenticatePlugin } from './auth';

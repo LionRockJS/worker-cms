@@ -1,0 +1,328 @@
+import type { PageAccessFilter } from '../../auth/access/page-access';
+// Advanced-search option parsing, blueprint path-spec machinery, and SQL building.
+// Shared by the search route, plugin page queries, and bulk jobs.
+
+import { cmsConfig } from '../../../cms-config';
+import type { BlueprintEntry, CmsConfig } from '../../../cms-config';
+import type { Page } from '../../../types';
+import { strParam } from '../../http/forms';
+import { chineseSearchPattern } from '../chinese';
+import type { BlindSearch } from '../blind-index';
+import { countPageMetadata } from '../../pages/database/count-metadata';
+import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../extensions';
+
+export type { AdvancedSearchCriterion, AdvancedSearchOperator };
+
+export interface AdvancedSearchResult {
+  results: Page[];
+  pagination: {
+    total: number;
+    totalPages: number;
+    currentPage: number;
+    limit: number;
+  };
+}
+
+export interface AdvancedSearchIdRow {
+  id: number;
+}
+
+export type BlueprintPathKind = 'scalar' | 'localized' | 'pointer';
+
+export interface BlueprintPathSpec {
+  path: string;
+  kind: BlueprintPathKind;
+}
+
+export function advancedSearchOperator(value: string | null | undefined): AdvancedSearchOperator {
+  const operator = strParam(value).toUpperCase();
+  return operator === 'OR' || operator === 'NOT' ? operator : 'AND';
+}
+
+export function advancedSearchSort(value: string | null | undefined): string {
+  const sort = strParam(value);
+  return ['id', 'name', 'slug', 'weight', 'created_at', 'updated_at'].includes(sort) ? sort : 'updated_at';
+}
+
+export function advancedSearchOrder(value: string | null | undefined): 'ASC' | 'DESC' {
+  return strParam(value).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+}
+
+export function advancedSearchPageTypes(config: CmsConfig = cmsConfig): string[] {
+  return Object.keys(config.blueprint);
+}
+
+export function advancedSearchSelectedPageType(value: string | null | undefined, fallback = 'all', config: CmsConfig = cmsConfig): string {
+  const pageTypes = advancedSearchPageTypes(config);
+  const requested = strParam(value || fallback);
+  return pageTypes.includes(requested) ? requested : 'all';
+}
+
+export function advancedSearchTargetPageTypes(selectedPageType: string, config: CmsConfig = cmsConfig): string[] {
+  const pageTypes = advancedSearchPageTypes(config);
+  return selectedPageType === 'all' ? pageTypes : [selectedPageType];
+}
+
+export function blueprintFieldPath(raw: string, prefix = ''): string {
+  return raw.replace(prefix, '').split(':')[0].split('__').filter(Boolean).join('.');
+}
+
+export function childPath(parent: string, child: string): string {
+  return parent ? `${parent}.${child}` : child;
+}
+
+export function collectBlueprintPathSpecs(entries: BlueprintEntry[], parentPath = ''): BlueprintPathSpec[] {
+  const specs: BlueprintPathSpec[] = [];
+
+  for (const entry of entries) {
+    if (typeof entry === 'string') {
+      if (entry.startsWith('@')) {
+        specs.push({ path: childPath(parentPath, blueprintFieldPath(entry, '@')), kind: 'scalar' });
+      } else if (entry.startsWith('*')) {
+        specs.push({ path: childPath(parentPath, `_pointers.${blueprintFieldPath(entry, '*')}`), kind: 'pointer' });
+      } else {
+        specs.push({ path: childPath(parentPath, blueprintFieldPath(entry)), kind: 'localized' });
+      }
+      continue;
+    }
+
+    for (const [itemName, definitions] of Object.entries(entry)) {
+      const itemPath = childPath(parentPath, `${itemName}[*]`);
+      specs.push(...collectBlueprintPathSpecs(definitions, itemPath));
+    }
+  }
+
+  return specs;
+}
+
+export function uniqueSorted(values: string[]): string[] {
+  return Array.from(new Set(values.filter(Boolean))).sort((left, right) => left.localeCompare(right));
+}
+
+export function advancedSearchPathSpecs(pageTypes: string[], config: CmsConfig = cmsConfig): BlueprintPathSpec[] {
+  const specs = pageTypes.flatMap((pageType) => collectBlueprintPathSpecs(config.blueprint[pageType] ?? []));
+  const byPath = new Map<string, BlueprintPathSpec>();
+  for (const spec of specs) byPath.set(spec.path, spec);
+  return Array.from(byPath.values()).sort((left, right) => left.path.localeCompare(right.path));
+}
+
+export function advancedSearchPathOptions(pageTypes: string[], config: CmsConfig = cmsConfig): string[] {
+  return advancedSearchPathSpecs(pageTypes, config).map((spec) => spec.path);
+}
+
+export function advancedSearchPathOptionsByPageType(config: CmsConfig = cmsConfig): Record<string, string[]> {
+  const pageTypeOptions = Object.fromEntries(
+    advancedSearchPageTypes(config).map((pageType) => [pageType, advancedSearchPathOptions([pageType], config)]),
+  );
+  return {
+    all: uniqueSorted(Object.values(pageTypeOptions).flat()),
+    ...pageTypeOptions,
+  };
+}
+
+export function wildcardJsonPathParts(path: string): { beforePath: string; afterPath: string } | null {
+  const wildcardMatch = path.match(/(.+?)\[\*\](.+)/i);
+  if (!wildcardMatch) return null;
+
+  return {
+    beforePath: wildcardMatch[1].replace(/^\./, ''),
+    afterPath: wildcardMatch[2].replace(/^\./, ''),
+  };
+}
+
+export function sqliteJsonPath(path: string): string {
+  const normalized = path.replace(/^\$?\.?/, '');
+  if (!normalized) return '$';
+
+  return `$${normalized.split('.').filter(Boolean).map((segment) => {
+    const match = segment.match(/^([A-Za-z_][A-Za-z0-9_]*)(\[\d+])?$/);
+    if (match) return `.${match[1]}${match[2] ?? ''}`;
+    return `.${JSON.stringify(segment)}`;
+  }).join('')}`;
+}
+
+export function getPathValue(source: unknown, path: string): unknown {
+  const segments = path.split('.').filter(Boolean);
+  let current = source as Record<string, unknown> | undefined;
+  for (const segment of segments) {
+    if (!current || typeof current !== 'object') return undefined;
+    current = current[segment] as Record<string, unknown> | undefined;
+  }
+  return current;
+}
+
+export async function advancedSearchCondition(
+  criterion: AdvancedSearchCriterion,
+  pageAlias: string,
+  pageTypes: string[] = [],
+  blind?: BlindSearch,
+): Promise<{ conditions: string[]; params: unknown[] }> {
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+
+  if (criterion.term) {
+    const { operator, pattern } = await chineseSearchPattern(criterion.term);
+    // Sealed fields hold ciphertext, so they are searched through the blind
+    // index instead of their JSON (see core/search/blind-index.ts).
+    const declared = blind ? blind.declaringTypes(pageTypes, criterion.path) : [];
+    const sealed = declared.length ? await blind!.condition(declared, criterion.path, criterion.term, pageAlias) : null;
+
+    if (criterion.path) {
+      let plain: string;
+      const plainParams: unknown[] = [];
+      const wildcardParts = wildcardJsonPathParts(criterion.path);
+      if (wildcardParts) {
+        const beforePath = sqliteJsonPath(wildcardParts.beforePath);
+        const afterPath = sqliteJsonPath(wildcardParts.afterPath);
+        plain = `EXISTS (
+          SELECT 1 FROM json_each(json_extract(${pageAlias}.lect, ?))
+          WHERE json_extract(value, ?) ${operator} ?
+        )`;
+        plainParams.push(beforePath, afterPath, pattern);
+      } else {
+        const path = sqliteJsonPath(criterion.path);
+        plain = `json_extract(${pageAlias}.lect, ?) ${operator} ?`;
+        plainParams.push(path, pattern);
+      }
+      if (declared.length) {
+        // Types declaring the field match by token only (nothing, for a
+        // searcher who may not see it); the others keep the JSON match.
+        conditions.push(`(${sealed?.sql ?? '1=0'} OR (COALESCE(${pageAlias}.page_type, 'default') NOT IN (${declared.map(() => '?').join(',')}) AND ${plain}))`);
+        params.push(...(sealed?.params ?? []), ...declared, ...plainParams);
+      } else {
+        conditions.push(plain);
+        params.push(...plainParams);
+      }
+    } else {
+      conditions.push(`(${pageAlias}.name ${operator} ? OR ${pageAlias}.lect ${operator} ?${sealed ? ` OR ${sealed.sql}` : ''})`);
+      params.push(pattern, pattern, ...(sealed?.params ?? []));
+    }
+  }
+
+  if (criterion.tags.length > 0) {
+    const placeholders = criterion.tags.map(() => '?').join(',');
+    conditions.push(`${pageAlias}.id IN (
+      SELECT page_id FROM page_tags
+      WHERE tag_id IN (${placeholders})
+      GROUP BY page_id
+      HAVING COUNT(DISTINCT tag_id) = ?
+    )`);
+    params.push(...criterion.tags, criterion.tags.length);
+  }
+
+  return { conditions, params };
+}
+
+export async function performAdvancedSearch(
+  db: D1DatabaseClient,
+  pageTypes: string[],
+  criteria: AdvancedSearchCriterion[],
+  operator: AdvancedSearchOperator,
+  options: {
+    limit: number;
+    page: number;
+    sort: string;
+    order: 'ASC' | 'DESC';
+    access?: PageAccessFilter;
+    /** Searches sealed fields through the blind index; without it they match only their ciphertext. */
+    blind?: BlindSearch;
+  },
+): Promise<AdvancedSearchResult> {
+  const { whereSql, baseParams } = await advancedSearchWhere(pageTypes, criteria, operator, options.access, options.blind);
+  const total = await countPageMetadata(db, whereSql, baseParams, { types: pageTypes });
+  const totalPages = Math.max(1, Math.ceil(total / options.limit));
+  const currentPage = Math.min(options.page, totalPages);
+  const currentOffset = (currentPage - 1) * options.limit;
+
+  const pages = await db.prepare(
+    `SELECT * FROM pages p
+     WHERE ${whereSql}
+     ORDER BY ${options.sort} ${options.order}, id DESC
+     LIMIT ? OFFSET ?`,
+  )
+    .bind(...baseParams, options.limit, currentOffset)
+    .all<Page>();
+
+  return {
+    results: pages.results,
+    pagination: {
+      total,
+      totalPages,
+      currentPage,
+      limit: options.limit,
+    },
+  };
+}
+
+export async function advancedSearchWhere(
+  pageTypes: string[],
+  criteria: AdvancedSearchCriterion[],
+  operator: AdvancedSearchOperator,
+  access?: PageAccessFilter,
+  blind?: BlindSearch,
+): Promise<{ whereSql: string; baseParams: unknown[] }> {
+  // Bulk actions from ordinary page lists intentionally have no search
+  // criteria: in that context an empty query means every page of the selected
+  // type(s), including records outside the current pagination page.
+  let searchCondition = criteria.length === 0 ? '1=1' : '1=0';
+  let searchParams: unknown[] = [];
+  const pageTypePlaceholders = pageTypes.map(() => '?').join(',');
+
+  if (criteria.length > 0 && operator === 'NOT') {
+    const base = await advancedSearchCondition(criteria[0], 'p', pageTypes, blind);
+    const baseCondition = base.conditions.length ? `(${base.conditions.join(' AND ')})` : '1=1';
+    const excludeConditions: string[] = [];
+    const excludeParams: unknown[] = [];
+
+    for (const criterion of criteria.slice(1)) {
+      const exclusion = await advancedSearchCondition(criterion, 'excluded', pageTypes, blind);
+      if (!exclusion.conditions.length) continue;
+      excludeConditions.push(`(${exclusion.conditions.join(' AND ')})`);
+      excludeParams.push(...exclusion.params);
+    }
+
+    searchCondition = baseCondition;
+    searchParams = base.params;
+    if (excludeConditions.length) {
+      searchCondition += ` AND p.id NOT IN (
+        SELECT excluded.id FROM pages excluded
+        WHERE excluded.page_type IN (${pageTypePlaceholders}) AND (${excludeConditions.join(' OR ')})
+      )`;
+      searchParams.push(...pageTypes, ...excludeParams);
+    }
+  } else if (criteria.length > 0) {
+    const criterionConditions: string[] = [];
+    for (const criterion of criteria) {
+      const condition = await advancedSearchCondition(criterion, 'p', pageTypes, blind);
+      if (!condition.conditions.length) continue;
+      criterionConditions.push(`(${condition.conditions.join(' AND ')})`);
+      searchParams.push(...condition.params);
+    }
+    searchCondition = criterionConditions.length ? `(${criterionConditions.join(` ${operator} `)})` : '1=0';
+  }
+
+  const whereSql = `p.page_type IN (${pageTypePlaceholders}) AND ${searchCondition} AND ${access?.sql ?? '1'}`;
+  const baseParams = [...pageTypes, ...searchParams, ...(access?.args ?? [])];
+
+  return { whereSql, baseParams };
+}
+
+export async function advancedSearchMatchingPageIds(
+  db: D1DatabaseClient,
+  pageTypes: string[],
+  criteria: AdvancedSearchCriterion[],
+  operator: AdvancedSearchOperator,
+  access?: PageAccessFilter,
+  blind?: BlindSearch,
+): Promise<number[]> {
+  const { whereSql, baseParams } = await advancedSearchWhere(pageTypes, criteria, operator, access, blind);
+  const rows = await db.prepare(
+    `SELECT p.id FROM pages p
+     WHERE ${whereSql}
+     ORDER BY p.id ASC`,
+  )
+    .bind(...baseParams)
+    .all<AdvancedSearchIdRow>();
+
+  return rows.results.map((row) => row.id);
+}

@@ -3,9 +3,9 @@ import { createExecutionContext,waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach,afterEach,expect,it,vi } from 'vitest';
 import worker from '../src/index';
 import { __injectPluginFetcher,__clearInjectedFetchers,clearManifestCache,getPlugins } from '../src/features/plugins/registry';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import { claimAutomaticPluginIdentity } from '../src/features/plugins/automatic-identity-evidence';
-import { ServiceMutationUnavailableError } from '../src/core/db/audit';
+import { ServiceMutationUnavailableError } from '../src/core/compliance/audit/receipts';
 import type { PluginRecord } from '../src/features/plugins/types';
 import type { Env } from '../src/types';
 

@@ -1,18 +1,10 @@
+import { builtinRoleTranslationKey } from '../auth/access/roles';
 import { currentCspNonce } from '../http/request-context';
-import { appearanceStyleSheet } from './theme';
+import { escHtml } from './html';
 import { customIconHref } from './icon-sprite';
-import { builtinRoleTranslationKey } from '../auth/roles';
-import { isClientView, type RenderedView } from './liquid';
-
-export interface SidebarNavItem {
-  label: string;
-  translationKey?: string;
-  href: string;
-  icon: string;
-  iconHref?: string;
-  isSettingsGroup?: boolean;
-  isActive?: boolean;
-}
+import type { LayoutOptions } from './layout-types';
+import { isClientView } from './client-view';
+import { appearanceStyleSheet } from './theme';
 
 /**
  * Browser scripts the core chrome always loads. Features append to this via
@@ -35,216 +27,16 @@ const EDITOR_SYNC_CLIENT_ASSETS: readonly string[] = [
   '/assets/editor-sync.js',
 ];
 
-/** The bootstrap starts the renderer once. It loads engines on demand. */
 /**
  * Admin pages only. layout/default.liquid loads it too; the script binds once
  * per page, so the bootstrap and the rendered layout cannot double its timer.
  */
 const ADMIN_KEEPALIVE_ASSET = '/assets/session-keepalive.js';
 
+/** The bootstrap starts the renderer once. It loads engines on demand. */
 const BOOTSTRAP_CLIENT_ASSETS: readonly string[] = [
   '/assets/client-render.js',
 ];
-
-/** A compact balance contributed to the sidebar by an optional feature. */
-export interface SidebarWallet {
-  currency: string;
-  userBalance: number;
-  sharedBalance: number;
-  unitKey: string;
-  icon: string;
-  className: string;
-}
-
-/** Nav-gating flags forwarded into the sidebar; default false (hidden). */
-export interface NavFlags {
-  canManageUsers?: boolean;
-  canManageRoles?: boolean;
-  canManagePlugins?: boolean;
-  canManageMenu?: boolean;
-  sidebarNav?: SidebarNavItem[];
-  sidebarSettingsNav?: SidebarNavItem[];
-  showSidebarPages?: boolean;
-  showSidebarTags?: boolean;
-  showSidebarTaxonomies?: boolean;
-  showSidebarPageTypes?: boolean;
-  showSidebarBlockTypes?: boolean;
-  showSidebarUsers?: boolean;
-  showSidebarRoles?: boolean;
-  showSidebarPlugins?: boolean;
-  showSidebarMenu?: boolean;
-  showSidebarTrash?: boolean;
-}
-
-/** Extracts the nav-gating flags from a page's props for forwarding to layout().
- *  Accepts any props object (the flags come from buildBaseProps at runtime). */
-export function navFlags(opts: unknown): NavFlags {
-  const o = (opts ?? {}) as NavFlags;
-  return {
-    canManageUsers: o.canManageUsers,
-    canManageRoles: o.canManageRoles,
-    canManagePlugins: o.canManagePlugins,
-    canManageMenu: o.canManageMenu,
-    sidebarNav: o.sidebarNav,
-    sidebarSettingsNav: o.sidebarSettingsNav,
-    showSidebarPages: o.showSidebarPages,
-    showSidebarTags: o.showSidebarTags,
-    showSidebarTaxonomies: o.showSidebarTaxonomies,
-    showSidebarPageTypes: o.showSidebarPageTypes,
-    showSidebarBlockTypes: o.showSidebarBlockTypes,
-    showSidebarUsers: o.showSidebarUsers,
-    showSidebarRoles: o.showSidebarRoles,
-    showSidebarPlugins: o.showSidebarPlugins,
-    showSidebarMenu: o.showSidebarMenu,
-    showSidebarTrash: o.showSidebarTrash,
-  };
-}
-
-/**
- * Template props shared by every authenticated admin page (built by
- * buildBaseProps). Page opts extend this and add page-specific fields.
- */
-export interface BaseTemplateProps extends NavFlags {
-  siteTitle: string;
-  appIcon: string;
-  /** Saved admin accent colour (`#rrggbb`) and interface font key. */
-  appPrimaryColor: string;
-  appFont: string;
-  userName: string;
-  userRole: string;
-  userAvatar: string;
-  /** Optional feature-contributed balances shown in the sidebar footer. */
-  sidebarWallets?: SidebarWallet[];
-  /** Whether the installed credits feature's interface is visible. */
-  showCredits?: boolean;
-  publishEnabled?: boolean;
-  currentUserId: string;
-  /** Navigation entries contributed by active plugins, filtered to the user's roles. */
-  pluginNav: Array<{ label: string; href: string }>;
-  /** Plugin nav entries targeting the Settings group (group: 'settings'). */
-  pluginSettingsNav: Array<{ label: string; href: string }>;
-  /** Cache-busting revision appended to browser-fetched view files. */
-  viewRevision: string;
-  /** Signed single-use form token page part; the layout's submit guard stamps
-   *  it (plus a per-form suffix) into POST forms as `_cms_once`. */
-  cmsOnce?: string;
-  uiLocale: string;
-  uiDirection: 'ltr' | 'rtl';
-  uiLocaleOptions: Array<{ code: string; label: string; selected: boolean }>;
-  uiLocaleAction: string;
-  uiLocaleReturnTo: string;
-  catalogHref: string;
-  /** IANA timezone used by client-side date/time localization. */
-  systemTimezone: string;
-  /** Core scripts plus every installed feature's; built by buildBaseProps. */
-  clientAssets?: readonly string[];
-  canManageUsers: boolean;
-  canManageRoles: boolean;
-  canManagePlugins: boolean;
-  canManageMenu: boolean;
-  sidebarNav: SidebarNavItem[];
-  sidebarSettingsNav: SidebarNavItem[];
-  showSidebarPages: boolean;
-  showSidebarTags: boolean;
-  showSidebarTaxonomies: boolean;
-  showSidebarPageTypes: boolean;
-  showSidebarBlockTypes: boolean;
-  showSidebarUsers: boolean;
-  showSidebarRoles: boolean;
-  showSidebarPlugins: boolean;
-  showSidebarMenu: boolean;
-  showSidebarTrash: boolean;
-}
-
-/**
- * Wraps a rendered page body in the standard admin layout, forwarding the
- * shared base props (site title, user identity, nav flags). Page functions
- * pass their full opts object as `base` and supply the page title + body.
- */
-export async function adminLayout(
-  views: Fetcher,
-  base: BaseTemplateProps,
-  opts: { title: string; body: RenderedView; approvedPluginAssets?: ApprovedPluginAssets; editorSync?: boolean },
-): Promise<string> {
-  return layout(views, {
-    ...navFlags(base),
-    title: opts.title,
-    siteTitle: base.siteTitle,
-    appIcon: base.appIcon,
-    appPrimaryColor: base.appPrimaryColor,
-    appFont: base.appFont,
-    body: opts.body,
-    admin: true,
-    userName: base.userName,
-    userRole: base.userRole,
-    userAvatar: base.userAvatar,
-    sidebarWallets: base.sidebarWallets,
-    pluginNav: base.pluginNav,
-    pluginSettingsNav: base.pluginSettingsNav,
-    viewRevision: base.viewRevision,
-    cmsOnce: base.cmsOnce,
-    uiLocale: base.uiLocale,
-    uiDirection: base.uiDirection,
-    uiLocaleOptions: base.uiLocaleOptions,
-    uiLocaleAction: base.uiLocaleAction,
-    uiLocaleReturnTo: base.uiLocaleReturnTo,
-    catalogHref: base.catalogHref,
-    systemTimezone: base.systemTimezone,
-    clientAssets: base.clientAssets,
-    approvedPluginAssets: opts.approvedPluginAssets,
-    editorSync: opts.editorSync ?? false,
-  });
-}
-
-/** Admin-approved plugin assets (see PluginManifest.assets), keyed by plugin id,
- *  forwarded into the client render payload so client-render.js can let a
- *  matching <script src> / <link> survive plugin-HTML sanitization. */
-export interface ApprovedPluginAsset {
-  path: string;
-  integrity: string;
-  revision: string;
-}
-export type ApprovedPluginAssets = Record<string, ApprovedPluginAsset[]>;
-
-export interface LayoutOptions extends NavFlags {
-  title: string;
-  siteTitle: string;
-  appIcon?: string;
-  /** Saved admin accent colour (`#rrggbb`); falls back to the built-in one. */
-  appPrimaryColor?: string;
-  /** Saved interface font key (see APP_FONT_OPTIONS). */
-  appFont?: string;
-  body: RenderedView;
-  /** Include the admin sidebar? */
-  admin?: boolean;
-  userName?: string;
-  userRole?: string;
-  userAvatar?: string;
-  /** Optional feature-contributed balances shown in the sidebar footer. */
-  sidebarWallets?: SidebarWallet[];
-  /** Nav entries contributed by active plugins (already role-filtered). */
-  pluginNav?: Array<{ label: string; href: string }>;
-  /** Plugin nav entries for the Settings group (already role-filtered). */
-  pluginSettingsNav?: Array<{ label: string; href: string }>;
-  /** Cache-busting revision appended to browser-fetched view files. */
-  viewRevision?: string;
-  /** Signed single-use form token page part (see BaseTemplateProps.cmsOnce). */
-  cmsOnce?: string;
-  uiLocale?: string;
-  uiDirection?: 'ltr' | 'rtl';
-  uiLocaleOptions?: Array<{ code: string; label: string; selected: boolean }>;
-  uiLocaleAction?: string;
-  uiLocaleReturnTo?: string;
-  catalogHref?: string;
-  systemTimezone?: string;
-  /** Core + installed features' browser scripts. Defaults to CORE_CLIENT_ASSETS
-   *  for renders with no chrome behind them (the login page). */
-  clientAssets?: readonly string[];
-  /** Admin-approved plugin assets available to the current page's plugin (if any). */
-  approvedPluginAssets?: ApprovedPluginAssets;
-  /** Load CMS-owned Yjs and presence/sync assets in the rendered editor document. */
-  editorSync?: boolean;
-}
 
 export async function layout(views: Fetcher, opts: LayoutOptions): Promise<string> {
   const { admin = false, userName = '', userRole = '', userAvatar = '' } = opts;
@@ -356,16 +148,6 @@ export async function layout(views: Fetcher, opts: LayoutOptions): Promise<strin
 export function assetRevisionQuery(revision?: string): string {
   const value = revision || 'dev';
   return value ? `?r=${encodeURIComponent(value)}` : '';
-}
-
-/** Minimal HTML escaping to prevent XSS in pre-rendered HTML fragments. */
-export function escHtml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 function jsonScript(value: unknown): string {

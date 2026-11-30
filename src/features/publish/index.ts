@@ -28,14 +28,15 @@ import { coreExtensions } from '../../core/extensions';
 import { pluginAdapter } from './plugin-adapter';
 import { r2Adapter } from './r2';
 import { isSubmissionMirror, submissionMirrorIds } from './submission-mirrors';
-import { projectLect, publishLectRules } from './projection';
-import { regulatedPages } from '../../core/db/regulated-pages';
-import { auditPublishTransfer, auditWithdrawal, withdrawalReads, type WithdrawalRead } from './audit';
-import type { AuditActor } from '../../core/db/audit';
-import { classFor, resolveDataClasses } from '../../core/db/data-classes';
-import { inventoried } from '../../core/http/regulated-profile';
+import { publishedPageKeys, publishProjector, sealedFields, type SealedFields } from './projection';
+import { regulatedPages } from '../../core/compliance/regulated/pages';
+import { auditPublishTransfer, auditWithdrawal, sendPublicationDelivery, PublicationDispatchRefusedError, withdrawalReads, type WithdrawalRead } from './audit';
+import type { AuditActor } from '../../core/compliance/audit/types';
+import { classFor } from '../../core/compliance/classification/model';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
+import { inventoried } from '../../core/compliance/regulated/profile';
 import { auditLiveReads } from './read-audit';
-import { regulatedWritesBlocked } from '../../core/http/regulated-writes';
+import { regulatedWritesBlocked } from '../../core/compliance/regulated/writes';
 
 const refusal = (reason: PublishRefusal): PublishOutcome => (
   { targets: [], failures: [], refused: true, refusedReason: reason }
@@ -43,7 +44,7 @@ const refusal = (reason: PublishRefusal): PublishOutcome => (
 
 const DEFAULT_TARGETS = 'd1';
 
-export async function getPublishAdapters(env: Env): Promise<PublishAdapter[]> {
+export async function getPublishAdapters(env: Env, fields: SealedFields = sealedFields(env)): Promise<PublishAdapter[]> {
   const adapters: PublishAdapter[] = [];
 
   const targets = (env.PUBLISH_TARGETS ?? DEFAULT_TARGETS)
@@ -53,7 +54,7 @@ export async function getPublishAdapters(env: Env): Promise<PublishAdapter[]> {
 
   for (const target of targets) {
     if (target === 'd1') {
-      if (env.PUBLISHED_DB) adapters.push(d1Adapter(env.PUBLISHED_DB));
+      if (env.PUBLISHED_DB) adapters.push(d1Adapter(env.PUBLISHED_DB, (pages) => publishedPageKeys(env, pages, fields)));
       else console.error('Publish target "d1" requires the PUBLISHED_DB binding');
     } else if (target === 'r2') {
       if (env.PUBLISH_BUCKET) adapters.push(r2Adapter(env.PUBLISH_BUCKET));
@@ -83,17 +84,17 @@ export async function getPublishAdapters(env: Env): Promise<PublishAdapter[]> {
  * that goes on to use the same Page objects (lifecycle hooks, audit) still sees
  * the unthinned draft lect.
  */
-async function buildSnapshots(env: Env, pages: Page[]): Promise<PublishSnapshot[]> {
+async function buildSnapshots(env: Env, pages: Page[], fields: SealedFields = sealedFields(env)): Promise<PublishSnapshot[]> {
   if (!pages.length) return [];
 
   // Data minimization: project the lect BEFORE fan-out so every publish
   // target (D1, R2, plugin targets) receives the same thinned snapshot.
-  const rules = await publishLectRules(env);
+  const project = await publishProjector(env, fields);
   const tagsByPage = await readSnapshotTags(env, pages.map((page) => page.id));
   const publishedAt = new Date().toISOString();
 
   return pages.map((page) => ({
-    page: { ...page, lect: projectLect(page.lect, rules[page.page_type ?? '']) },
+    page: { ...page, lect: project(page) },
     ...(tagsByPage.get(page.id) ?? { tags: [], tagCatalogue: [] }),
     publishedAt,
   }));
@@ -235,11 +236,12 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
   if (regulated.unavailable) return refusal('classification_unavailable');
   if (regulated.ids.has(page.id)) return refusal('regulated');
 
-  const snapshot = (await buildSnapshots(env, [page]))[0];
-  const adapters = await getPublishAdapters(env);
+  const fields = sealedFields(env);
+  const snapshot = (await buildSnapshots(env, [page], fields))[0];
+  const adapters = await getPublishAdapters(env, fields);
   return runOnAll(adapters, async (adapter) => {
-    await auditPublishTransfer(env, adapter, 'page', [snapshot.page], snapshot.tagCatalogue, actor);
-    await adapter.publish(snapshot);
+    const delivery = await auditPublishTransfer(env, adapter, 'page', [snapshot.page], snapshot.tagCatalogue, actor, [snapshot]);
+    await sendPublicationDelivery(env, delivery, () => adapter.publish(snapshot));
   });
 }
 
@@ -262,10 +264,11 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
  * single-page path, and reported in `refused` instead of being sent to any
  * adapter. A classification outage refuses the whole slice.
  */
-export async function publishPagesToTargets(env: Env, pages: Page[], actor?: AuditActor): Promise<BulkPublishOutcome> {
+export async function publishPagesToTargets(env: Env, pages: Page[], actor?: AuditActor, beforeDispatch?: (uuids: string[]) => Promise<void>): Promise<BulkPublishOutcome> {
   if (regulatedWritesBlocked(env)) return { targets: [], failures: [], published: [], refused: pages,
     refusedRegulated: [], refusedReason: 'writes_unavailable' };
-  const adapters = await getPublishAdapters(env);
+  const fields = sealedFields(env);
+  const adapters = await getPublishAdapters(env, fields);
   const targets = adapters.map((adapter) => adapter.id);
   const empty = { targets, failures: [], published: [], refused: [], refusedRegulated: [] };
   if (!pages.length) return empty;
@@ -288,21 +291,24 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
     return { targets, failures: [], published: publishable, refused, refusedRegulated };
   }
 
-  const snapshots = await buildSnapshots(env, publishable);
+  const snapshots = await buildSnapshots(env, publishable, fields);
   const failures: string[] = [];
   const results = await Promise.allSettled(adapters.map(async (adapter) => {
     if (adapter.publishMany) {
-      await auditPublishTransfer(env, adapter, 'page', snapshots.map(s => s.page), snapshots.flatMap(s => s.tagCatalogue), actor);
-      await adapter.publishMany(snapshots);
+      const delivery = await auditPublishTransfer(env, adapter, 'page', snapshots.map(s => s.page), snapshots.flatMap(s => s.tagCatalogue), actor, snapshots);
+      await sendPublicationDelivery(env, delivery, () => adapter.publishMany!(snapshots),
+        beforeDispatch && (() => beforeDispatch(snapshots.map(snapshot => snapshot.page.uuid))));
     } else {
       for (const snapshot of snapshots) {
-        await auditPublishTransfer(env, adapter, 'page', [snapshot.page], snapshot.tagCatalogue, actor);
-        await adapter.publish(snapshot);
+        const delivery = await auditPublishTransfer(env, adapter, 'page', [snapshot.page], snapshot.tagCatalogue, actor, [snapshot]);
+        await sendPublicationDelivery(env, delivery, () => adapter.publish(snapshot),
+          beforeDispatch && (() => beforeDispatch([snapshot.page.uuid])));
       }
     }
   }));
   results.forEach((result, index) => {
     if (result.status === 'rejected') {
+      if (result.reason instanceof PublicationDispatchRefusedError) throw result.reason;
       failures.push(adapters[index].id);
       console.error(`Publish target ${adapters[index].id} bulk publish failed:`, result.reason);
     }
@@ -321,8 +327,10 @@ export async function unpublishPageFromTargets(env: Env, uuid: string, isSubmiss
   const auditFailures = new Set<string>();
   let metadata: Promise<WithdrawalRead[]> | undefined;
   const outcome = await runOnAll(adapters, async (adapter) => {
-    if (!await auditWithdrawal(env, adapter, 'unpublish', [uuid], () => metadata ??= withdrawalReads(env, 'unpublish', [uuid]), actor)) auditFailures.add(adapter.id);
-    await adapter.unpublish(uuid);
+    const intent = await auditWithdrawal(env, adapter, 'unpublish', [uuid], () => metadata ??= withdrawalReads(env, 'unpublish', [uuid]), actor);
+    if (!intent.audited) auditFailures.add(adapter.id);
+    const recorded = await sendPublicationDelivery(env, intent.delivery, () => adapter.unpublish(uuid));
+    if (!recorded) auditFailures.add(adapter.id);
   });
   return { ...outcome, ...(auditFailures.size ? { auditFailures: outcome.targets.filter(id => auditFailures.has(id)) } : {}) };
 }
@@ -342,6 +350,7 @@ export async function unpublishPagesFromTargets(
   env: Env,
   pages: Array<{ uuid: string; submission_origin?: number | boolean }>,
   actor?: AuditActor,
+  beforeDispatch?: (uuids: string[]) => Promise<void>,
 ): Promise<BulkUnpublishOutcome> {
   const targetable = pages.filter((page) => !page.submission_origin);
   const refusedCount = pages.length - targetable.length;
@@ -356,17 +365,24 @@ export async function unpublishPagesFromTargets(
   const results = await Promise.allSettled(adapters.map(async (adapter) => {
     const reads = () => metadata ??= withdrawalReads(env, 'unpublish', uuids);
     if (adapter.unpublishMany) {
-      if (!await auditWithdrawal(env, adapter, 'unpublish', uuids, reads, actor)) auditFailures.add(adapter.id);
-      await adapter.unpublishMany(uuids);
+      const intent = await auditWithdrawal(env, adapter, 'unpublish', uuids, reads, actor);
+      if (!intent.audited) auditFailures.add(adapter.id);
+      const recorded = await sendPublicationDelivery(env, intent.delivery, () => adapter.unpublishMany!(uuids),
+        beforeDispatch && (() => beforeDispatch(uuids)));
+      if (!recorded) auditFailures.add(adapter.id);
     } else {
       for (const uuid of uuids) {
-        if (!await auditWithdrawal(env, adapter, 'unpublish', [uuid], async () => (await reads()).filter(read => read.withdrawalUuid === uuid), actor)) auditFailures.add(adapter.id);
-        await adapter.unpublish(uuid);
+        const intent = await auditWithdrawal(env, adapter, 'unpublish', [uuid], async () => (await reads()).filter(read => read.withdrawalUuid === uuid), actor);
+        if (!intent.audited) auditFailures.add(adapter.id);
+        const recorded = await sendPublicationDelivery(env, intent.delivery, () => adapter.unpublish(uuid),
+          beforeDispatch && (() => beforeDispatch([uuid])));
+        if (!recorded) auditFailures.add(adapter.id);
       }
     }
   }));
   results.forEach((result, index) => {
     if (result.status === 'rejected') {
+      if (result.reason instanceof PublicationDispatchRefusedError) throw result.reason;
       failures.push(adapters[index].id);
       console.error(`Publish target ${adapters[index].id} bulk unpublish failed:`, result.reason);
     }
@@ -380,8 +396,10 @@ export async function removeTagFromTargets(env: Env, tagId: number, actor?: Audi
   const auditFailures = new Set<string>();
   let metadata: Promise<WithdrawalRead[]> | undefined;
   const outcome = await runOnAll(adapters, async (adapter) => {
-    if (!await auditWithdrawal(env, adapter, 'remove-tag', [String(tagId)], () => metadata ??= withdrawalReads(env, 'remove-tag', [String(tagId)]), actor)) auditFailures.add(adapter.id);
-    await adapter.removeTag!(tagId);
+    const intent = await auditWithdrawal(env, adapter, 'remove-tag', [String(tagId)], () => metadata ??= withdrawalReads(env, 'remove-tag', [String(tagId)]), actor);
+    if (!intent.audited) auditFailures.add(adapter.id);
+    const recorded = await sendPublicationDelivery(env, intent.delivery, () => adapter.removeTag!(tagId));
+    if (!recorded) auditFailures.add(adapter.id);
   });
   return { ...outcome, ...(auditFailures.size ? { auditFailures: outcome.targets.filter(id => auditFailures.has(id)) } : {}) };
 }
@@ -468,8 +486,8 @@ export async function publishTagsToTargets(
   const outcome = await runOnAll(adapters, async (adapter) => {
     for (let index = 0; index < tags.length; index += TAG_SYNC_CHUNK) {
       const chunk = tags.slice(index, index + TAG_SYNC_CHUNK);
-      await auditPublishTransfer(env, adapter, 'tags', [], chunk, actor);
-      await adapter.publishTags!(chunk);
+      const delivery = await auditPublishTransfer(env, adapter, 'tags', [], chunk, actor);
+      await sendPublicationDelivery(env, delivery, () => adapter.publishTags!(chunk));
     }
   });
   return { ...outcome, count: tags.length, ...(refusedCount ? { refusedCount } : {}) };

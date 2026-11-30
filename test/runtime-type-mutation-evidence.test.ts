@@ -3,8 +3,8 @@ import { createExecutionContext,waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach,afterEach,expect,it } from 'vitest';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
-import { clearConfigCache,resolveCmsConfig } from '../src/core/db/content-config';
-import { PAGE_TYPE_EXTENSIONS_SETTING_KEY,loadPageTypeExtensions } from '../src/core/db/page-type-store';
+import { clearConfigCache,resolveCmsConfig } from '../src/core/content-types/content-config';
+import { PAGE_TYPE_EXTENSIONS_SETTING_KEY,loadPageTypeExtensions } from '../src/core/content-types/database/page-type-store';
 import type { Env } from '../src/types';
 
 let cookie='',counter=0;

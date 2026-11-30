@@ -3,11 +3,11 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { beforeEach, afterEach, expect, it } from 'vitest';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
-import { verifyJWT } from '../src/core/auth/jwt';
+import { verifyJWT } from '../src/core/auth/sessions/jwt';
 import { applyBulkPageAction } from '../src/core/pages/bulk-action';
-import { updateDraftWeights, ContentBatchEvidenceUnavailableError } from '../src/core/evidence/batch-mutation-evidence';
+import { updateDraftWeights, ContentBatchEvidenceUnavailableError } from '../src/core/compliance/evidence/pages/batch';
 import { runCmsAdminJob } from '../src/features/jobs/runner';
-import { createAdvancedSearchBulkActionJob } from '../src/features/jobs/queue';
+import { claimAdminJob, completeAdminJob, createAdvancedSearchBulkActionJob, failAdminJob, getAdminJob, requeueAdminJob } from '../src/features/jobs/queue';
 import type { Env,JWTPayload } from '../src/types';
 
 let cookie='';let user:JWTPayload;let count=0;
@@ -41,10 +41,10 @@ async function call(operation:Operation,overrides:Partial<Env>={}){try{return aw
 async function events(){return(await env.DB.prepare("SELECT * FROM audit_events WHERE action IN ('page.weight','page.weights','page.reorder','page.update') AND outcome='success' ORDER BY seq").all()).results;}
 async function state(){return Promise.all(['pages','page_versions','page_tags'].map(async t=>(await env.DB.prepare(`SELECT * FROM ${t} ORDER BY id`).all()).results));}
 async function classify(){await env.DB.prepare("INSERT INTO data_classes(container_kind,container_key,class) VALUES ('page_type','article','phi')").run();}
-function race(change:()=>Promise<unknown>,uncertain=false):Env['DB']{
+function race(change:()=>Promise<unknown>,uncertain=false, pattern = /^UPDATE pages SET/):Env['DB']{
   let changed=false;const tracked=new WeakMap<D1PreparedStatement,{sql:string;actual:D1PreparedStatement}>();
   function track(actual:D1PreparedStatement,sql:string):D1PreparedStatement{const proxy=new Proxy(actual,{get(target,key){if(key==='bind')return(...values:unknown[])=>track(actual.bind(...values),sql);const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;}});tracked.set(proxy,{sql,actual});return proxy;}
-  const DB={withSession:()=>DB,prepare:(sql:string)=>track(env.DB.prepare(sql),sql),batch:async(statements:D1PreparedStatement[])=>{let inject=false;if(!changed&&statements.some(s=>/^UPDATE pages SET/.test(tracked.get(s)?.sql??''))){changed=true;inject=true;await change();}const result=await env.DB.batch(statements.map(s=>tracked.get(s)?.actual??s));if(inject&&uncertain)throw new Error('Synthetic lost acknowledgment');return result;}};return DB as Env['DB'];
+  const DB={withSession:()=>DB,prepare:(sql:string)=>track(env.DB.prepare(sql),sql),batch:async(statements:D1PreparedStatement[])=>{let inject=false;if(!changed&&statements.some(s=>pattern.test(tracked.get(s)?.sql??''))){changed=true;inject=true;await change();}const result=await env.DB.batch(statements.map(s=>tracked.get(s)?.actual??s));if(inject&&uncertain)throw new Error('Synthetic lost acknowledgment');return result;}};return DB as Env['DB'];
 }
 for(const operation of Object.keys(operations) as Operation[]){
   it.each(['none','phi'])(`commits ${operation} with exact private %s evidence`,async classification=>{
@@ -92,7 +92,85 @@ it('uses a taxonomy floor for bulk addition and retains it after removal',async(
 it('refuses direct stale or sessionless bulk authority',async()=>{await expect(applyBulkPageAction(env,{...user,sid:undefined},'replace_text',[9991],bulkOptions)).rejects.toThrow();await expect(updateDraftWeights(env,{...user,exp:0},[{id:9991,weight:10}])).rejects.toThrow();expect(await events()).toEqual([]);});
 it('keeps all direct local mutations blocked in regulated mode',async()=>{for(const operation of ['add_tag','replace_text'] as const)await expect(applyBulkPageAction({...env,REGULATED_MODE:'true'},user,operation,[9991],bulkOptions)).rejects.toThrow();await expect(updateDraftWeights({...env,REGULATED_MODE:'true'},user,[{id:9991,weight:20}])).rejects.toThrow();expect(await events()).toEqual([]);});
 
-async function job(){return createAdvancedSearchBulkActionJob(env.DB,{action:'replace_text',scope:'selected',ids:[9991,9992],pageTypes:['article'],criteria:[],operator:'and',targetTagIds:[],searchText:'Old',replacementText:'New',returnTo:'/admin',user:{...user,exp:1}});}
+async function job(ids = [9991,9992]){return createAdvancedSearchBulkActionJob(env,{action:'replace_text',scope:'selected',ids,pageTypes:['article'],criteria:[],operator:'and',targetTagIds:[],searchText:'Old',replacementText:'New',returnTo:'/admin',user:{...user,exp:1}});}
+it('rolls back enqueue when its audit receipt is ignored', async () => {
+  await env.DB.prepare(`CREATE TRIGGER ${trigger} BEFORE INSERT ON audit_events
+    WHEN NEW.action = 'job.enqueue' BEGIN SELECT RAISE(IGNORE); END`).run();
+  await expect(job()).rejects.toThrow();
+  expect(await env.DB.prepare('SELECT id FROM admin_jobs').first()).toBeNull();
+});
+
+it('leaves a job queued when its claim receipt is rewritten, then permits retry', async () => {
+  const queued = await job();
+  await env.DB.prepare(`CREATE TRIGGER ${trigger} AFTER INSERT ON audit_events
+    WHEN NEW.action = 'job.claim' BEGIN UPDATE audit_events SET detail = '{}' WHERE seq = NEW.seq; END`).run();
+  await expect(runCmsAdminJob(env, queued.id)).rejects.toThrow();
+  expect(await getAdminJob(env.DB, queued.id)).toMatchObject({ status: 'queued', attempts: 0 });
+  expect(await events()).toEqual([]);
+  await env.DB.prepare(`DROP TRIGGER ${trigger}`).run();
+  await runCmsAdminJob(env, queued.id);
+  expect(await getAdminJob(env.DB, queued.id)).toMatchObject({ status: 'done', attempts: 1 });
+});
+
+it('rolls back a claim if a receipt trigger changes its saved payload', async () => {
+  const queued = await job();
+  await env.DB.prepare(`CREATE TRIGGER ${trigger} AFTER INSERT ON audit_events
+    WHEN NEW.action = 'job.claim' BEGIN UPDATE admin_jobs SET body = '{}' WHERE id = NEW.target_id; END`).run();
+  await expect(claimAdminJob(env, queued.id)).rejects.toThrow();
+  expect(await getAdminJob(env.DB, queued.id)).toMatchObject({ status: 'queued', attempts: 0, body: queued.body });
+  expect(await env.DB.prepare("SELECT event_id FROM audit_events WHERE action = 'job.claim'").first()).toBeNull();
+});
+
+it('recovers a lost claim acknowledgement and only dispatches the winning claim', async () => {
+  await env.DB.prepare("INSERT INTO data_classes(container_kind, container_key, class) VALUES ('table', 'admin_jobs', 'pii')").run();
+  const queued = await job();
+  const DB = race(async () => {}, true, /^UPDATE admin_jobs SET status = 'running'/);
+  const recovered = await claimAdminJob({ ...env, DB }, queued.id);
+  expect(recovered).toMatchObject({ status: 'running', attempts: 1 });
+  expect(await claimAdminJob(env, queued.id)).toBeNull();
+  const another = await job();
+  const claims = await Promise.all([claimAdminJob(env, another.id), claimAdminJob(env, another.id)]);
+  expect(claims.filter(Boolean)).toHaveLength(1);
+  const { results } = await env.DB.prepare(`SELECT action, actor_user_id, acting_via, data_class, detail FROM audit_events
+    WHERE target_id = ? AND action IN ('job.enqueue', 'job.claim') ORDER BY seq`).bind(queued.id).all<{ action: string; actor_user_id: string | null; acting_via: string | null; data_class: string; detail: string }>();
+  expect(results).toEqual([
+    { action: 'job.enqueue', actor_user_id: '9990', acting_via: null, data_class: 'pii', detail: expect.any(String) },
+    { action: 'job.claim', actor_user_id: null, acting_via: 'system:admin-job-runner', data_class: 'pii', detail: expect.any(String) },
+  ]);
+  expect(JSON.parse(results[1].detail)).toMatchObject({ job_attempt: 1, claim_id: expect.any(String) });
+  expect(JSON.stringify(results)).not.toMatch(/searchText|replacementText|private-actor@example.invalid/);
+});
+
+it('commits requeue and recovery of a lost completion with exact job outcome receipts', async () => {
+  const queued = await job();
+  const claim = (await claimAdminJob(env, queued.id))!;
+  expect(await requeueAdminJob(env, claim, claim.body!)).toBe(true);
+  expect(await failAdminJob(env, claim, 'stale detail')).toBe(false);
+  const next = (await claimAdminJob(env, queued.id))!;
+  const DB = race(async () => {}, true, /^UPDATE admin_jobs SET status = \?/);
+  expect(await completeAdminJob({ ...env, DB }, next, 302, '/admin?private=private-result')).toBe(true);
+  const { results } = await env.DB.prepare("SELECT detail FROM audit_events WHERE action='job.outcome' AND target_id=? ORDER BY seq")
+    .bind(queued.id).all<{ detail: string }>();
+  expect(results.map(row => JSON.parse(row.detail))).toMatchObject([
+    { job_attempt: 1, status: 'queued' }, { job_attempt: 2, status: 'done', result_status: 302 },
+  ]);
+  expect(JSON.stringify(results)).not.toContain('private-result');
+});
+
+it('rolls back a job failure when its outcome receipt cannot be recorded', async () => {
+  const queued = await job();
+  const claim = (await claimAdminJob(env, queued.id))!;
+  await env.DB.prepare(`CREATE TRIGGER ${trigger} BEFORE INSERT ON audit_events
+    WHEN NEW.action='job.outcome' BEGIN SELECT RAISE(IGNORE); END`).run();
+  await expect(failAdminJob(env, claim, 'private failure')).rejects.toThrow('Job outcome evidence unavailable');
+  expect(await getAdminJob(env.DB, queued.id)).toMatchObject({ status: 'running', error: null });
+  await env.DB.prepare(`DROP TRIGGER ${trigger}`).run();
+  expect(await failAdminJob(env, claim, 'private failure')).toBe(true);
+  const receipt = await env.DB.prepare("SELECT detail FROM audit_events WHERE action='job.outcome' AND target_id=?").bind(queued.id).first<{ detail: string }>();
+  expect(JSON.parse(receipt!.detail)).toMatchObject({ status: 'failed', job_attempt: 1 });
+  expect(receipt!.detail).not.toContain('private failure');
+});
+
 it('executes a claimed job using current grants and its durable lease rather than an expired initiating JWT',async()=>{
   const queued=await job();await runCmsAdminJob(env,queued.id);expect(await env.DB.prepare('SELECT status FROM admin_jobs WHERE id=?').bind(queued.id).first()).toEqual({status:'done'});
   const rows=await events();expect(rows).toHaveLength(2);expect(rows.every(r=>r.acting_via===`job:${queued.id}`&&r.request_id===null)).toBe(true);expect(JSON.parse(String(rows[0].detail))).toMatchObject({job_id:queued.id,job_attempt:1});
@@ -113,10 +191,65 @@ it('commits a full hundred-page replacement slice with complete correlated recei
   expect(result.updated).toBe(100);
   const rows=await events();expect(rows).toHaveLength(100);rows.forEach((row,index)=>expect(JSON.parse(String(row.detail))).toMatchObject({operation_target_count:100,operation_index:index}));expect(new Set(rows.map(r=>JSON.parse(String(r.detail)).operation_id)).size).toBe(1);expect((await env.DB.prepare('SELECT * FROM page_versions').all()).results).toHaveLength(100);
 });
-it('retains a committed job slice receipt when the commit acknowledgment is lost',async()=>{
-  const queued=await job();await runCmsAdminJob({...env,DB:race(async()=>{},true)},queued.id);expect(await events()).toHaveLength(2);
-  expect(await env.DB.prepare('SELECT status FROM admin_jobs WHERE id=?').bind(queued.id).first()).toEqual({status:'failed'});
+async function checkpoints(jobId: string) {
+  return (await env.DB.prepare("SELECT acting_via, data_class, detail FROM audit_events WHERE action='job.bulk-slice' AND target_id=? ORDER BY seq")
+    .bind(jobId).all<{ acting_via: string; data_class: string; detail: string }>()).results;
+}
+
+it('recovers a committed final slice after a lost acknowledgement without replaying it', async () => {
+  await classify();
+  const queued = await job();
+  await runCmsAdminJob({ ...env, DB: race(async () => {}, true) }, queued.id);
+  await runCmsAdminJob(env, queued.id);
+  expect(await events()).toHaveLength(2);
+  const result = await getAdminJob(env.DB, queued.id);
+  expect(result).toMatchObject({ status: 'done', attempts: 1 });
+  expect(JSON.parse(result!.body!)).toMatchObject({ cursor: 2, updated: 2 });
+  const receipts = await checkpoints(queued.id);
+  expect(receipts).toEqual([{ acting_via: `job:${queued.id}`, data_class: 'phi', detail: expect.any(String) }]);
+  expect(JSON.parse(receipts[0].detail)).toMatchObject({ cursor_before: 0, cursor_after: 2, changed: 2, status: 'done' });
 });
+
+it.each([
+  "BEFORE UPDATE OF status ON admin_jobs WHEN NEW.status = 'done' BEGIN SELECT RAISE(IGNORE); END",
+  "AFTER INSERT ON audit_events WHEN NEW.action = 'job.bulk-slice' BEGIN UPDATE audit_events SET detail = '{}' WHERE seq = NEW.seq; END",
+  "AFTER INSERT ON audit_events WHEN NEW.action = 'job.bulk-slice' BEGIN UPDATE audit_events SET detail = '{}' WHERE action = 'page.update'; END",
+])('rolls back page changes if their job checkpoint fails with %s', async sql => {
+  const queued = await job();
+  const before = await state();
+  await env.DB.prepare(`CREATE TRIGGER ${trigger} ${sql}`).run();
+  await runCmsAdminJob(env, queued.id);
+  expect(await state()).toEqual(before);
+  expect(await events()).toEqual([]);
+  expect(await checkpoints(queued.id)).toEqual([]);
+  expect(await getAdminJob(env.DB, queued.id)).toMatchObject({ status: 'failed', body: queued.body });
+});
+
+it('resumes at the saved cursor when sending the next message fails', async () => {
+  const queued = await job([9991, ...Array.from({ length: 99 }, (_, i) => i + 1), 9992]);
+  const ADMIN_JOBS_QUEUE = { send: async () => { throw new Error('Synthetic send failure'); } } as Env['ADMIN_JOBS_QUEUE'];
+  await expect(runCmsAdminJob({ ...env, ADMIN_JOBS_QUEUE, DB: race(async () => {}, true) }, queued.id))
+    .rejects.toThrow('Synthetic send failure');
+  const saved = await getAdminJob(env.DB, queued.id);
+  expect(saved?.status).toBe('queued');
+  expect(JSON.parse(saved!.body!)).toMatchObject({ cursor: 100, updated: 1 });
+  await runCmsAdminJob(env, queued.id);
+  const completed = await getAdminJob(env.DB, queued.id);
+  expect(completed).toMatchObject({ status: 'done', attempts: 2 });
+  expect(JSON.parse(completed!.body!)).toMatchObject({ cursor: 101, updated: 2 });
+  expect(await events()).toHaveLength(2);
+  expect((await checkpoints(queued.id)).map(row => JSON.parse(row.detail).cursor_after)).toEqual([100, 101]);
+});
+
+it('records a checkpoint when none of the selected pages remain', async () => {
+  const queued = await job([25]);
+  await runCmsAdminJob(env, queued.id);
+  expect(await events()).toEqual([]);
+  expect(await getAdminJob(env.DB, queued.id)).toMatchObject({ status: 'done' });
+  const [receipt] = await checkpoints(queued.id);
+  expect(JSON.parse(receipt.detail)).toMatchObject({ cursor_after: 1, changed: 0, status: 'done' });
+});
+
 it('retains exact tag identifiers in per-page evidence without copying labels',async()=>{
   expect(await call('add_tag')).toBe(200);const row=(await events())[0];expect(JSON.parse(String(row.detail))).toMatchObject({tags_before:[],tags_after:[9994],tag_count:1});
 });

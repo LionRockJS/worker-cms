@@ -16,7 +16,8 @@
 // ============================================================
 
 import { Hono } from 'hono';
-import { authMiddleware, editorGuard } from '../../core/auth/guards';
+import { authMiddleware } from '../../core/auth/sessions/authenticate';
+import { editorGuard } from '../../core/auth/access/guards';
 import type { Env, Variables } from '../../types';
 import { pagesRoutes } from './pages';
 import { tagsRoutes } from './tags';

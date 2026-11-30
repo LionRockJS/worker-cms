@@ -70,6 +70,8 @@ export interface PublishAdapter {
   id: string;
   /** Plugin identity, when a removable contributor owns this destination. */
   contributorId?: string;
+  /** Deployment-scoped key that binds an approval to the actual recipient. */
+  approvalKey?: string;
 
   /** Create or replace the published copy of a page. Throw on failure. */
   publish(snapshot: PublishSnapshot): Promise<void>;
@@ -122,5 +124,6 @@ export interface PublishLectRule {
 /** Authenticated transport supplied by the plugin platform for a target. */
 export interface PublishPluginTarget {
   id: string;
+  approvalKey?: string;
   send(path: string, body: unknown): Promise<Response>;
 }

@@ -178,7 +178,7 @@ export function assembleViews(features) {
 
   if (catalogs.size === 0) throw new Error('src/core/views/locales holds no catalogs; the core catalog defines the supported languages');
 
-  // Chinese search tables (src/core/db/chinese.ts) stay out of the Worker bundle.
+  // Chinese search tables (src/core/search/chinese.ts) stay out of the Worker bundle.
   add(CHINESE_DICTIONARY, readFileSync(path.join(rootDir, 'dictionary', 'chinese-chars.json')), 'dictionary');
 
   for (const id of enabled) {
@@ -242,7 +242,7 @@ export function assembleViews(features) {
 
 /**
  * The `@source` list admin.css imports: the core tree (chrome, views and the
- * core server-side renderers under core/templates/), the admin routers, and one
+ * core server-side renderers under core/view-models/), the admin routers, and one
  * entry per enabled feature. A feature that is switched off
  * — or deleted — contributes no selectors, so the stylesheet shrinks with the
  * profile instead of carrying utilities only its screens ever used.

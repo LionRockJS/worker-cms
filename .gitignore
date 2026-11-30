@@ -13,12 +13,15 @@ wrangler.production.toml
 # Cloudflare Workers Builds deploys cms.eventuai.com from.
 /wrangler.toml
 /.wrangler-upgrade.toml
+# Profile-selected copies of migrations/feature-enables/*.sql.
+/migrations/[0-9][0-9][0-9][0-9]_enable_*.sql
 /.claude
 src/core/views/locales/en.default.json
 *.p8
 
-# A bare `db` pattern in a global gitignore (e.g. ~/.gitignore_global) matches
-# this source directory, which silently kept src/core/db/data-classes.ts out of
-# a commit while it still built locally. Re-include it explicitly.
+# Global ignore patterns such as `db` or `database` can hide core source files.
+# Re-include these source directories explicitly.
 !src/core/db/
 !src/core/db/**
+!src/core/**/database/
+!src/core/**/database/**

@@ -1,9 +1,20 @@
-import { auditBackgroundReads } from '../../core/http/access-log';
-import { incomingSensitivityStatements } from '../../core/db/sensitivity';
-import type { AuditActor } from '../../core/db/audit';
+import type { SubmissionIngestAuthority } from '../publication';
+import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
+import type { AuditActor } from '../../core/compliance/audit/types';
+import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
+import { classFor } from '../../core/compliance/classification/model';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
+import { abortIf } from '../../core/db/transaction-guard';
+import { fingerprint, guard, json, resultGuard, snapshot, snapshotRows, snapshotStatement } from '../../core/db/bounded-mutation';
+import { beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
+import type { MutationGroup, PlannedWrite } from '../../core/compliance/evidence/audited-mutation/contracts';
+import { NEXT_SNAPSHOT_ID_SQL } from '../../core/db/snapshot-id';
 import { readD1PageSource } from './d1';
 import { liveSourceReads } from './read-audit';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
+import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
+import { reindexAfterWrite } from '../../core/search/blind-index';
+import { publishedPageKeys, publishProjector } from './projection';
 // ============================================================
 // Generic submission ingest — published DB → draft pages.
 //
@@ -18,9 +29,11 @@ import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
 // (created_at, uuid) cursor in the settings table. A pass that reaches the
 // end leaves the cursor there, so idle cron ticks read nothing and write
 // nothing; the full re-scan restarts once REPASS_MS after that pass ended.
-// Ingest never mutates or
-// deletes a published row; purging a mirror erases its source separately
-// (submission-erasure.ts).
+// Ingest never deletes a published row; purging a mirror erases its source
+// separately (submission-erasure.ts). The one change it makes to a source is
+// for page types with sealed fields: once mirrored, the row's lect is replaced
+// by what publishing would put there (fields stripped, or sealed with their
+// keys), so the inbox does not keep the plaintext the public Worker wrote.
 //
 // Budget: creates per run are capped so one invocation (cron tick or
 // /__cms/ingest/submissions call) stays well inside the subrequest budget —
@@ -29,13 +42,11 @@ import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
 
 import type { Env } from '../../types';
 import { coreExtensions } from '../../core/extensions';
-import { getSetting, saveSetting } from '../../core/db/settings';
-import { savePageVersion } from '../../core/db/admin-queries';
 
 const CURSOR_SETTING_KEY = 'submissions.ingest.cursor';
 /** Rows scanned from the published DB per run. */
 const SCAN_LIMIT = 40;
-/** Draft pages created per run (each costs ~4 D1 ops + 1 hook fetch). */
+/** Draft pages created per run (each can generate a hook delivery). */
 const MAX_CREATES_PER_RUN = 8;
 /** How long a completed pass stands before the scan restarts from the top. */
 const REPASS_MS = 24 * 60 * 60 * 1000;
@@ -49,7 +60,7 @@ interface LiveSubmissionRow {
   start: string | null;
   end: string | null;
   timezone: string | null;
-  page_type: string;
+  page_type: string | null;
   lect: string | null;
   page_id: number | null;
 }
@@ -84,118 +95,235 @@ function parseCursor(raw: string | null): Cursor {
   }
 }
 
-/**
- * Finds live-only rows and mirrors them into the draft DB. Safe to call
- * concurrently or repeatedly: creation is idempotent by uuid, and the bounded
- * cursor restarts a day after a complete pass so older rows are reconsidered.
- */
-export async function ingestSubmissions(env: Env, actor: AuditActor = { userId: null, roles: null, sessionSid: null, via: 'system:submission-ingest' }): Promise<IngestResult> {
+const CURSOR_FIELDS = ['key', 'value', 'created_at', 'updated_at'];
+const PAGE_FIELDS = ['uuid', 'created_at', 'name', 'slug', 'weight', 'start', 'end', 'timezone', 'page_type', 'lect', 'page_id'] as const;
+const IDENTITY_FIELDS = ['id', 'uuid', 'page_type'];
+type DraftIdentity = { id: number; uuid: string; page_type: string | null };
+const UUID_SET = 'uuid IN (SELECT value FROM json_each(?))';
+const ID_SET = 'id IN (SELECT value FROM json_each(?))';
+
+export async function ingestSubmissions(
+  env: Env,
+  actor: AuditActor = { userId: null, roles: null, sessionSid: null, via: 'system:submission-ingest' },
+  authority?: SubmissionIngestAuthority,
+): Promise<IngestResult> {
   assertRegulatedWritesAllowed(env);
-  if (!env.PUBLISHED_DB) return { scanned: 0, created: 0, more: false };
+  const result = { scanned: 0, created: 0, more: false };
+  if (!env.PUBLISHED_DB) return result;
 
-  const cursor = parseCursor(await getSetting(env, CURSOR_SETTING_KEY));
-
+  const db = env.DB;
+  const context = { env };
+  const policy = await resolveDataClasses(env, true);
+  if (!policy.ok) throw new Error('Submission classification unavailable');
+  const cursorArgs = [CURSOR_SETTING_KEY];
+  const cursorRows = await snapshot<{ value: string; created_at: string }>(context, 'settings', CURSOR_FIELDS, 'key=?', cursorArgs);
+  const cursor = parseCursor(cursorRows[0]?.value ?? null);
   const source = await readD1PageSource<LiveSubmissionRow>(env.PUBLISHED_DB, 'submission',
     'p.created_at > ? OR (p.created_at = ? AND p.uuid > ?)', [cursor.created_at, cursor.created_at, cursor.uuid, SCAN_LIMIT],
     'ORDER BY p.created_at ASC, p.uuid ASC LIMIT ?');
-  const rows = { results: source.rows };
-
-  if (!rows.results.length) {
-    if (!cursor.created_at && !cursor.uuid) return { scanned: 0, created: 0, more: false };
-    // The cursor is at the end. Idle ticks stop here without writing. Once a
-    // day the scan restarts from the top, so a formerly mirrored/live page
-    // whose draft counterpart has since disappeared other than through trash
-    // or purge is found again.
+  const sourceRows = source.rows;
+  let nextCursor: Cursor | undefined;
+  if (!sourceRows.length && (cursor.created_at || cursor.uuid)) {
     const passedAt = Date.parse(cursor.passed_at ?? '');
     if (!Number.isFinite(passedAt)) {
-      // The pass ended on a full batch, so only this run saw the end.
-      await saveSetting(env, CURSOR_SETTING_KEY, JSON.stringify({ ...cursor, passed_at: new Date().toISOString() }));
-      return { scanned: 0, created: 0, more: false };
+      nextCursor = { ...cursor, passed_at: new Date().toISOString() };
+    } else if (Date.now() - passedAt >= REPASS_MS) {
+      nextCursor = { created_at: '', uuid: '' };
+      result.more = true;
     }
-    if (Date.now() - passedAt < REPASS_MS) return { scanned: 0, created: 0, more: false };
-    await saveSetting(env, CURSOR_SETTING_KEY, JSON.stringify({ created_at: '', uuid: '' }));
-    return { scanned: 0, created: 0, more: true };
   }
 
-  const evidence = await auditBackgroundReads(env,
-    await liveSourceReads(env, { id: 'd1' }, source.provenance, actor, 'submission.ingest-read'), actor);
-  const protections = incomingSensitivityStatements(env.DB, evidence);
-  if (protections.length) await env.DB.batch(protections);
-
-  // One query for both pre-checks: which rows already exist in draft, and
-  // which referenced parent pages exist locally.
-  // A uuid already mirrored counts as existing, and so does one in trash or
-  // erased (W12): a deleted submission must not come back as a new draft
-  // because its source row is still, or again, in the published database.
-  const uuids = rows.results.map((row) => row.uuid);
-  const parentIds = [...new Set(rows.results.map((row) => row.page_id).filter((id): id is number => id !== null))];
-  const hasTrash = !!await env.DB.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'trash_pages'").first();
-  const existingUuids = new Set(
-    (await env.DB.prepare(`SELECT uuid FROM pages WHERE uuid IN (SELECT value FROM json_each(?1))
-      UNION SELECT uuid FROM submission_erasures WHERE uuid IN (SELECT value FROM json_each(?1))
-      ${hasTrash ? 'UNION SELECT uuid FROM trash_pages WHERE uuid IN (SELECT value FROM json_each(?1))' : ''}`)
-      .bind(JSON.stringify(uuids))
-      .all<{ uuid: string }>()).results.map((row) => row.uuid),
-  );
-  const existingParents = new Set(
-    parentIds.length
-      ? (await env.DB.prepare(`SELECT id FROM pages WHERE id IN (${parentIds.map(() => '?').join(', ')})`)
-        .bind(...parentIds)
-        .all<{ id: number }>()).results.map((row) => row.id)
-      : [],
-  );
-
-  let created = 0;
-  let handled = 0;
-  let last: Cursor = cursor;
-
-  for (const row of rows.results) {
-    if (created >= MAX_CREATES_PER_RUN) break;
-    handled += 1;
-    last = { created_at: row.created_at, uuid: row.uuid };
-    if (existingUuids.has(row.uuid)) continue;
-
-    const parentId = row.page_id !== null && existingParents.has(row.page_id) ? row.page_id : null;
-    const inserted = await env.DB.prepare(
-      `INSERT OR IGNORE INTO pages (uuid, created_at, name, slug, weight, start, end, timezone, page_type, lect, page_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       RETURNING id`,
-    )
-      .bind(
-        row.uuid,
-        row.created_at,
-        row.name,
-        row.slug,
-        row.weight,
-        row.start,
-        row.end,
-        row.timezone,
-        row.page_type,
-        row.lect,
-        parentId,
-      )
-      .first<{ id: number }>();
-    if (!inserted) continue; // lost a race to a concurrent run — already ingested
-
-    await savePageVersion(env.DB, inserted.id, row.lect, 'ingest-submission');
-    created += 1;
-
-    await coreExtensions().notifyPageEvent?.(env, undefined, 'submission', [{
-      id: inserted.id,
-      uuid: row.uuid,
-      page_type: row.page_type,
-      name: row.name,
-      slug: row.slug,
-    }], actor);
+  const authorityChecks = () => [...(authority?.check() ?? []), classificationPolicyGuard(env, policy)];
+  if (!sourceRows.length && !nextCursor) {
+    if (authority) await db.batch(authorityChecks());
+    return result;
   }
 
-  const more = handled < rows.results.length || rows.results.length === SCAN_LIMIT;
-  if (last.created_at !== cursor.created_at || last.uuid !== cursor.uuid) {
-    // Rows arriving after a completed pass keep that pass's time, so a steady
-    // trickle of submissions does not postpone the daily re-scan forever.
-    const passed_at = cursor.passed_at ?? (more ? undefined : new Date().toISOString());
-    await saveSetting(env, CURSOR_SETTING_KEY, JSON.stringify({ ...last, ...(passed_at ? { passed_at } : {}) }));
+  const uuidArgs = [json(sourceRows.map(row => row.uuid))];
+  const parentArgs = [json([...new Set(sourceRows.flatMap(row => row.page_id === null ? [] : [row.page_id]))])];
+  const hasTrash = !!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='trash_pages'").first();
+  const [, draftRows, erasureRows, parentRows, trashRows] = await db.batch<{ snapshot: string }>([
+    classificationPolicyGuard(env, policy),
+    snapshotStatement(context, 'pages', IDENTITY_FIELDS, UUID_SET, uuidArgs),
+    snapshotStatement(context, 'submission_erasures', ['uuid'], UUID_SET, uuidArgs),
+    snapshotStatement(context, 'pages', IDENTITY_FIELDS, ID_SET, parentArgs),
+    ...(hasTrash ? [snapshotStatement(context, 'trash_pages', IDENTITY_FIELDS, UUID_SET, uuidArgs)] : []),
+  ]);
+  const drafts = snapshotRows<DraftIdentity>(IDENTITY_FIELDS, draftRows.results[0]);
+  const erased = snapshotRows<{ uuid: string }>(['uuid'], erasureRows.results[0]);
+  const parents = snapshotRows<DraftIdentity>(IDENTITY_FIELDS, parentRows.results[0]);
+  const trashed = trashRows ? snapshotRows<DraftIdentity>(IDENTITY_FIELDS, trashRows.results[0]) : [];
+  const floorArgs = [json([...new Set([...sourceRows, ...parents].map(row => row.uuid))])];
+  const floors = await snapshot<{ uuid: string; level: number }>(context, 'page_sensitivity_floors', ['uuid', 'level'], UUID_SET, floorArgs);
+  if (floors.some(floor => floor.level !== 1 && floor.level !== 2)) throw new Error('Invalid submission floor');
+  const blocked = new Set([...drafts, ...erased, ...trashed].map(row => row.uuid));
+  const parentIds = new Set(parents.map(row => row.id));
+  const plans: Array<LiveSubmissionRow & { versionUuid: string }> = [];
+  for (const row of sourceRows) {
+    if (plans.length >= MAX_CREATES_PER_RUN) break;
+    result.scanned++;
+    if (!blocked.has(row.uuid)) {
+      plans.push({ ...row, page_id: row.page_id !== null && parentIds.has(row.page_id) ? row.page_id : null, versionUuid: crypto.randomUUID() });
+    }
+  }
+  // The draft mirror stores declared fields sealed.
+  const fields = await LectFieldCrypto.forEnv(env);
+  const sourceLects = new Map(plans.map(plan => [plan.uuid, plan.lect]));
+  const sealed = await fields.sealMany(plans.map(plan => ({ pageType: plan.page_type, pageUuid: plan.uuid, lect: plan.lect })));
+  plans.forEach((plan, index) => { plan.lect = sealed[index]; });
+  if (sourceRows.length) {
+    const last = sourceRows[result.scanned - 1];
+    result.more = result.scanned < sourceRows.length || sourceRows.length === SCAN_LIMIT;
+    const passedAt = cursor.passed_at ?? (result.more ? undefined : new Date().toISOString());
+    nextCursor = { created_at: last.created_at, uuid: last.uuid, ...(passedAt ? { passed_at: passedAt } : {}) };
   }
 
-  return { scanned: handled, created, more };
+  const reads = await liveSourceReads(env, { id: 'd1' }, source.provenance, actor, 'submission.ingest-read');
+  const evidence = await auditBackgroundReads(env, reads, actor, { exact: true });
+  const expectedFloors = new Map(floors.map(floor => [floor.uuid, floor.level]));
+  for (const read of evidence) {
+    if (read.dataClass === 'none') continue;
+    for (const uuid of read.targetIds ?? (read.targetId ? [read.targetId] : [])) {
+      expectedFloors.set(uuid, Math.max(expectedFloors.get(uuid) ?? 0, read.dataClass === 'phi' ? 2 : 1));
+    }
+  }
+
+  const classes = [
+    authority?.dataClass,
+    ...evidence.map(row => row.dataClass),
+    ...[...drafts, ...parents, ...trashed].map(row => classFor(policy, 'page_type', row.page_type ?? 'default')),
+    ...['pages', 'page_versions', 'settings', 'submission_erasures', 'page_sensitivity_floors', 'audit_events',
+      ...(hasTrash ? ['trash_pages'] : [])].map(table => classFor(policy, 'table', table)),
+  ];
+  const dataClass: 'none' | 'pii' | 'phi' = [...expectedFloors.values()].includes(2) || classes.includes('phi') ? 'phi'
+    : expectedFloors.size || classes.includes('pii') ? 'pii' : 'none';
+  const minimumClass = dataClass === 'none' ? undefined : dataClass;
+  await auditBackgroundReads(env, [
+    { action: 'submission.ingest-cursor-read', kind: 'table', key: 'settings', targetType: 'settings', ids: cursorRows.length ? cursorArgs : [], count: cursorRows.length, minimumClass },
+    { action: 'submission.ingest-destination-read', kind: 'table', key: 'pages', targetType: 'page', ids: [...drafts, ...parents].map(row => String(row.id)), count: drafts.length + parents.length, minimumClass },
+    { action: 'submission.ingest-protection-read', kind: 'table', key: 'page_sensitivity_floors', targetType: 'page', ids: floors.map(row => row.uuid), count: floors.length, minimumClass },
+    { action: 'submission.ingest-erasure-read', kind: 'table', key: 'submission_erasures', targetType: 'page', ids: erased.map(row => row.uuid), count: erased.length, minimumClass },
+    ...(hasTrash ? [{ action: 'submission.ingest-trash-read', kind: 'table' as const, key: 'trash_pages', targetType: 'page', ids: trashed.map(row => row.uuid), count: trashed.length, minimumClass }] : []),
+  ], actor, { exact: true });
+
+  const clock = await db.prepare('SELECT CURRENT_TIMESTAMP AS now').first<{ now: string }>();
+  if (!clock) throw new Error('Submission clock unavailable');
+  const stateChecks = () => [
+    guard(context, 'pages', IDENTITY_FIELDS, parents, ID_SET, parentArgs),
+    guard(context, 'submission_erasures', ['uuid'], erased, UUID_SET, uuidArgs),
+    abortIf(env, "(SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='trash_pages')<>?", [hasTrash ? 1 : 0]),
+    ...(hasTrash ? [guard(context, 'trash_pages', IDENTITY_FIELDS, trashed, UUID_SET, uuidArgs)] : []),
+  ];
+  const admit = [
+    ...stateChecks(),
+    guard(context, 'settings', CURSOR_FIELDS, cursorRows, 'key=?', cursorArgs),
+    guard(context, 'pages', IDENTITY_FIELDS, drafts, UUID_SET, uuidArgs),
+    guard(context, 'page_sensitivity_floors', ['uuid', 'level'], floors, UUID_SET, floorArgs),
+  ];
+  const leadingWrites: PlannedWrite[] = [];
+  const raisedFloors = [...expectedFloors].filter(([uuid, level]) => !floors.some(floor => floor.uuid === uuid && floor.level === level));
+  if (raisedFloors.length) {
+    leadingWrites.push({
+      sql: `INSERT INTO page_sensitivity_floors(uuid,level)
+        SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?) WHERE true
+        ON CONFLICT(uuid) DO UPDATE SET level=MAX(page_sensitivity_floors.level,excluded.level)`,
+      args: [json(raisedFloors)],
+      changes: raisedFloors.length,
+    });
+  }
+
+  for (const plan of plans) {
+    leadingWrites.push({
+      sql: `INSERT INTO pages (${PAGE_FIELDS.join(',')}) VALUES (${PAGE_FIELDS.map(() => '?').join(',')})`,
+      args: PAGE_FIELDS.map(field => plan[field]),
+    }, {
+      sql: `INSERT INTO page_versions (id,uuid,page_id,lect,action)
+        VALUES (${NEXT_SNAPSHOT_ID_SQL},?,(SELECT id FROM pages WHERE uuid=?),?,'ingest-submission')`,
+      args: [plan.versionUuid, plan.uuid, plan.lect],
+    });
+  }
+  const cursorValue = json(nextCursor);
+  leadingWrites.push({
+    sql: `INSERT INTO settings(key,value) VALUES (?,?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP`,
+    args: [CURSOR_SETTING_KEY, cursorValue],
+  });
+
+  const operationId = crypto.randomUUID();
+  const detail = { ...authority?.detail, operation_id: operationId, source: 'published_d1' };
+  const groups: MutationGroup[] = plans.map(plan => ({ evidence: { dataClass, entry: {
+    action: 'submission.ingest', entityType: 'page', entityId: plan.uuid,
+    detail: { ...detail, version_uuid: plan.versionUuid, parent_id: plan.page_id },
+  } } }));
+  groups.push({ evidence: { dataClass, entry: {
+    action: 'submission.ingest.batch', entityType: 'submission_ingest_operation', entityId: operationId,
+    detail: {
+      ...detail, scanned: result.scanned, more: result.more,
+      cursor_before_fingerprint: await fingerprint(cursorRows[0]?.value ?? ''),
+      cursor_after_fingerprint: await fingerprint(cursorValue),
+      created_uuids: plans.map(plan => plan.uuid),
+      skipped_uuids: sourceRows.slice(0, result.scanned).filter(row => blocked.has(row.uuid)).map(row => row.uuid),
+    },
+  } } });
+
+  const plannedArgs = [json(plans.map(plan => plan.uuid))];
+  const expect = [
+    ...stateChecks(),
+    guard(context, 'pages', IDENTITY_FIELDS, drafts, `${UUID_SET} AND uuid NOT IN (SELECT value FROM json_each(?))`, [...uuidArgs, ...plannedArgs]),
+    guard(context, 'page_sensitivity_floors', ['uuid', 'level'], [...expectedFloors].map(([uuid, level]) => ({ uuid, level })), UUID_SET, floorArgs),
+    resultGuard(context, 'settings', CURSOR_FIELDS, [{ key: CURSOR_SETTING_KEY, value: cursorValue, created_at: cursorRows[0]?.created_at ?? null, updated_at: null }], clock.now, 'key=?', cursorArgs),
+    abortIf(env, `EXISTS(SELECT 1 FROM pages WHERE ${UUID_SET} AND (typeof(id)<>'integer' OR id NOT BETWEEN 1 AND 9007199254740991))
+      OR EXISTS(SELECT 1 FROM page_tags JOIN pages ON pages.id=page_tags.page_id WHERE pages.${UUID_SET})`, [...plannedArgs, ...plannedArgs]),
+  ];
+  for (const plan of plans) {
+    expect.push(abortIf(env, `NOT EXISTS(SELECT 1 FROM pages
+        WHERE ${PAGE_FIELDS.map(field => `${field} IS ?`).join(' AND ')}
+        AND creator IS NULL AND editors IS NULL AND updated_at BETWEEN ? AND CURRENT_TIMESTAMP)
+      OR (SELECT COUNT(*) FROM page_versions WHERE page_id=(SELECT id FROM pages WHERE uuid=?))<>1
+      OR NOT EXISTS(SELECT 1 FROM page_versions JOIN pages ON pages.id=page_versions.page_id
+        WHERE pages.uuid=? AND page_versions.uuid=? AND page_versions.lect IS ? AND action='ingest-submission'
+        AND typeof(page_versions.id)='integer' AND page_versions.id BETWEEN 1 AND 9007199254740991
+        AND page_versions.created_at BETWEEN ? AND CURRENT_TIMESTAMP AND page_versions.updated_at BETWEEN ? AND CURRENT_TIMESTAMP)`,
+    [...PAGE_FIELDS.map(field => plan[field]), clock.now, plan.uuid, plan.uuid, plan.versionUuid, plan.lect, clock.now, clock.now]));
+  }
+  const mutation = await beginSystemAuditedMutation(env, { snapshot: {}, classify: [] }, {
+    actor, policy, check: () => authority?.check() ?? [],
+  });
+  const pages = await mutation.commit(() => ({
+    admit, leadingWrites, groups, expect,
+    returning: { sql: `SELECT id,uuid,name,slug,page_type FROM pages WHERE ${UUID_SET} ORDER BY created_at,uuid`, args: plannedArgs },
+  })) as Array<{ id: number; uuid: string; page_type: string | null; name: string; slug: string }>;
+  result.created = pages.length;
+  await reindexAfterWrite(env, pages.map(page => page.uuid));
+  await protectPublishedSources(env, plans.filter(plan => fields.declaration(plan.page_type)), sourceLects);
+  for (const page of pages) {
+    await coreExtensions().notifyPageEvent?.(env, undefined, 'submission', [page], actor);
+  }
+  return result;
+}
+
+/**
+ * Replaces mirrored submissions' published lect with its publish projection,
+ * after the mirror committed. Guarded on the row still holding what was read,
+ * so a source changed since is left for review rather than overwritten. A
+ * failure is logged: the mirror stands, and the source keeps its plaintext
+ * until a later backfill.
+ */
+async function protectPublishedSources(env: Env, plans: Array<{ uuid: string; page_type: string | null; lect: string | null }>, sourceLects: Map<string, string | null>): Promise<void> {
+  const published = env.PUBLISHED_DB;
+  if (!plans.length || !published) return;
+  try {
+    const [project, keys] = await Promise.all([publishProjector(env), publishedPageKeys(env, plans)]);
+    const statements = plans.flatMap(plan => [
+      published.prepare('UPDATE pages SET lect = ? WHERE uuid = ? AND lect IS ?').bind(project(plan), plan.uuid, sourceLects.get(plan.uuid) ?? null),
+      ...(keys ? [
+        published.prepare('DELETE FROM published_page_keys WHERE page_uuid = ?').bind(plan.uuid),
+        ...(keys.get(plan.uuid) ?? []).map(row => published.prepare('INSERT INTO published_page_keys (page_uuid, version, wrapped_dek) VALUES (?, ?, ?)')
+          .bind(plan.uuid, row.version, row.wrapped_dek)),
+      ] : []),
+    ]);
+    for (let index = 0; index < statements.length; index += 90) await published.batch(statements.slice(index, index + 90));
+  } catch (error) {
+    console.error('submission source protection failed', error);
+  }
 }

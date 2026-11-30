@@ -1,39 +1,30 @@
 import { readNotice } from '../../core/http/notice';
-import { TagParentCycleError,saveTag,deleteTag,saveTaxonomy,deleteTaxonomy,updateTagWeights } from '../../core/evidence/taxonomy-mutation-evidence';
-import { contentMutationUnavailable } from '../../core/evidence/mutation-evidence';
-import { recordTagReads, recordTaxonomyReads } from '../../core/http/access-log';
+import { TagParentCycleError,saveTag,deleteTag,saveTaxonomy,deleteTaxonomy,updateTagWeights } from '../../core/compliance/evidence/taxonomy/mutations';
+import { contentMutationUnavailable } from '../../core/compliance/evidence/pages/draft-content';
+import { recordTagReads, recordTaxonomyReads } from '../../core/compliance/audit/access-log';
 // Tag and taxonomy management.
 
 import { Hono } from 'hono';
-import { taxonomyFormPage, taxonomiesPage } from '../../core/templates/taxonomies';
-import type { TaxonomyFormData } from '../../core/templates/taxonomies';
-import { tagFormPage, tagsPage } from '../../core/templates/tags';
-import type { TagTaxonomyOption } from '../../core/templates/tags';
-import {
-  getLectLocalizedValue,
-  mergeLects,
-  postToLect,
-  safeParseLect,
-  stringifyLect,
-} from '../../core/db/lect';
+import { taxonomyFormPage, taxonomiesPage } from '../../core/view-models/taxonomy/taxonomies';
+import type { TaxonomyFormData } from '../../core/view-models/taxonomy/taxonomies';
+import { tagFormPage, tagsPage } from '../../core/view-models/taxonomy/tags';
+import type { TagTaxonomyOption } from '../../core/view-models/taxonomy/tags';
+import { getLectLocalizedValue } from '../../core/pages/lect/fields';
+import { mergeLects, safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
+import { postToLect } from '../../core/pages/lect/form';
 import type { Env, Variables, Tag, Taxonomy } from '../../types';
-import {
-  languageFromRequest,
-  nullableStr,
-  num,
-  slugify,
-  str,
-} from '../../core/http/forms';
-import type { FormValue } from '../../core/http/forms';
-import { ensureDefaultLectName } from '../../core/db/page-logic';
-import { contextActor } from '../../core/db/audit';
-import { requirePermission } from '../../core/auth/guards';
+import { languageFromRequest } from '../../core/i18n';
+import { slugify } from '../../core/http/slugs';
+import { nullableStr, num, str, type FormValue } from '../../core/http/forms';
+import { ensureDefaultLectName } from '../../core/pages/editor';
+import { contextActor } from '../../core/compliance/audit/envelope';
+import { requirePermission } from '../../core/auth/access/guards';
 import { publication } from '../../features/services';
 import { renderPage } from '../../core/render/chrome';
-import { userCan } from '../../core/auth/permissions';
-import { resolveCmsConfig } from '../../core/db/content-config';
+import { userCan } from '../../core/auth/access/permissions';
+import { resolveCmsConfig } from '../../core/content-types/content-config';
 import { coreExtensions } from '../../core/extensions';
-import { configOnlyTypes } from '../../core/db/type-admin';
+import { configOnlyTypes } from '../../core/content-types/type-admin';
 import type { AppContext } from '../../core/http/context';
 
 export const tagsRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

@@ -1,4 +1,4 @@
-import { legacyPageFilter } from '../../core/auth/page-access';
+import { legacyPageFilter } from '../../core/auth/access/page-access';
 import type { AppContext } from '../../core/http/context';
 import type { PluginAuth } from './api/types';
 import type { PluginPageMutationAuthority } from './page-update-evidence';
@@ -6,11 +6,11 @@ import { assertPluginPageAuthority } from './page-update-evidence';
 import { noteActingUser } from './evidence-common';
 import { snapshot, guard, json, fingerprint, type Row } from '../../core/db/bounded-mutation';
 import { abortIf } from '../../core/db/transaction-guard';
-import { serviceMutationAuditEvidence, ServiceMutationUnavailableError } from '../../core/db/audit';
-import { recordAuditOutage } from '../../core/db/audit-outages';
-import { auditBackgroundReads, flushReadAudit } from '../../core/http/access-log';
-import { assertRegulatedWritesAllowed } from '../../core/http/regulated-writes';
-import { classFor,strongestClass } from '../../core/db/data-classes';
+import { serviceMutationAuditEvidence, ServiceMutationUnavailableError } from '../../core/compliance/audit/receipts';
+import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
+import { auditBackgroundReads, flushReadAudit } from '../../core/compliance/audit/access-log';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
+import { classFor, strongestClass } from '../../core/compliance/classification/model';
 import { PageLifecycleUnavailableError } from '../../core/pages/trash-lifecycle';
 import { pageTypeScopeAllows } from './page-types';
 import { forbiddenPageTypeBody } from './api/auth';
@@ -93,7 +93,7 @@ export async function deletePluginPages(c:AppContext,auth:PluginAuth,authority:P
   while(acknowledged<targets.length){
    const chunk=targets.slice(acknowledged,acknowledged+100),before=acknowledged,after=acknowledged+chunk.length;
    inFlight=true;
-   const result=await trash.trashPagesAsService(c.env,{actor:authority.actor,check:()=>[...authority.check(),intent.guard],allows:type=>pageTypeScopeAllows(authority.allowed,type),dataClass:evidenceClass,request:c,
+   const result=await trash.trashPagesAsService(c.env,{actor:authority.actor,policy:authority.policy,check:()=>[...authority.check(),intent.guard],allows:type=>pageTypeScopeAllows(authority.allowed,type),dataClass:evidenceClass,request:c,
     detail:{...detail,chunk_index:chunkIndex,acknowledged_before:before,acknowledged_after:after,request_complete:after===targets.length,done:after===total,withdrawal:mode==='children'?'not_requested':'separate_effect'},before:()=>selectionCheck(before),after:()=>selectionCheck(after)},chunk.map(p=>Number(p.id)));
    if(result.count!==chunk.length)throw new Error('Deletion result unavailable');inFlight=false;
    acknowledged=after;chunkIndex++;

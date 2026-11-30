@@ -1,8 +1,15 @@
 import type { Env, Page, PageVersion } from '../types';
-import type { AuditActor } from '../core/db/audit';
+import type { AuditActor } from '../core/compliance/audit/types';
 import type { UiTranslator } from '../core/i18n';
 import type { AppContext } from '../core/http/context';
 import type { LivePageSnapshot, PagePublicationStatus } from '../contracts/publish';
+
+/** A trusted caller can bind its current credential proof to the core writer. */
+export interface SubmissionIngestAuthority {
+  check(): D1PreparedStatement[];
+  dataClass: 'none' | 'pii' | 'phi';
+  detail: Record<string, unknown>;
+}
 
 export interface EditorPublicationState {
   isPublished: boolean;
@@ -81,9 +88,9 @@ export interface DashboardPublicationQuery {
 
 export interface PublicationService {
   publishPageToTargets(env: Env, pageId: number, actor?: AuditActor): Promise<PublishOutcome | null>;
-  publishPagesToTargets(env: Env, pages: Page[], actor?: AuditActor): Promise<BulkPublishOutcome>;
+  publishPagesToTargets(env: Env, pages: Page[], actor?: AuditActor, beforeDispatch?: (uuids: string[]) => Promise<void>): Promise<BulkPublishOutcome>;
   unpublishPageFromTargets(env: Env, uuid: string, isSubmission?: boolean, actor?: AuditActor): Promise<PublishOutcome>;
-  unpublishPagesFromTargets(env: Env, pages: Array<{ uuid: string; submission_origin?: number | boolean }>, actor?: AuditActor): Promise<BulkUnpublishOutcome>;
+  unpublishPagesFromTargets(env: Env, pages: Array<{ uuid: string; submission_origin?: number | boolean }>, actor?: AuditActor, beforeDispatch?: (uuids: string[]) => Promise<void>): Promise<BulkUnpublishOutcome>;
   publishTagToTargets(env: Env, tagId: number, actor?: AuditActor): Promise<PublishOutcome>;
   publishTagsToTargets(env: Env, tagIds?: number[], actor?: AuditActor): Promise<PublishOutcome & { count: number; refusedCount?: number }>;
   removeTagFromTargets(env: Env, tagId: number, actor?: AuditActor): Promise<PublishOutcome>;
@@ -100,7 +107,7 @@ export interface PublicationService {
   renderLiveVersionBadge(t: UiTranslator): string;
   dashboardPublishedTags(c: AppContext, pageIds: number[]): Promise<Array<{ pageId: number; name: string }>>;
   submissionMirrorIds(db: D1DatabaseClient, pageIds: number[]): Promise<Set<number>>;
-  ingestSubmissions(env: Env, actor?: AuditActor): Promise<{ scanned: number; created: number; more: boolean }>;
+  ingestSubmissions(env: Env, actor?: AuditActor, authority?: SubmissionIngestAuthority): Promise<{ scanned: number; created: number; more: boolean }>;
   eraseSubmissionSources(env: Env): Promise<number>;
   publishFlash(outcome: PublishOutcome): string;
 }

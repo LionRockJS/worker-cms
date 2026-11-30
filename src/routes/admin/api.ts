@@ -1,17 +1,19 @@
-import { requestPageFilter } from '../../core/auth/page-access';
-import { mutateHostPageTag } from '../../core/evidence/tag-association-evidence';
-import { rejectCrossSiteRequest } from '../../core/http/headers';
+import { requestPageFilter } from '../../core/auth/access/page-access';
+import { mutateHostPageTag } from '../../core/compliance/evidence/pages/tag-associations';
+import { rejectCrossSiteRequest } from '../../core/security/request/origin';
 // Admin JSON API endpoints.
 
 import { Hono } from 'hono';
-import { recordRead, recordPageReads, recordTagReads, queryFingerprint } from '../../core/http/access-log';
-import { regulatedPages } from '../../core/db/regulated-pages';
-import { getLectLocalizedValue, safeParseLect } from '../../core/db/lect';
+import { recordRead, recordPageReads, recordTagReads } from '../../core/compliance/audit/access-log';
+import { queryFingerprint } from '../../core/compliance/audit/read-classification';
+import { regulatedPages } from '../../core/compliance/regulated/pages';
+import { getLectLocalizedValue } from '../../core/pages/lect/fields';
+import { safeParseLect } from '../../core/pages/lect/storage';
 import type { Env, Variables, Tag, Taxonomy, Page } from '../../types';
 import { num } from '../../core/http/forms';
-import { requirePageListing, requirePageSync, requirePermission } from '../../core/auth/guards';
+import { requirePageListing, requirePageSync, requirePermission } from '../../core/auth/access/guards';
 import type { AppContext } from '../../core/http/context';
-import { resolveCmsConfig } from '../../core/db/content-config';
+import { resolveCmsConfig } from '../../core/content-types/content-config';
 
 export const apiRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 

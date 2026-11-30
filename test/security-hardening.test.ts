@@ -5,11 +5,11 @@ import { runDurableObjectAlarm } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it } from 'vitest';
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache } from '../src/features/plugins/registry';
 import { approveFilePrefix } from '../src/features/plugins/file-prefixes';
-import { createAuthSession, revokeRefreshSession, type AuthDbUser } from '../src/core/auth/sessions';
+import { createAuthSession, revokeRefreshSession, type AuthDbUser } from '../src/core/auth/sessions/sessions';
 import { approvePageTypeAccess, revokePageTypeAccess } from '../src/features/plugins/page-types';
 import { projectLect } from '../src/features/publish/projection';
 import { limitedBytes } from '../src/core/http/body-limit';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 
 const worker = (exports as unknown as { default: Fetcher }).default;
 const pluginId = 'assessment-plugin';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SidebarNavItem } from '../src/core/render/layout';
+import type { SidebarNavItem } from '../src/core/render/layout-types';
 import { withActiveSidebarItems } from '../src/core/render/sidebar';
 
 const item = (label: string, href: string, extra: Partial<SidebarNavItem> = {}): SidebarNavItem => ({

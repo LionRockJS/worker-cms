@@ -1,7 +1,7 @@
 import { timingSafeEqualStr } from '../../core/http/crypto';
 export { timingSafeEqualStr };
 import type { Env, JWTPayload, Permission } from '../../types';
-import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../core/auth/roles';
+import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../core/auth/access/roles';
 import { sanitizePluginHtmlResponse } from './sanitize';
 import { pluginPermissions, type PluginManifest } from './types';
 

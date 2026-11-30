@@ -1,17 +1,17 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { resolveCmsConfig, clearConfigCache } from '../src/core/db/content-config';
+import { resolveCmsConfig, clearConfigCache } from '../src/core/content-types/content-config';
 import { clearManifestCache, getPlugins, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
 import { __injectPluginFetcher as injectUnapprovedPluginFetcher } from '../src/features/plugins/registry';
 import { deliverHook } from '../src/features/plugins/hooks';
 import { viewsFor } from '../src/features/plugins/views';
 import { cmsConfig } from '../src/cms-config';
 import { signJWT } from './auth-fixtures';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { CMS_ADMIN_JOB_KIND } from '../src/features/jobs/queue';
 import type { CmsAdminJobMessage } from '../src/core/extensions';
 import { approveAsset, computeIntegrity } from '../src/features/plugins/assets';
-import { mintFormOnceToken } from '../src/core/auth/form-once';
+import { mintFormOnceToken } from '../src/core/http/form-once/token';
 import type { Env, JWTPayload } from '../src/types';
 
 const EVENTS_MANIFEST = {

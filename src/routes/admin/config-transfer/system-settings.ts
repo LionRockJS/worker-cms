@@ -1,11 +1,21 @@
 import type { AppContext } from '../../../core/http/context';
-import { isRecord, planChange, skipItem, type ConfigTransferPlanItem, type ConfigTransferSection } from '../../../core/config-transfer';
+import { isRecord } from '../../../core/config-transfer/bundle';
+import { planChange, skipItem } from '../../../core/config-transfer/import-plan';
+import type { ConfigTransferPlanItem, ConfigTransferSection } from '../../../core/config-transfer/contracts';
 import {
-  ADMIN_HOME_SETTING_KEY, APP_BRANDING_SETTING_KEY, CUSTOM_ICON_SPRITE_SETTING_KEY, SHOW_CREDITS_SETTING_KEY,
-  SIDEBAR_MENU_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY,
-  customIconSpriteFromRaw, getSetting, normalizeAdminHomeSettings, normalizeAppBrandingSettings, normalizeSystemTimezone,
-} from '../../../core/db/settings';
-import { prepareHostSettingsMutation } from '../../../core/evidence/settings-mutation-evidence';
+  ADMIN_HOME_SETTING_KEY,
+  APP_BRANDING_SETTING_KEY,
+  CUSTOM_ICON_SPRITE_SETTING_KEY,
+  SHOW_CREDITS_SETTING_KEY,
+  SIDEBAR_MENU_SETTING_KEY,
+  SYSTEM_TIMEZONE_SETTING_KEY,
+} from '../../../core/settings/keys';
+import { normalizeAdminHomeSettings } from '../../../core/settings/admin-home';
+import { normalizeSystemTimezone } from '../../../core/settings/system-timezone';
+import { normalizeAppBrandingSettings } from '../../../core/settings/branding';
+import { customIconSpriteFromRaw } from '../../../core/settings/icons';
+import { getSetting } from '../../../core/settings/database/store';
+import { prepareHostSettingsMutation } from '../../../core/compliance/evidence/settings-mutation-evidence';
 import { MAX_ICON_SPRITE_BYTES, parseIconSprite } from '../../../core/render/icon-sprite';
 
 // The sprite comes first so branding can refer to an imported custom icon.

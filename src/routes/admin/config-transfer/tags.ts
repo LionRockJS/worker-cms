@@ -1,14 +1,14 @@
 import type { Tag } from '../../../types';
-import { exportTree } from '../../../core/config-export';
-import {
-  ConfigTransferItemError, isRecord, planChange, skipItem,
-  type ConfigTransferPlanItem, type ConfigTransferSection,
-} from '../../../core/config-transfer';
-import { contextActor } from '../../../core/db/audit';
-import { normalizeLect, safeParseLect, stringifyLect, type Lect } from '../../../core/db/lect';
-import { saveTag, TagParentCycleError } from '../../../core/evidence/taxonomy-mutation-evidence';
-import { recordTagReads } from '../../../core/http/access-log';
-import { slugify } from '../../../core/http/forms';
+import { exportTree } from '../../../core/config-transfer/export/readers';
+import { ConfigTransferItemError, planChange, skipItem } from '../../../core/config-transfer/import-plan';
+import { isRecord } from '../../../core/config-transfer/bundle';
+import type { ConfigTransferPlanItem, ConfigTransferSection } from '../../../core/config-transfer/contracts';
+import { contextActor } from '../../../core/compliance/audit/envelope';
+import { normalizeLect, safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
+import { type Lect } from '../../../core/pages/lect/model';
+import { saveTag, TagParentCycleError } from '../../../core/compliance/evidence/taxonomy/mutations';
+import { recordTagReads } from '../../../core/compliance/audit/access-log';
+import { slugify } from '../../../core/http/slugs';
 import { publication } from '../../../features/services';
 
 interface TagTransferItem { slug: string; name: string; weight: number; taxonomy: string | null; parent: string | null; lect: Lect }

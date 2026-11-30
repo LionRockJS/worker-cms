@@ -18,8 +18,9 @@ import cmsWorker from '../src/index';
 import { cmsConfig } from '../src/cms-config';
 import { signJWT } from './auth-fixtures';
 import { unsigned } from './notice-fixtures';
-import { blueprintToLect, stringifyLect } from '../src/core/db/lect';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { blueprintToLect } from '../src/core/pages/lect/blueprint';
+import { stringifyLect } from '../src/core/pages/lect/storage';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { BUILD_VERSION } from '../src/generated/build-info';
 import type { JWTPayload } from '../src/types';
 

@@ -1,4 +1,4 @@
-import { recordTaxonomyReads } from '../../../core/http/access-log';
+import { recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
 import { actingUserId } from './create';
 // Content metadata and tag provisioning: what a plugin needs to build an
 // import UI (page types, blueprint fields, taxonomies) plus tag upsert.
@@ -7,12 +7,12 @@ import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
 import { authenticatePlugin, forbiddenPageType } from './auth';
 import { stringList } from './serialize';
-import { resolveCmsConfig } from '../../../core/db/content-config';
-import { editorTaxonomy } from '../../../core/db/admin-queries';
+import { resolveCmsConfig } from '../../../core/content-types/content-config';
+import { editorTaxonomy } from '../../../core/pages/database/page-queries';
 import { capturePluginPageMutationAuthority } from '../page-update-evidence';
 import { ensurePluginTags } from '../tag-ensure-evidence';
 import { ensurePluginTaxonomies } from '../taxonomy-ensure';
-import { advancedSearchPathSpecs } from '../../../core/db/search';
+import { advancedSearchPathSpecs } from '../../../core/search/database/search';
 import { pageTypeScopeAllows } from '../page-types';
 
 export const contentApiRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

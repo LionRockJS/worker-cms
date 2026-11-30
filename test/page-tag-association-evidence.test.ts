@@ -38,7 +38,7 @@ for(const op of Object.keys(paths) as Operation[]) {
     if(classification!=='none')await classify('table','page_tags',classification);
     const before=await state();const response=await call(op);expect(response.status).toBe(200);
     const payload=await response.json() as {payload:{id:number;success:boolean}};expect(payload.payload.success).toBe(true);
-    const rows=await events();expect(rows).toHaveLength(1);expect(rows[0]).toMatchObject({action:op==='add'?'page.tag-add':'page.tag-remove',target_id:'page-uuid',target_count:1,data_class:classification,outcome:'success',actor_user_id:'12000',actor_roles:'admin',retention_class:'content_mutation'});
+    const rows=await events();expect(rows).toHaveLength(1);expect(rows[0]).toMatchObject({action:op==='add'?'page.tag-add':'page.tag-remove',target_id:'page-uuid',target_count:1,data_class:classification,outcome:'success',actor_user_id:'12000',actor_roles:'admin',retention_class: classification === 'phi' ? 'phi_mutation' : 'content_mutation'});
     expect(rows[0].source_ip).toMatch(/^10\.96\./);
     const detail=JSON.parse(String(rows[0].detail));expect(detail).toMatchObject({operation_id:expect.any(String),classification_policy_version:expect.any(Number),page:{id:12010,uuid:'page-uuid'},association:{id:payload.payload.id,page_id:12010,tag_id:op==='add'?12031:12030,weight:op==='add'?5:7}});
     expect(detail.links_before).toHaveLength(1);expect(detail.links_after).toHaveLength(op==='add'?2:0);
@@ -101,3 +101,12 @@ it('refuses an orphan legacy link rather than inventing page attribution',async(
 it('requires content write permission',async()=>{cookie=`access_token=${await signJWT({sub:'12001',name:'Viewer',email:'viewer@example.invalid',role:'viewer',type:'access',exp:Math.floor(Date.now()/1000)+900},env.JWT_SECRET)}`;const before=await state();expect((await call('add')).status).toBe(403);expect((await call('removeAlias')).status).toBe(403);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it('fails closed when protected metadata read evidence cannot be written',async()=>{await classify();const before=await state();await env.DB.prepare(`CREATE TRIGGER ${trigger} BEFORE INSERT ON audit_events WHEN NEW.action='page.tag-association-read' BEGIN SELECT RAISE(ABORT,'synthetic'); END`).run();expect((await call('add')).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it('uses transaction time when execution crosses a timestamp second',async()=>{const DB=race(async()=>{await new Promise(resolve=>setTimeout(resolve,1100));});expect((await call('add',{DB})).status).toBe(200);expect(await events()).toHaveLength(1);});
+it('refuses an association when page write access is revoked during the change',async()=>{
+  cookie=`access_token=${await signJWT({sub:'12001',name:'Private Editor',email:'editor@example.invalid',role:'editor',type:'access',exp:Math.floor(Date.now()/1000)+900},env.JWT_SECRET)}`;
+  await env.DB.prepare("INSERT INTO page_access_policies(page_uuid,owner_id,enabled,mode,revision) VALUES ('page-uuid',12001,1,600,1)").run();
+  try{
+    let concurrent:Awaited<ReturnType<typeof state>>;
+    const DB=race(async()=>{await env.DB.prepare("UPDATE page_access_policies SET owner_id=12002,revision=2 WHERE page_uuid='page-uuid'").run();concurrent=await state();});
+    expect((await call('add',{DB})).status).toBe(503);expect(await state()).toEqual(concurrent!);expect(await events()).toEqual([]);
+  }finally{await env.DB.prepare("DELETE FROM page_access_policies WHERE page_uuid='page-uuid'").run();}
+});

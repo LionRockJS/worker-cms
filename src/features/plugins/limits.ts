@@ -25,9 +25,9 @@ import type { Env } from '../../types';
 import type { PluginLimitDef, PluginLimitScope, PluginManifest, ResolvedPlugin } from './types';
 import { getPlugins } from './registry';
 import { listPageTypeApprovals } from './page-types';
-import { getSetting, saveSetting } from '../../core/db/settings';
-import { safeParseLect } from '../../core/db/lect';
-import { countPageMetadata } from '../../core/db/count-metadata';
+import { getSetting, saveSetting } from '../../core/settings/database/store';
+import { safeParseLect } from '../../core/pages/lect/storage';
+import { countPageMetadata } from '../../core/pages/database/count-metadata';
 
 /** Cap on manifest-declared limits honored per plugin. */
 export const MAX_DECLARED_LIMITS = 20;

@@ -3,9 +3,11 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { beforeEach, expect, it } from 'vitest';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
-import { createAuthSession } from '../src/core/auth/sessions';
-import { accountIpAllowed, connectingIp, ipMatchesAllowlist, ipMatchesRoleAllowlists, parseIpAllowlist } from '../src/core/auth/ip-access';
-import { resolveRolePermissions } from '../src/core/auth/roles';
+import { createAuthSession } from '../src/core/auth/sessions/sessions';
+import { accountIpAllowed, ipMatchesRoleAllowlists } from '../src/core/auth/access/ip-policy';
+import { connectingIp } from '../src/core/http/client-ip';
+import { ipMatchesAllowlist, parseIpAllowlist } from '../src/core/security/ip-allowlist';
+import { resolveRolePermissions } from '../src/core/auth/access/roles';
 
 let cookie: string;
 beforeEach(async () => {
@@ -79,10 +81,15 @@ it('combines A and B while unrestricted C adds no bypass, across access and muta
   await expect(accountIpAllowed(env,98001,'192.0.2.12')).rejects.toThrow();
 });
 it('allows any IP only when all role lists are empty, including implicit roles', async () => {
-  expect(ipMatchesRoleAllowlists(null,[])).toBe(true);
-  expect(ipMatchesRoleAllowlists(null,[[],[]])).toBe(true);
-  expect(ipMatchesRoleAllowlists('192.0.2.10',[[],['198.51.100.1']])).toBe(false);
-  expect(ipMatchesRoleAllowlists('2001:db8::1',[['192.0.2.0/24'],[],['2001:db8::/32']])).toBe(true);
+  const empty = { ip_allowlist: '[]' };
+  const ipv4 = { ip_allowlist: '["192.0.2.0/24"]' };
+  const ipv6 = { ip_allowlist: '["2001:db8::/32"]' };
+  expect(ipMatchesRoleAllowlists(null, [])).toBe(true);
+  expect(ipMatchesRoleAllowlists(null, [empty, empty])).toBe(true);
+  expect(ipMatchesRoleAllowlists('198.51.100.1', [empty, ipv4])).toBe(false);
+  expect(ipMatchesRoleAllowlists('2001:db8::1', [ipv4, empty, ipv6])).toBe(true);
+  expect(ipMatchesRoleAllowlists('2001:db8::1', [empty, ipv4], ['2001:db8::/32'])).toBe(true);
+  expect(() => ipMatchesRoleAllowlists('192.0.2.10', [ipv4, { ip_allowlist: 'bad' }])).toThrow();
   expect(await accountIpAllowed(env,98001,null)).toBe(true);
   await env.DB.prepare("INSERT INTO roles(name,label,ip_allowlist) VALUES('admin','Admin','[]')").run();
   expect(await accountIpAllowed(env,98001,'198.51.100.1')).toBe(true);

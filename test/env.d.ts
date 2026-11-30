@@ -4,6 +4,8 @@ import type { Env as AppEnv } from '../src/types';
 declare global {
   namespace Cloudflare {
     interface Env extends AppEnv {
+      TEST_RETAINED_SCHEMA: boolean;
+      TEST_DISABLED_FEATURES: string;
       TEST_MIGRATIONS: D1Migration[];
       TEST_PUBLISHED_MIGRATIONS: D1Migration[];
       /** Raw text of the committed migrations/0001_initial_schema.sql. */

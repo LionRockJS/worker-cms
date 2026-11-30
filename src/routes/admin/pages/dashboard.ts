@@ -1,32 +1,42 @@
 import { readNotice } from '../../../core/http/notice';
-import { hasReadablePage, requestPageFilter } from '../../../core/auth/page-access';
-import { saveDraftContent, contentMutationUnavailable } from '../../../core/evidence/mutation-evidence';
-import { recordTagReads, recordTaxonomyReads } from '../../../core/http/access-log';
+import { hasReadablePage, requestPageFilter } from '../../../core/auth/access/page-access';
+import { saveDraftContent, contentMutationUnavailable } from '../../../core/compliance/evidence/pages/draft-content';
+import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
 // The dashboard and page listings: all pages, per-type lists, and the
 // create-by-type entry points.
 
 import { Hono } from 'hono';
-import { dashboardPage } from '../../../core/templates/dashboard';
-import { viewerHomePage } from '../../../core/templates/viewer-home';
-import { resolveCmsConfig } from '../../../core/db/content-config';
+import { dashboardPage } from '../../../core/view-models/dashboard/page';
+import { viewerHomePage } from '../../../core/view-models/viewer-home';
+import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { featureInstalled } from '../../../features';
-import { advancedSearchPageTypes } from '../../../core/db/search';
-import { announcePageEvent } from '../../../core/page-events';
-import { blueprintToLect, stringifyLect } from '../../../core/db/lect';
+import { advancedSearchPageTypes } from '../../../core/search/database/search';
+import { announcePageEvent } from '../../../core/pages/events';
+import { blueprintToLect } from '../../../core/pages/lect/blueprint';
+import { stringifyLect } from '../../../core/pages/lect/storage';
 import type { Env, Variables, Page } from '../../../types';
 import type { BlueprintEntry } from '../../../cms-config';
-import { dashboardPageHref, dashboardPageNumber, dashboardPageSize, dashboardStatusFilter, editorsFromForm, languageFromRequest, num, slugify, str, userIdFromContext } from '../../../core/http/forms';
+import {
+  dashboardPageHref,
+  dashboardPageNumber,
+  dashboardPageSize,
+  dashboardStatusFilter,
+} from '../../../core/http/list-query';
+import { num, str } from '../../../core/http/forms';
+import { slugify } from '../../../core/http/slugs';
 import { coreExtensions } from '../../../core/extensions';
 import { type DashboardPageRow, publication, reservePageCreate } from '../../../features/services';
-import { lectFromForm, withDraftMetadata } from '../../../core/db/page-logic';
-import { editorTaxonomy, ensureUniqueDraftSlug, listDashboardDraftPages } from '../../../core/db/admin-queries';
-import { recordPageReads } from '../../../core/http/access-log';
-import { dashboardPagination, renderPage } from '../../../core/render/chrome';
-import { uiTranslator } from '../../../core/i18n';
-import { userCan } from '../../../core/auth/permissions';
-import { loadAdminHomeSettings } from '../../../core/db/settings';
-import { requirePageListing, requirePermission } from '../../../core/auth/guards';
-import type { AppContext } from '../../../core/http/context';
+import { withDraftMetadata } from '../../../core/pages/draft-metadata';
+import { editorsFromForm, lectFromForm } from '../../../core/pages/editor';
+import { editorTaxonomy, ensureUniqueDraftSlug, listDashboardDraftPages } from '../../../core/pages/database/page-queries';
+import { recordPageReads } from '../../../core/compliance/audit/access-log';
+import { dashboardPagination } from '../../../core/render/pagination';
+import { renderPage } from '../../../core/render/chrome';
+import { languageFromRequest, uiTranslator } from '../../../core/i18n';
+import { userCan } from '../../../core/auth/access/permissions';
+import { loadAdminHomeSettings } from '../../../core/settings/admin-home';
+import { requirePageListing, requirePermission } from '../../../core/auth/access/guards';
+import { userIdFromContext, type AppContext } from '../../../core/http/context';
 
 
 export const pageDashboardRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

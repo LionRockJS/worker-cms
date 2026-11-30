@@ -4,16 +4,13 @@ import {
   dashboardPageNumber,
   dashboardPageSize,
   dashboardStatusFilter,
-  editorsFromForm,
-  nullableStr,
-  num,
-  safeAdminReturnPath,
-  slugify,
-  str,
-  strParam,
-} from '../src/core/http/forms';
-import { validatePageBasics } from '../src/core/db/validation';
-import { planPageReorder } from '../src/core/db/page-logic';
+} from '../src/core/http/list-query';
+import { editorsFromForm } from '../src/core/pages/editor';
+import { nullableStr, num, str, strParam } from '../src/core/http/forms';
+import { safeAdminReturnPath } from '../src/core/http/urls';
+import { slugify } from '../src/core/http/slugs';
+import { validatePageBasics } from '../src/core/pages/validation';
+import { planPageReorder } from '../src/core/pages/reorder';
 import { publicationStatusForPage } from '../src/features/publish/status';
 import {
   advancedSearchCondition,
@@ -22,9 +19,9 @@ import {
   advancedSearchSort,
   getPathValue,
   sqliteJsonPath,
-} from '../src/core/db/search';
+} from '../src/core/search/database/search';
 import { parseAdvancedSearchCriteria } from '../src/features/search/query';
-import { chineseSearchPattern, toSimplified, toTraditional } from '../src/core/db/chinese';
+import { chineseSearchPattern, toSimplified, toTraditional } from '../src/core/search/chinese';
 
 describe('forms helpers', () => {
   it('coerces form values to trimmed strings', () => {

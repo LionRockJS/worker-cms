@@ -5,7 +5,7 @@ import type { Env, Variables } from '../../../types';
 import { authenticatePlugin } from './auth';
 import { asFiniteNumber } from './serialize';
 import { countLimitUsage, effectiveLimitsForPlugin } from '../limits';
-import { recordRead } from '../../../core/http/access-log';
+import { recordRead } from '../../../core/compliance/audit/access-log';
 import { pluginReadActor } from './read-audit';
 
 export const limitsApiRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

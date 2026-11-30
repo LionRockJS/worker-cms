@@ -1,7 +1,7 @@
 import { SaxesParser } from 'saxes';
 
+export { MAX_ICON_SPRITE_BYTES } from '../http/body-limit';
 export const CUSTOM_ICON_SPRITE_PATH = '/assets/custom-icons.svg';
-export const MAX_ICON_SPRITE_BYTES = 64 * 1024;
 export type CustomIconId = `custom-${string}`;
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';

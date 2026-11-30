@@ -6,7 +6,7 @@ import { getLiveLect, liveMapForDraftPages, listLiveByTypes } from '../src/featu
 import { r2Adapter } from '../src/features/publish/r2';
 import type { LivePageSnapshot, PublishAdapter, PublishSnapshot } from '../src/contracts/publish';
 import { coreExtensions, registerCoreExtensions } from '../src/core/extensions';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
 import { signJWT } from './auth-fixtures';
 import { approvePageTypeAccess, revokePageTypeAccess } from '../src/features/plugins/page-types';

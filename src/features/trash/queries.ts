@@ -1,5 +1,5 @@
-import type { PageAccessFilter } from '../../core/auth/page-access';
-import { recordRead, ReadAuditUnavailableError } from '../../core/http/access-log';
+import type { PageAccessFilter } from '../../core/auth/access/page-access';
+import { recordRead, ReadAuditUnavailableError } from '../../core/compliance/audit/access-log';
 
 /** Each returned type summary carries sensitivity from the same grouped read. */
 export async function countTrashMetadataByType(db: D1DatabaseClient, access?: PageAccessFilter): Promise<{ page_type: string | null; cnt: number }[]> {

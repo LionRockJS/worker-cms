@@ -1,6 +1,6 @@
 import { notice, readNotice } from '../../core/http/notice';
-import { captureAccessAuthorization } from '../../core/auth/access-authorization';
-import { recordPolicyDenial } from '../../core/auth/denials';
+import { captureAccessAuthorization } from '../../core/auth/access/access-authorization';
+import { recordPolicyDenial } from '../../core/compliance/audit/denials';
 // The audit log reader.
 //
 // Read-only on purpose: nothing here updates or deletes audit_events. Pruning
@@ -8,33 +8,50 @@ import { recordPolicyDenial } from '../../core/auth/denials';
 // use to edit their own trail.
 
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { releaseExpectation, runReleaseDrill } from './release-drill';
 import { auditClassesPage, auditPage, auditReviewPage } from './template';
 import { archiveHealth, reviewSignals } from './signals';
 import type { Env, Variables } from '../../types';
-import { dashboardPagination, renderPage } from '../../core/render/chrome';
-import { dashboardPageNumber, dashboardPageSize } from '../../core/http/forms';
-import { contextActor, logAudit, mutationAuditEvidence, writeAuditRows } from '../../core/db/audit';
-import { auditUnavailable, recordRead, recordTableReads } from '../../core/http/access-log';
+import { dashboardPagination } from '../../core/render/pagination';
+import { renderPage } from '../../core/render/chrome';
+import { dashboardPageNumber, dashboardPageSize } from '../../core/http/list-query';
+import { contextActor } from '../../core/compliance/audit/envelope';
+import { logAudit, writeAuditRows } from '../../core/compliance/audit/writers';
+import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
+import { auditUnavailable, recordRead, recordTableReads } from '../../core/compliance/audit/access-log';
 import { abortIf } from '../../core/db/transaction-guard';
-import { outageEnabled, recordAuditOutage } from '../../core/db/audit-outages';
+import { outageEnabled, recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { outagePage, readOutage, reconcileOutage, type OutageReview } from './outages';
 import { lastSignalReview, REFERENCE_PATTERN, REVIEW_OUTCOMES, reviewIntervalDays, reviewOverdue, SIGNAL_REVIEW_ACTION,
   SIGNAL_REVIEW_TARGET, type ReviewOutcome } from './signal-review';
+import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import {
-  classificationPolicyGuard,
   CONTAINER_KINDS,
   DATA_CLASSES,
-  clearDataClassCache,
   classFor,
-  resolveDataClasses,
   type ContainerKind,
   type DataClass,
   type DataClassRow,
-} from '../../core/db/data-classes';
-import { requirePermission } from '../../core/auth/guards';
-import { userCan } from '../../core/auth/permissions';
+} from '../../core/compliance/classification/model';
+import { clearDataClassCache, resolveDataClasses } from '../../core/compliance/classification/resolve';
+import { requirePermission } from '../../core/auth/access/guards';
+import { userCan } from '../../core/auth/access/permissions';
 
 export const auditRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
+
+auditRoutes.post('/audit/release-drills', requirePermission('audit:read'), requirePermission('menu:manage'),
+  bodyLimit({ maxSize: 1024 }), async (c) => {
+    const expected = releaseExpectation(await c.req.json().catch(() => null));
+    if (!expected) return c.json({ failure: 'invalid-release-expectation' }, 400);
+    const receipt = await runReleaseDrill(c.env, expected);
+    c.header('Cache-Control', 'no-store');
+    if ('failure' in receipt) {
+      const mismatch = receipt.failure === 'profile-mismatch' || receipt.failure === 'release-mismatch';
+      return c.json(receipt, mismatch ? 409 : 503);
+    }
+    return c.json(receipt);
+  });
 
 const EVENT_CLASSES = ['auth', 'read', 'mutation', 'export', 'admin'];
 const OUTCOMES = ['success', 'denied', 'error'];

@@ -1,5 +1,5 @@
 import type { UiTranslator } from '../../core/i18n';
-import { escHtml } from '../../core/render/layout';
+import { escHtml } from '../../core/render/html';
 
 /** The read-only history is rendered on the server. */
 export function renderLiveVersionBadge(t: UiTranslator): string {

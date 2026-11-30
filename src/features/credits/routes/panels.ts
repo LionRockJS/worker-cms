@@ -16,7 +16,7 @@ import { Hono } from 'hono';
 import { notice } from '../../../core/http/notice';
 import type { Env, Variables } from '../../../types';
 import { mutateCreditAdministration,CreditAdministrationUnavailableError } from '../admin-mutation';
-import { requirePermission } from '../../../core/auth/guards';
+import { requirePermission } from '../../../core/auth/access/guards';
 import {
   PROFILE_DONATE_PATH,
   PROFILE_TRANSFER_PATH,

@@ -1,8 +1,8 @@
 import { notice, readNotice } from '../../../core/http/notice';
-import { canManagePageAccess, pagePolicy, requestPageAllowed, requestPageFilter } from '../../../core/auth/page-access';
-import { updateDraftWeights } from '../../../core/evidence/batch-mutation-evidence';
-import { saveDraftContent, removeDraftHistory, contentMutationUnavailable } from '../../../core/evidence/mutation-evidence';
-import { recordTagReads, recordTaxonomyReads } from '../../../core/http/access-log';
+import { canManagePageAccess, pagePolicy, requestPageAllowed, requestPageFilter } from '../../../core/auth/access/page-access';
+import { updateDraftWeights } from '../../../core/compliance/evidence/pages/batch';
+import { saveDraftContent, removeDraftHistory, contentMutationUnavailable } from '../../../core/compliance/evidence/pages/draft-content';
+import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
 // Page create / read / edit / update, plus the weight controls.
 //
 // NOTE on ordering: the static POST /pages/batch-weight and POST /pages/reorder
@@ -10,26 +10,47 @@ import { recordTagReads, recordTaxonomyReads } from '../../../core/http/access-l
 // a page id. All three live here so the order is local and visible.
 
 import { Hono } from 'hono';
-import { editorPage } from '../../../core/templates/editor';
-import { readPage } from '../../../core/templates/read';
-import { resolveCmsConfig } from '../../../core/db/content-config';
-import { announcePageEvent } from '../../../core/page-events';
+import { editorPage } from '../../../core/view-models/editor/page';
+import { readPage } from '../../../core/view-models/read/page';
+import { resolveCmsConfig } from '../../../core/content-types/content-config';
+import { announcePageEvent } from '../../../core/pages/events';
 import { viewSourceFor } from '../../../core/render/view-source';
 import { coreExtensions } from '../../../core/extensions';
 import { publication, reservePageCreate, type FeatureReservation } from '../../../features/services';
-import { blueprintToLect, safeParseLect, stringifyLect } from '../../../core/db/lect';
+import { blueprintToLect } from '../../../core/pages/lect/blueprint';
+import { safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import type { Env, Variables, Page, PageVersion } from '../../../types';
-import { appendQuery, dashboardPageNumber, dashboardPageSize, editorsFromForm, languageFromRequest, nullableStr, num, safeAdminReturnPath, str, userIdFromContext } from '../../../core/http/forms';
-import { validatePageBasics } from '../../../core/db/validation';
-import { applyStructuredAction, isStructuredEditorAction, lectForPage, lectFromForm, planPageReorder, withDraftMetadata, type ReorderSequenceRow } from '../../../core/db/page-logic';
-import { editorTaxonomy, ensureUniqueDraftSlug, fetchEditorUsers, fetchUserName, parentPageOption, resolveParentPageId } from '../../../core/db/admin-queries';
+import { appendQuery, safeAdminReturnPath } from '../../../core/http/urls';
+import { dashboardPageNumber, dashboardPageSize } from '../../../core/http/list-query';
+import { nullableStr, num, str } from '../../../core/http/forms';
+import { userIdFromContext } from '../../../core/http/context';
+import { validatePageBasics } from '../../../core/pages/validation';
+import { withDraftMetadata } from '../../../core/pages/draft-metadata';
+import {
+  applyStructuredAction,
+  editorsFromForm,
+  isStructuredEditorAction,
+  lectForPage,
+  lectFromForm,
+} from '../../../core/pages/editor';
+import { planPageReorder, type ReorderSequenceRow } from '../../../core/pages/reorder';
+import {
+  editorTaxonomy,
+  ensureUniqueDraftSlug,
+  parentPageOption,
+  resolveParentPageId,
+} from '../../../core/pages/database/page-queries';
+import { fetchEditorUsers, fetchUserName } from '../../../core/auth/accounts/database/user-display';
 import { renderPage } from '../../../core/render/chrome';
-import { uiTranslator } from '../../../core/i18n';
-import { requirePermission } from '../../../core/auth/guards';
-import { userCan } from '../../../core/auth/permissions';
-import { notifyPageSaved } from '../../../core/db/page-store';
-import { contextActor } from '../../../core/db/audit';
-import { recordPageReads } from '../../../core/http/access-log';
+import { maskLectContactFields, maskPrivateValue } from '../../../core/render/privacy';
+import { LectFieldCrypto } from '../../../core/compliance/field-crypto/lect-fields';
+import type { AppContext } from '../../../core/http/context';
+import { languageFromRequest, uiTranslator } from '../../../core/i18n';
+import { requirePermission } from '../../../core/auth/access/guards';
+import { userCan } from '../../../core/auth/access/permissions';
+import { notifyPageSaved } from '../../../core/durable-objects/page-sync-client';
+import { contextActor } from '../../../core/compliance/audit/envelope';
+import { recordPageReads } from '../../../core/compliance/audit/access-log';
 import {
   defaultTimezone,
   editorPageData,
@@ -234,7 +255,7 @@ pageCrudRoutes.post('/pages/batch-weight', requirePermission('content:write'), a
 
 // ── Drag-and-drop reorder ─────────────────────────────────────────────────────
 //
-// See planPageReorder (db/page-logic.ts) for why the whole sequence is
+// See planPageReorder (pages/reorder.ts) for why the whole sequence is
 // renumbered instead of the visible window. Only single-page-type lists are
 // reorderable: on the all-types list a renumber would interleave unrelated
 // types, and on the live/scheduled/ended filters the rows come from the
@@ -298,7 +319,29 @@ function pageIdList(value: unknown): number[] | null {
 
 // ── Read page (read-only view) ────────────────────────────────────────────────
 // Same structured content as the editor, rendered as static text instead of
-// inputs. Always uses the built-in read view (plugin edit views are for editing).
+// inputs, either in the built-in read view or in a delegated read view.
+
+/**
+ * Declared lect fields as this viewer may see them: opened with `pii:reveal`,
+ * masked without. `lect` is the previewed version when there is one, else the
+ * draft; `draftLect` is always the draft, for the version diff.
+ */
+async function openViewedLects(
+  c: AppContext,
+  page: Page,
+  data: { version?: PageVersion | null; versions: PageVersion[] },
+  canReveal: boolean,
+): Promise<{ lect: string | null; draftLect: string | null; versions: PageVersion[]; sensitive: boolean }> {
+  const fields = await LectFieldCrypto.forEnv(c.env);
+  if (!fields.declaration(page.page_type)) {
+    return { lect: data.version?.lect ?? page.lect, draftLect: page.lect, versions: data.versions, sensitive: false };
+  }
+  const open = (lect: string | null) => fields.open({ pageType: page.page_type, pageUuid: page.uuid, lect }, canReveal);
+  const draft = await open(page.lect);
+  const preview = data.version ? await open(data.version.lect) : draft;
+  const versions = await Promise.all(data.versions.map(async (version) => ({ ...version, lect: (await open(version.lect)).lect })));
+  return { lect: preview.lect, draftLect: draft.lect, versions, sensitive: draft.sensitive || preview.sensitive };
+}
 
 pageCrudRoutes.get('/pages/:id/read', async (c) => {
   const pageId = parseInt(c.req.param('id'), 10);
@@ -315,11 +358,19 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
 
   const data = await editorPageData(c, page, page.page_id, requestedVersionId);
   const pageType = page.page_type ?? 'default';
-  const lect = lectForPage(config, pageType, data.version?.lect ?? page.lect);
+  const canReveal = await userCan(c, 'pii:reveal');
+  const viewed = await openViewedLects(c, page, data, canReveal);
+  const originalLect = lectForPage(config, pageType, viewed.lect);
+  const masked = maskLectContactFields(originalLect);
+  const hideContact = masked.hasContactFields && !canReveal;
+  const lect = hideContact ? masked.lect : originalLect;
+  const name = hideContact ? maskPrivateValue(page.name, 'name') : page.name;
+  const slug = hideContact ? '***' : page.slug;
+  if ((masked.hasContactFields || viewed.sensitive) && canReveal) recordPageReads('page.pii-reveal', [page]);
 
   // A plugin that owns this page type's read view renders it (unless ?native=1).
   const access = await pagePolicy(c.env, page.uuid);
-  const pluginView = !access?.enabled && await maybePluginReadView(c, {
+  const pluginView = !hideContact && !access?.enabled && await maybePluginReadView(c, {
     editHref: `/admin/pages/${pageId}/edit`,
     backHref,
     language,
@@ -336,7 +387,7 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
       editors: page.editors,
       lect: stringifyLect(lect),
     },
-    versions: data.versions,
+    versions: viewed.versions,
   });
   if (pluginView) return pluginView;
 
@@ -346,7 +397,7 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
   ]);
 
   return renderPage(c, readPage, {
-    page: { ...page, editors: access?.enabled ? null : page.editors, lect: stringifyLect(lect) },
+    page: { ...page, name, slug, editors: access?.enabled ? null : page.editors, lect: stringifyLect(lect) },
     pageAccessHref: canManagePageAccess(c.get('user'), access?.owner_id ?? page.creator) ? `/admin/pages/${pageId}/access` : '',
     canEdit: await requestPageAllowed(c, pageId, 'write'),
     modifierName: modifierName ?? undefined,
@@ -359,7 +410,7 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
     taxonomies: data.taxonomy.taxonomies,
     selectedTagIds: data.selectedTagIds,
     backHref,
-    structured: structuredEditorProps(config, language, lect, pageType, data.versions),
+    structured: structuredEditorProps(config, language, lect, pageType, viewed.versions),
     t: await uiTranslator(c),
   });
 });
@@ -391,7 +442,10 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
 
   const data = await editorPageData(c, page, page.page_id, requestedVersionId);
   const pageType = page.page_type ?? 'default';
-  const lect = lectForPage(config, pageType, data.version?.lect ?? page.lect);
+  const canReveal = await userCan(c, 'pii:reveal');
+  const viewed = await openViewedLects(c, page, data, canReveal);
+  if (viewed.sensitive && canReveal) recordPageReads('page.pii-reveal', [page]);
+  const lect = lectForPage(config, pageType, viewed.lect);
 
   const access = await pagePolicy(c.env, page.uuid);
   const manageAccess = canManagePageAccess(c.get('user'), access?.owner_id ?? page.creator);
@@ -413,7 +467,7 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
       editors: page.editors,
       lect: stringifyLect(lect),
     },
-    versions: data.versions,
+    versions: viewed.versions,
     flash: flash || undefined,
   });
   if (pluginView) return pluginView;
@@ -451,8 +505,8 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
     defaultTimezone: defaultTimezone(c),
     t: await uiTranslator(c),
     // Current draft lect, so a version preview can diff against it.
-    draftLect: stringifyLect(lectForPage(config, pageType, page.lect)),
-    structured: structuredEditorProps(config, language, lect, pageType, data.versions),
+    draftLect: stringifyLect(lectForPage(config, pageType, viewed.draftLect)),
+    structured: structuredEditorProps(config, language, lect, pageType, viewed.versions),
   }, viewSourceFor(c.env));
 });
 
@@ -532,7 +586,8 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     recordPageReads('page.validation-read', [page]);
     const data = await editorPageData(c, page, nullableStr(form.get('page_id')) ?? page.page_id);
     const pageType = nullableStr(form.get('page_type')) ?? page.page_type ?? 'default';
-    const lect = lectFromForm(config, pageType, lectForPage(config, pageType, page.lect), form, language);
+    const viewed = await openViewedLects(c, page, data, await userCan(c, 'pii:reveal'));
+    const lect = lectFromForm(config, pageType, lectForPage(config, pageType, viewed.lect), form, language);
 
     const pluginView = !access?.enabled && await maybePluginEditView(c, {
       mode: 'edit',
@@ -541,7 +596,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
       language,
       pageType,
       page: pluginPageFromForm(form, { id: pageId, name, slug, pageType }, lect, page.timezone),
-      versions: data.versions,
+      versions: viewed.versions,
       errors,
     });
     if (pluginView) return pluginView;
@@ -571,7 +626,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
       backHref,
       defaultTimezone: defaultTimezone(c),
       t: await uiTranslator(c),
-      structured: structuredEditorProps(config, language, lect, pageType, data.versions),
+      structured: structuredEditorProps(config, language, lect, pageType, viewed.versions),
     }, viewSourceFor(c.env), 422);
   }
 

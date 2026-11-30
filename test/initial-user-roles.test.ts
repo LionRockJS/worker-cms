@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { initialUserRoles } from '../src/core/auth/initial-user-roles';
+import { initialUserRoles } from '../src/core/auth/accounts/initial-user-roles';
 
 const identity = { provider: 'google', providerUserId: 'StableSubject', email: 'person@example.com', emailVerified: true };
 const rule = { provider: 'google', email: identity.email, roles: ['editor'] };

@@ -90,13 +90,26 @@ export default { async fetch(request, env) {
   if (type) headers.set("Content-Type", type + "; charset=utf-8");
   return new Response(response.body, { status: response.status, headers });
 } };`, [{ name: "FILES", service: { name: diskName } }]) });
+// There is no Images binding here (Miniflare's runs on sharp in Node). With
+// RESIZE_PORT set, bind IMAGE_RESIZER to docker/resize.mjs on that port so
+// media previews are still resized; without it they fall back to originals.
+const resizePort = Number(process.env.RESIZE_PORT ?? 0);
+if (resizePort) {
+  if (!Number.isInteger(resizePort) || resizePort < 1 || resizePort > 65535 || [port, cronPort].includes(resizePort)) {
+    throw new Error("RESIZE_PORT must be a free port between 1 and 65535.");
+  }
+  services.set("cms:resizer", { name: "cms:resizer", external: { address: `127.0.0.1:${resizePort}`, http: {} } });
+  services.get(cms).worker.bindings.push({ name: "IMAGE_RESIZER", service: { name: "cms:resizer" } });
+}
 services.set("cms:http", { name: "cms:http", worker: worker(`
 export default { fetch(request, env) {
   const origin = ${JSON.stringify(publicOrigin)};
   if (origin) {
     const url = new URL(request.url), target = new URL(origin);
-    url.protocol = target.protocol; url.host = target.host;
-    request = new Request(url, request);
+    // Replace the whole origin: assigning url.host keeps the request's own
+    // port, so a client that sent "Host: 127.0.0.1:8787" got a non-canonical
+    // origin and a 308 redirect.
+    request = new Request(new URL(url.pathname + url.search, target.origin), request);
     request.headers.set("Host", target.host);
   }
   return env.CMS.fetch(request);
@@ -142,7 +155,10 @@ function capnp(value) {
   if (value === null) return "void";
   if (Array.isArray(value)) return `[${value.map(capnp).join(",\n")}]`;
   if (typeof value === "object") return `(${Object.entries(value).map(([key, item]) => `${key} = ${capnp(item)}`).join(",\n")})`;
-  return JSON.stringify(value);
+  // Cap'n Proto text strings take \xXX escapes but not \uXXXX, which
+  // JSON.stringify emits for control characters (the bundle has a few in
+  // regexes). Rewrite only escapes that are not themselves escaped backslashes.
+  return JSON.stringify(value).replace(/(?<!\\)((?:\\\\)*)\\u00([0-9a-fA-F]{2})/g, "$1\\x$2");
 }
 const output = {
   services: [...selected.values()], extensions: assembled.extensions,
@@ -162,7 +178,9 @@ try {
   rmSync(configTemp, { recursive: true, force: true });
 }
 console.log(`Generated ${configPath}. Run: node_modules/.bin/workerd serve --experimental config.capnp`);
-console.log(`Cron socket: POST http://127.0.0.1:${cronPort}/ (external scheduler required). Images transforms are disabled.`);
+console.log(`Cron socket: POST http://127.0.0.1:${cronPort}/ (external scheduler required). ${resizePort
+  ? `Media previews are resized by the IMAGE_RESIZER service on 127.0.0.1:${resizePort}.`
+  : "Images transforms are disabled."}`);
 if (args.has("--serve")) {
   const require = createRequire(import.meta.url);
   const workerd = require("workerd");

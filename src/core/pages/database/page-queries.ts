@@ -1,0 +1,184 @@
+import type { PageAccessFilter } from '../../auth/access/page-access';
+import type { Page, Tag, Taxonomy } from '../../../types';
+import { recordPageReads } from '../../compliance/audit/access-log';
+import { num } from '../../http/forms';
+import { countPageMetadata } from './count-metadata';
+
+export interface DashboardListResult {
+  results: Page[];
+  pagination: {
+    total: number;
+    totalPages: number;
+    currentPage: number;
+    limit: number;
+  };
+}
+
+/**
+ * Returns a draft-page slug guaranteed not to collide with another draft page,
+ * appending `-2`, `-3`, … to the desired slug until it is free. Pass the page's
+ * own id as `excludeId` on update so it doesn't collide with itself.
+ */
+export async function ensureUniqueDraftSlug(
+  db: D1DatabaseClient,
+  slug: string,
+  excludeId?: number,
+): Promise<string> {
+  let candidate = slug;
+  let suffix = 2;
+  while (
+    await db
+      .prepare('SELECT 1 FROM pages WHERE slug = ? AND (? IS NULL OR id != ?) LIMIT 1')
+      .bind(candidate, excludeId ?? null, excludeId ?? null)
+      .first()
+  ) {
+    candidate = `${slug}-${suffix}`;
+    suffix += 1;
+  }
+  return candidate;
+}
+
+export async function parentPageOption(db: D1DatabaseClient, pageId: string | number | null | undefined): Promise<Page[]> {
+  const id = num(pageId, 0);
+  if (!id) return [];
+  const page = await db.prepare('SELECT id, name, slug, page_type FROM pages WHERE id = ?')
+    .bind(id)
+    .first<Page>();
+  if (page) recordPageReads('page.parent-option', [page]);
+  return page ? [page] : [];
+}
+
+/**
+ * Resolves a submitted parent-page id to one that actually exists, or null.
+ *
+ * DB.pages.page_id carries no foreign key (it mirrors PUBLISHED_DB.pages), so
+ * the database no longer rejects a parent that was deleted between rendering the
+ * form and submitting it, or one supplied by a hand-made POST. Storing a
+ * dangling id is harmless to read but makes the page look parented in data
+ * while showing no parent in the UI, so resolve it at the point of write.
+ */
+export async function resolveParentPageId(
+  db: D1DatabaseClient,
+  pageId: string | number | null | undefined,
+): Promise<number | null> {
+  const id = num(pageId, 0);
+  if (!id) return null;
+  const parent = await db.prepare('SELECT id FROM pages WHERE id = ?')
+    .bind(id)
+    .first<{ id: number }>();
+  return parent?.id ?? null;
+}
+
+export async function editorTaxonomy(db: D1DatabaseClient): Promise<{ tags: Tag[]; taxonomies: Taxonomy[] }> {
+  const [tags, taxonomies] = await Promise.all([
+    db.prepare('SELECT * FROM tags ORDER BY weight ASC, name ASC').all<Tag>(),
+    db.prepare('SELECT * FROM taxonomies ORDER BY name ASC').all<Taxonomy>(),
+  ]);
+  return {
+    tags: tags.results,
+    taxonomies: taxonomies.results,
+  };
+}
+
+export async function savePageVersion(
+  db: D1DatabaseClient,
+  pageId: number,
+  lect: string | null,
+  action: string | null,
+): Promise<number> {
+  const result = await db.prepare(
+    `INSERT INTO page_versions (page_id, lect, action) VALUES (?, ?, ?)`,
+  )
+    .bind(pageId, lect, action)
+    .run();
+  const row = await db.prepare('SELECT id FROM page_versions WHERE rowid = ?')
+    .bind(result.meta.last_row_id)
+    .first<{ id: number }>();
+  return row!.id;
+}
+
+export async function listDashboardDraftPages(
+  db: D1DatabaseClient,
+  options: { pageType?: string; page: number; limit: number; access?: PageAccessFilter },
+): Promise<DashboardListResult> {
+  const whereSql = `WHERE ${options.pageType ? 'page_type = ? AND ' : ''}${options.access?.sql ?? '1'}`;
+  const baseParams = [...(options.pageType ? [options.pageType] : []), ...(options.access?.args ?? [])];
+  const total = await countPageMetadata(db, whereSql.replace(/^WHERE\s+/, ''), baseParams, { types: options.pageType ? [options.pageType] : undefined });
+  const totalPages = Math.max(1, Math.ceil(total / options.limit));
+  const currentPage = Math.min(options.page, totalPages);
+  const currentOffset = (currentPage - 1) * options.limit;
+
+  const pages = await db.prepare(
+    `SELECT p.* FROM pages p ${whereSql}
+     ORDER BY weight ASC, name ASC, id ASC
+     LIMIT ? OFFSET ?`,
+  )
+    .bind(...baseParams, options.limit, currentOffset)
+    .all<Page>();
+
+  return {
+    results: pages.results,
+    pagination: {
+      total,
+      totalPages,
+      currentPage,
+      limit: options.limit,
+    },
+  };
+}
+
+export async function listDashboardDraftPageUuids(
+  db: D1DatabaseClient,
+  options: { pageType?: string; access?: PageAccessFilter } = {},
+): Promise<string[]> {
+  const whereSql = `WHERE ${options.pageType ? 'page_type = ? AND ' : ''}${options.access?.sql ?? '1'}`;
+  const params = [...(options.pageType ? [options.pageType] : []), ...(options.access?.args ?? [])];
+  const pages = await db.prepare(
+    `SELECT uuid FROM pages p ${whereSql}
+     ORDER BY weight ASC, name ASC, id ASC`,
+  )
+    .bind(...params)
+    .all<{ uuid: string }>();
+  return pages.results.map((page) => page.uuid);
+}
+
+export async function listDashboardDraftPagesByUuids(
+  db: D1DatabaseClient,
+  uuids: string[],
+  options: { pageType?: string; access?: PageAccessFilter } = {},
+): Promise<Page[]> {
+  if (!uuids.length) return [];
+  const placeholders = uuids.map(() => '?').join(',');
+  const pageTypeSql = options.pageType ? ' AND page_type = ?' : '';
+  const params = [...uuids, ...(options.pageType ? [options.pageType] : []), ...(options.access?.args ?? [])];
+  const pages = await db.prepare(
+    `SELECT p.* FROM pages p
+     WHERE uuid IN (${placeholders})${pageTypeSql} AND ${options.access?.sql ?? '1'}`,
+  )
+    .bind(...params)
+    .all<Page>();
+  return pages.results;
+}
+
+/** Draft rows for `ids`, in the order given, skipping ids that no longer exist. */
+export async function draftPagesByIds(db: D1DatabaseClient, ids: number[], access?: PageAccessFilter): Promise<Page[]> {
+  const pages: Page[] = [];
+  for (const chunk of chunks(ids)) {
+    if (!chunk.length) continue;
+    const placeholders = chunk.map(() => '?').join(',');
+    const rows = await db.prepare(`SELECT p.* FROM pages p WHERE id IN (${placeholders}) AND ${access?.sql ?? '1'}`)
+      .bind(...chunk, ...(access?.args ?? []))
+      .all<Page>();
+    pages.push(...rows.results);
+  }
+  const byId = new Map(pages.map((page) => [page.id, page]));
+  return ids.map((id) => byId.get(id)).filter((page): page is Page => !!page);
+}
+
+function chunks<T>(values: T[], size = 90): T[][] {
+  const result: T[][] = [];
+  for (let index = 0; index < values.length; index += size) {
+    result.push(values.slice(index, index + size));
+  }
+  return result;
+}

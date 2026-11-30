@@ -1,5 +1,5 @@
-import { pageAccessFilter, type PageAccessFilter } from '../auth/page-access';
-import { applyLocalPageChanges, type LocalPageChange, type ContentBatchContext } from '../evidence/batch-mutation-evidence';
+import { pageAccessFilter, type PageAccessFilter } from '../auth/access/page-access';
+import { applyLocalPageChanges, type LocalPageChange, type ContentBatchContext } from '../compliance/evidence/pages/batch';
 // Applying one action to many pages: publish, unpublish, move to trash, change tags,
 // or replace text in draft content.
 //
@@ -10,30 +10,31 @@ import { applyLocalPageChanges, type LocalPageChange, type ContentBatchContext }
 // touches is core — pages, the publish targets, the trash, the audit
 // log — so it carries no job or screen concepts of its own.
 
-import { coreExtensions, type PageEvent, type PageEventPage } from '../extensions';
+import { coreExtensions, type BulkPageAction, type PageEvent, type PageEventPage } from '../extensions';
 import { publication, requireTrashLifecycle } from '../../features/services';
 import type { Env, JWTPayload, Page } from '../../types';
 import type { TrashedPageRef } from './trash-lifecycle';
-import { advancedSearchMatchingPageIds, type AdvancedSearchCriterion, type AdvancedSearchOperator } from '../db/search';
-import { logAuditBatch, type AuditActor } from '../db/audit';
-import { withDraftMetadata } from '../db/page-logic';
-import { safeParseLect, stringifyLect, type Lect } from '../db/lect';
-import { assertRegulatedWritesAllowed } from '../http/regulated-writes';
+import { advancedSearchMatchingPageIds, type AdvancedSearchCriterion, type AdvancedSearchOperator } from '../search/database/search';
+import { logAuditBatch } from '../compliance/audit/writers';
+import type { AuditActor } from '../compliance/audit/types';
+import { withDraftMetadata } from './draft-metadata';
+import { safeParseLect, stringifyLect } from './lect/storage';
+import { draftPagesByIds } from './database/page-queries';
+import { replaceLectText, replaceLiteralText } from './lect/replace-text';
+import { BlindSearch } from '../search/blind-index';
+import { assertRegulatedWritesAllowed } from '../compliance/regulated/writes';
 
-/** The bulk actions a page listing offers. */
-export type BulkPageAction = 'publish' | 'unpublish' | 'delete' | 'add_tag' | 'remove_tag' | 'replace_text';
+export type { BulkPageAction };
+
+export function isLocalBulkEdit(action: BulkPageAction): action is 'add_tag' | 'remove_tag' | 'replace_text' {
+  return action === 'add_tag' || action === 'remove_tag' || action === 'replace_text';
+}
 
 /** Extra values used only by the bulk actions that need them. */
 export interface BulkPageActionOptions {
   targetTagIds?: number[];
   searchText?: string;
   replacementText?: string;
-}
-
-export interface LectTextReplacementPreview {
-  path: string;
-  currentValue: string;
-  futureValue: string;
 }
 
 /**
@@ -59,6 +60,8 @@ export interface BulkTargetQuery {
   operator: AdvancedSearchOperator;
   /** Narrows to a page-list publication status. */
   status?: 'draft' | 'scheduled' | 'live' | 'ended';
+  /** The actor holds `pii:reveal`, so criteria on sealed fields may match. */
+  revealSensitive?: boolean;
 }
 
 /**
@@ -67,7 +70,8 @@ export interface BulkTargetQuery {
  * while the action runs cannot slip in or out of the set half way through.
  */
 export async function resolveBulkTargetIds(env: Env, query: BulkTargetQuery, actor?: AuditActor, access?: PageAccessFilter): Promise<number[]> {
-  const ids = await advancedSearchMatchingPageIds(env.DB, query.pageTypes, query.criteria, query.operator, access);
+  const ids = await advancedSearchMatchingPageIds(env.DB, query.pageTypes, query.criteria, query.operator, access,
+    await BlindSearch.forEnv(env, !!query.revealSensitive));
   if (!query.status) return ids;
 
   const publishing = publication();
@@ -94,9 +98,13 @@ export async function applyBulkPageAction(
   let updated = 0;
   let refused = 0;
 
-  if (!ids.length) return { updated, refused, failedTargets };
+  const localEdit = isLocalBulkEdit(action);
+  if (!ids.length) {
+    if (localEdit && context.job?.checkpoint) await applyLocalPageChanges(env, user, [], context);
+    return { updated, refused, failedTargets };
+  }
   const access = pageAccessFilter(user, 'write', 'p.uuid', true);
-  if ((action === 'add_tag' || action === 'remove_tag' || action === 'replace_text') &&
+  if (localEdit &&
       (ids.length > BULK_ACTION_PAGE_LIMIT || ids.some(id => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length)) {
     throw new Error('Invalid bulk target manifest');
   }
@@ -107,9 +115,12 @@ export async function applyBulkPageAction(
     .bind(JSON.stringify(requested), ...access.args).all<{ id: number }>();
   const allowed = new Set(authorized.results.map(page => page.id));
   ids = requested.filter(id => allowed.has(id));
-  if (!ids.length) return { updated, refused, failedTargets };
+  if (!ids.length) {
+    if (localEdit && context.job?.checkpoint) await applyLocalPageChanges(env, user, [], context);
+    return { updated, refused, failedTargets };
+  }
 
-  if (action === 'add_tag' || action === 'remove_tag' || action === 'replace_text') {
+  if (localEdit) {
     const pages = await draftPagesByIds(env.DB,[...new Set(ids)]);
     const changes: LocalPageChange[] = [];
     if (action === 'replace_text') {
@@ -173,7 +184,7 @@ export async function applyBulkPageAction(
   if (action === 'publish') {
     const outcome = await publishing.publishPagesToTargets(env, pages, {
       userId: user.sub, roles: user.role, sessionSid: user.sid ?? null, via: null,
-    });
+    }, context.job?.authorizePublication);
     outcome.failures.forEach((target) => failedTargets.add(target));
     succeeded.push(...outcome.published);
     updated += outcome.published.length;
@@ -184,6 +195,7 @@ export async function applyBulkPageAction(
       env,
       pages.map((page) => ({ uuid: page.uuid, submission_origin: mirrors.has(page.id) ? 1 : 0 })),
       { userId: user.sub, roles: user.role, sessionSid: user.sid ?? null, via: null },
+      context.job?.authorizePublication,
     );
     outcome.failures.forEach((target) => failedTargets.add(target));
     succeeded.push(...pages.filter((page) => !mirrors.has(page.id)));
@@ -222,68 +234,6 @@ export function bulkActionFlash(
   return notes.length ? `${base}; ${notes.join('; ')}` : base;
 }
 
-/**
- * Literal, case-sensitive replacement in user-authored Lect values. Structural
- * metadata and pointer values are left intact, while blocks/items are walked
- * recursively. JSON keys are never modified.
- */
-export function replaceLectText(lect: Lect, searchText: string, replacementText: string): { lect: Lect; changed: boolean } {
-  const result = transformLectText(lect, searchText, replacementText);
-  return { lect: result.lect, changed: result.changes.length > 0 };
-}
-
-/** Literal, case-sensitive replacement for a single text value. */
-export function replaceLiteralText(value: string, searchText: string, replacementText: string): string {
-  return searchText && value.includes(searchText)
-    ? value.split(searchText).join(replacementText)
-    : value;
-}
-
-/** Builds the field-level before/after rows used by the confirmation preview. */
-export function previewLectTextReplacement(
-  lect: Lect,
-  searchText: string,
-  replacementText: string,
-): { lect: Lect; changes: LectTextReplacementPreview[] } {
-  return transformLectText(lect, searchText, replacementText);
-}
-
-function transformLectText(
-  lect: Lect,
-  searchText: string,
-  replacementText: string,
-): { lect: Lect; changes: LectTextReplacementPreview[] } {
-  if (!searchText) return { lect, changes: [] };
-  const changes: LectTextReplacementPreview[] = [];
-
-  const visit = (value: unknown, path: string[], key = ''): unknown => {
-    if (typeof value === 'string') {
-      if (key.startsWith('_') || !value.includes(searchText)) return value;
-      const futureValue = replaceLiteralText(value, searchText, replacementText);
-      changes.push({ path: path.join('.'), currentValue: value, futureValue });
-      return futureValue;
-    }
-    if (Array.isArray(value)) {
-      return value.map((entry, index) => visit(entry, [
-        ...path.slice(0, -1),
-        `${path.at(-1) ?? 'item'}[${index + 1}]`,
-      ]));
-    }
-    if (!value || typeof value !== 'object') return value;
-
-    const result: Record<string, unknown> = {};
-    for (const [childKey, childValue] of Object.entries(value as Record<string, unknown>)) {
-      const displayKey = childKey === '_blocks' ? 'blocks' : childKey === '_tags' ? 'tags' : childKey;
-      result[childKey] = childKey === '_pointers'
-        ? childValue
-        : visit(childValue, [...path, displayKey], childKey);
-    }
-    return result;
-  };
-
-  return { lect: visit(lect, []) as Lect, changes };
-}
-
 // Records audit rows and fires lifecycle hooks for a whole batch of pages at
 // once: one DB.batch of audit inserts instead of an INSERT per page, and hooks
 // delivered in chunked bulk POSTs rather than one fetch per page. Both are
@@ -305,27 +255,4 @@ async function emitPageLifecycle(
   })));
   const hooksPromise = coreExtensions().notifyPageEvent?.(env, user, event, pages) ?? Promise.resolve();
   await Promise.allSettled([auditPromise, hooksPromise]);
-}
-
-/** Draft rows for `ids`, in the order given, skipping ids that no longer exist. */
-export async function draftPagesByIds(db: D1DatabaseClient, ids: number[], access?: PageAccessFilter): Promise<Page[]> {
-  const pages: Page[] = [];
-  for (const chunk of chunks(ids)) {
-    if (!chunk.length) continue;
-    const placeholders = chunk.map(() => '?').join(',');
-    const rows = await db.prepare(`SELECT p.* FROM pages p WHERE id IN (${placeholders}) AND ${access?.sql ?? '1'}`)
-      .bind(...chunk, ...(access?.args ?? []))
-      .all<Page>();
-    pages.push(...rows.results);
-  }
-  const byId = new Map(pages.map((page) => [page.id, page]));
-  return ids.map((id) => byId.get(id)).filter((page): page is Page => !!page);
-}
-
-function chunks<T>(values: T[], size = 90): T[][] {
-  const result: T[][] = [];
-  for (let index = 0; index < values.length; index += size) {
-    result.push(values.slice(index, index + size));
-  }
-  return result;
 }

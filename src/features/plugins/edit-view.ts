@@ -1,4 +1,4 @@
-import { flushReadAudit } from '../../core/http/access-log';
+import { flushReadAudit } from '../../core/compliance/audit/access-log';
 import { auditPluginDisclosure } from './disclosure-audit';
 // ============================================================
 // Plugin-rendered page edit/create view.
@@ -26,9 +26,11 @@ import type { AppContext } from '../../core/http/context';
 import type { EditViewContext, ReadViewContext } from '../../core/extensions';
 import type { ResolvedPlugin } from './types';
 import { pluginForEditView, pluginForNewView, pluginForReadView, PLUGIN_ORIGIN, PLUGIN_PREFIX } from './registry';
-import { adminLayout, escHtml, type ApprovedPluginAssets } from '../../core/render/layout';
-import { pluginClientView } from '../../core/render/liquid';
-import { buildBaseProps } from '../../core/render/chrome';
+import { adminLayout } from '../../core/render/admin-layout';
+import { escHtml } from '../../core/render/html';
+import type { ApprovedPluginAssets } from '../../core/render/layout-types';
+import { pluginClientView } from '../../core/render/client-view';
+import { buildBaseProps } from '../../core/render/base-props';
 import { viewsFor } from './views';
 import { sanitizePluginHtmlFragment } from './sanitize';
 import { isPluginClientViewResponse, pluginTenantId, pluginUserHeader, pluginUserPermissions, readPluginClientViewData, setPluginAuthHeaders } from './proxy';

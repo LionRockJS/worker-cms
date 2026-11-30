@@ -1,4 +1,4 @@
-import { requestPageFilter, type PageAccessFilter } from '../../../core/auth/page-access';
+import { requestPageFilter, type PageAccessFilter } from '../../../core/auth/access/page-access';
 // The Files browser: what is in the media bucket and which pages reference it.
 //
 // Extracted from routes/admin/settings.ts, which mixed it in with branding,
@@ -6,10 +6,10 @@ import { requestPageFilter, type PageAccessFilter } from '../../../core/auth/pag
 
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
-import { requirePermission } from '../../../core/auth/guards';
+import { requirePermission } from '../../../core/auth/access/guards';
 import { renderPage } from '../../../core/render/chrome';
-import { logAudit } from '../../../core/db/audit';
-import { recordRead, recordPageReads } from '../../../core/http/access-log';
+import { logAudit } from '../../../core/compliance/audit/writers';
+import { recordRead, recordPageReads } from '../../../core/compliance/audit/access-log';
 import { mediaObjectResponse } from '../security';
 import { mediaClassifier } from '../regulated';
 import { contentListPage, type ContentListMediaItem } from '../template';

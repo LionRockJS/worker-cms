@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
-import { verifyJWT } from '../src/core/auth/jwt';
+import { verifyJWT } from '../src/core/auth/sessions/jwt';
 
 it('closes a live socket before delivering a snapshot after its page becomes PHI', async () => {
   const id = 72071;

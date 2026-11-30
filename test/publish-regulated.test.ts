@@ -13,13 +13,13 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import {
   publishPageToTargets,
   publishPagesToTargets,
   unpublishPageFromTargets,
 } from '../src/features/publish';
-import { regulatedPages } from '../src/core/db/regulated-pages';
+import { regulatedPages } from '../src/core/compliance/regulated/pages';
 import type { Env, JWTPayload, Page } from '../src/types';
 
 const IncomingRequest = Request;

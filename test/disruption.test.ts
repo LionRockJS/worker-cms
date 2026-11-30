@@ -7,8 +7,8 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import worker from '../src/index';
-import { createAuthSession, type IssuedAuthTokens } from '../src/core/auth/sessions';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { createAuthSession, type IssuedAuthTokens } from '../src/core/auth/sessions/sessions';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 
 const user = { id: 9911, email: 'disruption@example.invalid', name: 'Disruption drill', role: 'admin' };
 let issued: IssuedAuthTokens;

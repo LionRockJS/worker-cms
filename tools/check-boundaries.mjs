@@ -27,11 +27,11 @@ const REGISTRY = 'src/features/index.ts';
 const ROUTERS = 'src/features/routers.ts';
 const SERVICES = 'src/features/services.ts';
 
-// Feature machinery the chrome must never pull in directly: every admin page
-// render would pay for it, and no admin page except one needs it.
+// Search and feature implementations that must stay out of the shared
+// admin chrome so ordinary admin screens do not load them.
 const FORBIDDEN_IN_CHROME = [
-  'src/core/db/search.ts',
-  'src/core/db/chinese.ts',
+  'src/core/search/database/search.ts',
+  'src/core/search/chinese.ts',
   'src/features/publish/index.ts',
   'src/features/publish/projection.ts',
   'src/features/search/template.ts',
@@ -242,6 +242,47 @@ const routerIds = [...(readFileSync(path.join(rootDir, ROUTERS), 'utf8').matchAl
 for (const id of routerIds) {
   if (!featureIds.includes(id)) {
     failures.push(`${ROUTERS} mounts a router for "${id}", which is not installed in ${REGISTRY}`);
+  }
+}
+
+// 9. Layer order. src/ stacks in layers (docs/code-layers.html); a file may
+//    import its own layer or any below, never one above. Type-only imports
+//    count, as in rules 3 and 4. The FEATURE_REGISTRIES doors and
+//    publication.ts are core-level files that live in src/features/: they sit
+//    in layers 4–5 because core calls them. src/generated/ (layer 6) is the
+//    wiring between those doors and the feature slices, so edges into and out
+//    of it are exempt; that is the one cycle this rule accepts.
+//    First matching prefix wins, so list the specific path before its folder.
+//    A new top-level file or folder fails until it is given a layer here.
+const LAYERS = [
+  [0, 'src/types.ts'], [0, 'src/cms-config.ts'], [0, 'src/contracts/'], [0, 'src/generated/build-info.ts'],
+  [1, 'src/core/http/'], [1, 'src/core/db/'],
+  [4, 'src/core/compliance/evidence/'],
+  [2, 'src/core/compliance/'], [2, 'src/core/extensions.ts'], [2, 'src/core/config-transfer/'],
+  [2, 'src/core/render/icon-sprite.ts'],
+  [3, 'src/core/auth/'], [3, 'src/core/security/'], [3, 'src/core/settings/'],
+  [4, 'src/core/pages/'], [4, 'src/core/search/'], [4, 'src/core/content-types/'], [4, 'src/core/i18n.ts'],
+  [4, 'src/core/durable-objects/'],
+  [4, SERVICES], [4, 'src/features/publication.ts'],
+  [5, 'src/core/render/'], [5, 'src/core/view-models/'], [5, 'src/core/feature.ts'],
+  [5, REGISTRY], [5, ROUTERS],
+  [6, 'src/generated/'],
+  [7, 'src/features/'],
+  [8, 'src/routes/'],
+  [9, 'src/index.ts'],
+];
+const layerOf = (file) => LAYERS.find(([, prefix]) => file === prefix || (prefix.endsWith('/') && file.startsWith(prefix)))?.[0];
+for (const file of files) {
+  const from = layerOf(file);
+  if (from === undefined) {
+    failures.push(`${file} has no layer; add it to LAYERS in tools/check-boundaries.mjs (see docs/code-layers.html)`);
+    continue;
+  }
+  for (const target of typeGraph.get(file) ?? []) {
+    const to = layerOf(target);
+    if (to === undefined || to <= from) continue;
+    if (file.startsWith('src/generated/') || target.startsWith('src/generated/')) continue;
+    failures.push(`${file} (layer ${from}) imports ${target} (layer ${to}); imports must point down — move the shared code to layer ${from} or below`);
   }
 }
 

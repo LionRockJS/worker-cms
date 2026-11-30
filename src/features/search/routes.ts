@@ -1,13 +1,13 @@
 import { notice } from '../../core/http/notice';
-import { pageAccessFilter } from '../../core/auth/page-access';
+import { pageAccessFilter } from '../../core/auth/access/page-access';
 import { featureInstalled } from '../index';
 import { requireTrashLifecycle } from '../services';
 // Advanced search pages and bulk actions. (CSV export moved to the
 // import-export plugin; renderAdvancedSearch links there when it's installed.)
 
 import { Hono } from 'hono';
-import { requirePermission } from '../../core/auth/guards';
-import { resolveCmsConfig } from '../../core/db/content-config';
+import { requirePermission } from '../../core/auth/access/guards';
+import { resolveCmsConfig } from '../../core/content-types/content-config';
 import type { Env, Permission, Variables } from '../../types';
 import { coreExtensions } from '../../core/extensions';
 import {
@@ -18,14 +18,16 @@ import {
   type BulkPageAction,
 } from '../../core/pages/bulk-action';
 import { renderAdvancedSearch, renderBulkReplacePreview } from './render';
-import { userCan } from '../../core/auth/permissions';
+import { userCan } from '../../core/auth/access/permissions';
 import type { AppContext } from '../../core/http/context';
-import { appendQuery, dashboardStatusFilter, safeAdminReturnPath, str } from '../../core/http/forms';
+import { appendQuery, safeAdminReturnPath } from '../../core/http/urls';
+import { dashboardStatusFilter } from '../../core/http/list-query';
+import { str } from '../../core/http/forms';
 import {
   advancedSearchOperator,
   advancedSearchSelectedPageType,
   advancedSearchTargetPageTypes,
-} from '../../core/db/search';
+} from '../../core/search/database/search';
 import { parseAdvancedSearchCriteria } from './query';
 
 export const searchRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -226,6 +228,7 @@ async function bulkAdvancedSearchInline(
       criteria: input.criteria,
       operator: input.operator,
       status: input.status,
+      revealSensitive: await userCan(c, 'pii:reveal'),
     }, undefined, pageAccessFilter(c.get('user'), 'write', 'p.uuid', true))
     : input.ids;
 

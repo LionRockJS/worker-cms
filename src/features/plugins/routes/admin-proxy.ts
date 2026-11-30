@@ -1,4 +1,4 @@
-import { legacyPageFilter } from '../../../core/auth/page-access';
+import { legacyPageFilter } from '../../../core/auth/access/page-access';
 import { fetchPluginView } from '../view-source';
 import { auditPluginDisclosure } from '../disclosure-audit';
 import { limitedBytes } from '../../../core/http/body-limit';
@@ -17,13 +17,14 @@ import type { Env, Permission, Variables } from '../../../types';
 import { pluginById, PLUGIN_ORIGIN, PLUGIN_PREFIX } from '../registry';
 import type { AppContext } from '../../../core/http/context';
 import { coreExtensions } from '../../../core/extensions';
-import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../../core/auth/roles';
-import { appendQuery } from '../../../core/http/forms';
-import { jsonError, wantsJsonResponse } from '../../../core/auth/guards';
-import { setSyncGrantCookie } from '../../../core/auth/sync-grant';
-import { adminLayout, escHtml } from '../../../core/render/layout';
-import { pluginClientView } from '../../../core/render/liquid';
-import { buildBaseProps } from '../../../core/render/chrome';
+import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../../core/auth/access/roles';
+import { appendQuery } from '../../../core/http/urls';
+import { jsonError, wantsJsonResponse } from '../../../core/http/error-response';
+import { setSyncGrantCookie } from '../../../core/auth/access/sync-grant';
+import { adminLayout } from '../../../core/render/admin-layout';
+import { escHtml } from '../../../core/render/html';
+import { pluginClientView } from '../../../core/render/client-view';
+import { buildBaseProps } from '../../../core/render/base-props';
 import { resolveUiLocale } from '../../../core/i18n';
 import { viewsFor } from '../views';
 import {
@@ -37,15 +38,12 @@ import {
   wantsCmsChrome,
 } from '../proxy';
 import { sanitizePluginHtmlFragment } from '../sanitize';
-import { buildContentSecurityPolicy } from '../../../core/http/headers';
+import { buildContentSecurityPolicy } from '../../../core/security/request/response-headers';
 import { currentCspNonce } from '../../../core/http/request-context';
 import { computeIntegrity, getAssetApproval, listApprovals } from '../assets';
-import {
-  claimFormOnceToken,
-  extractFormOnceToken,
-  releaseFormOnceToken,
-} from '../../../core/auth/form-once';
-import type { ApprovedPluginAssets } from '../../../core/render/layout';
+import { claimFormOnceToken, releaseFormOnceToken } from '../../../core/http/form-once/claims';
+import { extractFormOnceToken } from '../../../core/http/form-once/token';
+import type { ApprovedPluginAssets } from '../../../core/render/layout-types';
 import { pluginPermissions, pluginTrustLevel, type PluginManifest } from '../types';
 import { pluginViewRevision, pluginWorkerRevision } from '../revision';
 

@@ -12,8 +12,8 @@
 // ============================================================
 
 import type { LivePageSnapshot, PublishAdapter, PublishSnapshot } from '../../contracts/publish';
-import { safeParseLect } from '../../core/db/lect';
-import { ReadAuditUnavailableError } from '../../core/http/access-log';
+import { safeParseLect } from '../../core/pages/lect/storage';
+import { ReadAuditUnavailableError } from '../../core/compliance/audit/access-log';
 
 interface IndexEntry {
   uuid: string;
@@ -137,6 +137,7 @@ export function r2Adapter(bucket: R2Bucket, prefix = ''): PublishAdapter {
 
   return {
     id: 'r2',
+    approvalKey: 'r2',
 
     async publish(snapshot: PublishSnapshot): Promise<void> {
       await publishSlice([snapshot]);

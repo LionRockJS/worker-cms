@@ -9,7 +9,7 @@ import { pluginPublishRoutes } from '../src/features/plugins/routes/publish-api'
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache, getPlugins } from '../src/features/plugins/registry';
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';
 import { signJWT } from './auth-fixtures';
-import { FORM_ONCE_FIELD, mintFormOnceToken } from '../src/core/auth/form-once';
+import { FORM_ONCE_FIELD, mintFormOnceToken } from '../src/core/http/form-once/token';
 import type { Env, Page, Variables } from '../src/types';
 
 const worker = (exports as unknown as { default: Fetcher }).default;
@@ -43,7 +43,7 @@ async function post(path: string, body = '{}', method = 'POST') {
 
 beforeEach(async () => {
   clearManifestCache(); __clearInjectedFetchers(); calls = []; onDelivery = undefined; manifestReads = 0;
-  for (const table of ['plugins', 'plugin_page_type_approvals', 'audit_events', 'data_classes', 'page_tags', 'pages', 'tags', 'users']) {
+  for (const table of ['plugins', 'plugin_page_type_approvals', 'audit_events', 'data_classes', 'page_tags', 'pages', 'tags', 'users', 'publication_approvals']) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   for (const table of ['page_tags', 'pages', 'tags']) await env.PUBLISHED_DB.prepare(`DELETE FROM ${table}`).run();
@@ -74,6 +74,66 @@ beforeEach(async () => {
   cookie = `access_token=${await signJWT({ sub: '5701', name: 'Operator', email: 'operator@example.invalid', role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET)}`;
 });
 afterEach(() => { clearManifestCache(); __clearInjectedFetchers(); });
+
+const nullableText = ['nullable', 'string'];
+const nullableNumber = ['nullable', 'number'];
+const d1Rules = [
+  { destination: 'd1', scope: 'page', key: 'story', shape: {
+    page: { id: 'number', uuid: 'string', created_at: 'string', updated_at: 'string', page_type: 'string',
+      name: 'string', slug: 'string', weight: 'number', start: nullableText, end: nullableText,
+      timezone: nullableText, page_id: nullableNumber, creator: nullableNumber, editors: nullableText,
+      lect: { body: 'string' } },
+    tags: [{ uuid: 'string', tag_id: 'number', weight: 'number', slug: nullableText, name: nullableText }],
+    publishedAt: 'string',
+  } },
+  { destination: 'd1', scope: 'taxonomy', key: 'category', shape: {
+    id: 'number', uuid: 'string', name: 'string', slug: 'string', weight: 'number',
+    taxonomy_slug: nullableText, parent_tag: nullableNumber, lect: 'null',
+  } },
+];
+
+it('requires an approved destination and nested snapshot schema before transfer', async () => {
+  const cfg = { ...publishEnv(), PUBLISH_APPROVALS_REQUIRED: 'true' };
+  expect((await publishPageToTargets(cfg, 5700, actor))?.failures).toEqual(expect.arrayContaining(['d1', 'r2', `plugin:${pluginId}`]));
+  expect(await env.PUBLISHED_DB.prepare('SELECT uuid FROM pages').first()).toBeNull();
+  const response = await post('/admin/settings/publication-approvals', JSON.stringify({ version: 0, rules: d1Rules }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ version: 1 });
+  expect(await env.DB.prepare("SELECT target_id FROM audit_events WHERE action='publish.approvals-replace'").first())
+    .toEqual({ target_id: '1' });
+  expect((await publishPageToTargets(cfg, 5700, actor))?.failures).toEqual(expect.arrayContaining(['r2', `plugin:${pluginId}`]));
+  expect(await env.PUBLISHED_DB.prepare('SELECT uuid FROM pages').first()).toEqual({ uuid });
+  expect(calls).toEqual([]);
+
+  await env.DB.prepare("UPDATE pages SET lect = ? WHERE id = 5700").bind(JSON.stringify({ body: { unexpected: 'private' } })).run();
+  expect((await publishPageToTargets(cfg, 5700, actor))?.failures).toContain('d1');
+  expect((await env.PUBLISHED_DB.prepare('SELECT lect FROM pages').first())?.lect).toBe(JSON.stringify({ body: 'Private clinical body' }));
+});
+
+it('withholds an approved transfer when the approval is revoked before dispatch', async () => {
+  await env.DB.prepare('INSERT INTO publication_approvals (version, rules, approved_by) VALUES (1, ?, 5701)')
+    .bind(JSON.stringify(d1Rules)).run();
+  const page = (await env.DB.prepare('SELECT * FROM pages WHERE id = 5700').first<Page>())!;
+  const cfg = { ...publishEnv('d1'), PUBLISH_APPROVALS_REQUIRED: 'true' };
+  const outcome = await publishPagesToTargets(cfg, [page], actor, async () => {
+    await env.DB.prepare("INSERT INTO publication_approvals (version, rules, approved_by) VALUES (2, '[]', 5701)").run();
+  });
+  expect(outcome.failures).toContain('d1');
+  expect(await env.PUBLISHED_DB.prepare('SELECT uuid FROM pages').first()).toBeNull();
+  expect(await env.DB.prepare("SELECT outcome, json_extract(detail, '$.result') AS result FROM audit_events WHERE action='publish.delivery-outcome'").first())
+    .toEqual({ outcome: 'denied', result: 'withheld' });
+});
+
+it('rolls back approval changes if their audit receipt is refused', async () => {
+  await env.DB.prepare("CREATE TRIGGER refuse_publication_approval_audit BEFORE INSERT ON audit_events WHEN NEW.action = 'publish.approvals-replace' BEGIN SELECT RAISE(IGNORE); END").run();
+  try {
+    const response = await post('/admin/settings/publication-approvals', JSON.stringify({ version: 0, rules: d1Rules }));
+    expect(response.status).toBe(503);
+    expect(await env.DB.prepare('SELECT version FROM publication_approvals').first()).toBeNull();
+  } finally {
+    await env.DB.prepare('DROP TRIGGER refuse_publication_approval_audit').run();
+  }
+});
 
 const containedCalls = (['single', 'bulk', 'tag', 'tags'] as const).flatMap(operation => ['true', 'invalid'].map(mode => [operation, mode] as const));
 
@@ -213,6 +273,19 @@ it('withholds PHI catalogue rows while syncing public tags', async () => {
   expect(calls).toHaveLength(1);
   expect(JSON.parse(calls[0].body).tags.map((tag: { id: number }) => tag.id)).toEqual([5751]);
   expect(calls[0].body).not.toContain('Private diagnosis');
+});
+
+it('pairs destination intent and outcome and withholds a queued transfer when authority fails', async () => {
+  const page = (await env.DB.prepare('SELECT * FROM pages WHERE id = 5700').first<Page>())!;
+  await expect(publishPagesToTargets(publishEnv(), [page], actor, async () => { throw new Error('Synthetic grant change'); }))
+    .rejects.toThrow('Queued publication authority unavailable');
+  expect(calls).toEqual([]);
+  const { results } = await env.DB.prepare("SELECT target_id, detail FROM audit_events WHERE action = 'publish.delivery-outcome' ORDER BY seq").all<{target_id:string; detail:string}>();
+  expect(results.map(row => JSON.parse(row.detail).destination).sort()).toEqual(['d1', 'plugin:outbound-target', 'r2']);
+  for (const row of results) {
+    expect(JSON.parse(row.detail)).toMatchObject({ result: 'withheld', delivery_id: row.target_id });
+    expect(await env.DB.prepare("SELECT 1 FROM audit_events WHERE action = 'publish.delivery-intent' AND target_id = ?").bind(row.target_id).first()).not.toBeNull();
+  }
 });
 
 it('audits classified tag-only sync before any catalogue receives it', async () => {

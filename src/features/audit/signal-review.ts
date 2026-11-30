@@ -11,7 +11,7 @@
 // ============================================================
 
 import type { Env } from '../../types';
-import { monitorSource, outageEnabled, OUTAGE_PREFIX } from '../../core/db/audit-outages';
+import { monitorSource, outageEnabled, OUTAGE_PREFIX } from '../../core/compliance/audit/audit-outages';
 import type { ReviewSignal } from './signals';
 
 export const SIGNAL_REVIEW_ACTION = 'audit.signals-reviewed';

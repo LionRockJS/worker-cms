@@ -1,5 +1,6 @@
-import { adminLayout, type BaseTemplateProps } from '../../core/render/layout';
-import { renderView } from '../../core/render/liquid';
+import { adminLayout } from '../../core/render/admin-layout';
+import type { BaseTemplateProps } from '../../core/render/layout-types';
+import { renderView } from '../../core/render/client-view';
 import type { Page } from '../../types';
 
 export type TrashListPage = Pick<Page, 'id' | 'uuid' | 'name' | 'slug' | 'page_type' | 'updated_at'>;

@@ -1,15 +1,14 @@
-import { exportRows } from '../../core/config-export';
+import { exportRows } from '../../core/config-transfer/export/readers';
 import type { FeatureServiceEntry } from '../services';
 import type { AppContext } from '../../core/http/context';
-import {
-  ConfigTransferItemError, isRecord, planChange, skipItem,
-  type ConfigTransferPlanItem, type ConfigTransferSection,
-} from '../../core/config-transfer';
+import { ConfigTransferItemError, planChange, skipItem } from '../../core/config-transfer/import-plan';
+import { isRecord } from '../../core/config-transfer/bundle';
+import type { ConfigTransferPlanItem, ConfigTransferSection } from '../../core/config-transfer/contracts';
 import { cmsConfig } from '../../cms-config';
-import { listDbPageTypes, loadPageTypeExtensions, normalizedPageTypeExtension, PAGE_TYPE_EXTENSIONS_SETTING_KEY } from '../../core/db/page-type-store';
-import { listDbBlockTypes } from '../../core/db/block-type-store';
-import { clearConfigCache, resolveCmsConfig } from '../../core/db/content-config';
-import { recordMetadataReads, recordTableReads } from '../../core/http/access-log';
+import { listDbPageTypes, loadPageTypeExtensions, normalizedPageTypeExtension, PAGE_TYPE_EXTENSIONS_SETTING_KEY } from '../../core/content-types/database/page-type-store';
+import { listDbBlockTypes } from '../../core/content-types/database/block-type-store';
+import { clearConfigCache, resolveCmsConfig } from '../../core/content-types/content-config';
+import { recordMetadataReads, recordTableReads } from '../../core/compliance/audit/access-log';
 import { prepareRuntimeTypeMutation } from './mutation-evidence';
 import { validateTypeForm } from './validation';
 import { savePageTypeExtension } from './extension';

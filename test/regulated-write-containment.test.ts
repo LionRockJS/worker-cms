@@ -2,22 +2,20 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it } from 'vitest';
 import worker from '../src/index';
-import { regulatedRequestWriteBlocked, assertRegulatedWritesAllowed } from '../src/core/http/regulated-writes';
+import { regulatedRequestWriteBlocked, assertRegulatedWritesAllowed } from '../src/core/compliance/regulated/writes';
 import { createCustomRole, deleteCustomRole, saveRolePermissions } from '../src/features/users-roles/role-store';
 import { coreExtensions, registerCoreExtensions } from '../src/core/extensions';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache, getPlugins } from '../src/features/plugins/registry';
 import { createAdvancedSearchBulkActionJob, createPluginAdminActionJob, getAdminJob } from '../src/features/jobs/queue';
 import { runCmsAdminJob } from '../src/features/jobs/runner';
 import { ingestSubmissions } from '../src/features/publish/submission-ingest';
-import { pullPublishedPageToDraft } from '../src/features/publish/pull';
 import { applyBulkPageAction } from '../src/core/pages/bulk-action';
 import { sweepCreditSubscriptions } from '../src/features/credits/subscriptions';
 import { signJWT } from './auth-fixtures';
 import type { JWTPayload } from '../src/types';
 
 const user: JWTPayload = { sub: '8250', email: 'operator@example.invalid', name: 'Operator', role: 'admin', type: 'access', iat: 1, exp: 9999999999 };
-const actor = { userId: user.sub, roles: user.role, sessionSid: null, via: null };
 const originalQueueHandler = coreExtensions().handleQueueMessage;
 let cookie: string;
 let requests = 0;
@@ -170,9 +168,9 @@ it('keeps logout able to revoke the current session during containment', async (
 });
 
 it('holds existing bulk and opaque plugin jobs before claim, including calls outside the queue entrypoint', async () => {
-  const jobs = [await createAdvancedSearchBulkActionJob(env.DB, { action: 'replace_text', scope: 'selected', ids: [8251], pageTypes: ['chart'],
+  const jobs = [await createAdvancedSearchBulkActionJob(env, { action: 'replace_text', scope: 'selected', ids: [8251], pageTypes: ['chart'],
     criteria: [], operator: 'AND', targetTagIds: [], searchText: 'Private', replacementText: 'Changed', returnTo: '/admin', user }),
-  await createPluginAdminActionJob(env.DB, { pluginId: 'containment', method: 'POST', path: '/__plugin/admin/action', contentType: 'application/json', body: '{}', user })];
+  await createPluginAdminActionJob(env, { pluginId: 'containment', method: 'POST', path: '/__plugin/admin/action', contentType: 'application/json', body: '{}', user })];
   for (const job of jobs) {
     await expect(runCmsAdminJob(configured(), job.id)).rejects.toThrow('durable mutation evidence');
     expect(await getAdminJob(env.DB, job.id)).toMatchObject({ status: 'queued', attempts: 0 });
@@ -190,10 +188,10 @@ it('rejects queue batches before dispatch even when no job handler is installed'
   expect(dispatched).toBe(0);
 });
 
-it('stops direct ingestion, pull, billing and bulk mutation without changing source state', async () => {
+it('stops ingestion, pull, billing and bulk mutation without changing source state', async () => {
   await env.PUBLISHED_DB.prepare("INSERT INTO pages (uuid, name, slug, page_type, lect) VALUES ('incoming-contained', 'Incoming', 'incoming', 'chart', '{}')").run();
   await expect(ingestSubmissions(configured())).rejects.toThrow('durable mutation evidence');
-  await expect(pullPublishedPageToDraft(configured(), 'incoming-contained', actor)).rejects.toThrow('durable mutation evidence');
+  expect((await http('POST', '/admin/pages/pull/incoming-contained')).status).toBe(503);
   await expect(sweepCreditSubscriptions(configured())).rejects.toThrow('durable mutation evidence');
   await expect(applyBulkPageAction(configured(), user, 'replace_text', [8251], { searchText: 'Private', replacementText: 'Changed' }))
     .rejects.toThrow('durable mutation evidence');

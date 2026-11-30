@@ -1,0 +1,101 @@
+{
+  "revision": 1,
+  "controls": [
+    {
+      "id": "ASC-01",
+      "objective": "Reject invalid or revoked administrator credentials.",
+      "annexA": ["A.8.5", "A.5.18"],
+      "implementation": "src/core/auth/sessions/authenticate.ts",
+      "features": [],
+      "owner": null,
+      "reviewer": null,
+      "reviewDue": null,
+      "tests": [
+        { "file": "test/identity-assurance.test.ts", "name": "token confusion > refuses a refresh token presented as the access token" },
+        { "file": "test/identity-assurance.test.ts", "name": "joiner, mover, leaver > refuses every outstanding token once the account is removed" }
+      ]
+    },
+    {
+      "id": "ASC-02",
+      "objective": "Prevent draft PHI from reaching publication and refuse publication when classification is unavailable.",
+      "annexA": ["A.5.12", "A.8.12"],
+      "implementation": "src/features/publish/index.ts",
+      "features": ["publish"],
+      "owner": null,
+      "reviewer": null,
+      "reviewDue": null,
+      "tests": [
+        { "file": "test/publish-regulated.test.ts", "name": "publishing one page > refuses a page whose type is classified phi" },
+        { "file": "test/publish-regulated.test.ts", "name": "publishing one page > refuses everything when the classification cannot be read" }
+      ]
+    },
+    {
+      "id": "ASC-03",
+      "objective": "Refuse regulated service when its inventory, schema or required bindings are incomplete.",
+      "annexA": ["A.5.12", "A.8.9"],
+      "implementation": "src/core/compliance/regulated/profile.ts",
+      "features": ["audit"],
+      "owner": null,
+      "reviewer": null,
+      "reviewDue": null,
+      "tests": [
+        { "file": "test/regulated-profile.test.ts", "name": "regulated deployment readiness > guards real HTTP requests before route work and recovers after inventory repair" },
+        { "file": "test/regulated-profile.test.ts", "name": "regulated deployment readiness > rejects a build without the audit feature" }
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "RISK-01",
+      "profiles": ["ordinary", "regulated"],
+      "assets": ["table:DB.sessions"],
+      "flow": "Administrator request to session validation",
+      "threat": "A revoked or inappropriate token is replayed to access the admin interface.",
+      "impact": "high",
+      "likelihood": "medium",
+      "owner": null,
+      "treatment": { "controls": ["ASC-01"] }
+    },
+    {
+      "id": "RISK-02",
+      "profiles": ["ordinary", "regulated"],
+      "assets": ["table:DB.pages", "table:DB.data_classes", "table:PUBLISHED_DB.pages"],
+      "flow": "Draft-to-live publication",
+      "threat": "Publishing a draft containing PHI exposes it to a public destination.",
+      "impact": "high",
+      "likelihood": "medium",
+      "owner": null,
+      "treatment": { "controls": ["ASC-02"] }
+    },
+    {
+      "id": "RISK-03",
+      "profiles": ["regulated"],
+      "assets": ["var:REGULATED_MODE", "var:REGULATED_INVENTORY", "binding:AUDIT_BUCKET", "table:DB.data_classes"],
+      "flow": "Regulated request, queue or scheduled invocation to readiness checks",
+      "threat": "An incomplete deployment serves regulated data without validated classification or audit prerequisites.",
+      "impact": "high",
+      "likelihood": "medium",
+      "owner": null,
+      "treatment": { "controls": ["ASC-03"] }
+    }
+  ],
+  "profiles": {
+    "ordinary": {
+      "regulatedMode": false,
+      "requiredControls": ["ASC-01", "ASC-02"],
+      "selection": [
+        { "control": "ASC-01", "risks": ["RISK-01"], "expected": "all-tests-pass" },
+        { "control": "ASC-02", "risks": ["RISK-02"], "expected": "all-tests-pass" }
+      ]
+    },
+    "regulated": {
+      "regulatedMode": true,
+      "requiredControls": ["ASC-01", "ASC-02", "ASC-03"],
+      "selection": [
+        { "control": "ASC-01", "risks": ["RISK-01"], "expected": "all-tests-pass" },
+        { "control": "ASC-02", "risks": ["RISK-02"], "expected": "all-tests-pass" },
+        { "control": "ASC-03", "risks": ["RISK-03"], "expected": "all-tests-pass" }
+      ]
+    }
+  }
+}

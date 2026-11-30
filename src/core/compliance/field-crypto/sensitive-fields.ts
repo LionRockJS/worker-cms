@@ -1,0 +1,102 @@
+// ============================================================
+// Which lect fields are sealed.
+//
+// Declared per page type, by the deployment (cmsConfig.sensitiveFields) or by
+// a plugin for the types whose blueprint it owns (contentTypes.sensitiveFields).
+// The deployment's declaration of a type wins over a plugin's. The database
+// config layer cannot declare or remove one: what is encrypted is a reviewed
+// code or manifest change, not an admin edit.
+//
+//   guest: {
+//     publish: 'ciphertext',       // default 'strip'
+//     fields: {
+//       name:  { class: 'pii', search: 'ngram', kind: 'name' },
+//       email: { class: 'pii', search: 'exact+ngram', kind: 'email' },
+//       'items[*].id_no': { class: 'phi', search: 'exact', kind: 'id' },
+//     },
+//   }
+//
+// Field keys are lect paths; `[*]` marks an item array. Fields starting with
+// `_` are system fields (ids, pointers, blocks) and cannot be declared. PHI
+// allows only exact search and is never published, whatever the type's mode.
+// ============================================================
+
+import { cmsConfig, type CmsConfig } from '../../../cms-config';
+import type {
+  SensitiveFieldMap, SensitiveFieldRule, SensitiveKind, SensitivePublishMode, SensitiveSearch, SensitiveTypeDeclaration,
+} from '../../../contracts/sensitive-fields';
+import type { DataClass, Env } from '../../../types';
+import { coreExtensions } from '../../extensions';
+import { FieldCryptoError } from './keyring';
+
+export type { SensitiveFieldMap, SensitiveFieldRule, SensitiveTypeDeclaration };
+
+const PAGE_TYPE = /^[a-z][a-z0-9_-]{0,63}$/;
+const FIELD_PATH = /^[a-z][a-z0-9_]{0,63}(\[\*\])?(\.[a-z][a-z0-9_]{0,63}(\[\*\])?){0,3}$/;
+const SEARCHES = new Set<SensitiveSearch>(['none', 'exact', 'ngram', 'exact+ngram']);
+const KINDS = new Set<SensitiveKind>(['text', 'name', 'email', 'phone', 'id']);
+const MAX_FIELDS = 64;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function invalid(detail: string): never {
+  throw new FieldCryptoError('sensitive_fields_invalid', `sensitiveFields: ${detail}`);
+}
+
+function parseRule(path: string, value: unknown): SensitiveFieldRule {
+  if (!FIELD_PATH.test(path) || path.endsWith('[*]')) invalid(`field "${path}" is not a lect field path`);
+  if (!isRecord(value)) invalid(`field "${path}" must be an object`);
+  const { class: dataClass, search = 'none', kind = 'text' } = value;
+  if (dataClass !== 'pii' && dataClass !== 'phi') invalid(`field "${path}" class must be pii or phi`);
+  if (!SEARCHES.has(search as SensitiveSearch)) invalid(`field "${path}" search is invalid`);
+  if (!KINDS.has(kind as SensitiveKind)) invalid(`field "${path}" kind is invalid`);
+  if (dataClass === 'phi' && search !== 'none' && search !== 'exact') invalid(`PHI field "${path}" allows only exact search`);
+  return { class: dataClass, search: search as SensitiveSearch, kind: kind as SensitiveKind };
+}
+
+/** Validates a declaration and fills defaults. Throws sensitive_fields_invalid. */
+export function parseSensitiveFields(value: unknown): SensitiveFieldMap {
+  if (value === undefined) return {};
+  if (!isRecord(value)) invalid('must be an object keyed by page type');
+  const parsed: SensitiveFieldMap = {};
+  for (const [pageType, declaration] of Object.entries(value)) {
+    if (!PAGE_TYPE.test(pageType)) invalid(`page type "${pageType}" is invalid`);
+    if (!isRecord(declaration) || !isRecord(declaration.fields)) invalid(`page type "${pageType}" needs a fields object`);
+    const publish = declaration.publish ?? 'strip';
+    if (publish !== 'strip' && publish !== 'ciphertext') invalid(`page type "${pageType}" publish must be strip or ciphertext`);
+    const entries = Object.entries(declaration.fields);
+    if (!entries.length || entries.length > MAX_FIELDS) invalid(`page type "${pageType}" must declare 1-${MAX_FIELDS} fields`);
+    parsed[pageType] = {
+      publish,
+      fields: Object.fromEntries(entries.map(([path, rule]) => [path, parseRule(path, rule)])),
+    };
+  }
+  return parsed;
+}
+
+/**
+ * Effective declarations: the deployment's, then plugins' for types the
+ * deployment does not declare. An invalid deployment declaration throws, so
+ * nothing is written in the clear because of a typo.
+ */
+export async function resolveSensitiveFields(env: Env, config: CmsConfig = cmsConfig): Promise<SensitiveFieldMap> {
+  const resolved = parseSensitiveFields(config.sensitiveFields);
+  const contributed = await coreExtensions().sensitiveFields?.(env) ?? {};
+  for (const [pageType, declaration] of Object.entries(contributed)) {
+    if (!Object.hasOwn(resolved, pageType)) resolved[pageType] = declaration;
+  }
+  return resolved;
+}
+
+/** How one field leaves on publish. PHI is stripped whatever the type says. */
+export function fieldPublishMode(declaration: SensitiveTypeDeclaration, field: string): SensitivePublishMode {
+  const rule = declaration.fields[field];
+  return !rule || rule.class === 'phi' ? 'strip' : declaration.publish;
+}
+
+/** The strictest class among a type's sealed fields. */
+export function strongestFieldClass(declaration: SensitiveTypeDeclaration): DataClass {
+  return Object.values(declaration.fields).some((rule) => rule.class === 'phi') ? 'phi' : 'pii';
+}

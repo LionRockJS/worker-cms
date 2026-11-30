@@ -14,17 +14,18 @@ import { limitedBytes } from '../../../core/http/body-limit';
 
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
-import { requirePermission } from '../../../core/auth/guards';
+import { requirePermission } from '../../../core/auth/access/guards';
 import { renderPage } from '../../../core/render/chrome';
-import { contextActor, logAudit } from '../../../core/db/audit';
-import { auditUnavailable } from '../../../core/http/access-log';
+import { contextActor } from '../../../core/compliance/audit/envelope';
+import { logAudit } from '../../../core/compliance/audit/writers';
+import { auditUnavailable } from '../../../core/compliance/audit/access-log';
 import type { AppContext } from '../../../core/http/context';
 import { auditPluginManagement } from '../disclosure-audit';
-import { recordContributorReads, recordMetadataReads, recordTableReads } from '../../../core/http/access-log';
+import { recordContributorReads, recordMetadataReads, recordTableReads } from '../../../core/compliance/audit/access-log';
 import { getIdentityForRow, listIdentityApprovals } from '../identity';
 import { str } from '../../../core/http/forms';
 import { getPlugins, clearManifestCache, pluginIdentityStates } from '../registry';
-import { clearConfigCache } from '../../../core/db/content-config';
+import { clearConfigCache } from '../../../core/content-types/content-config';
 import {
   listPlugins,
   getPlugin,

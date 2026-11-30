@@ -32,6 +32,15 @@ for five minutes. The host returns the tenant identity, CMS URL and pairwise
 secret. Optional `tenantVars` declares safe plugin environment variable names
 for the SDK's tenant setup; the host does not send their values.
 
+The plugin calls the claim endpoint itself, at the canonical origin the host
+names, so that origin must be reachable from wherever the plugin runs, over
+HTTPS with a publicly trusted certificate (plain `http` only for `localhost`).
+A plugin deployed to Cloudflare cannot reach a LAN-only address such as
+`https://cms.local`; the claim fails and the admin shows "The plugin refused
+the enrollment". Later plugin-to-CMS calls need the same reachability. Give
+such a host a public address, for example with a Cloudflare Tunnel
+([Raspberry Pi guide](install/raspberry-pi.md#public-address-with-a-cloudflare-tunnel)).
+
 ## Portable registration settings
 
 A plugin can declare top-level registration config fields in its public manifest, for example `"portableConfigFields": ["region", "displayLanguage"]`. The host transfers the complete JSON value of each named field, including any nested values. Choose fields whose contents are safe to copy to another CMS. An absent or malformed list, an unavailable manifest, or a conflicting pinned plugin identity yields an empty config export.
@@ -103,7 +112,7 @@ lifecycle machinery. Batch lect updates omit live editor Page Sync notifications
 | Submission ingestion | Scans at most 40 source rows and creates at most eight draft pages per invocation; resumes using the host's stored cursor. |
 | Manifest permissions | Only the first 32 entries are considered; valid values use the plugin's own `<id>:<suffix>` namespace. |
 
-Limits are implemented in [request body handling](../src/core/http/body-limit.ts),
+Limits are implemented in [request body handling](../src/core/http/request-body-limit.ts),
 [page routes](../src/features/plugins/api/pages.ts),
 [state storage](../src/features/plugins/state.ts),
 [sequences](../src/features/plugins/sequences.ts),
@@ -183,7 +192,7 @@ size/batch limits. File access can return 403 `file_storage_not_enabled` or
 Optional features and deployment policy can restrict the available operations.
 Regulated mode currently holds business mutations, ingestion and recurring
 billing; audit/classification failures can also refuse otherwise authorized
-operations. See [the regulated profile](audit/regulated-profile.md).
+operations. See [the regulated profile](audit/runbooks/regulated-profile.md).
 
 Host state is opaque JSON for host-owned settings and relationships, not a
 credential store; use plugin Worker secrets for credentials. State is removed

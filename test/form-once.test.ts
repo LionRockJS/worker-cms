@@ -1,12 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  claimFormOnceToken,
-  extractFormOnceToken,
-  mintFormOnceToken,
-  releaseFormOnceToken,
-} from '../src/core/auth/form-once';
+import { claimFormOnceToken, releaseFormOnceToken } from '../src/core/http/form-once/claims';
+import { extractFormOnceToken, mintFormOnceToken } from '../src/core/http/form-once/token';
 
 const SECRET = 'form-once-test-secret';
 

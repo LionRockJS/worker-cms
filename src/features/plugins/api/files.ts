@@ -12,10 +12,17 @@ import type { Context } from 'hono';
 import type { Env, Variables } from '../../../types';
 import { authenticatePlugin } from './auth';
 import { listFilePrefixApprovals } from '../file-prefixes';
-import { resolveDataClasses } from '../../../core/db/data-classes';
-import { auditReads, auditUnavailable, type PendingRead } from '../../../core/http/access-log';
-import { inventoried } from '../../../core/http/regulated-profile';
+import { resolveDataClasses } from '../../../core/compliance/classification/resolve';
+import { auditReads, auditUnavailable } from '../../../core/compliance/audit/access-log';
+import type { PendingRead } from '../../../core/compliance/audit/types';
+import { inventoried } from '../../../core/compliance/regulated/profile';
 import { actingUserId } from './create';
+import { scanUpload } from '../../../core/security/upload-scan';
+import { classFor, strongestClass } from '../../../core/compliance/classification/model';
+import { classificationPolicyFailureSql } from '../../../core/compliance/classification/guards';
+import { writeBackgroundAuditRows } from '../../../core/compliance/audit/writers';
+import { mutationRow } from '../../../core/compliance/audit/envelope';
+import { regulatedWritesBlocked } from '../../../core/compliance/regulated/writes';
 
 export const filesApiRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
@@ -210,6 +217,7 @@ filesApiRoutes.get('/files', async (c) => {
 filesApiRoutes.on('HEAD', '/files', headFile);
 
 filesApiRoutes.put('/files', async (c) => {
+  if (regulatedWritesBlocked(c.env)) return c.json({ error: 'regulated_writes_unavailable' }, 503, NO_STORE);
   const access = await authenticateFiles(c);
   if (access instanceof Response) return access;
 
@@ -224,11 +232,48 @@ filesApiRoutes.put('/files', async (c) => {
     return c.json({ error: 'file_too_large', max_bytes: MAX_FILE_BYTES }, 413, NO_STORE);
   }
 
-  await access.bucket.put(key, bytes, {
-    customMetadata: { cmsPrivate: '1' },
-    httpMetadata: {
-      contentType: c.req.header('content-type') || 'application/octet-stream',
-    },
-  });
+  const policy = await resolveDataClasses(c.env, true);
+  if (!policy.ok || !inventoried(c.env, 'media_prefix', key)) return auditUnavailable(c);
+  const { pluginId } = access.auth;
+  const dataClass = strongestClass([classFor(policy, 'media_prefix', key), classFor(policy, 'plugin', pluginId)]);
+  const scan = await scanUpload(c.env, bytes);
+  if (scan === 'unavailable') return c.json({ error: 'file_scan_unavailable' }, 503, NO_STORE);
+  if (scan === 'rejected') return c.json({ error: 'file_scan_rejected' }, 422, NO_STORE);
+
+  const operationId = crypto.randomUUID();
+  const record = (phase: 'intent' | 'outcome', outcome: 'success' | 'denied' | 'error', result: string) =>
+    writeBackgroundAuditRows(c.env, [mutationRow({
+      action: `media.plugin-upload-${phase}`, entityType: 'media', entityId: operationId, outcome,
+      detail: { result, scan, size: bytes.byteLength, classification_policy_version: policy.version },
+    }, dataClass)], { userId: null, roles: null, sessionSid: null, via: pluginId }, true);
+  try {
+    await record('intent', 'success', 'requested');
+  } catch {
+    return auditUnavailable(c);
+  }
+  try {
+    const current = await authenticateFiles(c);
+    const changed = await c.env.DB.prepare(`SELECT 1 WHERE ${classificationPolicyFailureSql(policy)}`).first();
+    if (current instanceof Response || !isAllowedPath(key, current.prefixes) || changed || regulatedWritesBlocked(c.env)) {
+      await record('outcome', 'denied', 'withheld');
+      return current instanceof Response ? current : c.json({ error: 'file_upload_policy_changed' }, 409, NO_STORE);
+    }
+  } catch {
+    return auditUnavailable(c);
+  }
+  try {
+    await access.bucket.put(key, bytes, {
+      customMetadata: { cmsPrivate: '1', cmsUploadId: operationId },
+      httpMetadata: { contentType: c.req.header('content-type') || 'application/octet-stream' },
+    });
+  } catch {
+    await record('outcome', 'error', 'uncertain').catch(() => {});
+    return c.json({ error: 'file_upload_unconfirmed', operation_id: operationId }, 503, NO_STORE);
+  }
+  try {
+    await record('outcome', 'success', 'stored');
+  } catch {
+    return c.json({ error: 'file_upload_unconfirmed', operation_id: operationId }, 503, NO_STORE);
+  }
   return c.json({ ok: true, key, size: bytes.byteLength }, 200, NO_STORE);
 });

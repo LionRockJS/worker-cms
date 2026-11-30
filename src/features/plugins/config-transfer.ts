@@ -1,4 +1,4 @@
-import { exportRows } from '../../core/config-export';
+import { exportRows } from '../../core/config-transfer/export/readers';
 import type { PluginRecord } from './types';
 // Plugin registrations for settings export/import. Only the registry row
 // travels: the shared secret is per CMS (a plugin keys it by this CMS's
@@ -6,11 +6,10 @@ import type { PluginRecord } from './types';
 // again. Trusted-UI and the plugin's approvals are security decisions made on
 // each CMS, so they are never imported.
 
-import {
-  ConfigTransferItemError, isRecord, planChange, skipItem,
-  type ConfigTransferPlanItem, type ConfigTransferSection,
-} from '../../core/config-transfer';
-import { recordTableReads } from '../../core/http/access-log';
+import { ConfigTransferItemError, planChange, skipItem } from '../../core/config-transfer/import-plan';
+import { isRecord } from '../../core/config-transfer/bundle';
+import type { ConfigTransferPlanItem, ConfigTransferSection } from '../../core/config-transfer/contracts';
+import { recordTableReads } from '../../core/compliance/audit/access-log';
 import { listPlugins } from './store';
 import { normalizeUrl, readForm } from './registration-form';
 import { transferManifest } from './registry';

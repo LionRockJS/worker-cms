@@ -33,7 +33,8 @@ function checkedOutCommit() {
 
 const commit = process.env.WORKERS_CI_COMMIT_SHA?.trim() || checkedOutCommit();
 const buildVersion = /^[0-9a-f]{7,64}$/i.test(commit) ? commit.slice(0, 7).toLowerCase() : 'dev';
-const output = `// GENERATED FILE — do not edit.\n// Written by tools/build-version.mjs from the deployment commit.\nexport const BUILD_VERSION = ${JSON.stringify(buildVersion)};\n`;
+const buildCommit = /^[0-9a-f]{40}$/i.test(commit) ? commit.toLowerCase() : null;
+const output = `// GENERATED FILE — do not edit.\n// Written by tools/build-version.mjs from the deployment commit.\nexport const BUILD_VERSION = ${JSON.stringify(buildVersion)};\nexport const BUILD_COMMIT = ${JSON.stringify(buildCommit)};\n`;
 
 if (existsSync(outputFile) && readFileSync(outputFile, 'utf8') === output) process.exit(0);
 writeIfChanged(outputFile, output);

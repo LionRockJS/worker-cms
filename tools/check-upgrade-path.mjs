@@ -29,6 +29,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { featureEnableDirectory, featureEnableId, readManifest } from './build-migrations.mjs';
 
 const rootDir = fileURLToPath(new URL('..', import.meta.url));
 
@@ -64,6 +65,23 @@ function filesAt(revision, dir) {
 
 function filesNow(dir) {
   try { return readdirSync(path.join(rootDir, dir)).filter(isSql).sort(); } catch { return []; }
+}
+
+/** Assembled migrations keep their D1 basename even when the source is nested. */
+function migrationPaths(dir, list, read, features) {
+  const paths = new Map(list(dir).filter(isNumbered).map(name => [name, `${dir}/${name}`]));
+  if (dir === DATABASES.private.dir) {
+    const enableFiles = list(featureEnableDirectory).filter(isNumbered);
+    if (enableFiles.length) {
+      const enabled = features();
+      for (const name of enableFiles) {
+        const source = `${featureEnableDirectory}/${name}`;
+        if (enabled[featureEnableId(read(source))] === true) paths.set(name, source);
+        else paths.delete(name);
+      }
+    }
+  }
+  return paths;
 }
 
 function applyFile(db, label, sql) {
@@ -188,19 +206,27 @@ function rollbackFindings(before, after) {
 
 function drill(kind, from) {
   const { dir } = DATABASES[kind];
-  const numberedAt = filesAt(from, dir).filter(isNumbered);
-  const numberedNow = filesNow(dir).filter(isNumbered);
+  const readAt = file => git('show', `${from}:${file}`);
+  const readNow = file => readFileSync(path.join(rootDir, file), 'utf8');
+  const at = migrationPaths(dir, folder => filesAt(from, folder), readAt, () => JSON.parse(readAt('cms.features.json')).features);
+  const now = migrationPaths(dir, filesNow, readNow, readManifest);
 
   const before = freshDatabase();
-  for (const name of numberedAt) applyFile(before, `${from}:${dir}/${name}`, git('show', `${from}:${dir}/${name}`));
+  for (const name of [...at.keys()].sort()) {
+    const file = at.get(name);
+    applyFile(before, `${from}:${file}`, readAt(file));
+  }
   const beforeSchema = snapshot(before);
 
-  const plan = numberedNow.filter((name) => !numberedAt.includes(name)).map((name) => `${dir}/${name}`);
-  for (const file of plan) applyFile(before, file, readFileSync(path.join(rootDir, file), 'utf8'));
+  const plan = [...now.keys()].sort().filter(name => !at.has(name)).map(name => now.get(name));
+  for (const file of plan) applyFile(before, file, readNow(file));
   const upgraded = snapshot(before);
 
   const fresh = freshDatabase();
-  for (const name of numberedNow) applyFile(fresh, `${dir}/${name}`, readFileSync(path.join(rootDir, dir, name), 'utf8'));
+  for (const name of [...now.keys()].sort()) {
+    const file = now.get(name);
+    applyFile(fresh, file, readNow(file));
+  }
 
   return { plan, ...compare(upgraded, snapshot(fresh)), rollback: rollbackFindings(beforeSchema, upgraded) };
 }

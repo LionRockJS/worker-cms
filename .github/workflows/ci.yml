@@ -36,6 +36,8 @@ jobs:
       - run: npm run type-check
       # No .dev.vars in CI: test bindings come from vitest.config.mts.
       - run: npm test
+      - run: npm run check:application-security
+      - run: npm run check:feature-off
       - run: npm run check:dms-profile
 
   # An existing database upgraded through numbered migrations must end where a

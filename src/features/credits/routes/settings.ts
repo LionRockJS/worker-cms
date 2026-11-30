@@ -7,7 +7,7 @@
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
 import { renderPage } from '../../../core/render/chrome';
-import { userCan } from '../../../core/auth/permissions';
+import { userCan } from '../../../core/auth/access/permissions';
 import { coreExtensions, type ContributedLimitSummary } from '../../../core/extensions';
 import {
   creditContributors,
@@ -18,7 +18,7 @@ import {
   type EffectiveCredit,
 } from '../service';
 import { creditSummaryPage, type CreditSummaryRow, type LimitSummaryRow } from '../template';
-import { recordContributorReads } from '../../../core/http/access-log';
+import { recordContributorReads } from '../../../core/compliance/audit/access-log';
 
 export const creditSettingsRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 

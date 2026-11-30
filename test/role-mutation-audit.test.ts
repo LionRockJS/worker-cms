@@ -2,12 +2,13 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext } from 'cloudflare:test';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import worker from '../src/index';
-import { clearRolePermissionsCache } from '../src/core/auth/roles';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { readRolePermissionSnapshot, saveRolePermissions } from '../src/features/users-roles/role-store';
-import { auditEvidence } from '../src/core/db/audit';
-import { captureAccessAuthorization } from '../src/core/auth/access-authorization';
-import { verifyJWT } from '../src/core/auth/jwt';
+import { auditEvidence } from '../src/core/compliance/audit/receipts';
+import { captureAccessAuthorization } from '../src/core/auth/access/access-authorization';
+import { verifyJWT } from '../src/core/auth/sessions/jwt';
 import { signJWT } from './auth-fixtures';
+import { maskLectContactFields } from '../src/core/render/privacy';
 
 let cookie: string;
 let requestNumber = 0;
@@ -72,6 +73,38 @@ async function userRole(id: number) {
 async function failAudit(action: string, ignored = false) {
   await env.DB.prepare(`CREATE TRIGGER w4b_audit_fail BEFORE INSERT ON audit_events WHEN NEW.action = '${action}' BEGIN SELECT RAISE(${ignored ? 'IGNORE' : "ABORT, 'synthetic audit failure'"}); END`).run();
 }
+
+it('withholds the other user’s unmasked name and email from a delegated role manager', async () => {
+  await seedRole(role, 'Role manager', ['users:manage', 'content:read']);
+  await seedUser(8101, role);
+  await seedUser(8102);
+  const now = Math.floor(Date.now() / 1000);
+  const manager = await signJWT({
+    sub: '8101', name: 'Role manager', email: 'manager@example.invalid', role, type: 'access', iat: now, exp: now + 900,
+  }, env.JWT_SECRET);
+  const response = await worker.fetch(new Request('http://localhost/admin/users/8102/edit', {
+    headers: { Cookie: `access_token=${manager}`, 'Sec-Fetch-Site': 'same-origin' },
+  }), { ...env, REGULATED_MODE: undefined }, createExecutionContext());
+  expect(response.status).toBe(200);
+  const html = await response.text();
+  expect(html).not.toContain('Synthetic 8102');
+  expect(html).not.toContain('person-8102@example.invalid');
+  expect(html).toContain('***');
+});
+
+it('masks nested contact fields and localized values without changing the stored lect', () => {
+  const value = {
+    title: { en: 'Public title' },
+    entries: [{ contactEmail: { en: 'private@example.invalid', fr: 'prive@example.invalid' } }],
+    _pointers: { mobile: '+1 555 0100', parent: 42 },
+  };
+  expect(maskLectContactFields(value)).toEqual({ hasContactFields: true, lect: {
+    title: { en: 'Public title' },
+    entries: [{ contactEmail: { en: '***', fr: '***' } }],
+    _pointers: { mobile: '***', parent: 42 },
+  } });
+  expect(value.entries[0].contactEmail.en).toBe('private@example.invalid');
+});
 
 it('atomically creates a classified role and attributable audit without its free-text label', async () => {
   await classify('roles', 'pii');
@@ -199,7 +232,7 @@ it('rolls back an ignored audit even if a legacy settings value column is nullab
 it('refuses direct unregulated permission persistence without supplied evidence', async () => {
   await seedRole();
   const before = await readRolePermissionSnapshot(env, role);
-  await expect(saveRolePermissions(env, role, 'Changed', ['content:write'], before, undefined as unknown as import('../src/core/db/audit').MutationAuditEvidence)).rejects.toThrow('Role mutation evidence is required');
+  await expect(saveRolePermissions(env, role, 'Changed', ['content:write'], before, undefined as unknown as import('../src/core/compliance/audit/types').MutationAuditEvidence)).rejects.toThrow('Role mutation evidence is required');
   expect(await grants()).toEqual(['content:read']);
 });
 

@@ -1,8 +1,8 @@
 // Signed-in route fixtures include a real account and revocable session.
 import { env } from 'cloudflare:workers';
-import { signJWT as signRawJWT } from '../src/core/auth/jwt';
-import { hashToken } from '../src/core/auth/jwt';
-export { hashToken } from '../src/core/auth/jwt';
+import { signJWT as signRawJWT } from '../src/core/auth/sessions/jwt';
+import { hashToken } from '../src/core/auth/sessions/jwt';
+export { hashToken } from '../src/core/auth/sessions/jwt';
 
 export async function signJWT(payload: Parameters<typeof signRawJWT>[0], secret: string): Promise<string> {
   if (payload.type !== 'access' || payload.sid) return signRawJWT(payload, secret);

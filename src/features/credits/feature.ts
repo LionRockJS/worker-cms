@@ -1,6 +1,6 @@
 import type { CmsFeature } from '../../core/feature';
 import { getCreditBalances, getSharedCreditBalances } from './service';
-import { userIdFromContext } from '../../core/http/forms';
+import { userIdFromContext } from '../../core/http/context';
 import { loadShowCredits } from './settings';
 import { recordWalletReads } from './read-audit';
 import {

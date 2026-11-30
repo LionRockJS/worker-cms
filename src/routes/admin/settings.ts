@@ -1,37 +1,42 @@
-import { HOST_SETTINGS_KEYS, prepareHostSettingsMutation } from '../../core/evidence/settings-mutation-evidence';
+import { HOST_SETTINGS_KEYS, prepareHostSettingsMutation } from '../../core/compliance/evidence/settings-mutation-evidence';
 import { Hono } from 'hono';
-import { requirePermission } from '../../core/auth/guards';
+import { requirePermission } from '../../core/auth/access/guards';
 import { coreExtensions } from '../../core/extensions';
 import { localeRegistry } from '../../core/i18n';
 import { featureInstalled } from '../../features';
 import { featureAdminScreenProps, featureSystemSettingsWrites } from '../../features/services';
-import { systemSettingsPage } from '../../core/templates/settings';
+import { systemSettingsPage } from '../../core/view-models/settings';
 import type { Env, Variables } from '../../types';
 import { renderPage } from '../../core/render/chrome';
 import { customIconHref, MAX_ICON_SPRITE_BYTES, parseIconSprite } from '../../core/render/icon-sprite';
 import {
-  APP_FONT_OPTIONS,
-  APP_ICON_OPTIONS,
+  ADMIN_HOME_SETTING_KEY,
+  APP_BRANDING_SETTING_KEY,
+  CUSTOM_ICON_SPRITE_SETTING_KEY,
+  SIDEBAR_MENU_SETTING_KEY,
+  SYSTEM_TIMEZONE_SETTING_KEY,
+} from '../../core/settings/keys';
+import { APP_FONT_OPTIONS, loadAppBrandingSettings, normalizeAppBrandingSettings } from '../../core/settings/branding';
+import { APP_ICON_OPTIONS, loadCustomIconSprite, customIconSpriteFromRaw } from '../../core/settings/icons';
+import {
   SIDEBAR_MENU_ITEMS,
   installedMenuItems,
   menuItemFeature,
-  SYSTEM_TIMEZONE_OPTIONS,
   defaultPluginNavWeight,
-  loadAppBrandingSettings,
-  loadCustomIconSprite,
-  customIconSpriteFromRaw,
-  loadAdminHomeSettings,
+  pluginSidebarKey,
+} from '../../core/settings/sidebar/catalog';
+import {
+  buildSidebarMenuSettings,
   loadSidebarChromeSettings,
+  sidebarChromeSettingsFromRaw,
+} from '../../core/settings/sidebar/preferences';
+import {
+  SYSTEM_TIMEZONE_OPTIONS,
   loadSystemTimezone,
   normalizeSystemTimezone,
-  pluginSidebarKey,
-  normalizeAdminHomeSettings,
-  normalizeAppBrandingSettings,
-  buildSidebarMenuSettings,
-  sidebarChromeSettingsFromRaw,
-  APP_BRANDING_SETTING_KEY, ADMIN_HOME_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY,
-  SIDEBAR_MENU_SETTING_KEY, DEFAULT_SYSTEM_TIMEZONE, CUSTOM_ICON_SPRITE_SETTING_KEY,
-} from '../../core/db/settings';
+  DEFAULT_SYSTEM_TIMEZONE,
+} from '../../core/settings/system-timezone';
+import { loadAdminHomeSettings, normalizeAdminHomeSettings } from '../../core/settings/admin-home';
 
 export const settingsRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 

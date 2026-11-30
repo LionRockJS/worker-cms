@@ -8,18 +8,19 @@ import type { ApiPage, PageInput, PluginAuth, PreparedCreate } from './types';
 import { forbiddenPageTypeBody } from './auth';
 import { asFiniteNumber, asPositiveSafeInteger, coerceLect, hasSubmittedValue } from './serialize';
 import { emitPluginHooks } from './hooks';
-import { blueprintToLect, mergeLects, stringifyLect } from '../../../core/db/lect';
-import { resolveCmsConfig } from '../../../core/db/content-config';
-import { withDraftMetadata } from '../../../core/db/page-logic';
-import { slugify } from '../../../core/http/forms';
+import { blueprintToLect } from '../../../core/pages/lect/blueprint';
+import { mergeLects, stringifyLect } from '../../../core/pages/lect/storage';
+import { resolveCmsConfig } from '../../../core/content-types/content-config';
+import { withDraftMetadata } from '../../../core/pages/draft-metadata';
+import { slugify } from '../../../core/http/slugs';
 import { pageTypeScopeAllows } from '../page-types';
 import { reservePageCreates, type FeatureReservation } from '../../services';
 import type { PluginPageMutationAuthority } from '../page-update-evidence';
 import { preparePluginPageCreates, commitPluginPageCreates, recordPluginCreateReservationRefusal, recordPluginCreateFailure, PluginPageCreateUnavailableError } from '../page-create-evidence';
-import { serializePage } from './serialize';
+import { openPluginPages, serializePage } from './serialize';
 import type { Page } from '../../../types';
-import { assertRegulatedWritesAllowed } from '../../../core/http/regulated-writes';
-import { recordAuditOutage } from '../../../core/db/audit-outages';
+import { assertRegulatedWritesAllowed } from '../../../core/compliance/regulated/writes';
+import { recordAuditOutage } from '../../../core/compliance/audit/audit-outages';
 
 /** Largest batch accepted by POST /pages/batch — bounds D1 write volume per call. */
 
@@ -284,7 +285,7 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
     throw error instanceof PluginPageCreateUnavailableError ? error : new PluginPageCreateUnavailableError(known);
   }
   emitPluginHooks(c, 'create', saved.map(page => ({ id: page.id, uuid: page.uuid, page_type: page.page_type, name: page.name, slug: page.slug })), auth.pluginId, { evidenceCommitted: true, actor: authority.actor });
-  return { ok: true, created: saved.map(serializePage), errors };
+  return { ok: true, created: (await openPluginPages(c.env, saved)).map(serializePage), errors };
 }
 
 export async function existingSlugSet(db: D1DatabaseClient, baseSlugs: string[]): Promise<Set<string>> {

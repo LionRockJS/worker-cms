@@ -4,8 +4,16 @@
 // Worker's `queue()` handler and the ADMIN_JOBS_QUEUE binding type belong to
 // the entrypoint; everything about what a job *is* belongs here.
 
-import type { JWTPayload } from '../../types';
-import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../core/db/search';
+import type { Env, JWTPayload } from '../../types';
+import { captureAccessAuthorization, captureSelfAuthorization, type AccessAuthorization } from '../../core/auth/access/access-authorization';
+import { contextActor } from '../../core/compliance/audit/envelope';
+import type { AuditActor } from '../../core/compliance/audit/types';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
+import { abortIf } from '../../core/db/transaction-guard';
+import { beginServiceAuditedMutation, beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
+import type { AppContext } from '../../core/http/context';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
+import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../core/search/database/search';
 import type { BulkPageAction } from '../../core/pages/bulk-action';
 import type { CmsAdminJobMessage } from '../../core/extensions';
 
@@ -77,6 +85,7 @@ export interface AdminJobRecord {
   contentType: string | null;
   body: string | null;
   user: JWTPayload | null;
+  userJson: string | null;
   attempts: number;
   resultStatus: number | null;
   resultLocation: string | null;
@@ -97,120 +106,197 @@ export function isCmsAdminJobMessage(body: unknown): body is CmsAdminJobMessage 
   return candidate.kind === CMS_ADMIN_JOB_KIND && typeof candidate.jobId === 'string' && candidate.jobId.length > 0;
 }
 
-export async function createPluginAdminActionJob(db: D1DatabaseClient, input: PluginAdminActionInput): Promise<AdminJobRecord> {
-  const now = jobTimestamp();
-  const id = crypto.randomUUID();
-  await db.prepare(
-    `INSERT INTO admin_jobs (
-      id, type, status, plugin_id, method, path, content_type, body, user_json,
-      attempts, created_at, updated_at
-    ) VALUES (?, 'plugin_admin_action', 'queued', ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
-  ).bind(
-    id,
-    input.pluginId,
-    input.method,
-    input.path,
-    input.contentType,
-    input.body,
-    JSON.stringify(input.user),
-    now,
-    now,
-  ).run();
-  const job = await getAdminJob(db, id);
-  if (!job) throw new Error(`Unable to read admin job ${id}`);
-  return job;
+// Include the saved request in the private compare-and-swap, but never in the receipt.
+const jobFields = ['id', 'type', 'status', 'plugin_id', 'method', 'path', 'content_type', 'body', 'user_json',
+  'attempts', 'result_status', 'result_location', 'error', 'created_at', 'updated_at', 'started_at', 'completed_at'] as const;
+const exactJob = jobFields.map(field => `${field} IS ?`).join(' AND ');
+const jobValues = (row: AdminJobRow) => jobFields.map(field => row[field]);
+
+function jobStateGuard(env: Env, row: AdminJobRow) {
+  return abortIf(env, `NOT EXISTS (SELECT 1 FROM admin_jobs WHERE ${exactJob})`, jobValues(row));
 }
 
-export async function createAdvancedSearchBulkActionJob(
-  db: D1DatabaseClient,
-  input: AdvancedSearchBulkActionInput,
-): Promise<AdminJobRecord> {
-  const now = jobTimestamp();
-  const id = crypto.randomUUID();
+const jobRunnerActor: AuditActor = { userId: null, roles: null, sessionSid: null, via: 'system:admin-job-runner' };
+
+async function beginJobMutation(env: Env, actor = jobRunnerActor, authorization?: AccessAuthorization, context?: AppContext) {
+  const policy = authorization?.policy ?? await resolveDataClasses(env, true);
+  if (!policy.ok) throw new Error('Job classification unavailable');
+  const authority = { actor, policy, check: () => authorization ? [authorization.guard()] : [] };
+  const spec = { snapshot: {}, classify: [['table', 'admin_jobs'] as ['table', string]] };
+  return context ? beginServiceAuditedMutation(context, spec, authority) : beginSystemAuditedMutation(env, spec, authority);
+}
+
+export async function createPluginAdminActionJob(env: Env, input: PluginAdminActionInput, context?: AppContext): Promise<AdminJobRecord> {
+  return enqueue(env, input.user, {
+    type: 'plugin_admin_action', plugin_id: input.pluginId, method: input.method, path: input.path,
+    content_type: input.contentType, body: input.body,
+  }, context);
+}
+
+export async function createAdvancedSearchBulkActionJob(env: Env, input: AdvancedSearchBulkActionInput, context?: AppContext): Promise<AdminJobRecord> {
   const { user, ...payload } = input;
-  await db.prepare(
-    `INSERT INTO admin_jobs (
-      id, type, status, body, user_json, attempts, created_at, updated_at
-    ) VALUES (?, 'advanced_search_bulk_action', 'queued', ?, ?, 0, ?, ?)`,
-  ).bind(
-    id,
-    JSON.stringify(payload),
-    JSON.stringify(user),
-    now,
-    now,
-  ).run();
-  const job = await getAdminJob(db, id);
-  if (!job) throw new Error(`Unable to read admin job ${id}`);
-  return job;
+  const capability = input.action === 'publish' || input.action === 'unpublish' ? 'content:publish'
+    : input.action === 'delete' ? 'content:delete' : 'content:write';
+  return enqueue(env, user, {
+    type: 'advanced_search_bulk_action', plugin_id: null, method: null, path: null, content_type: null,
+    body: JSON.stringify(payload),
+  }, context, capability);
 }
 
-export async function claimAdminJob(db: D1DatabaseClient, id: string): Promise<AdminJobRecord | null> {
+async function enqueue(env: Env, user: JWTPayload,
+  payload: Pick<AdminJobRow, 'type' | 'plugin_id' | 'method' | 'path' | 'content_type' | 'body'>,
+  context?: AppContext, capability?: 'content:publish' | 'content:delete' | 'content:write'): Promise<AdminJobRecord> {
+  assertRegulatedWritesAllowed(env);
+  const principal = context?.get('user') ?? user;
+  const authority = context && (capability
+    ? await captureAccessAuthorization(env, principal, capability)
+    : await captureSelfAuthorization(env, principal));
+  if (authority && !authority.allowed) throw new Error('Job enqueue authority unavailable');
   const now = jobTimestamp();
-  const result = await db.prepare(
-    `UPDATE admin_jobs
-     SET status = 'running',
-         attempts = attempts + 1,
-         error = NULL,
-         started_at = COALESCE(started_at, ?),
-         updated_at = ?
-     WHERE id = ? AND status = 'queued'`,
-  ).bind(now, now, id).run();
-  if (changes(result) !== 1) return null;
-  return getAdminJob(db, id);
+  const row: AdminJobRow = {
+    ...payload, id: crypto.randomUUID(), status: 'queued', user_json: JSON.stringify(principal), attempts: 0,
+    result_status: null, result_location: null, error: null, created_at: now, updated_at: now,
+    started_at: null, completed_at: null,
+  };
+  const actor = context ? contextActor(context) : { userId: user.sub, roles: user.role, sessionSid: user.sid ?? null, via: null };
+  const mutation = await beginJobMutation(env, actor, authority, context);
+  await mutation.commit((_rows, tools) => ({
+    groups: [{
+      writes: [{
+        sql: `INSERT INTO admin_jobs (${jobFields.join(', ')}) VALUES (${jobFields.map(() => '?').join(', ')})`,
+        args: jobValues(row),
+      }],
+      evidence: { dataClass: tools.dataClass(), entry: {
+        action: 'job.enqueue', entityType: 'admin_job', entityId: row.id, detail: { job_type: row.type, status: row.status },
+      } },
+    }],
+    expect: [jobStateGuard(env, row)],
+  }));
+  return rowToRecord(row);
+}
+
+export async function claimAdminJob(env: Env, id: string): Promise<AdminJobRecord | null> {
+  assertRegulatedWritesAllowed(env);
+  const { DB: db } = env;
+  const select = () => db.prepare('SELECT * FROM admin_jobs WHERE id = ?').bind(id).first<AdminJobRow>();
+  const before = await select();
+  if (before?.status !== 'queued') return null;
+  if (!Number.isSafeInteger(before.attempts + 1) || before.attempts < 0) throw new Error('Invalid job attempt');
+
+  const now = jobTimestamp();
+  const claimId = crypto.randomUUID();
+  const row: AdminJobRow = {
+    ...before, status: 'running', attempts: before.attempts + 1, error: null,
+    started_at: before.started_at ?? now, updated_at: now,
+  };
+  const mutation = await beginJobMutation(env);
+  const expect = [jobStateGuard(env, row)];
+  try {
+    await mutation.commit((_rows, tools) => ({
+      groups: [{
+        writes: [{
+          sql: `UPDATE admin_jobs SET status = 'running', attempts = ?, error = NULL, started_at = ?, updated_at = ?
+            WHERE ${exactJob}`,
+          args: [row.attempts, row.started_at, now, ...jobValues(before)],
+        }],
+        evidence: { dataClass: tools.dataClass(), entry: {
+          action: 'job.claim', entityType: 'admin_job', entityId: id,
+          detail: { job_type: row.type, job_attempt: row.attempts, claim_id: claimId, status: row.status },
+        } },
+      }],
+      expect,
+    }));
+  } catch (error) {
+    // A duplicate consumer may have won while this worker was preparing the
+    // claim. Only the worker whose receipt committed can recover a lost acknowledgement.
+    const current = await select();
+    if (current?.status === 'running' && jobFields.every(field => current[field] === row[field])) {
+      const acknowledged = await db.prepare(`SELECT 1 FROM audit_events WHERE action = 'job.claim'
+        AND target_type = 'admin_job' AND target_id = ? AND json_extract(detail, '$.claim_id') = ?`).bind(id, claimId).first();
+      if (acknowledged) return rowToRecord(current);
+    }
+    if (current?.status !== 'queued' || current.attempts > before.attempts) return null;
+    throw error;
+  }
+  return rowToRecord(row);
 }
 
 /** A stale worker must not overwrite a newer claim or changed payload. */
-const claimedJobSql = ` AND status='running' AND attempts=? AND body IS ? AND updated_at IS ?
-  AND (CASE WHEN json_valid(user_json) THEN CAST(json_extract(user_json,'$.sub') AS TEXT) ELSE NULL END) IS ?`;
-const claimedJobBindings = (claim: AdminJobRecord) => [claim.attempts,claim.body,claim.updatedAt,claim.user?.sub??null];
+export const claimedJobSql = " AND status='running' AND attempts=? AND body IS ? AND updated_at IS ? AND user_json IS ?";
+export const claimedJobBindings = (claim: AdminJobRecord) => [claim.attempts, claim.body, claim.updatedAt, claim.userJson];
 
-export async function completeAdminJob(
-  db: D1DatabaseClient,
-  id: string,
-  resultStatus: number,
-  resultLocation: string | null,
-  claim?: AdminJobRecord,
-): Promise<void> {
-  const now = jobTimestamp();
-  await db.prepare(
-    `UPDATE admin_jobs
-     SET status = 'done',
-         result_status = ?,
-         result_location = ?,
-         error = NULL,
-         completed_at = ?,
-         updated_at = ?
-     WHERE id = ?${claim ? claimedJobSql : ''}`,
-  ).bind(resultStatus, resultLocation, now, now, id,...(claim ? claimedJobBindings(claim):[])).run();
+export class AdminJobOutcomeUnavailableError extends Error {
+  constructor(cause: unknown) { super('Job outcome evidence unavailable', { cause }); }
 }
 
-export async function requeueAdminJob(
-  db: D1DatabaseClient,
-  id: string,
-  body: string,
-  claim?: AdminJobRecord,
-): Promise<boolean> {
-  const now = jobTimestamp();
-  const result = await db.prepare(
-    `UPDATE admin_jobs
-     SET status = 'queued',
-         body = ?,
-         error = NULL,
-         updated_at = ?
-     WHERE id = ?${claim ? claimedJobSql : ''}`,
-  ).bind(body, now, id,...(claim ? claimedJobBindings(claim):[])).run();
-  return changes(result)===1;
+type JobOutcome =
+  | { status: 'done'; resultStatus: number; location: string | null }
+  | { status: 'queued'; body: string }
+  | { status: 'failed'; error: string };
+
+export function completeAdminJob(env: Env, claim: AdminJobRecord, resultStatus: number, location: string | null): Promise<boolean> {
+  return recordJobOutcome(env, claim, { status: 'done', resultStatus, location });
 }
 
-export async function failAdminJob(db: D1DatabaseClient, id: string, error: unknown, claim?: AdminJobRecord): Promise<void> {
-  const now = jobTimestamp();
-  await db.prepare(
-    `UPDATE admin_jobs
-     SET status = 'failed',
-         error = ?,
-         updated_at = ?
-     WHERE id = ?${claim ? claimedJobSql : ''}`,
-  ).bind(errorText(error), now, id,...(claim ? claimedJobBindings(claim):[])).run();
+export function requeueAdminJob(env: Env, claim: AdminJobRecord, body: string): Promise<boolean> {
+  return recordJobOutcome(env, claim, { status: 'queued', body });
+}
+
+export function failAdminJob(env: Env, claim: AdminJobRecord, error: unknown): Promise<boolean> {
+  return recordJobOutcome(env, claim, { status: 'failed', error: error instanceof Error ? error.message : String(error) });
+}
+
+async function recordJobOutcome(env: Env, claim: AdminJobRecord, outcome: JobOutcome): Promise<boolean> {
+  assertRegulatedWritesAllowed(env);
+  try {
+    const { DB: db } = env;
+    const selectClaim = () => db.prepare(`SELECT * FROM admin_jobs WHERE id = ? AND type = ?${claimedJobSql}`)
+      .bind(claim.id, claim.type, ...claimedJobBindings(claim)).first<AdminJobRow>();
+    const before = await selectClaim();
+    if (!before || before.plugin_id !== claim.pluginId || before.method !== claim.method ||
+      before.path !== claim.path || before.content_type !== claim.contentType) return false;
+
+    const now = jobTimestamp();
+    const transitionId = crypto.randomUUID();
+    const row: AdminJobRow = {
+      ...before, status: outcome.status, updated_at: now,
+      ...(outcome.status === 'done' ? {
+        result_status: outcome.resultStatus, result_location: outcome.location, error: null, completed_at: now,
+      } : outcome.status === 'queued' ? { body: outcome.body, error: null } : { error: outcome.error }),
+    };
+    const mutation = await beginJobMutation(env);
+    const expect = [jobStateGuard(env, row)];
+    try {
+      await mutation.commit((_rows, tools) => ({
+        groups: [{
+          writes: [{
+            sql: `UPDATE admin_jobs SET status = ?, updated_at = ?, body = ?, result_status = ?,
+              result_location = ?, error = ?, completed_at = ? WHERE ${exactJob}`,
+            args: [row.status, row.updated_at, row.body, row.result_status, row.result_location, row.error, row.completed_at, ...jobValues(before)],
+          }],
+          evidence: { dataClass: tools.dataClass(), entry: {
+            action: 'job.outcome', entityType: 'admin_job', entityId: claim.id,
+            detail: { transition_id: transitionId, job_type: claim.type, job_attempt: claim.attempts, status: row.status,
+              ...(outcome.status === 'done' ? { result_status: outcome.resultStatus } : {}) },
+          } },
+        }],
+        expect,
+      }));
+      return true;
+    } catch (error) {
+      const current = await db.prepare('SELECT * FROM admin_jobs WHERE id = ?').bind(claim.id).first<AdminJobRow>();
+      if (current && jobFields.every(field => current[field] === row[field])) {
+        const written = await db.prepare(`SELECT 1 FROM audit_events WHERE action = 'job.outcome'
+          AND target_type = 'admin_job' AND target_id = ? AND json_extract(detail, '$.transition_id') = ?`)
+          .bind(claim.id, transitionId).first();
+        if (written) return true;
+      }
+      if (!current || jobFields.some(field => current[field] !== before[field])) return false;
+      throw error;
+    }
+  } catch (error) {
+    throw new AdminJobOutcomeUnavailableError(error);
+  }
 }
 
 export async function getAdminJob(db: D1DatabaseClient, id: string): Promise<AdminJobRecord | null> {
@@ -229,6 +315,7 @@ function rowToRecord(row: AdminJobRow): AdminJobRecord {
     contentType: row.content_type,
     body: row.body,
     user: parseUser(row.user_json),
+    userJson: row.user_json,
     attempts: row.attempts,
     resultStatus: row.result_status,
     resultLocation: row.result_location,
@@ -250,15 +337,6 @@ function parseUser(value: string | null): JWTPayload | null {
   }
 }
 
-function changes(result: D1Result<unknown>): number {
-  return Number((result.meta as { changes?: number } | undefined)?.changes ?? 0);
-}
-
 function jobTimestamp(): string {
   return new Date().toISOString();
-}
-
-function errorText(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
 }

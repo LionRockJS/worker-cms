@@ -1,4 +1,5 @@
-import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../core/auth/roles';
+import { abortIf } from '../../core/db/transaction-guard';
+import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../core/auth/access/roles';
 // The plugin platform's implementations of core's extension points.
 //
 // Importing this module registers them. Core calls whatever is registered and
@@ -31,8 +32,10 @@ import { pluginEditView, pluginNewView, pluginReadView } from './edit-view';
 import { viewsFor } from './views';
 import { listPlugins } from './store';
 import { authenticatePlugin } from './api/auth';
+import { snapshotPluginCredential } from './evidence-common';
 import { actingUserId } from './api/create';
-import { recordContributorReads } from '../../core/http/access-log';
+import { recordContributorReads } from '../../core/compliance/audit/access-log';
+import { parseSensitiveFields, type SensitiveFieldMap } from '../../core/compliance/field-crypto/sensitive-fields';
 
 registerCoreExtensions({
   async pluginPublishTargets(env: Env): Promise<PublishPluginTarget[]> {
@@ -43,11 +46,20 @@ registerCoreExtensions({
         continue;
       }
       const id = plugin.manifest.id;
+      const registration = plugin.registration;
+      if (!registration) continue;
+      const recipient = JSON.stringify([registration.uuid, plugin.binding]);
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(recipient));
+      const suffix = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
       targets.push({
         id,
+        approvalKey: `plugin:${id}:${suffix}`,
         async send(path, body) {
           const current = await pluginById(env, id);
-          if (!current?.secret || !current.manifest.publishTarget) throw new Error('Publish plugin is no longer available');
+          if (!current?.secret || !current.manifest.publishTarget ||
+              current.registration?.uuid !== registration.uuid || current.binding !== plugin.binding) {
+            throw new Error('Publish plugin is no longer available');
+          }
           const headers = new Headers({ 'content-type': 'application/json' });
           setPluginAuthHeaders(headers, current.secret, pluginTenantId(env));
           return current.fetcher.fetch(`${PLUGIN_ORIGIN}${PLUGIN_PREFIX}${path}`, {
@@ -95,6 +107,20 @@ registerCoreExtensions({
     return rules;
   },
 
+  /** Same ownership rule as lectRules: only types the plugin's blueprint owns. */
+  async sensitiveFields(env: Env): Promise<SensitiveFieldMap> {
+    const declarations: SensitiveFieldMap = {};
+    for (const plugin of await getPlugins(env)) {
+      const owned = plugin.manifest.contentTypes?.blueprint ?? {};
+      const declared = parseSensitiveFields(plugin.manifest.contentTypes?.sensitiveFields);
+      for (const [pageType, declaration] of Object.entries(declared)) {
+        if (!Object.hasOwn(owned, pageType)) continue;
+        if (!Object.hasOwn(declarations, pageType)) declarations[pageType] = declaration;
+      }
+    }
+    return declarations;
+  },
+
   async notifyPageEvent(env, user: JWTPayload | undefined, event, pages, actor): Promise<void> {
     await deliverHooks(env, user, event, pages, actor);
   },
@@ -111,6 +137,12 @@ registerCoreExtensions({
       const granted = effectivePermissions(roleMap, job.user.role);
       if (!granted.has('plugin:access') || !permissions.length) throw new Error('Job plugin permission revoked');
     }
+    const registration = plugin.registration;
+    if (!registration) throw new Error('Job plugin registration unavailable');
+    await job.beforeDispatch(permissions, [abortIf(env, `NOT EXISTS (SELECT 1 FROM plugins p
+      JOIN plugin_identity_approvals i ON i.plugin_row_id = p.id
+      WHERE p.id = ? AND p.uuid = ? AND p.url = ? AND p.enabled = 1 AND COALESCE(p.secret, '') = ?
+        AND i.manifest_id = ?)`, [registration.id, registration.uuid, plugin.binding, plugin.apiSecret, job.pluginId])]);
     const headers = new Headers();
     headers.set('x-cms-user', pluginUserHeader(job.user, permissions));
     setPluginAuthHeaders(headers, plugin.secret, pluginTenantId(env));
@@ -207,7 +239,10 @@ registerCoreExtensions({
 
   async authenticateApiCaller(c: AppContext): Promise<ApiCallerIdentity | Response> {
     const auth = await authenticatePlugin(c);
-    return auth instanceof Response ? auth : { callerId: auth.pluginId };
+    return auth instanceof Response ? auth : {
+      callerId: auth.pluginId,
+      captureMutationAuthority: () => snapshotPluginCredential(c, auth),
+    };
   },
 
   actingUserId(c: AppContext): number | null {

@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import worker from '../../src/index';
 import { featureInstalled } from '../../src/features';
 import { createAdvancedSearchBulkActionJob } from '../../src/features/jobs/queue';
-import { verifyJWT } from '../../src/core/auth/jwt';
+import { verifyJWT } from '../../src/core/auth/sessions/jwt';
 import { signJWT } from '../auth-fixtures';
 
 it('runs the internal document lifecycle with no published database or bucket', async () => {
@@ -89,7 +89,7 @@ it('runs the internal document lifecycle with no published database or bucket', 
   expect(await env.DB.prepare('SELECT name FROM pages WHERE id = ?').bind(id).first('name')).toBe('Private record');
 
   const user = (await verifyJWT(token, env.JWT_SECRET))!;
-  const job = await createAdvancedSearchBulkActionJob(env.DB, {
+  const job = await createAdvancedSearchBulkActionJob(env, {
     action: 'publish', scope: 'selected', ids: [id], criteria: [], operator: 'and',
     pageTypes: ['default'], targetTagIds: [], searchText: '', replacementText: '', returnTo: '/admin', user,
   });

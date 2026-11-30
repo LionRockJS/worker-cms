@@ -3,22 +3,23 @@ import { Hono } from 'hono';
 import { sign, verify } from 'hono/jwt';
 import type { Env, Variables } from '../../types';
 import type { AppContext } from '../../core/http/context';
-import { requirePermission } from '../../core/auth/guards';
-import { userCan } from '../../core/auth/permissions';
-import { exportConfigPart, ExportHierarchyError, OversizedConfigRecord, type ExportPosition } from '../../core/config-export';
-import {
-  MAX_CONFIG_BUNDLE_BYTES,
-  ConfigTransferItemError, configBundleBytes, parseConfigBundle,
-  type ConfigTransferBundle, type ConfigTransferPlanItem, type ConfigTransferSection,
-} from '../../core/config-transfer';
-import { TagParentCycleError } from '../../core/evidence/taxonomy-mutation-evidence';
-import { flushReadAudit } from '../../core/http/access-log';
+import { requirePermission } from '../../core/auth/access/guards';
+import { userCan } from '../../core/auth/access/permissions';
+import { exportConfigPart, OversizedConfigRecord, type ExportPosition } from '../../core/config-transfer/export/part';
+import { ExportHierarchyError } from '../../core/config-transfer/export/readers';
+import { MAX_CONFIG_BUNDLE_BYTES, configBundleBytes, parseConfigBundle, type ConfigTransferBundle } from '../../core/config-transfer/bundle';
+import { ConfigTransferItemError } from '../../core/config-transfer/import-plan';
+import type { ConfigTransferPlanItem, ConfigTransferSection } from '../../core/config-transfer/contracts';
+import { TagParentCycleError } from '../../core/compliance/evidence/taxonomy/mutations';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
+import { flushReadAudit } from '../../core/compliance/audit/access-log';
 import { renderPage } from '../../core/render/chrome';
+import type { BaseTemplateProps } from '../../core/render/layout-types';
 import {
   configTransferPage,
   type ConfigTransferPreviewSection,
   type ConfigTransferResult,
-} from '../../core/templates/config-transfer';
+} from '../../core/view-models/config-transfer';
 import { featureConfigTransferSections } from '../../features/services';
 import { systemSettingsSection } from './config-transfer/system-settings';
 import { tagsSection } from './config-transfer/tags';
@@ -79,12 +80,16 @@ async function previewSections(c: AppContext, bundle: ConfigTransferBundle): Pro
  *  the previous one so later sections see what earlier ones created. */
 export async function applyConfigBundle(c: AppContext, bundle: ConfigTransferBundle, selected: ReadonlySet<string>,
   budget = MAX_CHANGES_PER_REQUEST): Promise<ConfigTransferResult> {
+  assertRegulatedWritesAllowed(c.env);
   const result: ConfigTransferResult = { applied: 0, remaining: 0, failed: [], stopped: '' };
+  const attemptId = crypto.randomUUID();
+  let item = 0;
   for (const section of await permittedSections(c)) {
     if (!selected.has(section.id) || !Object.hasOwn(bundle.sections, section.id)) continue;
     const plans = (await section.plan(c, bundle.sections[section.id])).filter((plan) => plan.apply);
     for (const plan of plans) {
       if (result.stopped || result.applied >= budget) { result.remaining += 1; continue; }
+      c.set('configImport', { attempt_id: attemptId, section: section.id, item: ++item });
       try {
         await plan.apply!();
         result.applied += 1;
@@ -97,6 +102,8 @@ export async function applyConfigBundle(c: AppContext, bundle: ConfigTransferBun
           result.stopped = `${plan.label}: this change could not be saved.`;
           result.remaining += 1;
         }
+      } finally {
+        c.set('configImport', undefined);
       }
     }
   }
@@ -119,7 +126,11 @@ export const configTransferRoutes = new Hono<{ Bindings: Env; Variables: Variabl
 configTransferRoutes.use('/settings/transfer', requirePermission('menu:manage'));
 configTransferRoutes.use('/settings/transfer/*', requirePermission('menu:manage'));
 
-async function renderTransfer(c: AppContext, extra: Omit<Parameters<typeof configTransferPage>[1], keyof import('../../core/render/layout').BaseTemplateProps | 'exportSections'>, status?: 400) {
+async function renderTransfer(
+  c: AppContext,
+  extra: Omit<Parameters<typeof configTransferPage>[1], keyof BaseTemplateProps | 'exportSections'>,
+  status?: 400,
+) {
   const exportSections = (await permittedSections(c)).map((section) => ({ id: section.id, labelKey: section.labelKey }));
   return renderPage(c, configTransferPage, { exportSections, ...extra }, c.env.VIEWS, status);
 }

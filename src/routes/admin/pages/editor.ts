@@ -1,19 +1,19 @@
-import { ACTIVE_HOLD } from '../../../core/db/record-holds';
-import { requestPageAllowed } from '../../../core/auth/page-access';
-import { recordTagReads, recordTaxonomyReads } from '../../../core/http/access-log';
-import { recordRead } from '../../../core/http/access-log';
+import { ACTIVE_HOLD } from '../../../core/compliance/record-holds';
+import { requestPageAllowed } from '../../../core/auth/access/page-access';
+import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
+import { recordRead } from '../../../core/compliance/audit/access-log';
 // Shared editor rendering: the props the structured editor needs, plugin
 // edit/new/read view delegation, and page-version helpers.
 
-import { resolveCmsConfig } from '../../../core/db/content-config';
+import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { coreExtensions } from '../../../core/extensions';
 import type { EditViewContext, ReadViewContext } from '../../../core/extensions';
-import { stringifyLect } from '../../../core/db/lect';
-import type { Lect } from '../../../core/db/lect';
+import { stringifyLect } from '../../../core/pages/lect/storage';
+import type { Lect } from '../../../core/pages/lect/model';
 import type { Page, PageVersion } from '../../../types';
-import { editorsFromForm, nullableStr, num } from '../../../core/http/forms';
-import { blockNamesFor, blockPropsByName, blueprintPropsFor } from '../../../core/db/page-logic';
-import { editorTaxonomy, parentPageOption } from '../../../core/db/admin-queries';
+import { nullableStr, num } from '../../../core/http/forms';
+import { blockNamesFor, blockPropsByName, blueprintPropsFor, editorsFromForm } from '../../../core/pages/editor';
+import { editorTaxonomy, parentPageOption } from '../../../core/pages/database/page-queries';
 import { publication } from '../../../features/services';
 import type { AppContext } from '../../../core/http/context';
 

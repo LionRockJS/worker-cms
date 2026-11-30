@@ -1,11 +1,13 @@
-import { EXPORT_READ_BATCH } from '../../core/config-export';
-import { buildRolePermissions, ROLE_LABELS } from '../../core/auth/roles';
-import { recordMetadataReads } from '../../core/http/access-log';
+import { EXPORT_READ_BATCH } from '../../core/config-transfer/export/readers';
+import { buildRolePermissions, ROLE_LABELS } from '../../core/auth/access/roles';
+import { recordMetadataReads } from '../../core/compliance/audit/access-log';
 import type { FeatureServiceEntry } from '../services';
 import type { AppContext } from '../../core/http/context';
-import { ConfigTransferItemError, isRecord, planChange, skipItem, type ConfigTransferSection } from '../../core/config-transfer';
+import { ConfigTransferItemError, planChange, skipItem } from '../../core/config-transfer/import-plan';
+import { isRecord } from '../../core/config-transfer/bundle';
+import type { ConfigTransferSection } from '../../core/config-transfer/contracts';
 import { PERMISSIONS, USER_ROLES } from '../../types';
-import { safeRoleAuditValue } from '../../core/auth/role-mutation-sql';
+import { safeRoleAuditValue } from '../../core/compliance/audit/role-mutation-sql';
 import { getRoleForEdit } from './role-store';
 import { assignableContributedPermissions, createRole, updateRole } from './role-writes';
 
@@ -13,6 +15,9 @@ const ROLE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const BUILTIN = new Set<string>(USER_ROLES);
 
 async function refusal(response: Response): Promise<never> {
+  if (response.status >= 500 || response.headers.get('X-CMS-Error') === 'management-permission-changed') {
+    throw new Error(`Role import unavailable (${response.status})`);
+  }
   const text = (await response.text().catch(() => '')).slice(0, 200);
   throw new ConfigTransferItemError(`Refused (${response.status})${text ? `: ${text}` : ''}`);
 }
@@ -72,9 +77,10 @@ const rolesSection: ConfigTransferSection = {
       const before = await roleState(c, name);
       const plan = planChange(name, before ?? undefined, { label, permissions }, async () => {
         if (!before) {
-          const created = await createRole(c, name, label);
+          const created = await createRole(c, name, label, permissions);
           if (created instanceof Response) await refusal(created);
           if (typeof created === 'string') throw new ConfigTransferItemError(created);
+          return;
         }
         const refused = await updateRole(c, name, label, permissions);
         if (refused) await refusal(refused);

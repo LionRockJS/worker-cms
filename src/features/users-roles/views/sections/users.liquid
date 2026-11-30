@@ -6,6 +6,10 @@
     <div data-users-alert class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ error }}</div>
   {% endif %}
 
+  <div class="mb-3 flex justify-end">
+    <a href="/admin/users/access-review.csv" download class="inline-flex h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ "view_strings.sections_users.download_access_review" | t }}</a>
+  </div>
+
   <div class="bg-white rounded-xl shadow-sm border border-gray-200">
     <div class="overflow-x-auto">
       <table class="w-full min-w-[680px] text-left"{% if canRevealPii %} data-privacy-table{% endif %}>

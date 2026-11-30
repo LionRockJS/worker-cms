@@ -2,7 +2,7 @@ import { signJWT } from './auth-fixtures';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import { restoreTrashedPages } from './trash-fixtures';
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';
 
@@ -316,6 +316,28 @@ describe('Plugin API auth + scoping', () => {
     expect(await env.DB.prepare(
       "SELECT action FROM page_versions WHERE page_id = ? AND action = 'ingest-submission'",
     ).bind(mirrored!.id).first()).toEqual({ action: 'ingest-submission' });
+    const registry = await env.DB.prepare('SELECT uuid FROM plugins').first<{ uuid: string }>();
+    const receipt = await env.DB.prepare("SELECT actor_user_id,acting_via,detail FROM audit_events WHERE action='submission.ingest' AND target_id=?")
+      .bind(uuid).first<{ actor_user_id: string | null; acting_via: string; detail: string }>();
+    expect(receipt).toMatchObject({ actor_user_id: null, acting_via: `plugin:${registry!.uuid}` });
+    expect(JSON.parse(receipt!.detail)).toMatchObject({ version_uuid: expect.any(String), operation_id: expect.any(String) });
+    expect(receipt!.detail).not.toContain('Survey answer');
+  });
+
+  it('rolls back contributor ingest if its registry authority changes during the batch', async () => {
+    const uuid = 'facade02-0001-4001-8001-000000000001';
+    await env.PUBLISHED_DB.prepare("INSERT INTO pages(id,uuid,name,slug,page_type,lect) VALUES (-720001,?,'Submission','submission','survey_answer','{}')")
+      .bind(uuid).run();
+    await env.DB.prepare(`CREATE TRIGGER revoke_ingest_authority AFTER INSERT ON audit_events
+      WHEN NEW.action='submission.ingest.batch' BEGIN UPDATE plugins SET enabled=0; END`).run();
+    try {
+      const response = await cmsApi('POST', '/__cms/ingest/submissions');
+      expect(response.status).toBe(503);
+      expect(await env.DB.prepare('SELECT id FROM pages WHERE uuid=?').bind(uuid).first()).toBeNull();
+      expect(await env.DB.prepare("SELECT value FROM settings WHERE key='submissions.ingest.cursor'").first()).toBeNull();
+    } finally {
+      await env.DB.prepare('DROP TRIGGER revoke_ingest_authority').run();
+    }
   });
 
   it('requires the plugin manifest to subscribe to submission ingest', async () => {
@@ -1616,6 +1638,29 @@ describe('Plugin API content-meta, tag ensure, and lookup projections', () => {
       expect(await env.DB.prepare("SELECT id FROM taxonomies WHERE name IN ('Rollback Interest','Rollback Industry')").first()).toBeNull();
     } finally {
       await env.DB.prepare('DROP TRIGGER refuse_taxonomy_ensure_receipt').run();
+    }
+  });
+
+  it('rechecks earlier taxonomy receipts after the final receipt is written', async () => {
+    const registrationId = await registerPlugin({ id: 'import-export', name: 'Import / Export', version: '1.0.0', capabilities: ['taxonomy:create'] });
+    const screen = await taxonomyApprovalScreen(registrationId);
+    expect((await screen('capabilities/taxonomy-create/approve', 'POST')).status).toBe(302);
+    const names = ['Receipt First Taxonomy', 'Receipt Last Taxonomy'];
+    const count = async () => (await env.DB.prepare("SELECT COUNT(*) n FROM audit_events WHERE action='taxonomy.create'").first<{ n: number }>())!.n;
+    const before = await count();
+    await env.DB.prepare(`CREATE TRIGGER rewrite_earlier_taxonomy_receipt AFTER INSERT ON audit_events
+      WHEN NEW.action='taxonomy.create' AND NEW.target_id=(SELECT uuid FROM taxonomies WHERE name='Receipt Last Taxonomy')
+      BEGIN
+        UPDATE audit_events SET outcome='denied'
+        WHERE action='taxonomy.create' AND target_id=(SELECT uuid FROM taxonomies WHERE name='Receipt First Taxonomy');
+      END`).run();
+    try {
+      const response = await cmsApi('POST', '/__cms/taxonomies/ensure', { names }, { 'x-plugin-id': 'import-export' });
+      expect(response.status).toBe(503);
+      expect(await env.DB.prepare('SELECT id FROM taxonomies WHERE name IN (?,?)').bind(...names).first()).toBeNull();
+      expect(await count()).toBe(before);
+    } finally {
+      await env.DB.prepare('DROP TRIGGER rewrite_earlier_taxonomy_receipt').run();
     }
   });
 

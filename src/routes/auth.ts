@@ -1,5 +1,6 @@
-import { adminReturnTo } from '../core/auth/return-to';
-import { accountIpAllowed, connectingIp } from '../core/auth/ip-access';
+import { adminReturnTo } from '../core/auth/sessions/return-to';
+import { accountIpAllowed } from '../core/auth/access/ip-policy';
+import { connectingIp } from '../core/http/client-ip';
 // ============================================================
 // OAuth 2.1 routes
 //   GET  /auth/login    – show the login page (HTML)
@@ -11,9 +12,9 @@ import { accountIpAllowed, connectingIp } from '../core/auth/ip-access';
 
 import { Hono } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
-import { signJWT, verifyJWT } from '../core/auth/jwt';
-import { generateCodeVerifier, generateCodeChallenge, generateState } from '../core/auth/pkce';
-import { rateLimitByIP } from '../core/http/rate-limit';
+import { signJWT, verifyJWT } from '../core/auth/sessions/jwt';
+import { generateCodeVerifier, generateCodeChallenge, generateState } from '../core/auth/accounts/pkce';
+import { rateLimitByIP } from '../core/security/request/rate-limit';
 import {
   accessCookieName,
   clearAuthCookie,
@@ -22,16 +23,16 @@ import {
   readAuthCookie,
   refreshCookieName,
   setAuthCookie,
-} from '../core/auth/cookies';
-import { recordAuthDenial } from '../core/auth/denials';
-import { registerOAuthUser } from '../core/auth/registration';
-import { linkOAuthIdentity, OAuthIdentityConflictError, updateOAuthProfile } from '../core/auth/oauth-account';
-import { currentOAuthLinkSession } from '../core/auth/oauth-link-session';
-import { recordAuditOutage } from '../core/db/audit-outages';
-import { loadAppBrandingSettings } from '../core/db/settings';
+} from '../core/auth/sessions/cookies';
+import { recordAuthDenial } from '../core/compliance/audit/denials';
+import { registerOAuthUser } from '../core/auth/accounts/registration';
+import { linkOAuthIdentity, OAuthIdentityConflictError, updateOAuthProfile } from '../core/auth/accounts/oauth-account';
+import { currentOAuthLinkSession } from '../core/auth/accounts/oauth-link-session';
+import { recordAuditOutage } from '../core/compliance/audit/audit-outages';
+import { loadAppBrandingSettings } from '../core/settings/branding';
 import { viewRevision } from '../core/http/view-revision';
 import { buildTranslationCatalog, resolveUiLocale } from '../core/i18n';
-import { LOGIN_ERRORS, loginPage } from '../core/templates/login';
+import { LOGIN_ERRORS, loginPage } from '../core/view-models/login';
 import type { Env, Variables, JWTPayload } from '../types';
 import type { AppContext } from '../core/http/context';
 import {
@@ -42,7 +43,7 @@ import {
   revokeAuthSessions,
   maintainSessionHygiene,
   rotateAuthSession,
-} from '../core/auth/sessions';
+} from '../core/auth/sessions/sessions';
 
 // ── OAuth provider config ─────────────────────────────────────────────────────
 

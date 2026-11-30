@@ -69,7 +69,7 @@ export function checkSchema(kind, schemaSql) {
 }
 
 function remoteSchema(args, database) {
-  const output = execFileSync('npx', ['wrangler', 'd1', 'execute', database.name, args.local ? '--local' : '--remote',
+  const output = execFileSync('npx', ['wrangler', 'd1', 'execute', database.binding, args.local ? '--local' : '--remote',
     '--json', '--command', SCHEMA_QUERY, '-c', args.config], { cwd: rootDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
   const rows = JSON.parse(output).flatMap((result) => result.results ?? []);
   return rows.map((row) => `${row.sql};`).join('\n');
@@ -89,7 +89,14 @@ function main() {
     process.exitCode = report(`${args.db} ${path.basename(args.file)}`, checkSchema(args.db, readFileSync(args.file, 'utf8'))) ? 1 : 0;
     return;
   }
-  const databases = d1Databases(readFileSync(path.resolve(rootDir, args.config), 'utf8'));
+  const configText = readFileSync(path.resolve(rootDir, args.config), 'utf8');
+  const databases = path.extname(args.config) === '.json'
+    ? (JSON.parse(configText).d1_databases ?? []).filter(({ binding }) => Object.hasOwn(BINDINGS, binding))
+      .map(({ binding, database_name: name }) => ({ binding, name, kind: BINDINGS[binding] }))
+    : d1Databases(configText);
+  if (databases.some((database) => typeof database.name !== 'string' || !database.name.trim())) {
+    throw new Error('Each schema check binding needs a database name');
+  }
   if (!databases.some((database) => database.binding === 'DB')) throw new Error(`${args.config} declares no DB database`);
   console.log(`Schema check for ${args.config} (${args.local ? 'local' : 'remote'}, read-only)`);
   let failed = false;

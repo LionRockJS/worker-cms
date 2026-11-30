@@ -1,10 +1,10 @@
-import { requestPageFilter } from '../../core/auth/page-access';
+import { requestPageFilter } from '../../core/auth/access/page-access';
 import type { Page } from '../../types';
 import type { AppContext } from '../../core/http/context';
 import type { DashboardPageRow, DashboardPublicationQuery, DashboardStatusFilterLink } from '../publication';
-import { listDashboardDraftPagesByUuids, listDashboardDraftPageUuids } from '../../core/db/admin-queries';
+import { listDashboardDraftPagesByUuids, listDashboardDraftPageUuids } from '../../core/pages/database/page-queries';
 import { publicationStatusForPage, withLiveStatus } from './status';
-import { recordTagReads } from '../../core/http/access-log';
+import { recordTagReads } from '../../core/compliance/audit/access-log';
 import { readD1PageSource } from './d1';
 import { auditLiveReads } from './read-audit';
 import { draftLectProjector } from './projection';

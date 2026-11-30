@@ -3,8 +3,9 @@ import { createExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import cmsWorker from '../src/index';
-import { recordAuditOutage, deliverOutageAlert, incidentKey, reviewKey, OUTAGE_PREFIX } from '../src/core/db/audit-outages';
-import { writeBackgroundAuditRows, type AuditRow } from '../src/core/db/audit';
+import { recordAuditOutage, deliverOutageAlert, incidentKey, reviewKey, OUTAGE_PREFIX } from '../src/core/compliance/audit/audit-outages';
+import { writeBackgroundAuditRows } from '../src/core/compliance/audit/writers';
+import type { AuditRow } from '../src/core/compliance/audit/types';
 import { monitorAuditOutages, outagePage, readOutage, reconcileOutage } from '../src/features/audit/outages';
 import { auditRoutes } from '../src/features/audit/routes';
 import type { Env, Variables } from '../src/types';
@@ -290,4 +291,54 @@ it('does not render a stale all-green heartbeat as healthy', async () => {
   const html = await response.text();
   const payload = JSON.parse(html.match(/<script id="cms-render-payload"[^>]*>(.*?)<\/script>/s)![1]);
   expect(payload.bodyView.data.outageHealthy).toBe(false);
+});
+
+it('restricts release drills and correlates the independently acknowledged synthetic alert', async () => {
+  const { BUILD_COMMIT } = await import('../src/generated/build-info');
+  expect(BUILD_COMMIT).toMatch(/^[a-f0-9]{40}$/);
+  const versionId = '03d0b8df-d275-4a8e-98e7-9645f4b55441';
+  const expected = { commit: BUILD_COMMIT, profile: 'ordinary', versionId };
+  const drillEnv: Env = { ...cfg, REGULATED_MODE: undefined,
+    CF_VERSION_METADATA: { id: versionId, tag: '', timestamp: '' } };
+  function request(body = expected) {
+    return new Request('http://localhost/admin/audit/release-drills', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    });
+  }
+  const viewer = await reviewApp('viewer');
+  expect((await viewer.fetch(request(), drillEnv)).status).toBe(403);
+  const admin = await reviewApp('admin');
+  const mismatch = await admin.fetch(request({ ...expected, profile: 'regulated' }), drillEnv);
+  expect(mismatch.status).toBe(409);
+  expect(await mismatch.json()).toMatchObject({ failure: 'profile-mismatch' });
+  const wrongRelease = await admin.fetch(request({ ...expected, commit: 'b'.repeat(40) }), drillEnv);
+  expect(await wrongRelease.json()).toMatchObject({ failure: 'release-mismatch' });
+  const disabled = await admin.fetch(request(), { ...drillEnv, AUDIT_OUTAGE_MONITORING: undefined });
+  expect(await disabled.json()).toMatchObject({ failure: 'monitoring-disabled' });
+  expect(messages).toEqual([]);
+
+  receiverStatus = 503;
+  const unavailable = await admin.fetch(request(), drillEnv);
+  expect(unavailable.status).toBe(503);
+  expect(await unavailable.json()).toMatchObject({ failure: 'receiver-unavailable' });
+  receiverStatus = 200;
+  const missingAck = await admin.fetch(request(), drillEnv);
+  expect(missingAck.status).toBe(503);
+  expect(await missingAck.json()).toMatchObject({ failure: 'receiver-ack-missing' });
+
+  const receiver = { fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+    expect(new URL(String(input)).pathname).toBe('/release-drills');
+    const payload = JSON.parse(String(init?.body));
+    expect(Object.keys(payload).sort()).toEqual(
+      ['commit', 'drillId', 'kind', 'profile', 'sentAt', 'source', 'version', 'versionId'],
+    );
+    expect(payload).toMatchObject({ ...expected, version: 1, kind: 'synthetic-audit-outage', source: 'cms-test' });
+    return new Response(null, { status: 204, headers: {
+      'x-audit-drill-id': payload.drillId, 'x-audit-received-at': new Date().toISOString(),
+    } });
+  } } as Fetcher;
+  const accepted = await admin.fetch(request(), { ...drillEnv, AUDIT_MONITOR: receiver });
+  expect(accepted.status).toBe(200);
+  expect(accepted.headers.get('cache-control')).toBe('no-store');
+  expect(await accepted.json()).toMatchObject({ ...expected, drillId: expect.any(String), receivedAt: expect.any(String) });
 });

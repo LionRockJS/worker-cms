@@ -2,10 +2,10 @@ import { env, exports } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers, getPlugins } from './plugin-fixtures';
-import { clearConfigCache } from '../src/core/db/content-config';
+import { clearConfigCache } from '../src/core/content-types/content-config';
 import { cmsTenantRoutes } from '../src/features/plugins/api/tenant';
 import { claimEnrollmentTicket, enrollPluginTenant, revokePluginTenant } from '../src/features/plugins/enroll';
-import { getSetting } from '../src/core/db/settings';
+import { getSetting } from '../src/core/settings/database/store';
 import { signJWT } from './auth-fixtures';
 import type { Env } from '../src/types';
 
@@ -282,7 +282,7 @@ describe('plugin tenant enrollment', () => {
 
     // Mint a ticket by hand so it outlives the (failed) handshake.
     const ticket = 'e'.repeat(64);
-    const { saveSetting } = await import('../src/core/db/settings');
+    const { saveSetting } = await import('../src/core/settings/database/store');
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ticket)))]
       .map((byte) => byte.toString(16).padStart(2, '0')).join('');
     await saveSetting(testEnv, 'plugin.enrollment.events', JSON.stringify({

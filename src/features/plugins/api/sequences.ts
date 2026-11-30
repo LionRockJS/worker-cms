@@ -5,7 +5,7 @@
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
 import { authenticatePlugin } from './auth';
-import { recordRead, recordTableReads } from '../../../core/http/access-log';
+import { recordRead, recordTableReads } from '../../../core/compliance/audit/access-log';
 import { pluginReadActor } from './read-audit';
 import type { AppContext } from '../../../core/http/context';
 import {
