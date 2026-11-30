@@ -62,3 +62,18 @@ If a marker is missing and an incident is older than the existing hot retention 
 - Failed regulated admission: health heartbeat occurs while normal content work remains refused.
 - Reconciliation by an authorized operator, denial to a read-only operator, idempotent retry and failed primary/marker-write recovery.
 - Staff acknowledgement/escalation and a periodic exercise schedule. These operational controls, provider-wide failure independence and recipient verification are not established by local tests.
+
+
+## W16 release profile and delivery drill
+
+Use an administrator session with both `audit:read` and `menu:manage` on the canonical CMS origin. POST JSON to `/admin/audit/release-drills` with the same origin and the `profile`, full `commit` and Cloudflare `versionId` from the accepted release. The CMS compares its live runtime mode, embedded commit and bound Worker version before contacting the receiver. A mismatch returns 409. Disabled monitoring, missing receiver configuration, a delivery failure or an invalid acknowledgement returns 503 with a specific failure code.
+
+Extend the W13 receiver with `POST /release-drills` for approved CMS service callers. Validate the source, deduplicate by source and drill ID, persist the received UTC timestamp independently, and route the synthetic alert through the normal on-call notification path with synthetic labeling. Respond with 2xx after durable acceptance and set `x-audit-drill-id` and `x-audit-received-at` to the stored drill ID and UTC timestamp in ISO 8601 with milliseconds. The request carries the synthetic kind, format version, opaque source, drill ID, send time, profile, commit and Cloudflare version ID. The drill deliberately simulates delivery and leaves application data and the real outage journal untouched.
+
+Save the CMS response in the restricted incident evidence system. Have the responding operator acknowledge the notification there using their own authenticated identity. Export only the opaque `reference`, `source`, `drillId` and `acknowledgedAt` UTC timestamp with milliseconds. Retrieve both receipts from their trusted sources. Check the response window approved by the operations owner, in seconds.
+
+```sh
+node tools/check-release-drill.mjs release.json "$VERSION_ID" runtime.json operator.json "$RESPONSE_SECONDS"
+```
+
+Exercise profile and version mismatch, disabled monitoring, a receiver that fails or returns 2xx without the acknowledgement headers, and a missing or late operator acknowledgement in staging. Record the failure codes and timestamps. A successful response provides evidence for the receiver path, and the operator receipt is required for W7 closure.

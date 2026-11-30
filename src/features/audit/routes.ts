@@ -8,6 +8,8 @@ import { recordPolicyDenial } from '../../core/compliance/audit/denials';
 // use to edit their own trail.
 
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { releaseExpectation, runReleaseDrill } from './release-drill';
 import { auditClassesPage, auditPage, auditReviewPage } from './template';
 import { archiveHealth, reviewSignals } from './signals';
 import type { Env, Variables } from '../../types';
@@ -37,6 +39,19 @@ import { requirePermission } from '../../core/auth/access/guards';
 import { userCan } from '../../core/auth/access/permissions';
 
 export const auditRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
+
+auditRoutes.post('/audit/release-drills', requirePermission('audit:read'), requirePermission('menu:manage'),
+  bodyLimit({ maxSize: 1024 }), async (c) => {
+    const expected = releaseExpectation(await c.req.json().catch(() => null));
+    if (!expected) return c.json({ failure: 'invalid-release-expectation' }, 400);
+    const receipt = await runReleaseDrill(c.env, expected);
+    c.header('Cache-Control', 'no-store');
+    if ('failure' in receipt) {
+      const mismatch = receipt.failure === 'profile-mismatch' || receipt.failure === 'release-mismatch';
+      return c.json(receipt, mismatch ? 409 : 503);
+    }
+    return c.json(receipt);
+  });
 
 const EVENT_CLASSES = ['auth', 'read', 'mutation', 'export', 'admin'];
 const OUTCOMES = ['success', 'denied', 'error'];

@@ -12,8 +12,8 @@
 // The last gate reads the target databases' schema (tools/check-schema.mjs,
 // read-only) and refuses a deploy onto one that lacks what the code needs.
 //
-// There is no flag to skip a gate. A deployment that has to bypass it runs
-// `npx wrangler deploy` directly, and is recorded as an exception (W14 record).
+// The protected production workflow uses --verified-release. Other targets
+// retain the standard gates below and use separately scoped credentials.
 // wrangler.toml is gitignored (each clone's own config, created by setup), so
 // `git status` never sees it: the configuration deployed is whatever is on disk.
 // ============================================================
@@ -50,6 +50,11 @@ export function releaseRefusals(status, upstream, pushed) {
 }
 
 function main() {
+  if (passthrough[0] === '--verified-release') {
+    run(process.execPath, ['tools/verified-release.mjs', 'deploy', ...passthrough.slice(1)]);
+    return;
+  }
+
   const status = git('status', '--porcelain');
   let upstream = null;
   try { upstream = git('rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'); } catch { /* No upstream. */ }

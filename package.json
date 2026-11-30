@@ -21,7 +21,7 @@
     "apple:client-secret": "node tools/generate-apple-client-secret.mjs",
     "type-check": "tsc --noEmit",
     "pretest": "npm run build",
-    "test": "node --test tools/test-section-engines.mjs tools/test-view-fragments.mjs tools/test-session-keepalive.mjs tools/test-local-plugin-views.mjs tools/test-install-config.mjs tools/test-check-schema.mjs && npm run check:profiles && npm run check:boundaries && npm run check:generated && npm run check:inventory && npm run check:requirements && vitest run",
+    "test": "node --test tools/test-section-engines.mjs tools/test-view-fragments.mjs tools/test-session-keepalive.mjs tools/test-local-plugin-views.mjs tools/test-install-config.mjs tools/test-check-schema.mjs tools/test-application-security.mjs tools/test-verified-release.mjs && npm run check:profiles && npm run check:boundaries && npm run check:generated && npm run check:inventory && npm run check:requirements && vitest run",
     "check:dms-profile": "node tools/check-dms-profile.mjs",
     "check:feature-off": "node tools/check-feature-off.mjs",
     "check:profiles": "node tools/check-profiles.mjs --quiet",
@@ -32,6 +32,7 @@
     "check:schema": "node --no-warnings tools/check-schema.mjs",
     "check:inventory": "node tools/check-inventory.mjs --quiet",
     "check:requirements": "node tools/check-requirements.mjs --quiet",
+    "check:application-security": "node tools/check-application-security.mjs",
     "check:export": "node --no-warnings tools/check-export.mjs"
   },
   "dependencies": {

@@ -1,0 +1,101 @@
+name: Verified Worker release
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Protected deployment environment
+        type: choice
+        options:
+          - staging-worker
+          - production-worker
+        default: staging-worker
+      dry_run:
+        description: Verify and rehearse upload without deploying
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verified-worker-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  codeql:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/codeql.yml
+    permissions:
+      contents: read
+      security-events: write
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: codeql
+    environment: ${{ inputs.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      WORKERS_CI_COMMIT_SHA: ${{ github.sha }}
+      W16_PROFILE: ${{ vars.CMS_RELEASE_PROFILE }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run type-check
+      - run: npm run check:upgrade -- --from acc57d7
+      - name: Run the release test suite
+        id: tests
+        continue-on-error: true
+        run: npm test -- --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/w16-vitest.json"
+      - name: Audit production dependencies
+        id: audit
+        run: npm audit --omit=dev --audit-level=high
+      - name: Load the protected target and review record
+        env:
+          TARGET_CONFIG: ${{ secrets.CMS_RELEASE_CONFIG_JSON }}
+          TRUSTED_REVIEWS: ${{ secrets.CMS_RELEASE_REVIEWS_JSON }}
+        run: |
+          test -n "$TARGET_CONFIG"
+          test -n "$TRUSTED_REVIEWS"
+          umask 077
+          printf '%s' "$TARGET_CONFIG" > "$RUNNER_TEMP/w16-config.json"
+          printf '%s' "$TRUSTED_REVIEWS" > "$RUNNER_TEMP/w16-reviews.json"
+      - name: Prepare and verify the candidate
+        env:
+          W16_TEST_RESULT: ${{ steps.tests.outcome }}
+          W16_CODEQL_RESULT: ${{ needs.codeql.result }}
+          W16_DEPENDENCY_RESULT: ${{ steps.audit.outcome }}
+        run: |
+          git diff --exit-code HEAD -- . ':(exclude)src/generated/build-info.ts'
+          test -z "$(git ls-files --others --exclude-standard)"
+          node tools/verified-release.mjs prepare "$RUNNER_TEMP/w16-candidate" \
+            --profile "$W16_PROFILE" --config "$RUNNER_TEMP/w16-config.json" \
+            --trusted-reviews "$RUNNER_TEMP/w16-reviews.json" --tests "$RUNNER_TEMP/w16-vitest.json"
+      - name: Retain the release verification receipt
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: w16-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/w16-candidate/receipt.json
+          if-no-files-found: ignore
+      - name: Rehearse uploading the verified artifact
+        run: |
+          npm run deploy -- --verified-release "$RUNNER_TEMP/w16-candidate" \
+            --profile "$W16_PROFILE" --trusted-reviews "$RUNNER_TEMP/w16-reviews.json" --dry-run
+      - name: Deploy the verified artifact
+        if: ${{ !inputs.dry_run }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npm run deploy -- --verified-release "$RUNNER_TEMP/w16-candidate" \
+            --profile "$W16_PROFILE" --trusted-reviews "$RUNNER_TEMP/w16-reviews.json"
