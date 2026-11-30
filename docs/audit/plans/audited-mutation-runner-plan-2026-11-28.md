@@ -1,13 +1,13 @@
 # Audited mutation runner: porting plan
 
-**Status (30 November 2026)**
+**Status (30 November 2026): complete.** Every writer in Waves A1–F either uses the runner or has a recorded reason for keeping its own transaction.
 
 | Waves | State |
 |---|---|
 | 0, A1, A2, B, C, D | **Done.** 23 writers use the runner (P1–P7, the page–tag prototype, record holds, submission ingestion and the Wave D cron writers included). The writers marked "stays as is" or "retains" keep their own transactions for the recorded reasons. |
 | E | **Evaluated 30 November: every writer stays as is.** Each conflicts with rule 1, 5 or 6 in a way a test pins; see Wave E. The `outbox` and `planned` sinks (E8) were therefore not built. |
 | A3 | **Decided 30 November: stays as is.** Receipts pinned by tests, SQL-projected receipts and delegation checks inside the decision; see Wave A3. |
-| F | **Not started.** A decision to record, not a port. |
+| F | **Decided 30 November: stays as is.** Sign-in runs ungated and before a session exists; see Wave F. |
 
 After the source folder restructure (through `8e6ae6a`), the standard `npm test` suite passed (4,060 tests across 114 files, with every repository check) and `check:feature-off` passed all 14 profiles. Both passed again on 30 November after the `docs/audit` regrouping.
 
@@ -415,9 +415,15 @@ With no writer to use them, the E8 sinks were not built (rule 2: no speculative 
 
 **What would reopen this.** One shared change, an option to leave `operation_id` out of single-receipt plans, is a behavior decision rather than a refactor. It would remove the rule 1 conflict for display name here and for three of the Wave A3 writers. It would not fix the display-name round trip, so on its own it moves no writer.
 
-### Wave F: sign-in flows — not yet evaluated (half a day)
+### Wave F: sign-in flows — decided: stays as is (30 November 2026)
 
-[`sessions.ts`](../../../src/core/auth/sessions/sessions.ts), [`oauth-account.ts`](../../../src/core/auth/accounts/oauth-account.ts) and [`registration.ts`](../../../src/core/auth/accounts/registration.ts) (535 lines). These run before a CMS session exists, or create one, with bespoke envelopes and token handling. **Recommendation: keep them as they are**, unless Waves A–E leave the adapters able to express them with no new hooks. Record the decision here either way.
+[`sessions.ts`](../../../src/core/auth/sessions/sessions.ts), [`oauth-account.ts`](../../../src/core/auth/accounts/oauth-account.ts) and [`registration.ts`](../../../src/core/auth/accounts/registration.ts) (512 lines). The recommendation was to keep them unless Waves A–E left adapters able to express them with no new hooks. They did not:
+
+- **No regulated-writes gate, by design.** Sign-in, refresh rotation, account linking and registration keep working while a regulated deployment holds business writes. The runner always runs the gate first.
+- **No actor yet.** Session creation and registration run before a CMS session exists. The runner attributes receipts to a session user or a service principal, and the session ID is resolved inside the transaction that creates it.
+- **Bespoke receipts.** Each flow builds its own envelope (`sessionAuditEvidence`, `oauthAccountAuditEvidence`, `registrationAuditEvidence`) around token handling the runner has no step for.
+
+Each point alone needs its own hook, so rule 6 applies. **Decision: keep all three as they are.**
 
 ### Out of scope: best-effort `logAudit` callers
 
@@ -426,20 +432,20 @@ These write their audit rows after the change, not in the same transaction (thro
 ## Order and dependencies
 
 ```text
-Wave 0 ✓ ─┬─ A1 ✓ ─ A2 ✓ ─┬─ A3 (decision pending)
+Wave 0 ✓ ─┬─ A1 ✓ ─ A2 ✓ ─┬─ A3 ✓ (stays as is)
           │               └─ B ✓ ─┬─ C ✓
           │                       └─ D ✓
-          └──────────────────────── E (not started; E5 self exists)
-F: evaluate after E
+          └──────────────────────── E ✓ (all stay as is)
+F ✓ (stays as is)
 ```
 
 Waves must run in this order within one checkout, because each wave extends the same runner file. Parallel sessions would conflict on `audited-mutation/runner.ts`.
 
 ## Estimate and done criteria
 
-Original rough total: **12–17 engineering days** for Waves A1–E, plus half a day to decide on A3 and F. **Remaining:** Wave E (about 1–2 days, including the E8 sinks) and the A3 and F decisions. The plan is done when:
+Original rough total: **12–17 engineering days** for Waves A1–E, plus half a day to decide on A3 and F. **Nothing remains:** Waves E, A3 and F were settled by decision rather than ports, and E1b and E8 were not built. The plan is done when:
 
-- Every writer in Waves A1–E either uses the runner or has a recorded escape-hatch reason in this file.
+- Every writer in Waves A1–E either uses the runner or has a recorded escape-hatch reason in this file. **Met.**
 - Every original test file passes unchanged, and `npm test` passes at each commit.
 - Round trips for each ported writer are recorded, and none got worse.
 - The runner's header comment still describes the full recipe, including every extension that landed. On 30 November it covers everything built; E8 was not built.
