@@ -257,6 +257,14 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
     .bind(json(erasures))]:[]), ...sourceGone];
   if (action === 'purge') tail.push(env.DB.prepare(`DELETE FROM page_access_policies WHERE page_uuid IN (SELECT value FROM json_each(?))
     AND NOT EXISTS (SELECT 1 FROM pages WHERE uuid = page_uuid)`).bind(uuidJson));
+  // A purged page leaves no search tokens, and its data key is shredded, so
+  // copies of its sealed values elsewhere (published rows, backups) no longer open.
+  if (action === 'purge') tail.push(
+    env.DB.prepare(`DELETE FROM page_blind_tokens WHERE page_uuid IN (SELECT value FROM json_each(?))
+      AND NOT EXISTS (SELECT 1 FROM pages WHERE uuid = page_uuid)`).bind(uuidJson),
+    env.DB.prepare(`UPDATE page_keys SET wrapped_dek = NULL, shredded_at = CURRENT_TIMESTAMP
+      WHERE page_uuid IN (SELECT value FROM json_each(?)) AND wrapped_dek IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM pages WHERE uuid = page_uuid)`).bind(uuidJson));
   const destinationChecks = action === 'purge' ? [] : [
     guard({env},dst,df.filter(f=>f!=='updated_at'),expectedDest,'id IN (SELECT value FROM json_each(?)) OR uuid IN (SELECT value FROM json_each(?))',[idJson,uuidJson]),
     guard({env},dv,VERSION,expectedVersions,destSubWhere,versionArgs),guard({env},dl,LINK,expectedLinks,destSubWhere,linkArgs),subset(env,dst,['id','uuid'],parentRefs),

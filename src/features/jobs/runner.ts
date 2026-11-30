@@ -144,6 +144,7 @@ async function runAdvancedSearchBulkActionJob(env: Env, job: AdminJobRecord): Pr
         criteria: input.criteria,
         operator: input.operator,
         status: input.status,
+        revealSensitive: effectivePermissions(await resolveRolePermissions(env, true), current.role).has('pii:reveal'),
       }, { userId: job.user.sub, roles: job.user.role, sessionSid: job.user.sid ?? null, via: null }, access),
       cursor: 0,
       resolvedAll: true,

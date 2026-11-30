@@ -14,6 +14,7 @@ import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/wr
 import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/db/snapshot-id';
 import { liveSourceReads } from './read-audit';
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
+import { reindexAfterWrite } from '../../core/search/blind-index';
 
 const pageFields = ['uuid', 'created_at', 'updated_at', 'name', 'slug', 'weight', 'start', 'end', 'timezone',
   'page_type', 'lect', 'page_id', 'creator', 'editors'] as const;
@@ -134,5 +135,6 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
     [uuid, uuid, versionUuid, source.lect]),
     selectDraft(),
   ]);
+  await reindexAfterWrite(env, [uuid]);
   return { page: result.at(-1)!.results[0] as Page, created: true };
 }

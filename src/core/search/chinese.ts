@@ -61,6 +61,22 @@ export async function toSimplified(value: string): Promise<string> {
   return HAN.test(value) ? convert(value, (await loadMaps()).t2s) : value;
 }
 
+/**
+ * One canonical form per Chinese character: simplified, then the first form of
+ * its regional variant group. Values and queries of the blind search index are
+ * folded alike, so Traditional, Simplified and regional spellings match.
+ */
+export async function foldChinese(value: string): Promise<string> {
+  if (!HAN.test(value)) return value;
+  const { t2s, regional } = await loadMaps();
+  let out = '';
+  for (const char of value) {
+    const simplified = t2s.get(char) ?? char;
+    out += regional.get(simplified)?.[0] ?? simplified;
+  }
+  return out;
+}
+
 /** A SQLite substring pattern with one character class per Chinese variant group. */
 export async function chineseSearchPattern(term: string): Promise<{ operator: 'LIKE' | 'GLOB'; pattern: string }> {
   const like = `%${term.replaceAll(' ', '%')}%`;

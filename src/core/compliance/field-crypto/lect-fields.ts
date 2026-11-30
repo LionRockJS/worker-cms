@@ -111,6 +111,11 @@ export class LectFieldCrypto {
     return new LectFieldCrypto(env, await resolveSensitiveFields(env));
   }
 
+  /** Whether any page type declares sealed fields at all. */
+  get hasDeclarations(): boolean {
+    return Object.keys(this.declarations).length > 0;
+  }
+
   declaration(pageType: string | null): SensitiveTypeDeclaration | undefined {
     const type = pageType ?? 'default';
     return Object.hasOwn(this.declarations, type) ? this.declarations[type] : undefined;
@@ -187,6 +192,31 @@ export class LectFieldCrypto {
       });
     }
     return { lect: JSON.stringify(next), sensitive };
+  }
+
+  /**
+   * Every non-empty declared value of a stored lect, opened, with the field and
+   * language it belongs to: what the blind index is built from. Values whose
+   * key was shredded are left out.
+   */
+  async plainLeaves(input: OpenInput): Promise<Array<{ field: string; lang?: string; value: string | number | boolean }>> {
+    const declaration = this.declaration(input.pageType);
+    const lect = parse(input.lect);
+    if (!declaration || !lect) return [];
+    const leaves: Array<{ field: string; lang?: string; value: string | number | boolean }> = [];
+    for (const field of Object.keys(declaration.fields)) {
+      await mapPath(lect, undefined, field.split('.'), async (value, _before, lang) => {
+        if (value === null || value === '') return value;
+        try {
+          const opened = await openValue(this.keys, { pageUuid: input.pageUuid, field, lang }, value);
+          if (opened !== null && opened !== '') leaves.push({ field, lang, value: opened });
+        } catch (error) {
+          if (!(error instanceof FieldCryptoError && error.code === 'key_shredded')) throw error;
+        }
+        return value;
+      });
+    }
+    return leaves;
   }
 
   async #tryOpen(context: FieldContext, value: string): Promise<Scalar | undefined> {

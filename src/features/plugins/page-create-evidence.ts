@@ -18,6 +18,7 @@ import { createCandidate, limitsForPageType, scopeGroups, countLimitUsage, type 
 import { pageTypeScopeAllows } from './page-types';
 import { REGISTRY, IDENTITY, noteActingUser } from './evidence-common';
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
+import { reindexAfterWrite } from '../../core/search/blind-index';
 
 const APPROVAL=['id','created_at','updated_at','plugin_id','page_type','access','approved_by'];
 const SETTING=['key','value','created_at','updated_at'];
@@ -353,5 +354,6 @@ export async function commitPluginPageCreates(c: AppContext, source: PluginPageC
   }) as unknown as Page[];
   const byId = new Map(saved.map(page => [page.id, page]));
   if (saved.length !== plans.length || plans.some(plan => !byId.has(plan.id))) return unavailable(c, source.authority, false);
+  await reindexAfterWrite(c.env, plans.map(plan => plan.uuid));
   return plans.map(plan => byId.get(plan.id)!);
 }

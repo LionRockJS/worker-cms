@@ -27,7 +27,7 @@ describe('flattened migration contract', () => {
     const names = env.TEST_MIGRATIONS.map((migration) => migration.name);
     expect(names).toContain('0012_enable_publish.sql');
     expect(names.filter((name) => !/^\d{4}_enable_/.test(name))).toEqual([
-      '0001_initial_schema.sql', '0008_page_access.sql', '0013_user_sign_ins.sql', '0014_page_keys.sql',
+      '0001_initial_schema.sql', '0008_page_access.sql', '0013_user_sign_ins.sql', '0014_page_keys.sql', '0015_page_blind_tokens.sql',
     ]);
     expect(names[0]).toBe('0001_initial_schema.sql');
     // The published database has no feature switches, so an additive file there
@@ -43,7 +43,7 @@ describe('flattened migration contract', () => {
   it('creates the complete private schema without transitional tables', async () => {
     expect(await objectNames(env.DB, 'table')).toEqual([
       'admin_jobs', 'audit_archive_intents', 'audit_archive_orphans', 'audit_archive_state', 'audit_events', 'audit_log', 'audit_mutation_outbox', 'audit_seals', 'block_types', 'classification_policy_version', 'credit_ledger', 'credit_subscriptions', 'credit_wallets',
-      'data_class_floors', 'data_classes', 'locale_messages', 'locales', 'media_files', 'page_access_policies', 'page_edit_grants', 'page_keys', 'page_sensitivity_floors', 'page_tags', 'page_types',
+      'data_class_floors', 'data_classes', 'locale_messages', 'locales', 'media_files', 'page_access_policies', 'page_blind_tokens', 'page_edit_grants', 'page_keys', 'page_sensitivity_floors', 'page_tags', 'page_types',
       'page_versions', 'pages', 'plugin_asset_approvals', 'plugin_capability_approvals', 'plugin_charge_receipts', 'plugin_credit_ledger', 'plugin_credits',
       'plugin_file_prefix_approvals', 'plugin_identity_approvals', 'plugin_page_type_approvals',
       'plugin_sequences', 'plugin_state', 'plugins', 'publication_approvals', 'record_holds', 'role_permissions', 'roles', 'sessions', 'settings',

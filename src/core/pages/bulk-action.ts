@@ -21,6 +21,7 @@ import { withDraftMetadata } from './draft-metadata';
 import { safeParseLect, stringifyLect } from './lect/storage';
 import { draftPagesByIds } from './database/page-queries';
 import { replaceLectText, replaceLiteralText } from './lect/replace-text';
+import { BlindSearch } from '../search/blind-index';
 import { assertRegulatedWritesAllowed } from '../compliance/regulated/writes';
 
 export type { BulkPageAction };
@@ -59,6 +60,8 @@ export interface BulkTargetQuery {
   operator: AdvancedSearchOperator;
   /** Narrows to a page-list publication status. */
   status?: 'draft' | 'scheduled' | 'live' | 'ended';
+  /** The actor holds `pii:reveal`, so criteria on sealed fields may match. */
+  revealSensitive?: boolean;
 }
 
 /**
@@ -67,7 +70,8 @@ export interface BulkTargetQuery {
  * while the action runs cannot slip in or out of the set half way through.
  */
 export async function resolveBulkTargetIds(env: Env, query: BulkTargetQuery, actor?: AuditActor, access?: PageAccessFilter): Promise<number[]> {
-  const ids = await advancedSearchMatchingPageIds(env.DB, query.pageTypes, query.criteria, query.operator, access);
+  const ids = await advancedSearchMatchingPageIds(env.DB, query.pageTypes, query.criteria, query.operator, access,
+    await BlindSearch.forEnv(env, !!query.revealSensitive));
   if (!query.status) return ids;
 
   const publishing = publication();

@@ -13,6 +13,7 @@ import { readD1PageSource } from './d1';
 import { liveSourceReads } from './read-audit';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
+import { reindexAfterWrite } from '../../core/search/blind-index';
 // ============================================================
 // Generic submission ingest — published DB → draft pages.
 //
@@ -290,6 +291,7 @@ export async function ingestSubmissions(
     returning: { sql: `SELECT id,uuid,name,slug,page_type FROM pages WHERE ${UUID_SET} ORDER BY created_at,uuid`, args: plannedArgs },
   })) as Array<{ id: number; uuid: string; page_type: string | null; name: string; slug: string }>;
   result.created = pages.length;
+  await reindexAfterWrite(env, pages.map(page => page.uuid));
   for (const page of pages) {
     await coreExtensions().notifyPageEvent?.(env, undefined, 'submission', [page], actor);
   }

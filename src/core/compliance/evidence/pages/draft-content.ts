@@ -13,6 +13,7 @@ import { ContentBatchEvidenceUnavailableError } from './batch';
 import { LectFieldCrypto } from '../../field-crypto/lect-fields';
 import { FieldCryptoError } from '../../field-crypto/keyring';
 import { userCan } from '../../../auth/access/permissions';
+import { reindexAfterWrite } from '../../../search/blind-index';
 
 export type { DraftContent } from '../../../pages/database/content-snapshot';
 
@@ -120,6 +121,7 @@ export async function saveDraftContent(c: AppContext, next: DraftContent, tags: 
       returning: { sql: 'SELECT * FROM pages WHERE uuid = ?', args: [uuid] },
     };
   });
+  await reindexAfterWrite(c.env, [uuid]);
   return saved as unknown as Page;
 }
 

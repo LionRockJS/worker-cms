@@ -55,6 +55,7 @@ import { deletePluginPages } from '../page-delete-evidence';
 import { duplicatePluginPages } from '../page-duplicate-evidence';
 import { notifyPageSaved } from '../../../core/durable-objects/page-sync-client';
 import { capturePluginPageMutationAuthority, readPluginPageUpdateSources, commitPluginPageUpdates, type PluginPageUpdate, type PluginPageUpdateDenial } from '../page-update-evidence';
+import { BlindSearch } from '../../../core/search/blind-index';
 
 const MAX_BATCH = 100;
 const MAX_LIST_BATCH_QUERIES = 20;
@@ -65,6 +66,17 @@ const TAXONOMY_TOKEN = /^[a-z][a-z0-9_-]{0,63}$/;
 // JSON path literal, so it must never admit quotes, dots or brackets.
 const LECT_FIELD_KEY = /^[a-z][a-z0-9_]{0,63}$/;
 const NUMERIC_BOUND = /^-?\d+(\.\d+)?$/;
+
+/**
+ * An equality filter on a sealed field compares exact blind-index tokens, since
+ * the stored value is ciphertext. A sealed field without exact search matches
+ * nothing. Null when the field is not sealed for this page type.
+ */
+async function sealedFieldFilter(env: Env, pageType: string, field: string, values: string[], alias: string): Promise<{ sql: string; params: unknown[] } | null> {
+  const blind = await BlindSearch.forEnv(env, true);
+  if (!pageType || !blind.declaringTypes([pageType], field).length) return null;
+  return await blind.exactCondition(pageType, field, values, alias) ?? { sql: '0', params: [] };
+}
 
 function rangeBound(value: string): string | number {
   return NUMERIC_BOUND.test(value) ? Number(value) : value;
@@ -269,7 +281,11 @@ pagesApiRoutes.get('/pages', async (c) => {
     }
     params.push(...pointerValues);
   }
-  if (fieldKey) {
+  const sealedFilter = fieldKey ? await sealedFieldFilter(c.env, pageType, fieldKey, fieldValues, 'p.') : null;
+  if (sealedFilter) {
+    where += ` AND ${sealedFilter.sql}`;
+    params.push(...sealedFilter.params);
+  } else if (fieldKey) {
     // Inlined like the pointer path above, so a deployment that adds an
     // expression index on this field gets it used.
     const fieldPath = `'$.${fieldKey}'`;
@@ -428,7 +444,9 @@ pagesApiRoutes.post('/pages/list-batch', async (c) => {
   }
   if (!queries.length) return c.json({ pages_by_type: {} });
 
-  const results = await c.env.DB.batch<PageResourceRow>(queries.map((query) => {
+  const sealedFilters = await Promise.all(queries.map((query) => query.field
+    ? sealedFieldFilter(c.env, query.pageType, query.field.key, query.field.values, 'pages.') : null));
+  const results = await c.env.DB.batch<PageResourceRow>(queries.map((query, queryIndex) => {
     const sort = LIST_BATCH_SORTS[query.sort];
     // Field and range paths are inlined (keys validated by LECT_FIELD_KEY) so
     // an expression index on them can be used, as in GET /pages.
@@ -438,7 +456,11 @@ pagesApiRoutes.post('/pages/list-batch', async (c) => {
       where += ' AND id IN (SELECT value FROM json_each(?))';
       whereParams.push(JSON.stringify(query.ids));
     }
-    if (query.field) {
+    const sealedFilter = sealedFilters[queryIndex];
+    if (sealedFilter) {
+      where += ` AND ${sealedFilter.sql}`;
+      whereParams.push(...sealedFilter.params);
+    } else if (query.field) {
       where += ` AND json_extract(lect, '$.${query.field.key}') IN (SELECT value FROM json_each(?))`;
       whereParams.push(JSON.stringify(query.field.values));
     }
@@ -589,6 +611,8 @@ pagesApiRoutes.post('/pages/search', async (c) => {
 
   const result = await performAdvancedSearch(c.env.DB, pageTypes, criteria, operator, {
     access: { sql: legacyPageFilter('p.uuid'), args: [] },
+    // Plugins read sealed fields in clear, so they may search them too.
+    blind: await BlindSearch.forEnv(c.env, true),
     limit,
     page,
     sort,

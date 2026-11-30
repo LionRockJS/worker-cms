@@ -228,6 +228,7 @@ async function bulkAdvancedSearchInline(
       criteria: input.criteria,
       operator: input.operator,
       status: input.status,
+      revealSensitive: await userCan(c, 'pii:reveal'),
     }, undefined, pageAccessFilter(c.get('user'), 'write', 'p.uuid', true))
     : input.ids;
 

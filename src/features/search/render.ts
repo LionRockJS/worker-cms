@@ -36,6 +36,8 @@ import { coreExtensions } from '../../core/extensions';
 import { resolveBulkTargetIds } from '../../core/pages/bulk-action';
 import { previewLectTextReplacement, replaceLiteralText } from '../../core/pages/lect/replace-text';
 import { safeParseLect } from '../../core/pages/lect/storage';
+import { BlindSearch } from '../../core/search/blind-index';
+import { userCan } from '../../core/auth/access/permissions';
 
 const BULK_REPLACE_PREVIEW_PAGE_LIMIT = 100;
 const BULK_REPLACE_PREVIEW_CHANGE_LIMIT = 500;
@@ -61,6 +63,7 @@ export async function renderAdvancedSearch(c: AppContext, defaultPageType = 'all
   const result = hasSearch
     ? await performAdvancedSearch(c.env.DB, pageTypes, criteria, operator, {
         access: await requestPageFilter(c, 'read', 'p.uuid'),
+        blind: await BlindSearch.forEnv(c.env, await userCan(c, 'pii:reveal')),
         limit: pageSize,
         page: requestedPage,
         sort,
@@ -177,6 +180,7 @@ export async function renderBulkReplacePreview(c: AppContext, input: {
         criteria: input.criteria,
         operator: input.operator,
         status: input.status,
+        revealSensitive: await userCan(c, 'pii:reveal'),
       }, undefined, access)
     : input.ids;
   const previewPages = await draftPagesByIds(c.env.DB, targetIds.slice(0, BULK_REPLACE_PREVIEW_PAGE_LIMIT), access);

@@ -7,6 +7,7 @@ import type { BlueprintEntry, CmsConfig } from '../../../cms-config';
 import type { Page } from '../../../types';
 import { strParam } from '../../http/forms';
 import { chineseSearchPattern } from '../chinese';
+import type { BlindSearch } from '../blind-index';
 import { countPageMetadata } from '../../pages/database/count-metadata';
 import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../extensions';
 
@@ -153,31 +154,48 @@ export function getPathValue(source: unknown, path: string): unknown {
 export async function advancedSearchCondition(
   criterion: AdvancedSearchCriterion,
   pageAlias: string,
+  pageTypes: string[] = [],
+  blind?: BlindSearch,
 ): Promise<{ conditions: string[]; params: unknown[] }> {
   const conditions: string[] = [];
   const params: unknown[] = [];
 
   if (criterion.term) {
     const { operator, pattern } = await chineseSearchPattern(criterion.term);
+    // Sealed fields hold ciphertext, so they are searched through the blind
+    // index instead of their JSON (see core/search/blind-index.ts).
+    const declared = blind ? blind.declaringTypes(pageTypes, criterion.path) : [];
+    const sealed = declared.length ? await blind!.condition(declared, criterion.path, criterion.term, pageAlias) : null;
 
     if (criterion.path) {
+      let plain: string;
+      const plainParams: unknown[] = [];
       const wildcardParts = wildcardJsonPathParts(criterion.path);
       if (wildcardParts) {
         const beforePath = sqliteJsonPath(wildcardParts.beforePath);
         const afterPath = sqliteJsonPath(wildcardParts.afterPath);
-        conditions.push(`EXISTS (
+        plain = `EXISTS (
           SELECT 1 FROM json_each(json_extract(${pageAlias}.lect, ?))
           WHERE json_extract(value, ?) ${operator} ?
-        )`);
-        params.push(beforePath, afterPath, pattern);
+        )`;
+        plainParams.push(beforePath, afterPath, pattern);
       } else {
         const path = sqliteJsonPath(criterion.path);
-        conditions.push(`json_extract(${pageAlias}.lect, ?) ${operator} ?`);
-        params.push(path, pattern);
+        plain = `json_extract(${pageAlias}.lect, ?) ${operator} ?`;
+        plainParams.push(path, pattern);
+      }
+      if (declared.length) {
+        // Types declaring the field match by token only (nothing, for a
+        // searcher who may not see it); the others keep the JSON match.
+        conditions.push(`(${sealed?.sql ?? '1=0'} OR (COALESCE(${pageAlias}.page_type, 'default') NOT IN (${declared.map(() => '?').join(',')}) AND ${plain}))`);
+        params.push(...(sealed?.params ?? []), ...declared, ...plainParams);
+      } else {
+        conditions.push(plain);
+        params.push(...plainParams);
       }
     } else {
-      conditions.push(`(${pageAlias}.name ${operator} ? OR ${pageAlias}.lect ${operator} ?)`);
-      params.push(pattern, pattern);
+      conditions.push(`(${pageAlias}.name ${operator} ? OR ${pageAlias}.lect ${operator} ?${sealed ? ` OR ${sealed.sql}` : ''})`);
+      params.push(pattern, pattern, ...(sealed?.params ?? []));
     }
   }
 
@@ -206,9 +224,11 @@ export async function performAdvancedSearch(
     sort: string;
     order: 'ASC' | 'DESC';
     access?: PageAccessFilter;
+    /** Searches sealed fields through the blind index; without it they match only their ciphertext. */
+    blind?: BlindSearch;
   },
 ): Promise<AdvancedSearchResult> {
-  const { whereSql, baseParams } = await advancedSearchWhere(pageTypes, criteria, operator, options.access);
+  const { whereSql, baseParams } = await advancedSearchWhere(pageTypes, criteria, operator, options.access, options.blind);
   const total = await countPageMetadata(db, whereSql, baseParams, { types: pageTypes });
   const totalPages = Math.max(1, Math.ceil(total / options.limit));
   const currentPage = Math.min(options.page, totalPages);
@@ -239,6 +259,7 @@ export async function advancedSearchWhere(
   criteria: AdvancedSearchCriterion[],
   operator: AdvancedSearchOperator,
   access?: PageAccessFilter,
+  blind?: BlindSearch,
 ): Promise<{ whereSql: string; baseParams: unknown[] }> {
   // Bulk actions from ordinary page lists intentionally have no search
   // criteria: in that context an empty query means every page of the selected
@@ -248,13 +269,13 @@ export async function advancedSearchWhere(
   const pageTypePlaceholders = pageTypes.map(() => '?').join(',');
 
   if (criteria.length > 0 && operator === 'NOT') {
-    const base = await advancedSearchCondition(criteria[0], 'p');
+    const base = await advancedSearchCondition(criteria[0], 'p', pageTypes, blind);
     const baseCondition = base.conditions.length ? `(${base.conditions.join(' AND ')})` : '1=1';
     const excludeConditions: string[] = [];
     const excludeParams: unknown[] = [];
 
     for (const criterion of criteria.slice(1)) {
-      const exclusion = await advancedSearchCondition(criterion, 'excluded');
+      const exclusion = await advancedSearchCondition(criterion, 'excluded', pageTypes, blind);
       if (!exclusion.conditions.length) continue;
       excludeConditions.push(`(${exclusion.conditions.join(' AND ')})`);
       excludeParams.push(...exclusion.params);
@@ -272,7 +293,7 @@ export async function advancedSearchWhere(
   } else if (criteria.length > 0) {
     const criterionConditions: string[] = [];
     for (const criterion of criteria) {
-      const condition = await advancedSearchCondition(criterion, 'p');
+      const condition = await advancedSearchCondition(criterion, 'p', pageTypes, blind);
       if (!condition.conditions.length) continue;
       criterionConditions.push(`(${condition.conditions.join(' AND ')})`);
       searchParams.push(...condition.params);
@@ -292,8 +313,9 @@ export async function advancedSearchMatchingPageIds(
   criteria: AdvancedSearchCriterion[],
   operator: AdvancedSearchOperator,
   access?: PageAccessFilter,
+  blind?: BlindSearch,
 ): Promise<number[]> {
-  const { whereSql, baseParams } = await advancedSearchWhere(pageTypes, criteria, operator, access);
+  const { whereSql, baseParams } = await advancedSearchWhere(pageTypes, criteria, operator, access, blind);
   const rows = await db.prepare(
     `SELECT p.id FROM pages p
      WHERE ${whereSql}

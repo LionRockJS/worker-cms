@@ -19,6 +19,7 @@ import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/db/snapshot-id';
 import { pageTypeScopeAllows } from './page-types';
 import { REGISTRY, IDENTITY, unavailable, noteActingUser } from './evidence-common';
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
+import { reindexAfterWrite } from '../../core/search/blind-index';
 
 const APPROVAL = ['id','created_at','updated_at','plugin_id','page_type','access','approved_by'];
 const PAGE = ['id','uuid','created_at','updated_at','name','slug','weight','start','end','timezone','page_type','lect','page_id','creator','editors'];
@@ -291,5 +292,6 @@ export async function commitPluginPageUpdates(c: AppContext, source: Sources, ch
   }) as unknown as Page[];
   const byId = new Map(saved.map(page => [page.id, page]));
   if (saved.length !== changes.length || changes.some(change => !byId.has(change.before.id))) return unavailable(c, authority.actor);
+  await reindexAfterWrite(c.env, changes.map(change => change.before.uuid));
   return changes.map(change => byId.get(change.before.id)!);
 }
