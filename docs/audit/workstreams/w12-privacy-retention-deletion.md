@@ -25,6 +25,10 @@ Controls: A.5.33, A.5.34, A.8.10, plus parts of A.5.12, A.5.14, A.8.11, A.8.12.
 | Plugin data (`plugin_state`, plugin Workers' own stores) | Written and deleted by the plugin | Each plugin's own rule |
 | Exports (`wrangler d1 export`, W10/W11) | Outside the CMS | Must follow the evidence system's retention. An export holds every row |
 | Backups (D1 Time Travel) | Expire with the Time Travel window | A deleted row stays recoverable until the window passes. Confirm the window for the plan (W11) |
+| **Encrypted fields of a page** (sealed values in `lect` of every copy above) | *Added 1 December 2026.* Erased by destroying the page's keys: purge, or Data Erasure (section 4) | Unreadable everywhere once the keys are gone, including history, trash, published copies, R2 snapshots and exports. Readable again only from a Time Travel restore taken before the erasure |
+| Page keys (`DB.page_keys`) | Shredded on purge and erasure: the wrapped key is cleared, the row kept as the record | Rows kept; wrapped keys gone |
+| Search tokens (`DB.page_blind_tokens`) | Removed on purge and erasure; rebuilt after every write | Follow the page |
+| Published key copies (`PUBLISHED_DB.published_page_keys`) | Removed on unpublish and erasure; replaced on every publish | Follow the published copy |
 
 ## What changed
 
@@ -61,6 +65,17 @@ Both settings are off until a data owner sets a period ([wrangler.example.toml](
 | `TRASH_RETENTION_DAYS` | The trash offers **Purge expired**. It removes pages in trash longer than the period, except held ones, and the audit event records `retention_days`. An administrator runs it: purge needs a signed-in user's authority and evidence, so cron never purges content. |
 | `JOB_RETENTION_DAYS` | Cron clears the request body and user snapshot of admin jobs finished (`done` or `failed`) longer ago. The rest of the row stays as the record that the job ran. The [retention writer](../../../src/features/jobs/services.ts) commits the clear and its receipt together through the audited mutation runner. |
 
+### 4. Erasure by key destruction
+
+*Added 1 December 2026, commit `6a1d61b`.* Pages whose type declares encrypted fields ([field encryption](../../field-encryption.md)) can be erased per person without deleting the page. Settings → **Data Erasure** finds the pages holding a value through the blind index and destroys their keys.
+
+- **Who:** the new `pii:erase` permission, which only administrators have by default, plus `pii:reveal` to see the matches. The searched value travels only in POST bodies.
+- **Holds:** a held page is listed but refused.
+- **Order:** published key copies go first, and nothing else happens if that fails. Then one audited batch (`page.erase`) empties the declared fields with a history entry, shreds every key version and removes every search token. The audit detail records page UUIDs and counts, never the searched value.
+- **What remains:** the rest of the page. Its sealed values elsewhere (history, trash, R2 snapshots, exports) stay in place but can no longer be opened.
+- **Purge** now shreds the purged page's keys and removes its tokens too.
+- **Pending:** a Time Travel restore taken before the erasure brings the keys back, so erasure is complete only once the window has passed. Plaintext written before a field was declared is sealed by the background sweep, and also survives in Time Travel until the window passes.
+
 ## Verification
 
 **[test/record-lifecycle.test.ts](../../../test/record-lifecycle.test.ts)**, 9 tests:
@@ -88,6 +103,8 @@ Both settings are off until a data owner sets a period ([wrangler.example.toml](
 
 **Full suite:** 96 files, 3,477 tests passing.
 
+**Encrypted fields, 1 December 2026:** [test/field-crypto-erasure.test.ts](../../../test/field-crypto-erasure.test.ts) covers matching across pages with a held page flagged, the typed confirmation, a full erasure (keys, tokens, draft, history entry, published copy and published keys, audit event without the value), and both permissions. [test/field-crypto-search.test.ts](../../../test/field-crypto-search.test.ts) covers purge shredding the key and removing tokens. Full suite at `6a1d61b`: 120 files, 4,159 tests passing.
+
 ## What W12 still needs from people
 
 1. **The privacy lead and data owners approve** purposes, the retention schedule (including the two periods above and the audit hot periods), and transfer rules.
@@ -95,6 +112,7 @@ Both settings are off until a data owner sets a period ([wrangler.example.toml](
 3. **Write the individual-request procedure** (access, correction, erasure), with who answers and what the CMS covers. Erasure through the CMS is complete for pages and submissions after purge. It isn't immediate for Time Travel history, exports already taken, edge caches, or plugin-held data. Say so to requesters rather than promising immediate erasure.
 4. **Agree with each plugin operator** how their own stores are deleted (W10 supplier register).
 5. **Run the lifecycle once on staging** with a real submission form, including the plugin-form admin view after purge.
+6. **Approve the erasure procedure for encrypted fields:** who holds `pii:erase`, how a request is matched to pages, and what the requester is told about the Time Travel window. Exercise it once on staging and keep the audit event.
 
 Earlier findings this package doesn't change:
 - The PHI mutation retention class is never emitted.

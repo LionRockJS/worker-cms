@@ -167,6 +167,64 @@
         { "file": "test/incident-exercise.test.ts", "title": "sends a flagged signal once a day, with counts and no personal data" },
         { "file": "test/incident-exercise.test.ts", "title": "records the decision, clears the overdue flag and reports both in the heartbeat" }
       ]
+    },
+    {
+      "id": "SR-17",
+      "requirement": "Declared PII/PHI fields are stored sealed on every write path, bound to their page, field and language, and a sealed value that was altered or moved does not open.",
+      "controls": ["A.8.24", "A.8.11"],
+      "source": "W9",
+      "tests": [
+        { "file": "test/field-crypto.test.ts", "title": "binds a value to its page, field and language" },
+        { "file": "test/field-crypto.test.ts", "title": "detects tampering" },
+        { "file": "test/field-crypto-pages.test.ts", "title": "stores the value and its new version sealed" },
+        { "file": "test/field-crypto-pages.test.ts", "title": "seals what a plugin writes and gives it back in clear" },
+        { "file": "test/field-crypto-publish.test.ts", "title": "seals the mirror and replaces the plaintext the public Worker wrote" },
+        { "file": "test/field-crypto-pages.test.ts", "title": "refuses a typed enc: value, and refuses to write without keys" },
+        { "file": "test/field-crypto.test.ts", "title": "requires the keyring once a field is declared" }
+      ]
+    },
+    {
+      "id": "SR-18",
+      "requirement": "A viewer without pii:reveal is served masks for declared fields, a save of those masks keeps the stored values, and a search on a declared field matches nothing for them.",
+      "controls": ["A.8.11", "A.8.3"],
+      "source": "W9",
+      "tests": [
+        { "file": "test/field-crypto-pages.test.ts", "title": "opens the value for a viewer with pii:reveal and masks it for one without" },
+        { "file": "test/field-crypto-pages.test.ts", "title": "keeps the stored value when a writer without pii:reveal saves the mask back" },
+        { "file": "test/field-crypto-search.test.ts", "title": "matches nothing in a sealed field for a searcher without pii:reveal" }
+      ]
+    },
+    {
+      "id": "SR-19",
+      "requirement": "Publication strips declared fields unless the page type publishes ciphertext, always strips PHI, carries page keys only to the published database wrapped under the publish root, and refuses ciphertext without that root.",
+      "controls": ["A.8.12", "A.8.24"],
+      "source": "W12",
+      "tests": [
+        { "file": "test/field-crypto-publish.test.ts", "title": "strips declared fields, keeps ciphertext only for PII of a ciphertext type, and leaves other types untouched" },
+        { "file": "test/field-crypto-publish.test.ts", "title": "publishes a strip type without the fields and without keys" },
+        { "file": "test/field-crypto-publish.test.ts", "title": "refuses to publish ciphertext without the publish root" }
+      ]
+    },
+    {
+      "id": "SR-20",
+      "requirement": "Erasing a person destroys the matched pages' keys, search tokens and published key copies in an audited change that never records the searched value, refuses held pages, and needs pii:erase and pii:reveal; purge also shreds keys.",
+      "controls": ["A.8.10", "A.5.34"],
+      "source": "W12",
+      "tests": [
+        { "file": "test/field-crypto-erasure.test.ts", "title": "erases the selected pages, refuses held ones, and clears published copies" },
+        { "file": "test/field-crypto-erasure.test.ts", "title": "needs pii:erase, and pii:reveal to search" },
+        { "file": "test/field-crypto-search.test.ts", "title": "keeps the index through trash, and removes it and shreds the key on purge" }
+      ]
+    },
+    {
+      "id": "SR-21",
+      "requirement": "Rotating the kek root re-wraps every page key so the old root can be retired without rewriting sealed values, and rotating the idx root re-indexes every page.",
+      "controls": ["A.8.24"],
+      "source": "W9",
+      "tests": [
+        { "file": "test/field-crypto-sweep.test.ts", "title": "re-wraps page keys after the kek rotates, so the old version can be retired" },
+        { "file": "test/field-crypto-sweep.test.ts", "title": "re-indexes pages after the idx root rotates" }
+      ]
     }
   ]
 }

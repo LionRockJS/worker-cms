@@ -787,7 +787,8 @@
       "nextReview": null,
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
-        "docs/audit/workstreams/w12-privacy-retention-deletion.md"
+        "docs/audit/workstreams/w12-privacy-retention-deletion.md",
+        "docs/field-encryption.md"
       ]
     },
     {
@@ -813,7 +814,8 @@
         "docs/audit/plans/p0-manual-acceptance-2026-10-31.md",
         "docs/audit/plans/w4b-remaining-scope-2026-11-02.md",
         "docs/audit/workstreams/w9-identity-access-crypto.md",
-        "docs/audit/workstreams/w12-privacy-retention-deletion.md"
+        "docs/audit/workstreams/w12-privacy-retention-deletion.md",
+        "docs/field-encryption.md"
       ]
     },
     {
@@ -835,7 +837,8 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/plans/p0-manual-acceptance-2026-10-31.md",
-        "docs/audit/workstreams/w12-privacy-retention-deletion.md"
+        "docs/audit/workstreams/w12-privacy-retention-deletion.md",
+        "docs/field-encryption.md"
       ]
     },
     {
@@ -1071,7 +1074,8 @@
       "nextReview": null,
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
-        "docs/audit/workstreams/w9-identity-access-crypto.md"
+        "docs/audit/workstreams/w9-identity-access-crypto.md",
+        "docs/field-encryption.md"
       ]
     },
     {
