@@ -19,7 +19,7 @@ reg = {c['id']: c for c in REG['controls']}
 iso_in = {
  'A.5.3': ('Capability roles exist; publication approvals record <code>approved_by</code>. Nothing stops the proposer approving their own high-risk change.', 'Conflicting-duties policy; self-approval block for selected changes, with bypass tests.'),
  'A.5.7': ('Dependabot and CodeQL supply advisories. Nothing maps them to deployed versions or records triage.', 'Feeds mapped to deployed assets; named analyst triage and recorded action.'),
- 'A.5.9': ('<code>docs/compliance/asset-inventory.json</code> (103 assets) is reconciled against bindings and schema by <code>tools/check-inventory.mjs</code>. Every asset is unowned.', 'Owners assigned; demonstrated update process.'),
+ 'A.5.9': ('<code>docs/compliance/asset-inventory.json</code> (126 assets) is reconciled against bindings and schema by <code>tools/check-inventory.mjs</code>. Every asset is unowned.', 'Owners assigned; demonstrated update process.'),
  'A.5.12': ('PII/PHI container classification, sensitivity floors, and classification lookup that fails closed (finding F2 closed).', 'Approved classification inventory and controlled reclassification.'),
  'A.5.13': ('Classes exist on containers but are not carried into exports, file metadata or every admin screen.', 'Approved label scheme with propagation tests.'),
  'A.5.14': ('Publication projection and PHI publish gate. <b>Since the register (551d117):</b> destination/shape approval rules in <code>src/features/publish/approvals.ts</code>, enforced when <code>PUBLISH_APPROVALS_REQUIRED=true</code> (migration 0012).', 'Approved destinations and purposes; deployed complete-snapshot tests.'),
@@ -40,7 +40,7 @@ iso_in = {
  'A.5.32': ('Dependency manifest and lockfile only.', 'Licence inventory, notices and CI licence policy; legal confirmation.'),
  'A.5.33': ('Retention classes, record holds, archive-before-prune with read-back verification. Ordinary deployments can still run without an archive.', 'Approved retention/hold policy; archive and recovery tests in deployment.'),
  'A.5.34': ('Classification, PHI publish gate, server-side masking, a deletion map (W12) and publication approvals (551d117).', 'Approved purposes, retention and request procedures.'),
- 'A.5.36': ('Machine-checkable gates in <code>npm test</code>: profiles, boundaries, generated output, inventory, requirements. No exception-expiry check.', 'Periodic human compliance review and time-bounded exceptions.'),
+ 'A.5.36': ('Machine-checkable gates in <code>npm test</code> and CI: profiles, boundaries, generated output, inventory, requirements, the application-security baseline. No exception-expiry check.', 'Periodic human compliance review and time-bounded exceptions.'),
  'A.6.7': ('HSTS, CSP and per-account IP restrictions. No identity-aware gateway or device posture check.', 'Gateway/device controls and remote-work procedure.'),
  'A.6.8': ('Signals cover machine events only; there is no workforce reporting channel.', 'Reporting channel and demonstrated response.'),
  'A.7.7': ('Inactivity logout (W6) and client-side table concealment.', 'Clear-desk and workstation rules.'),
@@ -53,27 +53,27 @@ iso_in = {
  'A.8.8': ('CodeQL, Dependabot, and <code>npm audit --audit-level=high</code> as a required CI check.', 'Triage deadlines and exception register.'),
  'A.8.9': ('Profile, boundary and generated-output checks; the deploy gate reads the target database schema.', 'Configuration baseline and deployed drift detection.'),
  'A.8.10': ('Trash, deletion map, holds, opt-in retention and a synthetic lifecycle test.', 'End-to-end deletion including copies and backup expiry.'),
- 'A.8.11': ('<code>src/core/render/privacy.ts</code> masks server-side on the users list, dashboard, role-edit form and read-only page views unless the user holds <code>pii:reveal</code>. Plugin views, exports and APIs are not covered.', 'Field-level disclosure policy for remaining surfaces.'),
+ 'A.8.11': ('<code>src/core/render/privacy.ts</code> masks server-side on the users list, dashboard, role-edit form and read-only page views unless the user holds <code>pii:reveal</code>. Declared sealed lect fields are masked in admin page views and the editor on the same terms. Plugin views and exports are not covered, and the plugin API returns declared fields in clear after its scope check.', 'Field-level disclosure policy for remaining surfaces.'),
  'A.8.12': ('Public/private boundary, PHI publication refusal and destination approvals (551d117).', 'Negative disclosure tests in deployment.'),
  'A.8.13': ('Cloudflare D1 Time Travel only. No independent copy of D1 or R2 media.', 'Independent backups and a measured restore.'),
  'A.8.14': ('Platform-provided; no failover architecture in source.', 'Provider redundancy evidence and failover test.'),
  'A.8.15': ('W4b commits most writers with their audit receipt in one transaction; jobs, ingestion and billing too. External effects and recovery (R3–R6) remain.', 'Finish R3–R6; retention evidence.'),
- 'A.8.16': ('Audit outage monitor, archive incidents, alert delivery, bait-path events.', 'Alert reaches an owner; acknowledgements retained.'),
+ 'A.8.16': ('Audit outage monitor, archive incidents, alert delivery, bait-path events. A restricted release drill sends a synthetic alert and checks the receiver acknowledgement.', 'Alert reaches an owner; acknowledgements retained.'),
  'A.8.17': ('Server timestamps and event sequences; host clocks are provider-managed.', 'Provider clock assurance; skew tests.'),
  'A.8.18': ('Install, migrate and deploy tools take explicit targets. Utility use is not audited.', 'Restricted cloud/DB/CI utility access with audit.'),
- 'A.8.19': ('<code>tools/deploy.mjs</code> refuses a dirty tree or unpushed commit, runs type-check, tests and schema check, and tags the version with the commit. <code>wrangler deploy</code> can still be run directly.', 'Deployment permissions restricted to the gated path.'),
+ 'A.8.19': ('<code>tools/deploy.mjs</code> refuses a dirty tree or unpushed commit, runs type-check, tests and schema check, and tags the version with the commit. The verified release workflow (<code>release.yml</code>) deploys a digest-checked bundle from <code>main</code> only after scans, tests and the approved target pass. <code>wrangler deploy</code> can still be run directly until credentials are restricted.', 'Deployment permissions restricted to the verified path.'),
  'A.8.20': ('Origin checks, HTTPS-only plugin URLs, fetch deadlines, <code>redirect: manual</code>.', 'Deployed gateway/egress policy.'),
  'A.8.21': ('Authenticated plugin transport with per-registration shared secrets.', 'Provider assurance and service review.'),
  'A.8.22': ('Separate D1/R2 bindings per purpose. Account isolation unverified.', 'Verified account/network isolation.'),
- 'A.8.24': ('HMAC-signed tokens with minimum key length, SHA-256 hashing of refresh IDs and tickets, HSTS preload. Storage encryption is platform-managed.', 'Approved key policy; verified key lifecycle.'),
+ 'A.8.24': ('HMAC-signed tokens with minimum key length, SHA-256 hashing of refresh IDs and tickets, HSTS preload. Declared lect fields are encrypted with per-page AES-256-GCM keys, wrapped by a versioned key-encryption key (AES-KW). D1/R2 storage encryption is platform-managed.', 'Approved key policy; verified key lifecycle.'),
  'A.8.25': ('W14 gates, CI type-check and tests on every PR, one change walked from requirement to rollback.', 'Threat review operating on real changes.'),
- 'A.8.26': ('<code>security-requirements.json</code> (16 requirements) checked by <code>tools/check-requirements.mjs</code> in <code>npm test</code>.', 'Requirements approved and linked to acceptance evidence.'),
+ 'A.8.26': ('<code>security-requirements.json</code> (16 requirements) checked by <code>tools/check-requirements.mjs</code> in <code>npm test</code>. The W15 baseline links controls and risks to required tests, checked in CI.', 'Requirements approved and linked to acceptance evidence.'),
  'A.8.27': ('Feature boundaries enforced by <code>check-boundaries.mjs</code>; layering documented.', 'Reviewed trust/data-flow design.'),
  'A.8.28': ('Bound SQL parameters, CSP nonces, origin guards, sanitization, size limits; CodeQL.', 'Adopted patterns and review of representative changes.'),
- 'A.8.29': ('Vitest suites for identity, CSP, regulated profile, publication, audit outages and more; required in CI and in the deploy gate.', 'Release-specific results and defect disposition.'),
+ 'A.8.29': ('Vitest suites for identity, CSP, regulated profile, publication, audit outages and more; required in CI and in the deploy gate. The verified release records each required control\'s test result.', 'Release-specific results and defect disposition.'),
  'A.8.30': ('Applies only if development is outsourced; plugin contributions go through review.', 'Vendor terms where applicable.'),
  'A.8.31': ('Tests run in the local Workers runtime; <code>wrangler.toml</code> is a template, real config in separate files.', 'Isolated resources and credentials verified.'),
- 'A.8.32': ('Gated deploy, upgrade-path check, schema check and rollback-hazard listing.', 'Staging rehearsal and exercised rollback.'),
+ 'A.8.32': ('Gated deploy, upgrade-path check, schema check and rollback-hazard listing. The verified release ties the deployed artifact to its commit, tests and scans.', 'Staging rehearsal and exercised rollback.'),
  'A.8.33': ('Synthetic fixtures. No secret/PHI detection in fixtures.', 'Fixture scanning and test-data lifecycle.'),
  'A.8.34': ('A security probe script exists; no target allowlist or read-only mode.', 'Authorized audit-test scope and safeguards.'),
 }
@@ -205,13 +205,13 @@ iso_plan = {
  'A.8.16': ('deploy', 'A test incident reaches an owner and is acknowledged.'),
  'A.8.17': ('code', 'UTC/ordering/skew tests.'),
  'A.8.18': ('code', 'Explicit targets and audit evidence for privileged utilities.'),
- 'A.8.19': ('owner', 'Restrict deploy credentials so only the gated path can deploy.'),
+ 'A.8.19': ('owner', 'Configure the protected GitHub environments; restrict production credentials to the verified release.'),
  'A.8.20': ('code', 'Harden egress/SSRF boundaries; verify gateway rules.'),
  'A.8.21': ('owner', 'Provider assurance and service review.'),
  'A.8.22': ('code', 'Validate separate resources and credentials per environment.'),
  'A.8.24': ('owner', 'Approve the key policy; confirm platform TLS and at-rest encryption. Field-encryption keys and backfill also apply.'),
  'A.8.25': ('owner', 'Verify branch and deployment authorization in GitHub and Cloudflare.'),
- 'A.8.26': ('owner', 'Owners approve the 16 requirements and their acceptance tests.'),
+ 'A.8.26': ('owner', 'Owners approve the requirements, the W15 baseline and its release targets.'),
  'A.8.27': ('code', 'Trust/data-flow design with boundary tests.'),
  'A.8.28': ('code', 'Codified patterns plus focused static and negative tests.'),
  'A.8.29': ('owner', 'Retain release-specific results and defect disposition.'),
@@ -226,8 +226,8 @@ for r in iso_rows:
     if r['status'] != 'out':
         c = reg[r['id']]
         pk = ([c['workGroup']] if c.get('workGroup') else []) + c['packages']
-        if r['id'] == 'A.8.15':
-            pk.append('R3–R6')
+        pk += {'A.8.15': ['R3–R6'], 'A.8.16': ['W16'], 'A.8.19': ['W16'], 'A.8.26': ['W15'],
+               'A.8.29': ['W16'], 'A.8.32': ['W16']}.get(r['id'], [])
         r['plan'] = iso_plan[r['id']] + (pk,)
 
 # ---------------------------------------------------------------- ISO 27034
@@ -238,7 +238,7 @@ iso34 = [
  ('Part 3 §6.1 · Application requirements, environment and risks', 'Framework', 'partial',
   'The risk register links threats and treatments to inventory assets and release profiles. CI rejects unknown references and expired acceptances.',
   'Review deployment scope, assign risk owners and approve any residual risk.'),
- ('Part 3 §6.2 · Targeted Level of Trust', 'Framework', 'not-evidenced',
+ ('Part 3 §6.2 · Targeted Level of Trust', 'Framework', 'partial',
   'Draft ordinary and regulated targets specify required controls. The checker matches trusted approval to the profile and baseline digest.',
   'Approve each in-scope release target.'),
  ('Part 3 §6.3 · Application Normative Framework and ASC selection', 'Framework', 'partial',
@@ -283,7 +283,7 @@ iso34_out = [
 # ---------------------------------------------------------------- HIPAA
 hipaa = [
  ('§164.308(a)(1)(ii)(A–B)', 'Risk analysis and management', 'supporting',
-  'Asset inventory (103 assets) reconciled in CI; technical assessments and remediation plan.',
+  'Asset inventory (126 assets) reconciled in CI; the W15 risk register links application threats and treatments to those assets.',
   'Enterprise ePHI risk analysis and treatment decisions with owners.'),
  ('§164.308(a)(1)(ii)(D)', 'Information system activity review', 'partial',
   'Audit viewer, signal review screen, bait-path events, outage monitoring; most writers durable (W4b).',
@@ -495,7 +495,7 @@ page = f'''<!doctype html>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500&display=swap">
 <style>
 /* Where the code stands against ISO 27001 Annex A, ISO 27034 and HIPAA.
-   Reviewed from the working tree on 2026-11-30; in-scope ISO statuses come from
+   Reviewed from the repository on 2026-12-01; in-scope ISO statuses come from
    docs/compliance/control-register.json. "Implemented" means implemented in source. */
 :root {{
   --ink: #0d0d10; --panel: #17171c; --page: #000;
@@ -626,20 +626,20 @@ footer a {{ color: var(--muted); }}
 
   <div class="section-head" id="iso27034">
     <h2>ISO/IEC 27034 · application security</h2>
-    <p>Process rows map to 27034-2 and 27034-3 §§6.1–6.5; the rest are application security controls in the code. Refreshed from the <a href="audit/reviews/iso-27034-code-matrix.md">4 November matrix</a>: the dependency audit now blocks and <code>npm run deploy</code> runs the test gates.</p>
+    <p>Process rows map to 27034-2 and 27034-3 §§6.1–6.5; the rest are application security controls in the code. Refreshed from the <a href="audit/reviews/iso-27034-code-matrix.md">4 November matrix</a>. W15 adds a versioned baseline and W16 a verified release workflow and release drill; what remains is owner approval and deployment configuration.</p>
   </div>
   {filters(i34_st, 't-34')}
   <div class="fix" id="t-34">{simple_table(i34_render, i34_out_render, 'Reference', iso34_plan, by_title=True)}</div>
 
   <div class="section-head" id="hipaa">
     <h2>HIPAA · Security and Privacy Rule</h2>
-    <p>Refreshed from the <a href="audit/reviews/hipaa-control-matrix-2026-10-30.md">30 October matrix</a>. F2, F3 and F6 are closed in source; F1 publication approvals landed in 551d117; F4 is partly open. Applicability depends on the covered-entity or business-associate role.</p>
+    <p>Refreshed from the <a href="audit/reviews/hipaa-control-matrix-2026-10-30.md">30 October matrix</a>. F2, F3 and F6 are closed in source; F1 publication approvals landed in 551d117; F4 is partly open. W17 adds operating procedures and a private disclosure register. Applicability depends on the covered-entity or business-associate role.</p>
   </div>
   {filters(h_st, 't-hipaa')}
   <div class="fix" id="t-hipaa">{simple_table(hipaa, hipaa_out, 'Citation', hipaa_plan)}</div>
 
   <footer>
-    Reviewed on 30 Nov 2026 at <code>1baa215</code>. In-scope ISO statuses come from <a href="compliance/control-register.json"><code>compliance/control-register.json</code></a> (baseline <code>b123ea7</code>); rows marked Δ reflect code committed after that baseline (551d117), and A.8.7 is shown as partial where the register still says gap. Also drawn from the <a href="audit/reviews/iso-27001-implementation-scope-2026-11-30.md">30 November scope review</a>, the <a href="audit/reviews/iso-27001-coverage-review-2026-11-03.md">3 November coverage review</a>, the <a href="audit/plans/compliance-implementation-plan-2026-10-30.md">implementation plan</a> and the W5–W14 workstream records under <code>docs/audit/workstreams/</code>.
+    Reviewed on 1 Dec 2026 at <code>0d3b7f1</code>. In-scope ISO statuses come from <a href="compliance/control-register.json"><code>compliance/control-register.json</code></a> (baseline <code>b123ea7</code>); rows marked Δ reflect code committed after that baseline (551d117), and A.8.7 is shown as partial where the register still says gap. Also drawn from the <a href="audit/reviews/iso-27001-implementation-scope-2026-11-30.md">30 November scope review</a>, the <a href="audit/reviews/iso-27001-coverage-review-2026-11-03.md">3 November coverage review</a>, the <a href="audit/plans/compliance-implementation-plan-2026-10-30.md">implementation plan</a> and the W5–W14 workstream records under <code>docs/audit/workstreams/</code>.
   </footer>
 </main>
 <script>
