@@ -1,10 +1,10 @@
 // Readers yield the position immediately after each item. A part which fills mid-page
 // resumes after its last delivered item, including when the same cursor is retried.
-import type { AppContext } from './http/context';
+import type { AppContext } from '../http/context';
 import {
   configBundleBytes, CONFIG_TRANSFER_FORMAT, CONFIG_TRANSFER_VERSION, MAX_CONFIG_BUNDLE_BYTES,
   type ConfigTransferSection,
-} from './config-transfer';
+} from './index';
 
 export interface ExportRecord {
   key: string;

@@ -1,5 +1,5 @@
 import type { Tag } from '../../../types';
-import { exportTree } from '../../../core/config-export';
+import { exportTree } from '../../../core/config-transfer/export';
 import {
   ConfigTransferItemError, isRecord, planChange, skipItem,
   type ConfigTransferPlanItem, type ConfigTransferSection,

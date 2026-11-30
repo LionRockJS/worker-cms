@@ -11,7 +11,7 @@ import { viewerHomePage } from '../../../core/view-models/viewer-home';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { featureInstalled } from '../../../features';
 import { advancedSearchPageTypes } from '../../../core/search/database/search';
-import { announcePageEvent } from '../../../core/page-events';
+import { announcePageEvent } from '../../../core/pages/events';
 import { blueprintToLect } from '../../../core/pages/lect/blueprint';
 import { stringifyLect } from '../../../core/pages/lect/storage';
 import type { Env, Variables, Page } from '../../../types';

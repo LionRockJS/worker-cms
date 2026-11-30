@@ -1,4 +1,4 @@
-import { exportRows } from '../../core/config-export';
+import { exportRows } from '../../core/config-transfer/export';
 import type { FeatureServiceEntry } from '../services';
 import type { AppContext } from '../../core/http/context';
 import {

@@ -5,7 +5,7 @@ import type { Env, Variables } from '../../types';
 import type { AppContext } from '../../core/http/context';
 import { requirePermission } from '../../core/auth/access/guards';
 import { userCan } from '../../core/auth/access/permissions';
-import { exportConfigPart, ExportHierarchyError, OversizedConfigRecord, type ExportPosition } from '../../core/config-export';
+import { exportConfigPart, ExportHierarchyError, OversizedConfigRecord, type ExportPosition } from '../../core/config-transfer/export';
 import {
   MAX_CONFIG_BUNDLE_BYTES,
   ConfigTransferItemError, configBundleBytes, parseConfigBundle,

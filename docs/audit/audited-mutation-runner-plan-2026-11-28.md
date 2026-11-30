@@ -386,7 +386,7 @@ The completed Wave D run passed **2,137 targeted tests** across 34 files in stan
 
 ### Out of scope: best-effort `logAudit` callers
 
-These write their audit row after the change, not in the same transaction: [`page-events.ts`](../../src/core/page-events.ts), [`bulk-action.ts`](../../src/core/pages/bulk-action.ts) summaries, media [upload](../../src/features/media/routes/upload.ts) and [files](../../src/features/media/routes/files.ts), plugin [hooks](../../src/features/plugins/hooks.ts) and [hook API](../../src/features/plugins/api/hooks.ts), [plugin management](../../src/features/plugins/routes/manage.ts) and [publish routes](../../src/features/publish/routes.ts). Moving them onto the runner would make them refuse the change when audit is unavailable. That is a behavior change belonging to the W4b R3–R6 scope, not this refactor, and needs its own decision.
+These write their audit row after the change, not in the same transaction: [`pages/events.ts`](../../src/core/pages/events.ts), [`bulk-action.ts`](../../src/core/pages/bulk-action.ts) summaries, media [upload](../../src/features/media/routes/upload.ts) and [files](../../src/features/media/routes/files.ts), plugin [hooks](../../src/features/plugins/hooks.ts) and [hook API](../../src/features/plugins/api/hooks.ts), [plugin management](../../src/features/plugins/routes/manage.ts) and [publish routes](../../src/features/publish/routes.ts). Moving them onto the runner would make them refuse the change when audit is unavailable. That is a behavior change belonging to the W4b R3–R6 scope, not this refactor, and needs its own decision.
 
 ## Order and dependencies
 

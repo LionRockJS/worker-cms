@@ -13,7 +13,7 @@ import { Hono } from 'hono';
 import { editorPage } from '../../../core/view-models/editor/page';
 import { readPage } from '../../../core/view-models/read';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
-import { announcePageEvent } from '../../../core/page-events';
+import { announcePageEvent } from '../../../core/pages/events';
 import { viewSourceFor } from '../../../core/render/view-source';
 import { coreExtensions } from '../../../core/extensions';
 import { publication, reservePageCreate, type FeatureReservation } from '../../../features/services';

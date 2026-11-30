@@ -1,4 +1,4 @@
-import { EXPORT_READ_BATCH } from '../../core/config-export';
+import { EXPORT_READ_BATCH } from '../../core/config-transfer/export';
 import { buildRolePermissions, ROLE_LABELS } from '../../core/auth/access/roles';
 import { recordMetadataReads } from '../../core/compliance/audit/access-log';
 import type { FeatureServiceEntry } from '../services';

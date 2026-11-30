@@ -8,9 +8,9 @@
 // same as a save from that area's admin screen. Import merges: it creates and
 // updates by natural key (slug, code, name, URL) and never deletes.
 
-import type { AppContext } from './http/context';
-import type { ExportRecord } from './config-export';
-import type { Permission } from '../types';
+import type { AppContext } from '../http/context';
+import type { ExportRecord } from './export';
+import type { Permission } from '../../types';
 
 export const CONFIG_TRANSFER_FORMAT = '0xcms-config';
 export const CONFIG_TRANSFER_VERSION = 1;

@@ -1,4 +1,4 @@
-import { exportRows } from '../../core/config-export';
+import { exportRows } from '../../core/config-transfer/export';
 import type { PluginRecord } from './types';
 // Plugin registrations for settings export/import. Only the registry row
 // travels: the shared secret is per CMS (a plugin keys it by this CMS's

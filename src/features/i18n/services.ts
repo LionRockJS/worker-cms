@@ -1,4 +1,4 @@
-import { exportRows, exportTree } from '../../core/config-export';
+import { exportRows, exportTree } from '../../core/config-transfer/export';
 import { getSetting } from '../../core/settings/database/store';
 import { recordMetadataReads } from '../../core/compliance/audit/access-log';
 import { CONTENT_DEFAULT_LANGUAGE_SETTING_KEY, DEFAULT_CONTENT_LANGUAGE } from '../../core/i18n';
