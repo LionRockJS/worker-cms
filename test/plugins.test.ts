@@ -11,7 +11,7 @@ import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { CMS_ADMIN_JOB_KIND } from '../src/features/jobs/queue';
 import type { CmsAdminJobMessage } from '../src/core/extensions';
 import { approveAsset, computeIntegrity } from '../src/features/plugins/assets';
-import { mintFormOnceToken } from '../src/core/http/form-once';
+import { mintFormOnceToken } from '../src/core/http/form-once/token';
 import type { Env, JWTPayload } from '../src/types';
 
 const EVENTS_MANIFEST = {

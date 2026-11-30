@@ -6,7 +6,7 @@ import { canManagePageAccess, pagePolicy } from '../../../core/auth/access/page-
 import { mutationAuditEvidence } from '../../../core/compliance/audit/receipts';
 import { resolveDataClasses } from '../../../core/compliance/classification/resolve';
 import { abortIf } from '../../../core/db/transaction-guard';
-import { rejectCrossSiteRequest } from '../../../core/security/headers';
+import { rejectCrossSiteRequest } from '../../../core/security/request/origin';
 import { renderPage } from '../../../core/render/chrome';
 import { uiTranslator } from '../../../core/i18n';
 import type { AppContext } from '../../../core/http/context';

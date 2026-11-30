@@ -13,7 +13,7 @@ import { Hono } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { signJWT, verifyJWT } from '../core/auth/sessions/jwt';
 import { generateCodeVerifier, generateCodeChallenge, generateState } from '../core/auth/accounts/pkce';
-import { rateLimitByIP } from '../core/security/rate-limit';
+import { rateLimitByIP } from '../core/security/request/rate-limit';
 import {
   accessCookieName,
   clearAuthCookie,

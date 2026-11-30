@@ -103,6 +103,7 @@ copy the current published rows into `cms-published`.
 ### 3. Run migrations
 
 ```bash
+npm run build:migrations
 npx wrangler d1 migrations apply cms
 npx wrangler d1 migrations apply cms-published
 ```
@@ -1469,10 +1470,10 @@ and R2 data and external copies in place. A legacy submission mirror cannot
 be permanently purged in the DMS build because its public source may still
 need to be erased.
 
-To add publishing to a database first installed in DMS mode, generate and
-apply the private migration with `npm run build:migrations -- --enable publish`.
-Enable the feature, configure the publish bindings, and apply the published
-database baseline for a new published database. Run
+To add publishing to a database first installed in DMS mode, enable the feature
+and run `npm run build:migrations` to assemble the existing publish enable
+migration. Configure the publish bindings and apply the private migrations and
+the published database baseline. Run
 `npm run check:dms-profile` to verify the disabled build with isolated
 local bindings.
 
@@ -1511,9 +1512,11 @@ is skipped. Emit an additive migration instead:
 npm run build:migrations -- --enable credits
 ```
 
-That writes `migrations/000N_enable_credits.sql` from the same fragment. The
-fragments are idempotent (`CREATE ... IF NOT EXISTS`, `INSERT OR IGNORE`), so
-applying it to a database that already has the tables is a no-op.
+That writes `migrations/feature-enables/000N_enable_credits.sql` from the same
+fragment. The normal migration build copies it into Wrangler's flat directory
+only when credits are enabled. The fragments are idempotent
+(`CREATE ... IF NOT EXISTS`, `INSERT OR IGNORE`), so applying one to a database
+that already has the tables is a no-op.
 
 Because all features share one `d1_migrations` table, **migration filenames
 must be globally unique** — a second `0002_add_index.sql` from a different

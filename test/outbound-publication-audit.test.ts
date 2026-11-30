@@ -9,7 +9,7 @@ import { pluginPublishRoutes } from '../src/features/plugins/routes/publish-api'
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache, getPlugins } from '../src/features/plugins/registry';
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';
 import { signJWT } from './auth-fixtures';
-import { FORM_ONCE_FIELD, mintFormOnceToken } from '../src/core/http/form-once';
+import { FORM_ONCE_FIELD, mintFormOnceToken } from '../src/core/http/form-once/token';
 import type { Env, Page, Variables } from '../src/types';
 
 const worker = (exports as unknown as { default: Fetcher }).default;

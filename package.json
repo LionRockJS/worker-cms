@@ -15,6 +15,7 @@
     "build:js": "npm run build:js --workspace=assets-source",
     "deploy": "node tools/deploy.mjs",
     "db:migrate": "node tools/migrate-local.mjs",
+    "predb:migrate:admin": "npm run build:migrations",
     "db:migrate:admin": "wrangler d1 migrations apply DB --local",
     "db:migrate:published": "wrangler d1 migrations apply PUBLISHED_DB --local",
     "apple:client-secret": "node tools/generate-apple-client-secret.mjs",

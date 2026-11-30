@@ -1,9 +1,10 @@
+import { cmsConfig } from '../../../cms-config';
 import type { Env } from '../../../types';
 import { CONTAINER_KINDS, classFor, type ContainerKind, type DataClassMap } from '../classification/model';
 import { resolveDataClasses } from '../classification/resolve';
 import { parseSessionIdleTtl } from './session-idle';
 import { parseKeyring, parsePublishKek } from '../field-crypto/keyring';
-import { resolveSensitiveFields, strongestFieldClass } from '../field-crypto/sensitive-fields';
+import { parseSensitiveFields, resolveSensitiveFields, strongestFieldClass } from '../field-crypto/sensitive-fields';
 
 export interface InventoryEntry { kind: ContainerKind; key: string; class: 'public' | 'pii' | 'phi' }
 
@@ -34,7 +35,11 @@ export function inventoried(env: Env, kind: ContainerKind, key: string): boolean
 }
 
 /** Checked on every dynamic request/job; no stale readiness cache across policy changes. */
-export async function assertRegulatedReady(env: Env, auditInstalled: boolean): Promise<void> {
+export async function assertRegulatedReady(
+  env: Env,
+  auditInstalled: boolean,
+  { checkPluginFields = true } = {},
+): Promise<void> {
   const inventory = regulatedInventory(env);
   if (!inventory) throw new Error('Regulated inventory invalid');
   if (env.REGULATED_MODE !== 'true') return;
@@ -60,7 +65,9 @@ export async function assertRegulatedReady(env: Env, auditInstalled: boolean): P
   }
   // Sealed fields need their keys, and a type holding them is classified at
   // least as strictly as its strictest field, so reading one is audited as such.
-  const sensitive = await resolveSensitiveFields(env);
+  const sensitive = checkPluginFields
+    ? await resolveSensitiveFields(env)
+    : parseSensitiveFields(cmsConfig.sensitiveFields);
   const declarations = Object.entries(sensitive);
   if (declarations.length) {
     parseKeyring(env.PII_KEYRING);

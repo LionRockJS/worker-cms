@@ -112,7 +112,7 @@ lifecycle machinery. Batch lect updates omit live editor Page Sync notifications
 | Submission ingestion | Scans at most 40 source rows and creates at most eight draft pages per invocation; resumes using the host's stored cursor. |
 | Manifest permissions | Only the first 32 entries are considered; valid values use the plugin's own `<id>:<suffix>` namespace. |
 
-Limits are implemented in [request body handling](../src/core/http/body-limit.ts),
+Limits are implemented in [request body handling](../src/core/http/request-body-limit.ts),
 [page routes](../src/features/plugins/api/pages.ts),
 [state storage](../src/features/plugins/state.ts),
 [sequences](../src/features/plugins/sequences.ts),

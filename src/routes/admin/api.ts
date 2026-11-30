@@ -1,6 +1,6 @@
 import { requestPageFilter } from '../../core/auth/access/page-access';
 import { mutateHostPageTag } from '../../core/compliance/evidence/pages/tag-associations';
-import { rejectCrossSiteRequest } from '../../core/security/headers';
+import { rejectCrossSiteRequest } from '../../core/security/request/origin';
 // Admin JSON API endpoints.
 
 import { Hono } from 'hono';

@@ -59,7 +59,7 @@ A viewer, or any role without permissions, reaches only the landing page and the
 |---|---|---|
 | Access, refresh and OAuth-state tokens | HS256 JWT with `JWT_SECRET`. Verification requires `alg: HS256`, `typ: JWT`, issuer, audience, expiry and a known `type` | [jwt.ts](../../../src/core/auth/sessions/jwt.ts) |
 | Refresh-token storage | SHA-256 of a random token ID, never the token itself; rotated on every refresh with a 30-second grace | [sessions.ts](../../../src/core/auth/sessions/sessions.ts) |
-| Single-use admin form tokens | HMAC with `JWT_SECRET` over a random nonce | [form-once.ts](../../../src/core/http/form-once.ts) |
+| Single-use admin form tokens | HMAC with `JWT_SECRET` over a random nonce | [form-once/token.ts](../../../src/core/http/form-once/token.ts) |
 | OAuth | Authorization code with PKCE (S256) and a signed state cookie | [pkce.ts](../../../src/core/auth/accounts/pkce.ts) |
 | Cookies | `HttpOnly`, `SameSite=Lax`, `Secure` with the `__Host-` prefix on HTTPS | [cookies.ts](../../../src/core/auth/sessions/cookies.ts) |
 | Secret strength | `JWT_SECRET` under 32 characters stops the Worker serving | [index.ts:56](../../../src/index.ts:56) |

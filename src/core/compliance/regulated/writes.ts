@@ -14,6 +14,11 @@ export function assertRegulatedWritesAllowed(env: Pick<Env, 'REGULATED_MODE'>): 
   if (regulatedWritesBlocked(env)) throw new RegulatedWritesUnavailableError();
 }
 
+export function isPluginApprovalRevocation(request: Request): boolean {
+  return request.method === 'POST'
+    && /^\/admin\/plugins-manage\/\d+\/(?:assets|files|page-types|capabilities\/taxonomy-create)\/revoke$/.test(new URL(request.url).pathname);
+}
+
 /** Exact host read/containment operations only. New mutation routes are denied
  * by default; query strings and caller headers cannot opt a write into reads. */
 export function regulatedRequestWriteBlocked(env: Pick<Env, 'REGULATED_MODE'>, request: Request): boolean {
@@ -23,10 +28,10 @@ export function regulatedRequestWriteBlocked(env: Pick<Env, 'REGULATED_MODE'>, r
   if (request.method !== 'POST') return true;
   const path = new URL(request.url).pathname;
   if (['/auth/callback', '/auth/refresh', '/auth/logout', '/admin/profile/locale', '/__cms/pages/list-batch', '/__cms/pages/search'].includes(path)) return false;
+  if (isPluginApprovalRevocation(request)) return false;
   return ![
     /^\/admin\/pages\/\d+\/unpublish$/,
     /^\/admin\/plugins-manage\/\d+\/disconnect$/,
-    /^\/admin\/plugins-manage\/\d+\/(?:assets|files|page-types|capabilities\/taxonomy-create)\/revoke$/,
     /^\/admin\/profile\/identities\/\d+\/disconnect$/,
     /^\/admin\/audit\/outages\/[^/]+\/reconcile$/,
   ].some(pattern => pattern.test(path));

@@ -4,7 +4,7 @@ import { userPermissions } from '../auth/access/permissions';
 import { recordTableReads } from '../compliance/audit/access-log';
 import { coreExtensions } from '../extensions';
 import { userIdFromContext, type AppContext } from '../http/context';
-import { mintFormOnceToken } from '../http/form-once';
+import { mintFormOnceToken } from '../http/form-once/token';
 import { viewRevision } from '../http/view-revision';
 import { localeRegistry, resolveUiLocale } from '../i18n';
 import { loadSystemTimezone } from '../settings/admin-preferences';

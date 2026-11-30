@@ -18,7 +18,7 @@ HIPAA applicability depends on whether the deployment serves a covered entity or
 
 - `src/core/auth/sessions/sessions.ts`: 15-minute access tokens, rotating refresh tokens, seven-day rolling and 30-day absolute session limits, live session/account validation. Role changes and revocation do not depend solely on JWT expiry.
 - `src/core/auth/access/roles.ts`: capability-based roles; newly registered viewers have no admin capabilities.
-- `src/core/security/headers.ts`: security headers and no-store handling for protected surfaces.
+- `src/core/security/request/response-headers.ts`: security headers and no-store handling for protected surfaces.
 - `src/features/media/routes/public.ts`: public registration checks and private-object marker enforcement before thumbnail-cache access.
 - `src/core/compliance/audit/access-log.ts`: classified, instrumented PHI reads await the audit write and return 503 on audit-write failure.
 - `src/core/compliance/audit/writers.ts`: authentication, authorization-denial and mutation event infrastructure, with user/session attribution.

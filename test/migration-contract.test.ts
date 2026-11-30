@@ -25,6 +25,7 @@ describe('flattened migration contract', () => {
     // changes go into the baseline only; a database created before them is
     // recreated or patched by hand (README "Schema changes").
     const names = env.TEST_MIGRATIONS.map((migration) => migration.name);
+    expect(names).toContain('0012_enable_publish.sql');
     expect(names.filter((name) => !/^\d{4}_enable_/.test(name))).toEqual([
       '0001_initial_schema.sql', '0008_page_access.sql', '0013_user_sign_ins.sql', '0014_page_keys.sql',
     ]);

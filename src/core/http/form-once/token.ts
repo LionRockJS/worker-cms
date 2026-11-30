@@ -18,18 +18,12 @@
 // the admin session already does that.
 // ============================================================
 
-import { timingSafeEqualStr } from './crypto';
+import { timingSafeEqualStr } from '../crypto';
 
 export const FORM_ONCE_FIELD = '_cms_once';
 
-/** Page tokens older than this fail verification. Claims are retained for 30
- *  minutes after submission and removed by Durable Object alarms. */
+/** Page tokens older than this fail verification. */
 const FORM_ONCE_TTL_SECONDS = 30 * 60;
-const FORM_ONCE_RETENTION_MS = 30 * 60 * 1000;
-
-/** Fixed sharding bounds the number of Durable Objects while allowing
- *  unrelated form submissions to coordinate independently. */
-const FORM_ONCE_SHARDS = 64;
 
 /** Allowed clock skew when a token's issue time is slightly in the future. */
 const CLOCK_SKEW_SECONDS = 5 * 60;
@@ -38,7 +32,7 @@ const CLOCK_SKEW_SECONDS = 5 * 60;
  *  rather than stored. Minted tokens are ~100 chars. */
 const MAX_TOKEN_LENGTH = 256;
 
-function base64urlEncode(data: ArrayBuffer | Uint8Array): string {
+export function base64urlEncode(data: ArrayBuffer | Uint8Array): string {
   const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
   let binary = '';
   for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
@@ -68,7 +62,7 @@ export async function mintFormOnceToken(secret: string): Promise<string> {
 
 /** Verifies a submitted `<pageToken>:<suffix>` value: host-minted signature,
  *  within TTL, and a sane per-form suffix. */
-async function verifySubmittedToken(secret: string, submitted: string): Promise<boolean> {
+export async function verifySubmittedToken(secret: string, submitted: string): Promise<boolean> {
   if (submitted.length > MAX_TOKEN_LENGTH) return false;
   const colon = submitted.lastIndexOf(':');
   if (colon <= 0) return false;
@@ -111,74 +105,4 @@ export async function extractFormOnceToken(body: ArrayBuffer, contentType: strin
     // Malformed body — let the downstream handler produce its own error.
   }
   return null;
-}
-
-export type FormOnceClaim = 'claimed' | 'duplicate' | 'unverified';
-
-interface HasFormOnceBinding {
-  FORM_ONCE: DurableObjectNamespace;
-}
-
-interface FormOnceClaimResponse {
-  claim?: FormOnceClaim;
-}
-
-async function formOnceTarget(
-  namespace: DurableObjectNamespace,
-  submitted: string,
-): Promise<{ stub: DurableObjectStub; tokenHash: string }> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(submitted)));
-  const shard = digest[0] % FORM_ONCE_SHARDS;
-  const tokenHash = base64urlEncode(digest);
-  const id = namespace.idFromName(`form-once-${shard}`);
-  return { stub: namespace.get(id), tokenHash };
-}
-
-/**
- * Atomically claims a submitted token. 'duplicate' means this exact value was
- * already claimed — the submission is a repeat and must not be forwarded.
- * 'unverified' covers missing, malformed, forged, and expired tokens; callers
- * allow those through (soft enforcement, see header comment).
- */
-export async function claimFormOnceToken(
-  env: HasFormOnceBinding,
-  secret: string,
-  submitted: string | null,
-): Promise<FormOnceClaim> {
-  if (!submitted) return 'unverified';
-  if (!(await verifySubmittedToken(secret, submitted))) return 'unverified';
-
-  const { stub, tokenHash } = await formOnceTarget(env.FORM_ONCE, submitted);
-  const response = await stub.fetch('https://form-once/claim', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      action: 'claim',
-      tokenHash,
-      expiresAt: Date.now() + FORM_ONCE_RETENTION_MS,
-    }),
-  });
-  if (!response.ok) throw new Error(`form-once claim failed: ${response.status}`);
-  const result = await response.json() as FormOnceClaimResponse;
-  if (result.claim !== 'claimed' && result.claim !== 'duplicate') {
-    throw new Error('form-once claim returned an invalid response');
-  }
-  return result.claim;
-}
-
-/** Releases a claim after the downstream work failed, so a retry of the same
- *  form (same token) is not misread as a duplicate. */
-export async function releaseFormOnceToken(env: HasFormOnceBinding, submitted: string): Promise<void> {
-  try {
-    const { stub, tokenHash } = await formOnceTarget(env.FORM_ONCE, submitted);
-    const response = await stub.fetch('https://form-once/release', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'release', tokenHash }),
-    });
-    if (!response.ok) throw new Error(`form-once release failed: ${response.status}`);
-  } catch (error) {
-    // Worst case the user sees one spurious "already submitted" on retry.
-    console.error('form-once: failed to release claim', error);
-  }
 }

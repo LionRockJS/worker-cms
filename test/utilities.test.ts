@@ -3,9 +3,8 @@ import {
   canonicalHostResponse,
   rejectCrossOriginMutation,
   rejectCrossSiteRequest,
-  withSensitiveCacheHeaders,
-  withSecurityHeaders,
-} from '../src/core/security/headers';
+} from '../src/core/security/request/origin';
+import { withSensitiveCacheHeaders, withSecurityHeaders } from '../src/core/security/request/response-headers';
 import { hasPermission, permissionsFor } from '../src/core/auth/access/roles';
 import { blueprintToLect } from '../src/core/pages/lect/blueprint';
 import { getLectBlocks, getLectItems, mergeLects, safeParseLect } from '../src/core/pages/lect/storage';

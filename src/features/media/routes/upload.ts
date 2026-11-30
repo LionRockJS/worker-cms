@@ -6,7 +6,7 @@
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
 import { requirePermission } from '../../../core/auth/access/guards';
-import { rateLimitByIP } from '../../../core/security/rate-limit';
+import { rateLimitByIP } from '../../../core/security/request/rate-limit';
 import { mutationAuditEvidence } from '../../../core/compliance/audit/receipts';
 import { resolveDataClasses } from '../../../core/compliance/classification/resolve';
 import { classFor } from '../../../core/compliance/classification/model';

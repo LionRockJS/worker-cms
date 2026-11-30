@@ -5,8 +5,9 @@ import { SettingsMutationUnavailableError } from './core/compliance/evidence/set
 import { PageTagEvidenceUnavailableError } from './core/compliance/evidence/pages/tag-associations';
 import { PageLifecycleUnavailableError } from './core/pages/trash-lifecycle';
 import { ContentBatchEvidenceUnavailableError } from './core/compliance/evidence/pages/batch';
-import { limitRequestBody, BodyTooLargeError } from './core/http/body-limit';
-import { baitPathBan } from './core/security/bait-paths';
+import { BodyTooLargeError } from './core/http/body-limit';
+import { limitRequestBody } from './core/http/request-body-limit';
+import { baitPathBan } from './core/security/request/bait-paths';
 // ============================================================
 // 0xCMS - main entry point
 //
@@ -22,15 +23,11 @@ import { adminRoutes } from './routes/admin';
 import { publicRouters } from './features/routers';
 import { runFeatureMonitoringWork, runFeatureScheduledWork } from './features/services';
 import { errorPage } from './core/render/errors';
-import {
-  canonicalHostResponse,
-  rejectCrossOriginMutation,
-  withSensitiveCacheHeaders,
-  withSecurityHeaders,
-} from './core/security/headers';
+import { canonicalHostResponse, rejectCrossOriginMutation } from './core/security/request/origin';
+import { withSensitiveCacheHeaders, withSecurityHeaders } from './core/security/request/response-headers';
 import { accessLog, auditUnavailable, ReadAuditUnavailableError } from './core/compliance/audit/access-log';
 import { assertRegulatedReady } from './core/compliance/regulated/profile';
-import { assertRegulatedWritesAllowed, regulatedRequestWriteBlocked, RegulatedWritesUnavailableError } from './core/compliance/regulated/writes';
+import { assertRegulatedWritesAllowed, isPluginApprovalRevocation, regulatedRequestWriteBlocked, RegulatedWritesUnavailableError } from './core/compliance/regulated/writes';
 import { featureInstalled } from './features';
 import { generateCspNonce, requestContext } from './core/http/request-context';
 import { viewRevision } from './core/http/view-revision';
@@ -107,19 +104,26 @@ app.use('*', async (c, next) => {
 });
 
 app.use('*', async (c, next) => {
+  // Denied writes must not trigger outbound manifest discovery during readiness.
+  if (regulatedRequestWriteBlocked(c.env, c.req.raw)) {
+    return c.json({ error: 'regulated_writes_unavailable' }, 503, { 'Cache-Control': 'no-store' });
+  }
   // Logout releases no tenant data or new credentials. Keep authenticated
   // revocation available while inventory/primary-audit readiness is repaired.
   const logout = c.req.method === 'POST' && c.req.path === '/auth/logout';
   // Assets contain no tenant records and remain available during repair.
   if (!logout && !c.req.path.startsWith('/assets/') && !c.req.path.startsWith('/views/')) {
-    try { await assertRegulatedReady(c.env, featureInstalled('audit')); }
+    try {
+      // Revocation does not read page content. Its handler can inspect the
+      // targeted plugin after authorization without discovering every plugin.
+      await assertRegulatedReady(c.env, featureInstalled('audit'), {
+        checkPluginFields: !isPluginApprovalRevocation(c.req.raw),
+      });
+    }
     catch (error) {
       console.error('Regulated profile not ready', error);
       return c.json({ error: 'regulated_profile_unavailable' }, 503, { 'Cache-Control': 'no-store' });
     }
-  }
-  if (regulatedRequestWriteBlocked(c.env, c.req.raw)) {
-    return c.json({ error: 'regulated_writes_unavailable' }, 503, { 'Cache-Control': 'no-store' });
   }
   await next();
   return undefined;

@@ -38,14 +38,11 @@ import {
   wantsCmsChrome,
 } from '../proxy';
 import { sanitizePluginHtmlFragment } from '../sanitize';
-import { buildContentSecurityPolicy } from '../../../core/security/headers';
+import { buildContentSecurityPolicy } from '../../../core/security/request/response-headers';
 import { currentCspNonce } from '../../../core/http/request-context';
 import { computeIntegrity, getAssetApproval, listApprovals } from '../assets';
-import {
-  claimFormOnceToken,
-  extractFormOnceToken,
-  releaseFormOnceToken,
-} from '../../../core/http/form-once';
+import { claimFormOnceToken, releaseFormOnceToken } from '../../../core/http/form-once/claims';
+import { extractFormOnceToken } from '../../../core/http/form-once/token';
 import type { ApprovedPluginAssets } from '../../../core/render/layout-types';
 import { pluginPermissions, pluginTrustLevel, type PluginManifest } from '../types';
 import { pluginViewRevision, pluginWorkerRevision } from '../revision';

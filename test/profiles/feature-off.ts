@@ -97,6 +97,10 @@ it('serves core requests and omits the disabled feature entry points', async () 
   }
   if (disabled.has('publish')) {
     expect((await request(`/admin/pages/${page!.id}/publish`, {})).status).toBe(404);
+    const { results } = await env.DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('submission_erasures', 'publication_approvals')",
+    ).all();
+    expect(results).toHaveLength(env.TEST_RETAINED_SCHEMA ? 2 : 0);
   }
   if (disabled.has('runtime-content-types')) {
     const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE name IN ('page_types', 'block_types')").all();

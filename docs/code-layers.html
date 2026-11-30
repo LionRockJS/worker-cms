@@ -181,9 +181,9 @@ footer code { color: var(--muted); }
         <div><h4>Holds</h4><ul>
           <li><code>http/context.ts</code><span>AppContext type</span></li>
           <li><code>http/request-context.ts</code><span>per-request store, CSP nonce, pending reads</span></li>
-          <li><code>http/forms.ts</code> <code>form-once.ts</code><span>form parsing, single-use tokens</span></li>
+          <li><code>http/forms.ts</code> <code>form-once/</code><span>form parsing, single-use tokens</span></li>
           <li><code>http/crypto.ts</code><span>constant-time string compare</span></li>
-          <li><code>http/body-limit.ts</code> <code>error-response.ts</code> <code>notice.ts</code> <code>view-revision.ts</code><span>request edges</span></li>
+          <li><code>http/body-limit.ts</code> <code>request-body-limit.ts</code> <code>error-response.ts</code> <code>notice.ts</code> <code>view-revision.ts</code><span>request edges</span></li>
           <li><code>db/d1-sessions.ts</code><span>D1 read-replica sessions</span></li>
           <li><code>db/transaction-guard.ts</code> <code>bounded-mutation.ts</code> <code>snapshot-id.ts</code><span>safe writes</span></li>
         </ul></div>
@@ -341,7 +341,7 @@ footer code { color: var(--muted); }
     <table class="edges">
       <thead><tr><th>Was</th><th>Import</th><th>What changed</th></tr></thead>
       <tbody>
-        <tr><td class="jump">1 → 2</td><td><code>http/form-once.ts</code>, <code>http/notice.ts</code> → <code>security/crypto.ts</code></td><td><code>crypto.ts</code> (<code>timingSafeEqualStr</code>) had no imports. Moved to <code>core/http/crypto.ts</code>; <code>auth/access/sync-grant</code> and three <code>features/plugins</code> files repointed.</td></tr>
+        <tr><td class="jump">1 → 2</td><td><code>http/form-once/token.ts</code>, <code>http/notice.ts</code> → <code>security/crypto.ts</code></td><td><code>crypto.ts</code> (<code>timingSafeEqualStr</code>) had no imports. Moved to <code>core/http/crypto.ts</code>; <code>auth/access/sync-grant</code> and three <code>features/plugins</code> files repointed.</td></tr>
         <tr><td class="jump">1 → 2</td><td><code>http/body-limit.ts</code> → <code>render/icon-sprite.ts</code></td><td>Only <code>MAX_ICON_SPRITE_BYTES</code> was used. It is now defined in <code>body-limit.ts</code>; <code>icon-sprite.ts</code> re-exports it, so its importers are unchanged.</td></tr>
         <tr><td class="jump t">1 → 2 type</td><td><code>http/request-context.ts</code> → <code>compliance/classification/model.ts</code>, <code>compliance/audit/types.ts</code></td><td>The per-request store holds <code>DataClassMap</code>, <code>AuditActor</code>, <code>AuditRequest</code>, <code>PendingRead</code>. Those definitions (plus <code>DataClass</code>, <code>ContainerKind</code>) moved to <code>src/types.ts</code>; compliance re-exports them, so its 71 importers are unchanged.</td></tr>
         <tr><td class="jump">1 → 6</td><td><code>db/d1-sessions.ts</code> → <code>features/index.ts</code></td><td>It only asks <code>featureInstalled('publish')</code> to decide whether to open <code>PUBLISHED_DB</code>. Now <code>withD1Sessions(env, publishInstalled)</code>; <code>src/index.ts</code> passes <code>featureInstalled('publish')</code>. A test covers the not-installed case.</td></tr>

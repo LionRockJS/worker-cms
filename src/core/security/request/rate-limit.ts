@@ -9,8 +9,8 @@
 // ============================================================
 
 import { createMiddleware } from 'hono/factory';
-import type { Env, RateLimiter, Variables } from '../../types';
-import type { AppContext } from '../http/context';
+import type { Env, RateLimiter, Variables } from '../../../types';
+import type { AppContext } from '../../http/context';
 
 export function rateLimitByIP(getLimiter: (env: Env) => RateLimiter | undefined, onDenied?: (c: AppContext) => Promise<void>) {
   return createMiddleware<{ Bindings: Env; Variables: Variables }>(async (c, next) => {
