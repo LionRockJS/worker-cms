@@ -1,7 +1,8 @@
 // Container kinds and the rules for interpreting an effective classification.
 
-export type ContainerKind = 'page_type' | 'taxonomy' | 'media_prefix' | 'plugin' | 'table';
-export type DataClass = 'pii' | 'phi';
+import type { ContainerKind, DataClass, DataClassMap } from '../../../types';
+
+export type { ContainerKind, DataClass, DataClassMap };
 
 export const CONTAINER_KINDS: readonly ContainerKind[] = [
   'page_type', 'taxonomy', 'media_prefix', 'plugin', 'table',
@@ -15,21 +16,6 @@ export interface DataClassRow {
   class: string;
   note: string | null;
   created_at: string;
-}
-
-/** Exact matches keyed `kind:key`, plus retained media prefixes. */
-export interface DataClassMap {
-  exact: Map<string, DataClass>;
-  prefixes: Array<{ key: string; class: DataClass }>;
-  size: number;
-  /**
-   * False when the lookup could not be answered or contains invalid policy.
-   * Consumers must withhold sensitive reads/publication rather than treating
-   * unknown policy as unclassified.
-   */
-  ok: boolean;
-  /** Persistent generation read in the same statement as the classification. */
-  version?: number;
 }
 
 /** The class of one container, or null when it is not classified. */

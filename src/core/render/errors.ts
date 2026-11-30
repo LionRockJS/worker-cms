@@ -1,4 +1,5 @@
-import { assetRevisionQuery, escHtml } from './layout';
+import { assetRevisionQuery } from './layout';
+import { escHtml } from './html';
 
 export async function errorPage(views: Fetcher, opts: {
   status: 404 | 500;

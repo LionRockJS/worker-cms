@@ -1,12 +1,11 @@
-import type { Env } from '../../../types';
+import type { AuthDbUser, Env } from '../../../types';
 import type { AppContext } from '../../http/context';
-import type { AuthDbUser } from '../../auth/sessions/sessions';
-import { safeRoleAuditValue } from '../../auth/access/role-mutation-sql';
+import { safeRoleAuditValue } from './role-mutation-sql';
 import { classFor } from '../classification/model';
 import { resolveDataClasses } from '../classification/resolve';
-import { sessionAuditEnvelope } from '../audit/envelope';
-import { auditOutboxEvidence, drainAuditMutationOutbox } from '../audit/audit-mutation-outbox';
-import { recordAuditOutage } from '../audit/audit-outages';
+import { sessionAuditEnvelope } from './envelope';
+import { auditOutboxEvidence, drainAuditMutationOutbox } from './audit-mutation-outbox';
+import { recordAuditOutage } from './audit-outages';
 import { abortIf } from '../../db/transaction-guard';
 
 export class SessionEvidenceUnavailableError extends Error {

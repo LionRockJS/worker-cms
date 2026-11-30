@@ -14,7 +14,8 @@ import { captureAccessAuthorization } from '../../core/auth/access/access-author
 import { classFor } from '../../core/compliance/classification/model';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
-import { dashboardPagination, renderPage } from '../../core/render/chrome';
+import { dashboardPagination } from '../../core/render/pagination';
+import { renderPage } from '../../core/render/chrome';
 import { userCan } from '../../core/auth/access/permissions';
 import { dashboardPageNumber, dashboardPageSize } from '../../core/http/forms';
 import { requireAnyPermission, requirePermission } from '../../core/auth/access/guards';

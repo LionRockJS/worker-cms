@@ -1,5 +1,6 @@
-import { adminLayout, type BaseTemplateProps } from '../render/layout';
-import { renderView } from '../render/liquid';
+import { adminLayout } from '../render/admin-layout';
+import type { BaseTemplateProps } from '../render/layout-types';
+import { renderView } from '../render/client-view';
 
 export interface ProfileIdentity {
   id: string;

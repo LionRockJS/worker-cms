@@ -5,7 +5,7 @@ import type { FeatureServiceEntry } from '../services';
 import type { AppContext } from '../../core/http/context';
 import { ConfigTransferItemError, isRecord, planChange, skipItem, type ConfigTransferSection } from '../../core/config-transfer';
 import { PERMISSIONS, USER_ROLES } from '../../types';
-import { safeRoleAuditValue } from '../../core/auth/access/role-mutation-sql';
+import { safeRoleAuditValue } from '../../core/compliance/audit/role-mutation-sql';
 import { getRoleForEdit } from './role-store';
 import { assignableContributedPermissions, createRole, updateRole } from './role-writes';
 

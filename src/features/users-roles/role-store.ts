@@ -10,7 +10,7 @@ import type { Env, Permission } from '../../types';
 import { ROLE_LABELS, resolveRolePermissions } from '../../core/auth/access/roles';
 import { recordMetadataReads } from '../../core/compliance/audit/access-log';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
-import { safeRoleAuditValue, UNSAFE_USER_ROLE_SQL, USER_HAS_ROLE_SQL, USER_WITHOUT_ROLE_SQL } from '../../core/auth/access/role-mutation-sql';
+import { safeRoleAuditValue, UNSAFE_USER_ROLE_SQL, USER_HAS_ROLE_SQL, USER_WITHOUT_ROLE_SQL } from '../../core/compliance/audit/role-mutation-sql';
 import type { MutationAuditEvidence } from '../../core/compliance/audit/types';
 import type { RoleRemovalAuditEvidence } from './mutation-audit';
 import { abortIf } from '../../core/db/transaction-guard';

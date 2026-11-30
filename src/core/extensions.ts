@@ -18,8 +18,9 @@ import type { Env } from '../types';
 import type { JWTPayload } from '../types';
 import type { AppContext } from './http/context';
 import type { PublishAdapter, PublishLectRule, PublishPluginTarget } from '../contracts/publish';
-import type { BulkPageAction } from './pages/bulk-action';
-import type { AdvancedSearchCriterion, AdvancedSearchOperator } from './search/database/search';
+import type { CmsAdminJobMessage } from '../types';
+
+export type { CmsAdminJobMessage };
 
 /** A sidebar entry contributed at runtime rather than declared in code. */
 export interface ContributedNavItem {
@@ -154,17 +155,6 @@ export interface ContributedLimitSummary {
   manageHref: string;
 }
 
-/**
- * The queue message body a durable background job is announced with. Core
- * declares the wire shape because the Worker's `queue()` handler and the
- * ADMIN_JOBS_QUEUE binding type are part of the entrypoint, which cannot be
- * contributed by a feature — only the handling of the message can.
- */
-export interface CmsAdminJobMessage {
-  kind: 'cms_admin_job';
-  jobId: string;
-}
-
 /** A recorded admin request to replay in the background. */
 export interface QueuedAdminAction {
   contributorId: string;
@@ -172,6 +162,21 @@ export interface QueuedAdminAction {
   path: string;
   contentType: string | null;
   body: string;
+}
+
+/** The bulk actions a page listing offers. Declared here, not in
+ *  pages/bulk-action, so this contract does not depend on its implementer. */
+export type BulkPageAction = 'publish' | 'unpublish' | 'delete' | 'add_tag' | 'remove_tag' | 'replace_text';
+
+/** Advanced-search shapes a queued bulk action carries; search/database/search
+ *  re-exports them. */
+export type AdvancedSearchOperator = 'AND' | 'OR' | 'NOT';
+
+export interface AdvancedSearchCriterion {
+  index: number;
+  term: string;
+  path: string;
+  tags: string[];
 }
 
 /** A bulk page action to run in the background. */

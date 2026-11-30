@@ -1,4 +1,4 @@
-import type { SidebarNavItem } from './layout';
+import type { SidebarNavItem } from './layout-types';
 
 interface SidebarCandidate {
   group: 'main' | 'settings';

@@ -5,7 +5,7 @@ import { resolveDataClasses } from '../../core/compliance/classification/resolve
 import { contextActor } from '../../core/compliance/audit/envelope';
 import { mutationAuditSelect } from '../../core/compliance/audit/statements';
 import type { AuditActor, AuditRequest, AuditRow } from '../../core/compliance/audit/types';
-import { USER_HAS_ROLE_SQL, USER_WITHOUT_ROLE_SQL } from '../../core/auth/access/role-mutation-sql';
+import { USER_HAS_ROLE_SQL, USER_WITHOUT_ROLE_SQL } from '../../core/compliance/audit/role-mutation-sql';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { captureAccessAuthorization, type AccessAuthorization } from '../../core/auth/access/access-authorization';
 import { recordPolicyDenial } from '../../core/compliance/audit/denials';

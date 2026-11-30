@@ -3,8 +3,9 @@
 // generic list/form model renders both; per-entity wording and the form view
 // path come from the TypeAdminCopy the route spec provides.
 
-import { adminLayout, type BaseTemplateProps } from '../../core/render/layout';
-import { renderView } from '../../core/render/liquid';
+import { adminLayout } from '../../core/render/admin-layout';
+import type { BaseTemplateProps } from '../../core/render/layout-types';
+import { renderView } from '../../core/render/client-view';
 import type { ConfigTypeRow } from '../../core/content-types/type-admin';
 
 /** Per-entity wording and view wiring for the shared type templates. */

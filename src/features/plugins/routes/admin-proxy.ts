@@ -21,9 +21,10 @@ import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../
 import { appendQuery } from '../../../core/http/forms';
 import { jsonError, wantsJsonResponse } from '../../../core/http/error-response';
 import { setSyncGrantCookie } from '../../../core/auth/access/sync-grant';
-import { adminLayout, escHtml } from '../../../core/render/layout';
-import { pluginClientView } from '../../../core/render/liquid';
-import { buildBaseProps } from '../../../core/render/chrome';
+import { adminLayout } from '../../../core/render/admin-layout';
+import { escHtml } from '../../../core/render/html';
+import { pluginClientView } from '../../../core/render/client-view';
+import { buildBaseProps } from '../../../core/render/base-props';
 import { resolveUiLocale } from '../../../core/i18n';
 import { viewsFor } from '../views';
 import {
@@ -45,7 +46,7 @@ import {
   extractFormOnceToken,
   releaseFormOnceToken,
 } from '../../../core/http/form-once';
-import type { ApprovedPluginAssets } from '../../../core/render/layout';
+import type { ApprovedPluginAssets } from '../../../core/render/layout-types';
 import { pluginPermissions, pluginTrustLevel, type PluginManifest } from '../types';
 import { pluginViewRevision, pluginWorkerRevision } from '../revision';
 

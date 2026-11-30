@@ -5,9 +5,7 @@
 // through every render function.
 // ============================================================
 
-import type { Permission } from '../../types';
-import type { DataClassMap } from '../compliance/classification/model';
-import type { AuditActor, AuditRequest, PendingRead } from '../compliance/audit/types';
+import type { AuditActor, AuditRequest, DataClassMap, PendingRead, Permission } from '../../types';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 interface RequestContext {

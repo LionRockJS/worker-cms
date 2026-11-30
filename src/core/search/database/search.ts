@@ -8,15 +8,9 @@ import type { Page } from '../../../types';
 import { strParam } from '../../http/forms';
 import { chineseSearchPattern } from '../chinese';
 import { countPageMetadata } from '../../pages/database/count-metadata';
+import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../extensions';
 
-export type AdvancedSearchOperator = 'AND' | 'OR' | 'NOT';
-
-export interface AdvancedSearchCriterion {
-  index: number;
-  term: string;
-  path: string;
-  tags: string[];
-}
+export type { AdvancedSearchCriterion, AdvancedSearchOperator };
 
 export interface AdvancedSearchResult {
   results: Page[];

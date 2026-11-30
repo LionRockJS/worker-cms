@@ -5,7 +5,7 @@ import worker from '../src/index';
 import { createAuthSession, rotateAuthSession, revokeRefreshSession, capUserSessions, purgeExpiredSessions,
   issueAuthTokens, type IssuedAuthTokens } from '../src/core/auth/sessions/sessions';
 import { maintainSessionHygiene, validateAccessSession } from '../src/core/auth/sessions/sessions';
-import { SessionEvidenceUnavailableError } from '../src/core/compliance/evidence/session-evidence';
+import { SessionEvidenceUnavailableError } from '../src/core/compliance/audit/session-evidence';
 import { drainAuditMutationOutbox } from '../src/core/compliance/audit/audit-mutation-outbox';
 import { hashToken, signJWT } from '../src/core/auth/sessions/jwt';
 import { signJWT as signFixtureJWT } from './auth-fixtures';

@@ -2,8 +2,6 @@
 // Shared TypeScript types
 // ============================================================
 
-import type { CmsAdminJobMessage } from './core/extensions';
-
 declare global {
   /** Query surface shared by a raw D1 binding and a D1 Sessions API client. */
   type D1DatabaseClient = Pick<D1DatabaseSession, 'prepare' | 'batch'>;
@@ -75,6 +73,15 @@ export interface User {
   email: string;
   name: string;
   avatar_url: string | null;
+  role: string;
+}
+
+/** The user columns a session is issued for and guarded against
+ *  (auth/sessions and compliance/audit/session-evidence). */
+export interface AuthDbUser {
+  id: number;
+  email: string;
+  name: string;
   role: string;
 }
 
@@ -190,6 +197,83 @@ export interface BlockType {
   /** JSON array of BlueprintEntry for this block's fields. */
   blueprint: string;
   weight: number;
+}
+
+// ── Audit shapes carried in the per-request context ──────────────────────────
+// Defined here so core/http/request-context can hold them without importing
+// core/compliance. compliance/classification/model and compliance/audit/types
+// re-export them; import from there in compliance code.
+
+export type ContainerKind = 'page_type' | 'taxonomy' | 'media_prefix' | 'plugin' | 'table';
+export type DataClass = 'pii' | 'phi';
+
+/** Exact matches keyed `kind:key`, plus retained media prefixes. */
+export interface DataClassMap {
+  exact: Map<string, DataClass>;
+  prefixes: Array<{ key: string; class: DataClass }>;
+  size: number;
+  /**
+   * False when the lookup could not be answered or contains invalid policy.
+   * Consumers must withhold sensitive reads/publication rather than treating
+   * unknown policy as unclassified.
+   */
+  ok: boolean;
+  /** Persistent generation read in the same statement as the classification. */
+  version?: number;
+}
+
+/** Who the action is attributed to. A contributor acting on its own behalf, or
+ *  a sign-in that never identified anyone, has no user — hence the nulls. */
+export interface AuditActor {
+  userId: string | null;
+  roles: string | null;
+  sessionSid: string | null;
+  via: string | null;
+}
+
+/** Request details every event carries. All null off a request — a queued job
+ *  replays an action with no inbound headers of its own. */
+export interface AuditRequest {
+  requestId: string | null;
+  sourceIp: string | null;
+  userAgent: string | null;
+}
+
+/** One announced read, before classification has been applied. */
+export interface PendingRead {
+  /** 'page.read' | 'page.list' | 'page.search' | 'media.read' | ... */
+  action: string;
+  kind: ContainerKind;
+  /** The container: a page type slug, an R2 key, a contributor id. */
+  key: string;
+  /** 'page' | 'media' | 'query' | ... */
+  targetType: string;
+  ids: string[];
+  /** Rows returned, which may exceed ids.length once capped. */
+  count: number;
+  /** Hash of the criteria for a search; never the terms themselves. */
+  queryFingerprint?: string;
+  /** Set by a caller that knows better than the request context — a
+   *  contributor API read acting for a user. */
+  actor?: AuditActor;
+  /** Host-owned metadata only; never bodies, query terms or credentials. */
+  detail?: Record<string, unknown>;
+  eventClass?: 'read' | 'export';
+  /** Trusted source sensitivity (e.g. an audit row); policy can raise it, never lower it. */
+  minimumClass?: DataClass;
+  /** Trusted UUID provenance for deferred metadata whose draft ID may be gone. */
+  uuidById?: Record<string, string>;
+}
+
+/**
+ * The queue message body a durable background job is announced with. Core
+ * declares the wire shape because the Worker's `queue()` handler and the
+ * ADMIN_JOBS_QUEUE binding type are part of the entrypoint, which cannot be
+ * contributed by a feature — only the handling of the message can.
+ */
+export interface CmsAdminJobMessage {
+  kind: 'cms_admin_job';
+  jobId: string;
 }
 
 // ============================================================

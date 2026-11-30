@@ -10,7 +10,7 @@ import { applyLocalPageChanges, type LocalPageChange, type ContentBatchContext }
 // touches is core — pages, the publish targets, the trash, the audit
 // log — so it carries no job or screen concepts of its own.
 
-import { coreExtensions, type PageEvent, type PageEventPage } from '../extensions';
+import { coreExtensions, type BulkPageAction, type PageEvent, type PageEventPage } from '../extensions';
 import { publication, requireTrashLifecycle } from '../../features/services';
 import type { Env, JWTPayload, Page } from '../../types';
 import type { TrashedPageRef } from './trash-lifecycle';
@@ -23,8 +23,7 @@ import { draftPagesByIds } from './database/page-queries';
 import { replaceLectText, replaceLiteralText } from './lect/replace-text';
 import { assertRegulatedWritesAllowed } from '../compliance/regulated/writes';
 
-/** The bulk actions a page listing offers. */
-export type BulkPageAction = 'publish' | 'unpublish' | 'delete' | 'add_tag' | 'remove_tag' | 'replace_text';
+export type { BulkPageAction };
 
 export function isLocalBulkEdit(action: BulkPageAction): action is 'add_tag' | 'remove_tag' | 'replace_text' {
   return action === 'add_tag' || action === 'remove_tag' || action === 'replace_text';

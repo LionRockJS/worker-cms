@@ -1,6 +1,6 @@
 import { adminReturnTo } from '../auth/sessions/return-to';
 import { assetRevisionQuery, layout } from '../render/layout';
-import { renderView } from '../render/liquid';
+import { renderView } from '../render/client-view';
 import { BUILD_VERSION } from '../../generated/build-info';
 
 /** Every reason a redirect to /auth/login?error= may carry. The page shows the

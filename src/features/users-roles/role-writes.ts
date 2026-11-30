@@ -7,7 +7,7 @@ import type { Env, Permission } from '../../types';
 import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
 import { auditUnavailable, flushReadAudit } from '../../core/compliance/audit/access-log';
 import { accessMutationClass, accessMutationUnavailable, unsafeAccessEvidence, authorizeAccessMutation } from './mutation-audit';
-import { safeRoleAuditValue } from '../../core/auth/access/role-mutation-sql';
+import { safeRoleAuditValue } from '../../core/compliance/audit/role-mutation-sql';
 import { recordPolicyDenial } from '../../core/compliance/audit/denials';
 import type { AccessAuthorization } from '../../core/auth/access/access-authorization';
 import { clearRolePermissionsCache, permissionsFor } from '../../core/auth/access/roles';

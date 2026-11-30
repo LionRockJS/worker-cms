@@ -18,7 +18,7 @@
 // the admin session already does that.
 // ============================================================
 
-import { timingSafeEqualStr } from '../security/crypto';
+import { timingSafeEqualStr } from './crypto';
 
 export const FORM_ONCE_FIELD = '_cms_once';
 

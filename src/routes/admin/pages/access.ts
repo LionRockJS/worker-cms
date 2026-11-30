@@ -10,8 +10,9 @@ import { rejectCrossSiteRequest } from '../../../core/security/headers';
 import { renderPage } from '../../../core/render/chrome';
 import { uiTranslator } from '../../../core/i18n';
 import type { AppContext } from '../../../core/http/context';
-import { adminLayout, type BaseTemplateProps } from '../../../core/render/layout';
-import { renderView } from '../../../core/render/liquid';
+import { adminLayout } from '../../../core/render/admin-layout';
+import type { BaseTemplateProps } from '../../../core/render/layout-types';
+import { renderView } from '../../../core/render/client-view';
 import { fetchEditorUsers } from '../../../core/auth/accounts/database/user-display';
 import { recordPageReads, recordTableReads } from '../../../core/compliance/audit/access-log';
 

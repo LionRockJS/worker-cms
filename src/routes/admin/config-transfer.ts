@@ -15,6 +15,7 @@ import { TagParentCycleError } from '../../core/compliance/evidence/taxonomy/mut
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { flushReadAudit } from '../../core/compliance/audit/access-log';
 import { renderPage } from '../../core/render/chrome';
+import type { BaseTemplateProps } from '../../core/render/layout-types';
 import {
   configTransferPage,
   type ConfigTransferPreviewSection,
@@ -126,7 +127,11 @@ export const configTransferRoutes = new Hono<{ Bindings: Env; Variables: Variabl
 configTransferRoutes.use('/settings/transfer', requirePermission('menu:manage'));
 configTransferRoutes.use('/settings/transfer/*', requirePermission('menu:manage'));
 
-async function renderTransfer(c: AppContext, extra: Omit<Parameters<typeof configTransferPage>[1], keyof import('../../core/render/layout').BaseTemplateProps | 'exportSections'>, status?: 400) {
+async function renderTransfer(
+  c: AppContext,
+  extra: Omit<Parameters<typeof configTransferPage>[1], keyof BaseTemplateProps | 'exportSections'>,
+  status?: 400,
+) {
   const exportSections = (await permittedSections(c)).map((section) => ({ id: section.id, labelKey: section.labelKey }));
   return renderPage(c, configTransferPage, { exportSections, ...extra }, c.env.VIEWS, status);
 }

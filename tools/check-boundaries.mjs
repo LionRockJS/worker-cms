@@ -245,6 +245,44 @@ for (const id of routerIds) {
   }
 }
 
+// 9. Layer order. src/ stacks in layers (docs/code-layers.html); a file may
+//    import its own layer or any below, never one above. Type-only imports
+//    count, as in rules 3 and 4. Two upward edges are sanctioned: anything
+//    may use the FEATURE_REGISTRIES doors (rule 3 governs who), and
+//    src/generated/ wires the registries to the feature slices.
+//    First matching prefix wins, so list the specific path before its folder.
+//    A new top-level file or folder fails until it is given a layer here.
+const LAYERS = [
+  [0, 'src/types.ts'], [0, 'src/cms-config.ts'], [0, 'src/contracts/'], [0, 'src/generated/build-info.ts'],
+  [1, 'src/core/http/'], [1, 'src/core/db/'],
+  [4, 'src/core/compliance/evidence/'],
+  [2, 'src/core/compliance/'], [2, 'src/core/extensions.ts'], [2, 'src/core/config-transfer.ts'],
+  [2, 'src/core/config-export.ts'], [2, 'src/core/render/icon-sprite.ts'],
+  [3, 'src/core/auth/'], [3, 'src/core/security/'], [3, 'src/core/settings/'],
+  [4, 'src/core/pages/'], [4, 'src/core/search/'], [4, 'src/core/content-types/'], [4, 'src/core/i18n.ts'],
+  [4, 'src/core/page-events.ts'], [4, 'src/core/durable-objects/'],
+  [5, 'src/core/render/'], [5, 'src/core/view-models/'], [5, 'src/core/feature.ts'],
+  [6, REGISTRY], [6, SERVICES], [6, ROUTERS], [6, 'src/features/publication.ts'], [6, 'src/generated/'],
+  [7, 'src/features/'],
+  [8, 'src/routes/'],
+  [9, 'src/index.ts'],
+];
+const layerOf = (file) => LAYERS.find(([, prefix]) => file === prefix || (prefix.endsWith('/') && file.startsWith(prefix)))?.[0];
+for (const file of files) {
+  const from = layerOf(file);
+  if (from === undefined) {
+    failures.push(`${file} has no layer; add it to LAYERS in tools/check-boundaries.mjs (see docs/code-layers.html)`);
+    continue;
+  }
+  for (const target of typeGraph.get(file) ?? []) {
+    const to = layerOf(target);
+    if (to === undefined || to <= from) continue;
+    if (FEATURE_REGISTRIES.has(target)) continue;
+    if (file.startsWith('src/generated/') && target.startsWith('src/features/')) continue;
+    failures.push(`${file} (layer ${from}) imports ${target} (layer ${to}); imports must point down — move the shared code to layer ${from} or below`);
+  }
+}
+
 // ── View ownership ───────────────────────────────────────────────────────────
 //
 // Views are feature-sliced the same way code is (see tools/build-views.mjs),

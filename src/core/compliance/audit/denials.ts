@@ -5,8 +5,8 @@ import { auditDeliveryEvidence } from './receipts';
 import type { AuditActor } from './types';
 import { auditOutboxEvidence } from './audit-mutation-outbox';
 import { recordAuditOutage } from './audit-outages';
-import { sessionPolicy } from '../evidence/session-evidence';
-import { safeRoleAuditValue } from '../../auth/access/role-mutation-sql';
+import { sessionPolicy } from './session-evidence';
+import { safeRoleAuditValue } from './role-mutation-sql';
 import { denialPermission, denialReason, denialRoute, permissionDenialReason, validDenialDetail, type AuthDenialAction, type PermissionDenialReason } from './denial-contract';
 
 export class AuthDenialEvidenceUnavailableError extends Error {

@@ -10,7 +10,7 @@ import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/au
 // a page id. All three live here so the order is local and visible.
 
 import { Hono } from 'hono';
-import { editorPage } from '../../../core/view-models/editor';
+import { editorPage } from '../../../core/view-models/editor/page';
 import { readPage } from '../../../core/view-models/read';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { announcePageEvent } from '../../../core/page-events';

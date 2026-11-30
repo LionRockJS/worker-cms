@@ -10,7 +10,7 @@ import { classFor, strongestClass } from '../../core/compliance/classification/m
 import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import { snapshot, guard, resultGuard, fingerprint, json, type Row } from '../../core/db/bounded-mutation';
 import { abortIf } from '../../core/db/transaction-guard';
-import { timingSafeEqualStr } from '../../core/security/crypto';
+import { timingSafeEqualStr } from '../../core/http/crypto';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
 import { beginServiceAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import type { PlannedWrite, MutationGroup } from '../../core/compliance/evidence/audited-mutation/contracts';

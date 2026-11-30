@@ -119,7 +119,7 @@ footer code { color: var(--muted); }
   </header>
 
   <div class="rules">
-    <div class="rule-card"><div class="n">Rule 1 · Point down</div><p>A file may import from <b>its own layer or any layer below</b>. An import that points up is a layering bug, even when it compiles.</p></div>
+    <div class="rule-card"><div class="n">Rule 1 · Point down</div><p>A file may import from <b>its own layer or any layer below</b>. An import that points up fails <code>npm test</code> (rule 9 of <code>tools/check-boundaries.mjs</code>), and so does a new file with no layer.</p></div>
     <div class="rule-card"><div class="n">Rule 2 · Types count</div><p><code>import type</code> costs nothing at runtime, but <b>it still ties the folders together</b>: deleting or moving the target breaks <code>tsc</code>. Fix those too, just with less urgency.</p></div>
     <div class="rule-card"><div class="n">Rule 3 · Features through doors</div><p>Core reaches a feature only through the registry files in <code>src/features/*.ts</code>, never a feature folder. <code>tools/check-boundaries.mjs</code> already enforces this.</p></div>
   </div>
@@ -138,10 +138,10 @@ footer code { color: var(--muted); }
     <a class="band" href="#L6" style="--c: var(--orange)"><span class="lv">6</span><span class="name">Feature registry<small>the doors, wired by codegen</small></span><span class="chips"><span class="chip">features/index.ts</span><span class="chip">features/services.ts</span><span class="chip">features/routers.ts</span><span class="chip">features/publication.ts</span><span class="chip">generated/</span></span><span class="meta">7 files · 0.5k lines<br><span class="badge door">wires up, by design</span></span></a>
     <a class="band" href="#L5" style="--c: var(--purple)"><span class="lv">5</span><span class="name">Presentation<small>chrome, Liquid, view models</small></span><span class="chips"><span class="chip">core/render</span><span class="chip">core/view-models</span><span class="chip">core/feature.ts</span></span><span class="meta">20 files · 2.9k lines<br><span class="badge door">3 via doors</span></span></a>
     <a class="band" href="#L4" style="--c: var(--purple)"><span class="lv">4</span><span class="name">Content domain<small>pages, search, types, evidence</small></span><span class="chips"><span class="chip">core/pages</span><span class="chip">core/compliance/evidence</span><span class="chip">core/search</span><span class="chip">core/content-types</span><span class="chip">core/i18n.ts</span><span class="chip">core/page-events.ts</span><span class="chip">core/durable-objects</span></span><span class="meta">≈40 files · 4.7k lines<br><span class="badge door">1 via door</span></span></a>
-    <a class="band" href="#L3" style="--c: var(--blue)"><span class="lv">3</span><span class="name">Identity &amp; settings<small>who you are, what's configured</small></span><span class="chips"><span class="chip">core/auth</span><span class="chip">core/security</span><span class="chip">core/settings</span></span><span class="meta">≈30 files · 2.7k lines<br><span class="badge up">1 points up</span></span></a>
-    <a class="band" href="#L2" style="--c: var(--green)"><span class="lv">2</span><span class="name">Kernel<small>audit, classification, contracts</small></span><span class="chips"><span class="chip">core/compliance</span><span class="chip">core/extensions.ts</span><span class="chip">core/config-transfer.ts</span><span class="chip">core/config-export.ts</span><span class="chip">core/render/icon-sprite.ts</span><span class="chip move">← auth/access/role-mutation-sql.ts</span><span class="chip move">← compliance/evidence/session-evidence.ts</span></span><span class="meta">≈26 files · 2.5k lines<br><span class="badge up">6 point up</span></span></a>
-    <a class="band" href="#L1" style="--c: var(--cyan)"><span class="lv">1</span><span class="name">Primitives<small>request plumbing, D1 plumbing</small></span><span class="chips"><span class="chip">core/http</span><span class="chip">core/db</span><span class="chip move">← security/crypto.ts</span></span><span class="meta">12 files · 0.5k lines<br><span class="badge up">6 point up</span></span></a>
-    <a class="band" href="#L0" style="--c: var(--cyan)"><span class="lv">0</span><span class="name">Shared types &amp; config<small>no logic, no imports</small></span><span class="chips"><span class="chip">src/types.ts</span><span class="chip">src/cms-config.ts</span><span class="chip">src/contracts/</span><span class="chip">generated/build-info.ts</span></span><span class="meta">4 files · 0.5k lines<br><span class="badge up">1 type points up</span></span></a>
+    <a class="band" href="#L3" style="--c: var(--blue)"><span class="lv">3</span><span class="name">Identity &amp; settings<small>who you are, what's configured</small></span><span class="chips"><span class="chip">core/auth</span><span class="chip">core/security</span><span class="chip">core/settings</span></span><span class="meta">≈30 files · 2.7k lines<br><span class="badge ok">clean</span></span></a>
+    <a class="band" href="#L2" style="--c: var(--green)"><span class="lv">2</span><span class="name">Kernel<small>audit, classification, contracts</small></span><span class="chips"><span class="chip">core/compliance</span><span class="chip">core/extensions.ts</span><span class="chip">core/config-transfer.ts</span><span class="chip">core/config-export.ts</span><span class="chip">core/render/icon-sprite.ts</span></span><span class="meta">≈28 files · 2.6k lines<br><span class="badge ok">clean</span></span></a>
+    <a class="band" href="#L1" style="--c: var(--cyan)"><span class="lv">1</span><span class="name">Primitives<small>request plumbing, D1 plumbing</small></span><span class="chips"><span class="chip">core/http</span><span class="chip">core/db</span></span><span class="meta">12 files · 0.5k lines<br><span class="badge ok">clean</span></span></a>
+    <a class="band" href="#L0" style="--c: var(--cyan)"><span class="lv">0</span><span class="name">Shared types &amp; config<small>no logic, no imports</small></span><span class="chips"><span class="chip">src/types.ts</span><span class="chip">src/cms-config.ts</span><span class="chip">src/contracts/</span><span class="chip">generated/build-info.ts</span></span><span class="meta">4 files · 0.5k lines<br><span class="badge ok">clean</span></span></a>
   </nav>
   <div class="stack-axis"><span>No dependencies ↑</span><span>Foundation</span></div>
   <div class="legend">
@@ -168,7 +168,7 @@ footer code { color: var(--muted); }
           <li><code>generated/build-info.ts</code><span>version stamp written at build time</span></li>
         </ul></div>
         <div class="deps"><h4>Imports today</h4><ul>
-          <li><span class="warn">types.ts → <code>core/extensions</code> (type <code>CmsAdminJobMessage</code>)</span></li>
+          <li>nothing: <code>CmsAdminJobMessage</code> now lives in <code>types.ts</code> (fix C)</li>
           <li>everything else: nothing</li>
         </ul></div>
       </div>
@@ -176,42 +176,39 @@ footer code { color: var(--muted); }
 
     <article class="card" id="L1" style="--c: var(--cyan)">
       <div class="top"><span class="lv">Layer 1</span><h3>Primitives: <code>core/http</code> + <code>core/db</code></h3></div>
-      <p>The plumbing every request and every query passes through. <code>http</code> owns the Hono context, per-request context (AsyncLocalStorage), body limits, form parsing and one-time form tokens, notices and error responses. <code>db</code> owns D1 sessions, bounded mutations, transaction guards and snapshot ids. <b>Goal: these import only Layer 0.</b> They are close; six imports stand in the way.</p>
+      <p>The plumbing every request and every query passes through. <code>http</code> owns the Hono context, per-request context (AsyncLocalStorage), body limits, form parsing and one-time form tokens, notices and error responses. <code>db</code> owns D1 sessions, bounded mutations, transaction guards and snapshot ids. <b>They import only Layer 0</b> (fix A, below, made it so).</p>
       <div class="cols">
         <div><h4>Holds</h4><ul>
           <li><code>http/context.ts</code><span>AppContext type</span></li>
           <li><code>http/request-context.ts</code><span>per-request store, CSP nonce, pending reads</span></li>
           <li><code>http/forms.ts</code> <code>form-once.ts</code><span>form parsing, single-use tokens</span></li>
+          <li><code>http/crypto.ts</code><span>constant-time string compare</span></li>
           <li><code>http/body-limit.ts</code> <code>error-response.ts</code> <code>notice.ts</code> <code>view-revision.ts</code><span>request edges</span></li>
           <li><code>db/d1-sessions.ts</code><span>D1 read-replica sessions</span></li>
           <li><code>db/transaction-guard.ts</code> <code>bounded-mutation.ts</code> <code>snapshot-id.ts</code><span>safe writes</span></li>
         </ul></div>
         <div class="deps"><h4>Imports today</h4><ul>
-          <li><span class="warn">http → <code>render/icon-sprite</code>, <code>security/crypto</code></span></li>
-          <li><span class="warn">http → <code>compliance</code> (types only)</span></li>
-          <li><span class="warn">db → <code>features/index</code> (<code>featureInstalled</code>)</span></li>
-          <li>http → <code>cms-config</code> (fine, Layer 0)</li>
+          <li><code>types.ts</code>, <code>cms-config.ts</code> (Layer 0)</li>
+          <li>nothing else</li>
         </ul></div>
       </div>
     </article>
 
     <article class="card" id="L2" style="--c: var(--green)">
       <div class="top"><span class="lv">Layer 2</span><h3>Kernel: audit, classification, extension contracts</h3></div>
-      <p>The things that almost every write and read must call, so they sit low. <code>compliance/audit</code> writes the access log, receipts, denials and the mutation outbox; <code>compliance/classification</code> decides how sensitive a field is; <code>regulated-*</code> and <code>record-holds</code> gate regulated writes. <code>extensions.ts</code> is the contract plugins and features extend; <code>config-transfer</code>/<code>config-export</code> are the import/export contracts. <b>May import Layers 0–1.</b></p>
+      <p>The things that almost every write and read must call, so they sit low. <code>compliance/audit</code> writes the access log, receipts, denials and the mutation outbox; <code>compliance/classification</code> decides how sensitive a field is; <code>regulated/</code> and <code>record-holds</code> gate regulated writes and own the session idle-timeout rule. <code>extensions.ts</code> is the contract plugins and features extend; <code>config-transfer</code>/<code>config-export</code> are the import/export contracts. <b>May import Layers 0–1.</b></p>
       <div class="cols">
         <div><h4>Holds</h4><ul>
           <li><code>compliance/audit/</code><span>access-log, receipts, denials, outbox, outages, retention</span></li>
           <li><code>compliance/classification/</code><span>data-class model, resolve, sensitivity floors</span></li>
-          <li><code>compliance/regulated-*.ts</code> <code>record-holds.ts</code><span>regulated-write gates</span></li>
+          <li><code>compliance/audit/role-mutation-sql.ts</code> <code>session-evidence.ts</code><span>role SQL, session lifecycle evidence (moved here by fix B)</span></li>
+          <li><code>compliance/regulated/</code> <code>record-holds.ts</code><span>regulated-write gates, <code>session-idle.ts</code> token lifetimes</span></li>
           <li><code>extensions.ts</code><span>hook and extension contracts</span></li>
           <li><code>config-transfer.ts</code> <code>config-export.ts</code><span>settings transfer contracts</span></li>
-          <li><code>render/icon-sprite.ts</code><span>pure SVG sprite parsing (no imports), used from L1 up</span></li>
+          <li><code>render/icon-sprite.ts</code><span>pure SVG sprite parsing; its byte cap now lives in <code>http/body-limit</code></span></li>
         </ul></div>
         <div class="deps"><h4>Imports today</h4><ul>
           <li><code>http</code>, <code>db</code>, <code>contracts</code></li>
-          <li><span class="warn">compliance → <code>auth</code> (role SQL, session TTL parser)</span></li>
-          <li><span class="warn">audit/denials → <code>compliance/evidence</code></span></li>
-          <li><span class="warn">extensions → <code>pages</code>, <code>search</code> (types only)</span></li>
         </ul></div>
       </div>
     </article>
@@ -229,7 +226,7 @@ footer code { color: var(--muted); }
         </ul></div>
         <div class="deps"><h4>Imports today</h4><ul>
           <li><code>http</code>, <code>db</code>, <code>compliance</code> (audit), <code>render/icon-sprite</code></li>
-          <li><span class="warn">auth/sessions → <code>compliance/evidence/session-evidence</code></span></li>
+          <li>nothing above Layer 2</li>
         </ul></div>
       </div>
     </article>
@@ -258,8 +255,9 @@ footer code { color: var(--muted); }
       <p>Turning data into admin HTML. <code>render</code> is the Liquid engine, layout, theme and the admin chrome (sidebar, branding, user menu); <code>view-models</code> shape data for each core screen; <code>feature.ts</code> declares what a feature may contribute to the chrome. <b>May import Layers 0–4</b>, and the feature registry through its doors.</p>
       <div class="cols">
         <div><h4>Holds</h4><ul>
-          <li><code>render/chrome.ts</code><span>admin shell, reads every feature's baseProps</span></li>
-          <li><code>render/liquid.ts</code> <code>layout.ts</code> <code>theme.ts</code><span>templating</span></li>
+          <li><code>render/chrome.ts</code><span>admin render entry point</span></li>
+          <li><code>render/base-props.ts</code><span>shared admin props and feature contributions</span></li>
+          <li><code>render/client-view.ts</code> <code>layout.ts</code> <code>theme.ts</code><span>templating</span></li>
           <li><code>view-models/</code><span>dashboard, editor, read, settings, login…</span></li>
           <li><code>feature.ts</code><span>CmsFeature manifest type</span></li>
         </ul></div>
@@ -332,46 +330,46 @@ footer code { color: var(--muted); }
   <!-- ── Still pointing up ──────────────────────────────────────────────── -->
   <div class="section-head">
     <h2>What still points up</h2>
-    <p>20 file-level imports cross a layer the wrong way. They group into five fixes. Fixes A and B unblock the foundation, so do those first.</p>
+    <p>20 file-level imports crossed a layer the wrong way. Fixes A–C are done, so every layer from 0 to 4 is clean. The 6 that remain are the registry doors in D and the generated wiring in E.</p>
   </div>
 
   <section class="fix" style="--c: var(--cyan)">
-    <div class="top"><h3>A · Make Layer 1 depend on nothing</h3><span class="kind">6 imports · 4 runtime, 2 type</span></div>
-    <p>This is what “<code>core/http</code> and <code>core/db</code> depend on no other folder” needs. Every fix is a <b>move down</b>: the code being imported is already pure.</p>
+    <div class="top"><h3>A · Make Layer 1 depend on nothing</h3><span class="badge ok">done · 30 Nov 2026</span></div>
+    <p><code>core/http</code> and <code>core/db</code> now import only Layer 0. Every fix was a <b>move down</b> of code that was already pure.</p>
     <table class="edges">
-      <thead><tr><th>Jump</th><th>Import</th><th>Suggested fix</th></tr></thead>
+      <thead><tr><th>Was</th><th>Import</th><th>What changed</th></tr></thead>
       <tbody>
-        <tr><td class="jump">1 → 2</td><td><code>http/form-once.ts</code>, <code>http/notice.ts</code> → <code>security/crypto.ts</code></td><td><code>crypto.ts</code> (<code>timingSafeEqualStr</code>) has no imports. Move it into Layer 1, e.g. <code>core/http/crypto.ts</code>, and point <code>security</code>/<code>auth</code> at the new path.</td></tr>
-        <tr><td class="jump">1 → 2</td><td><code>http/body-limit.ts</code> → <code>render/icon-sprite.ts</code></td><td>Only the constant <code>MAX_ICON_SPRITE_BYTES</code> is used. Define the byte cap in <code>body-limit.ts</code> and have <code>icon-sprite.ts</code> import it from there.</td></tr>
-        <tr><td class="jump t">1 → 2 type</td><td><code>http/request-context.ts</code> → <code>compliance/classification/model.ts</code>, <code>compliance/audit/types.ts</code></td><td>The per-request store holds <code>DataClassMap</code>, <code>AuditActor</code>, <code>AuditRequest</code>, <code>PendingRead</code>. Move those type definitions into Layer 0/1 and re-export them from compliance so callers do not change.</td></tr>
-        <tr><td class="jump">1 → 6</td><td><code>db/d1-sessions.ts</code> → <code>features/index.ts</code></td><td>It only asks <code>featureInstalled('publish')</code> to decide whether to open <code>PUBLISHED_DB</code>. Let the caller pass that flag (or key off the binding being present), so <code>db</code> never loads the feature registry.</td></tr>
+        <tr><td class="jump">1 → 2</td><td><code>http/form-once.ts</code>, <code>http/notice.ts</code> → <code>security/crypto.ts</code></td><td><code>crypto.ts</code> (<code>timingSafeEqualStr</code>) had no imports. Moved to <code>core/http/crypto.ts</code>; <code>auth/access/sync-grant</code> and three <code>features/plugins</code> files repointed.</td></tr>
+        <tr><td class="jump">1 → 2</td><td><code>http/body-limit.ts</code> → <code>render/icon-sprite.ts</code></td><td>Only <code>MAX_ICON_SPRITE_BYTES</code> was used. It is now defined in <code>body-limit.ts</code>; <code>icon-sprite.ts</code> re-exports it, so its importers are unchanged.</td></tr>
+        <tr><td class="jump t">1 → 2 type</td><td><code>http/request-context.ts</code> → <code>compliance/classification/model.ts</code>, <code>compliance/audit/types.ts</code></td><td>The per-request store holds <code>DataClassMap</code>, <code>AuditActor</code>, <code>AuditRequest</code>, <code>PendingRead</code>. Those definitions (plus <code>DataClass</code>, <code>ContainerKind</code>) moved to <code>src/types.ts</code>; compliance re-exports them, so its 71 importers are unchanged.</td></tr>
+        <tr><td class="jump">1 → 6</td><td><code>db/d1-sessions.ts</code> → <code>features/index.ts</code></td><td>It only asks <code>featureInstalled('publish')</code> to decide whether to open <code>PUBLISHED_DB</code>. Now <code>withD1Sessions(env, publishInstalled)</code>; <code>src/index.ts</code> passes <code>featureInstalled('publish')</code>. A test covers the not-installed case.</td></tr>
       </tbody>
     </table>
   </section>
 
   <section class="fix">
-    <div class="top"><h3>B · Untangle compliance ↔ auth</h3><span class="kind">5 imports · runtime</span></div>
+    <div class="top"><h3>B · Untangle compliance ↔ auth</h3><span class="badge ok">done · 30 Nov 2026</span></div>
     <p>Audit sits below auth (auth writes receipts and denials), yet audit reaches back into auth for three small pure helpers. <b>Move the helpers down</b> and the cycle disappears.</p>
     <table class="edges">
-      <thead><tr><th>Jump</th><th>Import</th><th>Suggested fix</th></tr></thead>
+      <thead><tr><th>Was</th><th>Import</th><th>What changed</th></tr></thead>
       <tbody>
-        <tr><td class="jump">2 → 3</td><td><code>audit/audit-mutation-outbox.ts</code>, <code>audit/denials.ts</code> → <code>auth/access/role-mutation-sql.ts</code></td><td>The file is fixed SQL strings plus <code>safeRoleAuditValue</code>; no imports. Move it to Layer 2 (e.g. <code>compliance/audit/role-sql.ts</code>).</td></tr>
-        <tr><td class="jump">2 → 3</td><td><code>compliance/regulated/profile.ts</code> → <code>auth/sessions/sessions.ts</code></td><td>Uses only <code>parseSessionIdleTtl</code>, a pure parser over two TTL constants. Move parser and constants into a Layer 1/2 module both can import.</td></tr>
-        <tr><td class="jump">2 → 4</td><td><code>audit/denials.ts</code> → <code>evidence/session-evidence.ts</code></td><td rowspan="2"><code>session-evidence</code> is needed by both audit (L2) and sessions (L3), so it belongs in Layer 2 next to the outbox. After the role-SQL move it only needs the <code>AuthDbUser</code> type, which can move with it.</td></tr>
+        <tr><td class="jump">2 → 3</td><td><code>audit/audit-mutation-outbox.ts</code>, <code>audit/denials.ts</code> → <code>auth/access/role-mutation-sql.ts</code></td><td>Moved whole to <code>compliance/audit/role-mutation-sql.ts</code>, keeping the SQL and its audit-safety twin together. 14 importers in auth, audit and <code>users-roles</code> repointed.</td></tr>
+        <tr><td class="jump">2 → 3</td><td><code>compliance/regulated/profile.ts</code> → <code>auth/sessions/sessions.ts</code></td><td>Parser plus <code>ACCESS_TOKEN_TTL</code>/<code>REFRESH_TOKEN_TTL</code> moved to <code>compliance/regulated/session-idle.ts</code>; <code>sessions.ts</code> re-exports them, so its importers are unchanged.</td></tr>
+        <tr><td class="jump">2 → 4</td><td><code>audit/denials.ts</code> → <code>evidence/session-evidence.ts</code></td><td rowspan="2">Moved to <code>compliance/audit/session-evidence.ts</code>. Its one auth import, the <code>AuthDbUser</code> type, moved to <code>src/types.ts</code> and <code>sessions.ts</code> re-exports it.</td></tr>
         <tr><td class="jump">3 → 4</td><td><code>auth/sessions/sessions.ts</code> → <code>evidence/session-evidence.ts</code></td></tr>
       </tbody>
     </table>
   </section>
 
   <section class="fix">
-    <div class="top"><h3>C · Keep contracts at the bottom</h3><span class="kind">3 imports · type only</span></div>
+    <div class="top"><h3>C · Keep contracts at the bottom</h3><span class="badge ok">done · 30 Nov 2026</span></div>
     <p>A contract that names a type from the code implementing it makes the contract depend on its implementer. <b>Define the shape in the contract</b> and let the implementer import it.</p>
     <table class="edges">
-      <thead><tr><th>Jump</th><th>Import</th><th>Suggested fix</th></tr></thead>
+      <thead><tr><th>Was</th><th>Import</th><th>What changed</th></tr></thead>
       <tbody>
-        <tr><td class="jump t">2 → 4 type</td><td><code>extensions.ts</code> → <code>pages/bulk-action.ts</code> (<code>BulkPageAction</code>)</td><td rowspan="2">Declare these union types in <code>extensions.ts</code> (or <code>contracts/</code>) and import them into pages and search.</td></tr>
+        <tr><td class="jump t">2 → 4 type</td><td><code>extensions.ts</code> → <code>pages/bulk-action.ts</code> (<code>BulkPageAction</code>)</td><td rowspan="2"><code>BulkPageAction</code>, <code>AdvancedSearchOperator</code> and <code>AdvancedSearchCriterion</code> are now declared in <code>extensions.ts</code>; <code>bulk-action.ts</code> and <code>search.ts</code> import and re-export them, so their importers are unchanged.</td></tr>
         <tr><td class="jump t">2 → 4 type</td><td><code>extensions.ts</code> → <code>search/database/search.ts</code> (<code>AdvancedSearchCriterion</code>, <code>Operator</code>)</td></tr>
-        <tr><td class="jump t">0 → 2 type</td><td><code>types.ts</code> → <code>extensions.ts</code> (<code>CmsAdminJobMessage</code>)</td><td>Move the queue message type into <code>types.ts</code> (the queue binding's home) and re-export it from extensions.</td></tr>
+        <tr><td class="jump t">0 → 2 type</td><td><code>types.ts</code> → <code>extensions.ts</code> (<code>CmsAdminJobMessage</code>)</td><td>Moved into <code>types.ts</code>, next to the <code>ADMIN_JOBS_QUEUE</code> binding that uses it; <code>extensions.ts</code> re-exports it.</td></tr>
       </tbody>
     </table>
   </section>
@@ -382,7 +380,7 @@ footer code { color: var(--muted); }
     <table class="edges">
       <thead><tr><th>Jump</th><th>Import</th><th>Note</th></tr></thead>
       <tbody>
-        <tr><td class="jump d">5 → 6</td><td><code>render/chrome.ts</code> → <code>features/index.ts</code></td><td>Intended: the chrome reads each feature's nav keys, assets and baseProps. Guarded by rules 1, 2, 6, 7.</td></tr>
+        <tr><td class="jump d">5 → 6</td><td><code>render/base-props.ts</code> → <code>features/index.ts</code></td><td>Intended: the chrome reads each feature's nav keys, assets and baseProps. Guarded by rules 1, 2, 6, 7.</td></tr>
         <tr><td class="jump d">5 → 6</td><td><code>view-models/read.ts</code>, <code>dashboard.ts</code> (type) → <code>features/services.ts</code></td><td>Asks <code>publication()</code> for live status. Could be passed in by the route instead.</td></tr>
         <tr><td class="jump d">4 → 6</td><td><code>pages/bulk-action.ts</code> → <code>features/services.ts</code></td><td>Calls publication and trash lifecycle. A bulk action is orchestration; it could move up into routes.</td></tr>
       </tbody>
@@ -397,7 +395,7 @@ footer code { color: var(--muted); }
   <p class="note">Inside a layer, folders may use each other. Two pairs do: <code>auth</code> ↔ <code>security</code> at Layer 3, and <code>pages</code> ↔ <code>compliance/evidence</code> at Layer 4 (bulk actions call page evidence; page evidence reads page snapshots). Both are fine under the rules, but if you want either folder to stand alone later, the snapshot files in <code>pages/database/</code> are the natural thing to move.</p>
 
   <footer>
-    Measured from the working tree (uncommitted refactor included) on 30 Nov 2026 by resolving every relative <code>import</code>, <code>export … from</code> and <code>import()</code> under <code>src/</code>, type-only imports included. Before these fixes, all of core and features form one import cycle: <code>core/db → features/index → generated → features/* → core/*</code>. Once fixes A–C land, the layer order above can be added to <code>tools/check-boundaries.mjs</code> as a rule so an upward import fails <code>npm test</code>.
+    Measured from the working tree (uncommitted refactor included) on 30 Nov 2026 by resolving every relative <code>import</code>, <code>export … from</code> and <code>import()</code> under <code>src/</code>, type-only imports included. Before these fixes, all of core and features form one import cycle: <code>core/db → features/index → generated → features/* → core/*</code>. Fix A removed <code>core/db</code> from that loop; core still reaches the registry through the doors in fix D. With A–C done, the only upward imports left are the doors and wiring, and the layer order above is enforced as rule 9 of <code>tools/check-boundaries.mjs</code> (its <code>LAYERS</code> table). When you add or move a folder, update that table and this page together.
   </footer>
 </main>
 </body>

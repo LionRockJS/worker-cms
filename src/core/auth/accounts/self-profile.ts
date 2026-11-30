@@ -10,7 +10,7 @@ import { abortIf } from '../../db/transaction-guard';
 import { assertRegulatedWritesAllowed } from '../../compliance/regulated/writes';
 import { flushReadAudit } from '../../compliance/audit/access-log';
 import { oauthLinkSessionGuard } from './oauth-link-session';
-import { safeRoleAuditValue } from '../access/role-mutation-sql';
+import { safeRoleAuditValue } from '../../compliance/audit/role-mutation-sql';
 import { sessionIdleTtl } from '../sessions/sessions';
 
 interface Identity {

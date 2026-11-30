@@ -1,6 +1,8 @@
 import { createMiddleware } from 'hono/factory';
 import type { Env, Variables } from '../../types';
-import { MAX_ICON_SPRITE_BYTES } from '../render/icon-sprite';
+
+/** Largest custom icon sprite accepted; render/icon-sprite re-exports it. */
+export const MAX_ICON_SPRITE_BYTES = 64 * 1024;
 
 export class BodyTooLargeError extends Error {}
 

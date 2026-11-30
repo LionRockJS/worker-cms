@@ -1,18 +1,19 @@
 import { regulatedWritesBlocked } from '../../compliance/regulated/writes';
 import { accountIpAllowed, connectingIp } from '../../security/ip-access';
-import type { Env, JWTPayload } from '../../../types';
+import type { AuthDbUser, Env, JWTPayload } from '../../../types';
 import { generateTokenId, hashToken, signJWT, verifyJWT } from './jwt';
 import type { AppContext } from '../../http/context';
 import { sessionAuditEnvelope } from '../../compliance/audit/envelope';
 import { sessionAuditEvidence } from '../../compliance/audit/receipts';
 import { abortIf } from '../../db/transaction-guard';
-import { safeRoleAuditValue } from '../access/role-mutation-sql';
+import { safeRoleAuditValue } from '../../compliance/audit/role-mutation-sql';
 import { identityGuard } from '../accounts/oauth-identity-guard';
 import { sessionOperation, sessionPolicy, sessionUserGuard, sessionSnapshotCondition,
-  SESSION_SNAPSHOT_COLUMNS, removeSessionSnapshots, type SessionSnapshot } from '../../compliance/evidence/session-evidence';
+  SESSION_SNAPSHOT_COLUMNS, removeSessionSnapshots, type SessionSnapshot } from '../../compliance/audit/session-evidence';
+import { ACCESS_TOKEN_TTL, REFRESH_TOKEN_TTL, parseSessionIdleTtl } from '../../compliance/regulated/session-idle';
 
-export const ACCESS_TOKEN_TTL = 15 * 60;        // 15 minutes
-export const REFRESH_TOKEN_TTL = 7 * 24 * 3600; // 7 days
+export { ACCESS_TOKEN_TTL, REFRESH_TOKEN_TTL, parseSessionIdleTtl };
+export type { AuthDbUser };
 export const REFRESH_ROTATION_GRACE_SECONDS = 30;
 export const MAX_SESSIONS_PER_USER = 5;
 
@@ -20,27 +21,6 @@ export const MAX_SESSIONS_PER_USER = 5;
  *  without ending one that is being worked in; a deployment holding regulated
  *  data states its own policy (commonly 15–30 minutes) and must set it. */
 export const SESSION_IDLE_TTL_DEFAULT = 8 * 3600; // 8 hours
-
-/**
- * Inactivity is observed when the access token is refreshed, because that is
- * the only moment a request writes to the session row. Requests made inside an
- * access token's lifetime are invisible to the database, so the idle window
- * cannot be shorter than ACCESS_TOKEN_TTL without ending sessions that are
- * actively in use. The consequence at the floor is conservative rather than
- * permissive: a session can be refused up to ACCESS_TOKEN_TTL before its
- * nominal deadline, never after it.
- *
- * Only a refresh made on behalf of a person moves `last_activity_at`, and only
- * to when that person last acted (see activityAge). A refresh triggered by a
- * request carrying BACKGROUND_HEADER (the admin keepalive with no interaction
- * since its last report, presence polling) rotates the token but leaves the
- * idle deadline where it was.
- */
-export function parseSessionIdleTtl(value: string | undefined): number | null {
-  if (!/^\d{1,8}$/.test(value ?? '')) return null;
-  const seconds = Number(value);
-  return seconds >= ACCESS_TOKEN_TTL && seconds <= REFRESH_TOKEN_TTL ? seconds : null;
-}
 
 /** An unset or unusable value falls back to the default, which is stricter
  *  than the refresh window — a misconfiguration never widens the window. */
@@ -75,13 +55,6 @@ export function activityAge(c?: AppContext): number | null {
   // current client distinguishes an actual input from passive reading.
   const age = regulatedWritesBlocked(c.env) ? c.req.header('X-CMS-Interaction-Age') : idleFor;
   return age !== undefined && /^\d{1,7}$/.test(age) ? Number(age) : null;
-}
-
-export interface AuthDbUser {
-  id: number;
-  email: string;
-  name: string;
-  role: string;
 }
 
 export interface IssuedAuthTokens {

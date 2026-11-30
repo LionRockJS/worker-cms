@@ -37,7 +37,7 @@ import { viewRevision } from './core/http/view-revision';
 import type { Env, Variables, WorkerEnv } from './types';
 import { drainAuditMutationOutbox } from './core/compliance/audit/audit-mutation-outbox';
 import { pruneWithoutArchive } from './core/compliance/audit/audit-retention';
-import { SessionEvidenceUnavailableError } from './core/compliance/evidence/session-evidence';
+import { SessionEvidenceUnavailableError } from './core/compliance/audit/session-evidence';
 import { AuthDenialEvidenceUnavailableError } from './core/compliance/audit/denials';
 import { maintainSessionHygiene } from './core/auth/sessions/sessions';
 import { coreExtensions } from './core/extensions';
@@ -256,7 +256,7 @@ app.onError(async (err, c) => {
 
 export default {
   async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
-    return app.fetch(request, withD1Sessions(env), ctx);
+    return app.fetch(request, withD1Sessions(env, featureInstalled('publish')), ctx);
   },
 
   // Queue consumer. The handler itself is part of the entrypoint and cannot be
@@ -264,7 +264,7 @@ export default {
   // today the jobs feature. With no handler registered a message is simply
   // acknowledged, which is what a build without a durable runner should do.
   async queue(batch: MessageBatch<unknown>, env: WorkerEnv): Promise<void> {
-    const sessionEnv = withD1Sessions(env);
+    const sessionEnv = withD1Sessions(env, featureInstalled('publish'));
     await assertRegulatedReady(sessionEnv, featureInstalled('audit'));
     // Reject before claiming jobs or acknowledging a batch, including when the
     // jobs feature is absent. Operators must pause/drain consumers for rollout.
@@ -277,7 +277,7 @@ export default {
   },
 
   async scheduled(_controller: ScheduledController, env: WorkerEnv, _ctx: ExecutionContext): Promise<void> {
-    const sessionEnv = withD1Sessions(env);
+    const sessionEnv = withD1Sessions(env, featureInstalled('publish'));
     await maintainSessionHygiene(sessionEnv);
     await drainAuditMutationOutbox(sessionEnv, undefined, 10);
     const pruned = await pruneWithoutArchive(sessionEnv, featureInstalled('audit'));

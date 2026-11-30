@@ -11,7 +11,7 @@ import { resolveDataClasses } from '../../core/compliance/classification/resolve
 import { classFor, strongestClass } from '../../core/compliance/classification/model';
 import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import { snapshot, guard, type Row } from '../../core/db/bounded-mutation';
-import { timingSafeEqualStr } from '../../core/security/crypto';
+import { timingSafeEqualStr } from '../../core/http/crypto';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
 import type { PluginAuth } from './api/types';
 

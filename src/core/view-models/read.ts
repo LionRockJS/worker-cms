@@ -5,17 +5,12 @@
 // show a page without any risk of accidental edits.
 
 import { publication } from '../../features/services';
-import { adminLayout, type BaseTemplateProps } from '../render/layout';
-import { renderView } from '../render/liquid';
-import {
-  renderStructuredEditor,
-  type ItemGroupRenderModel,
-  type PageFieldRenderModel,
-} from './editor';
+import { adminLayout } from '../render/admin-layout';
+import type { BaseTemplateProps } from '../render/layout-types';
+import { renderView } from '../render/client-view';
+import type { PageFieldRenderModel } from './structured-content/fields';
+import { renderStructuredEditor, type ItemGroupRenderModel, type StructuredEditorInput } from './structured-content/model';
 import type { Page, PageVersion, Tag, Taxonomy } from '../../types';
-import type { BlueprintProps } from '../pages/lect/blueprint';
-import type { Lect } from '../pages/lect/model';
-import type { CmsConfig } from '../../cms-config';
 import type { UiTranslator } from '../i18n';
 
 type ItemRowRenderModel = ItemGroupRenderModel['rows'][number];
@@ -104,15 +99,7 @@ export async function readPage(
     pageAccessHref?: string;
     canEdit?: boolean;
     editorUsers?: Array<{ id: number; name: string }>;
-    structured: {
-      config: CmsConfig;
-      language: string;
-      lect: Lect;
-      blueprintProps: BlueprintProps;
-      blockProps: Record<string, BlueprintProps>;
-      blockNames: string[];
-      versions: PageVersion[];
-    };
+    structured: StructuredEditorInput;
   },
 ): Promise<string> {
   const {

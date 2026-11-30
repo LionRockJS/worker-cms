@@ -6,7 +6,7 @@
 // signature verifies; anything else is silently dropped.
 
 import type { AppContext } from './context';
-import { timingSafeEqualStr } from '../security/crypto';
+import { timingSafeEqualStr } from './crypto';
 
 export type NoticeKind = 'flash' | 'error';
 

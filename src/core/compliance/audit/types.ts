@@ -1,4 +1,6 @@
-import type { ContainerKind, DataClass } from '../classification/model';
+import type { AuditActor, AuditRequest } from '../../../types';
+
+export type { AuditActor, AuditRequest, PendingRead } from '../../../types';
 
 export type EventClass = 'auth' | 'read' | 'mutation' | 'export' | 'admin';
 type Outcome = 'success' | 'denied' | 'error';
@@ -34,23 +36,6 @@ export interface AuditRow {
   detail: Record<string, unknown> | null;
 }
 
-/** Who the action is attributed to. A contributor acting on its own behalf, or
- *  a sign-in that never identified anyone, has no user — hence the nulls. */
-export interface AuditActor {
-  userId: string | null;
-  roles: string | null;
-  sessionSid: string | null;
-  via: string | null;
-}
-
-/** Request details every event carries. All null off a request — a queued job
- *  replays an action with no inbound headers of its own. */
-export interface AuditRequest {
-  requestId: string | null;
-  sourceIp: string | null;
-  userAgent: string | null;
-}
-
 /**
  * Prepare attributable mutation evidence for the SAME D1 batch as a protected
  * policy/business mutation. The caller must not run it separately or use this
@@ -82,30 +67,4 @@ export interface MutationAuditSelect {
   bindings: Array<string | number | null>;
   actor: AuditActor;
   request: AuditRequest;
-}
-
-/** One announced read, before classification has been applied. */
-export interface PendingRead {
-  /** 'page.read' | 'page.list' | 'page.search' | 'media.read' | ... */
-  action: string;
-  kind: ContainerKind;
-  /** The container: a page type slug, an R2 key, a contributor id. */
-  key: string;
-  /** 'page' | 'media' | 'query' | ... */
-  targetType: string;
-  ids: string[];
-  /** Rows returned, which may exceed ids.length once capped. */
-  count: number;
-  /** Hash of the criteria for a search; never the terms themselves. */
-  queryFingerprint?: string;
-  /** Set by a caller that knows better than the request context — a
-   *  contributor API read acting for a user. */
-  actor?: AuditActor;
-  /** Host-owned metadata only; never bodies, query terms or credentials. */
-  detail?: Record<string, unknown>;
-  eventClass?: 'read' | 'export';
-  /** Trusted source sensitivity (e.g. an audit row); policy can raise it, never lower it. */
-  minimumClass?: DataClass;
-  /** Trusted UUID provenance for deferred metadata whose draft ID may be gone. */
-  uuidById?: Record<string, string>;
 }
