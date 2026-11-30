@@ -2,7 +2,7 @@ import { featureInstalled } from '../index';
 import { adminLayout } from '../../core/render/admin-layout';
 import type { BaseTemplateProps } from '../../core/render/layout-types';
 import { renderView } from '../../core/render/client-view';
-import type { DashboardPage } from '../../core/view-models/dashboard';
+import type { DashboardPage } from '../../core/view-models/dashboard/rows';
 
 interface AdvancedSearchTagOption {
   id: number;

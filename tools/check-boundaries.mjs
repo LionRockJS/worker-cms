@@ -247,9 +247,11 @@ for (const id of routerIds) {
 
 // 9. Layer order. src/ stacks in layers (docs/code-layers.html); a file may
 //    import its own layer or any below, never one above. Type-only imports
-//    count, as in rules 3 and 4. Two upward edges are sanctioned: anything
-//    may use the FEATURE_REGISTRIES doors (rule 3 governs who), and
-//    src/generated/ wires the registries to the feature slices.
+//    count, as in rules 3 and 4. The FEATURE_REGISTRIES doors and
+//    publication.ts are core-level files that live in src/features/: they sit
+//    in layers 4–5 because core calls them. src/generated/ (layer 6) is the
+//    wiring between those doors and the feature slices, so edges into and out
+//    of it are exempt; that is the one cycle this rule accepts.
 //    First matching prefix wins, so list the specific path before its folder.
 //    A new top-level file or folder fails until it is given a layer here.
 const LAYERS = [
@@ -261,8 +263,10 @@ const LAYERS = [
   [3, 'src/core/auth/'], [3, 'src/core/security/'], [3, 'src/core/settings/'],
   [4, 'src/core/pages/'], [4, 'src/core/search/'], [4, 'src/core/content-types/'], [4, 'src/core/i18n.ts'],
   [4, 'src/core/page-events.ts'], [4, 'src/core/durable-objects/'],
+  [4, SERVICES], [4, 'src/features/publication.ts'],
   [5, 'src/core/render/'], [5, 'src/core/view-models/'], [5, 'src/core/feature.ts'],
-  [6, REGISTRY], [6, SERVICES], [6, ROUTERS], [6, 'src/features/publication.ts'], [6, 'src/generated/'],
+  [5, REGISTRY], [5, ROUTERS],
+  [6, 'src/generated/'],
   [7, 'src/features/'],
   [8, 'src/routes/'],
   [9, 'src/index.ts'],
@@ -277,8 +281,7 @@ for (const file of files) {
   for (const target of typeGraph.get(file) ?? []) {
     const to = layerOf(target);
     if (to === undefined || to <= from) continue;
-    if (FEATURE_REGISTRIES.has(target)) continue;
-    if (file.startsWith('src/generated/') && target.startsWith('src/features/')) continue;
+    if (file.startsWith('src/generated/') || target.startsWith('src/generated/')) continue;
     failures.push(`${file} (layer ${from}) imports ${target} (layer ${to}); imports must point down — move the shared code to layer ${from} or below`);
   }
 }

@@ -6,7 +6,7 @@ import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/au
 // create-by-type entry points.
 
 import { Hono } from 'hono';
-import { dashboardPage } from '../../../core/view-models/dashboard';
+import { dashboardPage } from '../../../core/view-models/dashboard/page';
 import { viewerHomePage } from '../../../core/view-models/viewer-home';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { featureInstalled } from '../../../features';

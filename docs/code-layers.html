@@ -135,9 +135,9 @@ footer code { color: var(--muted); }
     <a class="band" href="#L9" style="--c: var(--pink)"><span class="lv">9</span><span class="name">Entry<small>the Worker</small></span><span class="chips"><span class="chip">src/index.ts</span></span><span class="meta">1 file · 294 lines<br><span class="badge ok">clean</span></span></a>
     <a class="band" href="#L8" style="--c: var(--pink)"><span class="lv">8</span><span class="name">Routes<small>core admin screens</small></span><span class="chips"><span class="chip">routes/auth.ts</span><span class="chip">routes/admin/</span></span><span class="meta">17 files · 3.8k lines<br><span class="badge ok">clean</span></span></a>
     <a class="band" href="#L7" style="--c: var(--gold)"><span class="lv">7</span><span class="name">Features<small>optional, droppable slices</small></span><span class="chips"><span class="chip">plugins</span><span class="chip">credits</span><span class="chip">publish</span><span class="chip">audit</span><span class="chip">users-roles</span><span class="chip">runtime-content-types</span><span class="chip">jobs</span><span class="chip">search</span><span class="chip">trash</span><span class="chip">media</span><span class="chip">i18n</span></span><span class="meta">154 files · 23.8k lines<br><span class="badge ok">clean</span></span></a>
-    <a class="band" href="#L6" style="--c: var(--orange)"><span class="lv">6</span><span class="name">Feature registry<small>the doors, wired by codegen</small></span><span class="chips"><span class="chip">features/index.ts</span><span class="chip">features/services.ts</span><span class="chip">features/routers.ts</span><span class="chip">features/publication.ts</span><span class="chip">generated/</span></span><span class="meta">7 files · 0.5k lines<br><span class="badge door">wires up, by design</span></span></a>
-    <a class="band" href="#L5" style="--c: var(--purple)"><span class="lv">5</span><span class="name">Presentation<small>chrome, Liquid, view models</small></span><span class="chips"><span class="chip">core/render</span><span class="chip">core/view-models</span><span class="chip">core/feature.ts</span></span><span class="meta">20 files · 2.9k lines<br><span class="badge door">3 via doors</span></span></a>
-    <a class="band" href="#L4" style="--c: var(--purple)"><span class="lv">4</span><span class="name">Content domain<small>pages, search, types, evidence</small></span><span class="chips"><span class="chip">core/pages</span><span class="chip">core/compliance/evidence</span><span class="chip">core/search</span><span class="chip">core/content-types</span><span class="chip">core/i18n.ts</span><span class="chip">core/page-events.ts</span><span class="chip">core/durable-objects</span></span><span class="meta">≈40 files · 4.7k lines<br><span class="badge door">1 via door</span></span></a>
+    <a class="band" href="#L6" style="--c: var(--orange)"><span class="lv">6</span><span class="name">Wiring<small>codegen joining doors to features</small></span><span class="chips"><span class="chip">generated/manifests.ts</span><span class="chip">generated/services.ts</span><span class="chip">generated/routers.ts</span></span><span class="meta">3 files · 0.1k lines<br><span class="badge door">exempt, by design</span></span></a>
+    <a class="band" href="#L5" style="--c: var(--purple)"><span class="lv">5</span><span class="name">Presentation<small>chrome, Liquid, view models</small></span><span class="chips"><span class="chip">core/render</span><span class="chip">core/view-models</span><span class="chip">core/feature.ts</span><span class="chip">features/index.ts</span><span class="chip">features/routers.ts</span></span><span class="meta">≈22 files · 2.9k lines<br><span class="badge ok">clean</span></span></a>
+    <a class="band" href="#L4" style="--c: var(--purple)"><span class="lv">4</span><span class="name">Content domain<small>pages, search, types, evidence</small></span><span class="chips"><span class="chip">core/pages</span><span class="chip">core/compliance/evidence</span><span class="chip">core/search</span><span class="chip">core/content-types</span><span class="chip">core/i18n.ts</span><span class="chip">core/page-events.ts</span><span class="chip">core/durable-objects</span><span class="chip">features/services.ts</span><span class="chip">features/publication.ts</span></span><span class="meta">≈42 files · 5.0k lines<br><span class="badge ok">clean</span></span></a>
     <a class="band" href="#L3" style="--c: var(--blue)"><span class="lv">3</span><span class="name">Identity &amp; settings<small>who you are, what's configured</small></span><span class="chips"><span class="chip">core/auth</span><span class="chip">core/security</span><span class="chip">core/settings</span></span><span class="meta">≈30 files · 2.7k lines<br><span class="badge ok">clean</span></span></a>
     <a class="band" href="#L2" style="--c: var(--green)"><span class="lv">2</span><span class="name">Kernel<small>audit, classification, contracts</small></span><span class="chips"><span class="chip">core/compliance</span><span class="chip">core/extensions.ts</span><span class="chip">core/config-transfer.ts</span><span class="chip">core/config-export.ts</span><span class="chip">core/render/icon-sprite.ts</span></span><span class="meta">≈28 files · 2.6k lines<br><span class="badge ok">clean</span></span></a>
     <a class="band" href="#L1" style="--c: var(--cyan)"><span class="lv">1</span><span class="name">Primitives<small>request plumbing, D1 plumbing</small></span><span class="chips"><span class="chip">core/http</span><span class="chip">core/db</span></span><span class="meta">12 files · 0.5k lines<br><span class="badge ok">clean</span></span></a>
@@ -146,7 +146,7 @@ footer code { color: var(--muted); }
   <div class="stack-axis"><span>No dependencies ↑</span><span>Foundation</span></div>
   <div class="legend">
     <span><span class="badge ok">clean</span> nothing above it is imported</span>
-    <span><span class="badge door">door</span> reaches up only through the feature registry (allowed today)</span>
+    <span><span class="badge door">exempt</span> generated wiring, the one cycle rule 9 accepts</span>
     <span><span class="badge up">points up</span> imports a higher layer: fix listed below</span>
   </div>
 
@@ -233,7 +233,7 @@ footer code { color: var(--muted); }
 
     <article class="card" id="L4" style="--c: var(--purple)">
       <div class="top"><span class="lv">Layer 4</span><h3>Content domain</h3></div>
-      <p>The CMS itself: pages and their <code>lect</code> content model, page queries and snapshots, bulk actions, search, page and block types, locales, page events and the page-sync Durable Object. <code>compliance/evidence</code> lives here because its audited-mutation runner snapshots pages, tags, settings and sessions: it sits <b>on top of</b> the things it records. <b>May import Layers 0–3.</b></p>
+      <p>The CMS itself: pages and their <code>lect</code> content model, page queries and snapshots, bulk actions, search, page and block types, locales, page events and the page-sync Durable Object. <code>compliance/evidence</code> lives here because its audited-mutation runner snapshots pages, tags, settings and sessions: it sits <b>on top of</b> the things it records. Two core-level files that live in <code>src/features/</code> also sit here because core calls them: <code>services.ts</code> (the service door) and <code>publication.ts</code> (its contract). <b>May import Layers 0–3</b>, plus <code>generated/</code> for the door.</p>
       <div class="cols">
         <div><h4>Holds</h4><ul>
           <li><code>pages/</code><span>lect model, editor, bulk-action, trash lifecycle, queries</span></li>
@@ -242,17 +242,19 @@ footer code { color: var(--muted); }
           <li><code>content-types/</code><span>page and block type stores, content config</span></li>
           <li><code>i18n.ts</code> <code>page-events.ts</code><span>locale registry, page event hooks</span></li>
           <li><code>durable-objects/</code><span>page sync, form-once DO</span></li>
+          <li><code>features/services.ts</code> <code>features/publication.ts</code><span>service door: publication(), trashLifecycle(), reservations</span></li>
         </ul></div>
         <div class="deps"><h4>Imports today</h4><ul>
           <li><code>auth</code>, <code>compliance</code>, <code>settings</code>, <code>extensions</code>, <code>http</code>, <code>db</code></li>
-          <li><span class="doorc">pages/bulk-action → <code>features/services</code> (door)</span></li>
+          <li>pages/bulk-action → <code>features/services</code> (same layer)</li>
+          <li><span class="doorc">features/services → <code>generated/services</code> (wiring)</span></li>
         </ul></div>
       </div>
     </article>
 
     <article class="card" id="L5" style="--c: var(--purple)">
       <div class="top"><span class="lv">Layer 5</span><h3>Presentation</h3></div>
-      <p>Turning data into admin HTML. <code>render</code> is the Liquid engine, layout, theme and the admin chrome (sidebar, branding, user menu); <code>view-models</code> shape data for each core screen; <code>feature.ts</code> declares what a feature may contribute to the chrome. <b>May import Layers 0–4</b>, and the feature registry through its doors.</p>
+      <p>Turning data into admin HTML. <code>render</code> is the Liquid engine, layout, theme and the admin chrome (sidebar, branding, user menu); <code>view-models</code> shape data for each core screen; <code>feature.ts</code> declares what a feature may contribute to the chrome, and <code>features/index.ts</code> (manifests, <code>featureInstalled()</code>) and <code>features/routers.ts</code> are its doors. <b>May import Layers 0–4</b>, plus <code>generated/</code> for the doors.</p>
       <div class="cols">
         <div><h4>Holds</h4><ul>
           <li><code>render/chrome.ts</code><span>admin render entry point</span></li>
@@ -260,29 +262,29 @@ footer code { color: var(--muted); }
           <li><code>render/client-view.ts</code> <code>layout.ts</code> <code>theme.ts</code><span>templating</span></li>
           <li><code>view-models/</code><span>dashboard, editor, read, settings, login…</span></li>
           <li><code>feature.ts</code><span>CmsFeature manifest type</span></li>
+          <li><code>features/index.ts</code> <code>features/routers.ts</code><span>manifest and router doors</span></li>
         </ul></div>
         <div class="deps"><h4>Imports today</h4><ul>
           <li><code>http</code>, <code>auth</code>, <code>settings</code>, <code>i18n</code>, <code>pages</code>, <code>compliance</code>, <code>extensions</code></li>
-          <li><span class="doorc">render/chrome → <code>features/index</code> (door)</span></li>
-          <li><span class="doorc">view-models/read, dashboard → <code>features/services</code> (door)</span></li>
+          <li>render/base-props, sidebar-items → <code>features/index</code> (same layer)</li>
+          <li>view-models/read, dashboard → <code>features/services</code> (Layer 4)</li>
+          <li><span class="doorc">features/index, routers → <code>generated/</code> (wiring)</span></li>
         </ul></div>
       </div>
     </article>
 
     <article class="card" id="L6" style="--c: var(--orange)">
-      <div class="top"><span class="lv">Layer 6</span><h3>Feature registry</h3></div>
-      <p>The only files outside a feature that are allowed to know which features exist. Each is a small door: <code>index.ts</code> lists manifests (chrome-safe), <code>services.ts</code> exposes feature services such as publication and trash lifecycle, <code>routers.ts</code> lists routers (kept away from the chrome). They import <code>generated/</code>, which <code>tools/build-features.mjs</code> writes from <code>cms.features.json</code> and which imports the feature folders. <b>That is the one sanctioned upward wire</b>: code generation, not a hand-written import.</p>
+      <div class="top"><span class="lv">Layer 6</span><h3>Wiring</h3></div>
+      <p>The three door files (<code>features/index.ts</code>, <code>services.ts</code>, <code>routers.ts</code>) are the only files outside a feature that know which features exist, and they live with core in Layers 4–5. They learn it from <code>generated/</code>, which <code>tools/build-features.mjs</code> writes from <code>cms.features.json</code> and which imports the feature folders. <b>Rule 9 exempts every edge into and out of <code>generated/</code></b>: it is the one cycle the stack accepts, made by code generation rather than a hand-written import.</p>
       <div class="cols">
         <div><h4>Holds</h4><ul>
-          <li><code>features/index.ts</code><span>features, featureInstalled()</span></li>
-          <li><code>features/services.ts</code><span>publication(), trashLifecycle()</span></li>
-          <li><code>features/routers.ts</code><span>feature routers, for routes and index only</span></li>
-          <li><code>features/publication.ts</code><span>shared publication types</span></li>
-          <li><code>generated/</code><span>manifests, services, routers</span></li>
+          <li><code>generated/manifests.ts</code><span>installed CmsFeature list, read by features/index</span></li>
+          <li><code>generated/services.ts</code><span>service entries, read by features/services</span></li>
+          <li><code>generated/routers.ts</code><span>admin and public routers, read by features/routers</span></li>
         </ul></div>
         <div class="deps"><h4>Imports today</h4><ul>
-          <li><code>core/feature</code>, <code>core/pages</code>, <code>core/compliance</code></li>
-          <li><span class="doorc">generated → each <code>features/&lt;id&gt;</code> (by design)</span></li>
+          <li><span class="doorc">each installed <code>features/&lt;id&gt;</code> (exempt)</span></li>
+          <li><span class="doorc">door types from <code>features/*.ts</code>, <code>core/feature</code> (exempt)</span></li>
         </ul></div>
       </div>
     </article>
@@ -330,7 +332,7 @@ footer code { color: var(--muted); }
   <!-- ── Still pointing up ──────────────────────────────────────────────── -->
   <div class="section-head">
     <h2>What still points up</h2>
-    <p>20 file-level imports crossed a layer the wrong way. Fixes A–C are done, so every layer from 0 to 4 is clean. The 6 that remain are the registry doors in D and the generated wiring in E.</p>
+    <p>20 file-level imports crossed a layer the wrong way. All five fixes are settled: A–C moved code down, D relabelled the doors as core-level files, and E is the generated wiring that rule 9 exempts. No layer imports one above it.</p>
   </div>
 
   <section class="fix" style="--c: var(--cyan)">
@@ -375,27 +377,27 @@ footer code { color: var(--muted); }
   </section>
 
   <section class="fix">
-    <div class="top"><h3>D · Core reaching features through doors</h3><span class="kind">4 imports · allowed today</span></div>
-    <p>These pass <code>check-boundaries.mjs</code>: they use the sanctioned registry files. They are listed because <b>they still make core load feature code at runtime</b>, so a strict stack would invert them (features register into core at boot). Decide per case; none is urgent.</p>
+    <div class="top"><h3>D · Core reaching features through doors</h3><span class="badge ok">relabelled · 30 Nov 2026</span></div>
+    <p>The doors stay where they are and keep working the same way at runtime; they are now <b>placed in the layer of the core code that calls them</b> instead of a layer above it. <code>services.ts</code> and <code>publication.ts</code> are Layer 4; <code>index.ts</code> and <code>routers.ts</code> are Layer 5. The stricter alternative, core-owned slots filled at startup, was considered and not taken: it would make core depend on <code>src/index.ts</code> having loaded first.</p>
     <table class="edges">
-      <thead><tr><th>Jump</th><th>Import</th><th>Note</th></tr></thead>
+      <thead><tr><th>Was</th><th>Import</th><th>Now</th></tr></thead>
       <tbody>
-        <tr><td class="jump d">5 → 6</td><td><code>render/base-props.ts</code> → <code>features/index.ts</code></td><td>Intended: the chrome reads each feature's nav keys, assets and baseProps. Guarded by rules 1, 2, 6, 7.</td></tr>
-        <tr><td class="jump d">5 → 6</td><td><code>view-models/read.ts</code>, <code>dashboard.ts</code> (type) → <code>features/services.ts</code></td><td>Asks <code>publication()</code> for live status. Could be passed in by the route instead.</td></tr>
-        <tr><td class="jump d">4 → 6</td><td><code>pages/bulk-action.ts</code> → <code>features/services.ts</code></td><td>Calls publication and trash lifecycle. A bulk action is orchestration; it could move up into routes.</td></tr>
+        <tr><td class="jump d">5 → 6</td><td><code>render/base-props.ts</code> → <code>features/index.ts</code></td><td>5 → 5. Also <code>render/sidebar-items.ts</code>. The chrome closure is still guarded by rules 1, 2, 6 and 7.</td></tr>
+        <tr><td class="jump d">5 → 6</td><td><code>view-models/read.ts</code>, <code>dashboard/page.ts</code> (type) → <code>features/services.ts</code></td><td>5 → 4.</td></tr>
+        <tr><td class="jump d">4 → 6</td><td><code>pages/bulk-action.ts</code> → <code>features/services.ts</code></td><td>4 → 4.</td></tr>
       </tbody>
     </table>
   </section>
 
   <section class="fix">
-    <div class="top"><h3>E · Registry wiring</h3><span class="kind">2 imports · by design</span></div>
-    <p><code>features/index.ts</code> → <code>generated/manifests.ts</code> and <code>features/services.ts</code> → <code>generated/services.ts</code>. The generated files import each installed feature, so this is how core can call a feature without naming it. <b>Leave as is</b>; it is regenerated from <code>cms.features.json</code>.</p>
+    <div class="top"><h3>E · Registry wiring</h3><span class="badge ok">exempt in rule 9</span></div>
+    <p><code>features/index.ts</code> → <code>generated/manifests.ts</code>, <code>features/services.ts</code> → <code>generated/services.ts</code> and <code>features/routers.ts</code> → <code>generated/routers.ts</code>. The generated files import each installed feature, so this is how core can call a feature without naming it. Rule 9 skips any edge into or out of <code>src/generated/</code>; everything else still has to point down.</p>
   </section>
 
   <p class="note">Inside a layer, folders may use each other. Two pairs do: <code>auth</code> ↔ <code>security</code> at Layer 3, and <code>pages</code> ↔ <code>compliance/evidence</code> at Layer 4 (bulk actions call page evidence; page evidence reads page snapshots). Both are fine under the rules, but if you want either folder to stand alone later, the snapshot files in <code>pages/database/</code> are the natural thing to move.</p>
 
   <footer>
-    Measured from the working tree (uncommitted refactor included) on 30 Nov 2026 by resolving every relative <code>import</code>, <code>export … from</code> and <code>import()</code> under <code>src/</code>, type-only imports included. Before these fixes, all of core and features form one import cycle: <code>core/db → features/index → generated → features/* → core/*</code>. Fix A removed <code>core/db</code> from that loop; core still reaches the registry through the doors in fix D. With A–C done, the only upward imports left are the doors and wiring, and the layer order above is enforced as rule 9 of <code>tools/check-boundaries.mjs</code> (its <code>LAYERS</code> table). When you add or move a folder, update that table and this page together.
+    Measured from the working tree (uncommitted refactor included) on 30 Nov 2026 by resolving every relative <code>import</code>, <code>export … from</code> and <code>import()</code> under <code>src/</code>, type-only imports included. Before these fixes, all of core and features form one import cycle: <code>core/db → features/index → generated → features/* → core/*</code>. Fix A removed <code>core/db</code> from that loop. The loop that remains runs through <code>generated/</code> only (fix E), and the layer order above is enforced as rule 9 of <code>tools/check-boundaries.mjs</code> (its <code>LAYERS</code> table). When you add or move a folder, update that table and this page together.
   </footer>
 </main>
 </body>
