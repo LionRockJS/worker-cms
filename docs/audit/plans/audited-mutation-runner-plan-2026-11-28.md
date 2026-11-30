@@ -1,6 +1,16 @@
 # Audited mutation runner: porting plan
 
-**Status (30 November 2026)** Host settings, Waves A1, C and D, the page–tag prototype and P1–P7 are complete. Paid subscription settlement retains its documented debit transaction. After the source folder restructure (through `8e6ae6a`), the standard `npm test` suite passed (4,060 tests across 114 files, with every repository check) and `check:feature-off` passed all 14 profiles.
+**Status (30 November 2026)**
+
+| Waves | State |
+|---|---|
+| 0, A1, A2, B, C, D | **Done.** 23 writers use the runner (P1–P7, the page–tag prototype, record holds, submission ingestion and the Wave D cron writers included). The writers marked "stays as is" or "retains" keep their own transactions for the recorded reasons. |
+| E | **Not started.** Self-profile, session removal and plugin sequences still build their own batches. The `outbox` and `planned` sinks (E8) do not exist yet. |
+| A3, F | **Not started.** Both are decisions to record, not ports. |
+
+After the source folder restructure (through `8e6ae6a`), the standard `npm test` suite passed (4,060 tests across 114 files, with every repository check) and `check:feature-off` passed all 14 profiles. Both passed again on 30 November after the `docs/audit` regrouping.
+
+Reading notes: the "Fit check" and "Stopping point" sections record decisions from 28 November that P2–P7 later reversed; they are kept as history. Phase notes saying the standard `npm test` was blocked by the sandbox's localhost listener are also historical: the full suite now passes.
 
 ## Goal
 
@@ -14,7 +24,7 @@ Every audited D1 write states the same four things and lets one runner, [`audite
 | **Decide**: a pure plan of writes, receipts and expected final state | Commit batch: admission → writes with `changes()` checks → receipts → postconditions → re-admission |
 | | Failure: coarse outage incident, then the writer's own error |
 
-Today about 45 files and 5,000 lines build these steps by hand, in different orders and under different names. Once a writer has moved, it reads as a declaration. Later changes, such as the audit-recording-off switch or one shared policy read, then happen in one place.
+When this plan started (28 November), about 45 files and 5,000 lines built these steps by hand, in different orders and under different names. Once a writer has moved, it reads as a declaration. Later changes, such as the audit-recording-off switch or one shared policy read, then happen in one place.
 
 ## Rules for every port
 
@@ -32,25 +42,25 @@ Each extension is added by the first writer that needs it (named in the "First u
 
 | # | Extension | What it adds | First user |
 |---|---|---|---|
-| E1 | Several receipts per plan | Service groups share an operation ID and each carry an exact, individually classified receipt. A group can record a denial without a business write. | Plugin page update (implemented) |
+| E1 | Several receipts per plan | Service groups share an operation ID and each carry an exact, individually classified receipt. A group can record a denial without a business write. | Plugin page update (done, P2) |
 | E2 | Classification from rows | `classify` may be a function of the snapshot rows, and a plan may add containers, for page types, taxonomies and tag sets known only after reading | Runtime types (done) |
-| E3 | Read logging options | `read` becomes optional per snapshot, and can carry `uuidById` and page-type kinds so floor-aware page reads keep their exact evidence | Draft content |
+| E3 | Read logging options | `read` becomes optional per snapshot, and can carry `uuidById` and page-type kinds so floor-aware page reads keep their exact evidence | Draft content (done, P1) |
 | E4 | Pre-write checks | `plan.admit` statements run after admission and before the writes (for example an ID allocator still matching what `decide` read) | Credits administration (done) |
-| E5 | Actor adapters | Signed-in writers use a capability or `self`. Plugin writers supply their captured credential principal, classification and guards. Job writers use their captured subject and lease guards. System writers supply their service principal and policy without requiring an HTTP context. | Credits administration, plugin pages, claimed content jobs and automatic plugin identity |
-| E6 | Result rows | `returning` runs last. A session plan returns the first row and a service plan returns all rows. | Plugin registration and plugin page update (implemented) |
-| E7 | Trailing statements | A grouped plan can run checkpoint statements after its page receipts and before final state and receipt verification. | Batch edits (implemented) |
-| E8 | Sinks | `primary` (default), `outbox` (containment operations that must succeed during a primary audit outage, with delivery after commit) and `planned` (counter projections with a final guard) | `outbox`: identity disconnect; `planned`: plugin sequences |
-| E9 | Error mapping | `passthrough(error)` keeps the writer's own errors and skips the outage incident. An async `unavailable` callback can record the writer's failure outcome before the runner reports the outage. | Locales (passthrough), plugin tag ensure (async outcome) |
-| E10 | External inputs | Reads from another database (`PUBLISHED_DB`, R2) are passed into `decide` as unguarded input, because they cannot share the private D1 batch | Published-to-draft pull |
-| E11 | Lost-acknowledgment reconciliation | The runner can verify exact receipts, state and current authority in a read-only batch after a failed submission. The original write is submitted once. | Trash lifecycle (implemented) |
+| E5 | Actor adapters | Signed-in writers use a capability or `self`. Plugin writers supply their captured credential principal, classification and guards. Job writers use their captured subject and lease guards. System writers supply their service principal and policy without requiring an HTTP context. | Credits administration, plugin pages, claimed content jobs and automatic plugin identity (done) |
+| E6 | Result rows | `returning` runs last. A session plan returns the first row and a service plan returns all rows. | Plugin registration and plugin page update (done) |
+| E7 | Trailing statements | A grouped plan can run checkpoint statements after its page receipts and before final state and receipt verification. | Batch edits (done, P3) |
+| E8 | Sinks | `primary` (default), `outbox` (containment operations that must succeed during a primary audit outage, with delivery after commit) and `planned` (counter projections with a final guard) | `outbox`: identity disconnect; `planned`: plugin sequences. **Not built:** waits for Wave E |
+| E9 | Error mapping | `passthrough(error)` keeps the writer's own errors and skips the outage incident. An async `unavailable` callback can record the writer's failure outcome before the runner reports the outage. | Locales (passthrough), plugin tag ensure (async outcome) (done) |
+| E10 | External inputs | Reads from another database (`PUBLISHED_DB`, R2) are passed into `decide` as unguarded input, because they cannot share the private D1 batch | Submission ingestion (done). The published-to-draft pull itself stayed as is |
+| E11 | Lost-acknowledgment reconciliation | The runner can verify exact receipts, state and current authority in a read-only batch after a failed submission. The original write is submitted once. | Trash lifecycle (done, P3) |
+| E12 | Decide clock | `decide` may read the transaction clock once, with trusted extra columns such as a next ID; the runner reuses it as the timestamp baseline. A `null` plan means no change | Runtime types (done) |
 | E13 | Follow-up snapshots | `decide` may snapshot rows that depend on the first ones (for example a plugin's owned approvals). They are read, logged and guarded at admission exactly like the first snapshot | Plugin registration (done) |
 | E14 | Policy-derived classes | `decide` can read `tools.policy` and add raw classes, for rules such as a wildcard page-type grant covering every classified page type. Follow-up snapshots may classify from the rows they read | Plugin financial settings (done) |
-| E12 | Decide clock | `decide` may read the transaction clock once, with trusted extra columns such as a next ID; the runner reuses it as the timestamp baseline. A `null` plan means no change | Runtime types (done) |
-| E15 | Planned policy advance | Admit against the captured generation. Check the receipt and current authority against the exact expected final generation. Static final checks need no clock read. | Taxonomies and tags (implemented) |
+| E15 | Planned policy advance | Admit against the captured generation. Check the receipt and current authority against the exact expected final generation. Static final checks need no clock read. | Taxonomies and tags (done, P4) |
 
 ## Waves
 
-Line counts are the current file sizes. Estimates are engineering days, rough, and include the full-suite run and the review of each commit.
+Line counts are file sizes on 30 November 2026, after the port for writers marked done. Estimates are engineering days, rough, and include the full-suite run and the review of each commit.
 
 ### Wave 0: done
 
@@ -64,16 +74,18 @@ Five writers moved; plugin approval, the published-to-draft pull and page access
 
 | Writer | Lines | Tests | Needs | Notes |
 |---|---|---|---|---|
-| [Runtime types and blueprint extensions](../../../src/features/runtime-content-types/mutation-evidence.ts) | 96 | `runtime-type-mutation-evidence` | E2, E12 | **Done.** Three operations with one receipt each. Round trips: create 9 → 5, no-op 8 → 4, remove 8 → 5 |
-| [Locales and messages](../../../src/features/i18n/mutation-evidence.ts) | 106 | `locale-mutation-evidence`, `i18n` | E9 | **Done** (`e642aab`). Message save 8 → 5, no-op 8 → 4 |
-| [Plugin registration](../../../src/features/plugins/registration-evidence.ts) | 102 | `plugin-registration-evidence` | E6, E9, E12, E13 | **Done.** Create, toggle and remove 7 → 5. `capturePluginMutationContext` stays until approval and settings move |
-| [Plugin approval](../../../src/features/plugins/approval-evidence.ts) | 212 | `plugin-approval-evidence` | — | **Stays as is (rule 6).** It would need four bespoke hooks: containment revokes that skip the regulated gate, a guard batch mid-plan before fetching asset bytes, next IDs from `sqlite_sequence` with their own guards, and policy scans for overlapping storage prefixes. It keeps `capturePluginMutationContext` |
-| [Plugin financial settings](../../../src/features/plugins/settings-evidence.ts) | 68 | `plugin-financial-settings-evidence` | E13, E14 | **Done.** Shares `beginPluginRegistryMutation` with registration. Added a wildcard-grant classification test (passes before and after) |
-| [Credits administration](../../../src/features/credits/admin-mutation.ts) | 118 | `financial-administration-evidence` | E4, E5 `self`, E12, E13 | **Done.** Wallets and ledgers are a follow-up snapshot; ledger IDs come from the clock read. Counted from code: about 9–12 → 6 round trips. The users lookup is now logged as a read even for an unknown recipient (more evidence, not less) |
-| [Published-to-draft pull](../../../src/features/publish/pull.ts) | 131 | `sensitive-read-coverage` | — | **Stays as is (rule 6).** Its classification comes from the published source's read-evidence rows; its local snapshots are deliberately not logged; the existing-draft path logs a strict read keyed by the row's page type; the sensitivity pin has no fixed change count |
-| [Page access policy](../../../src/routes/admin/pages/access.ts) | 151 | `page-access` | — | **Stays as is (rules 1 and 6).** A guard failure answers 409 (reload and retry), not an outage 503; evidence is always class `none` with no policy guard; `INSERT OR IGNORE` grants have no fixed change count |
+| [Runtime types and blueprint extensions](../../../src/features/runtime-content-types/mutation-evidence.ts) | 110 | `runtime-type-mutation-evidence` | E2, E12 | **Done.** Three operations with one receipt each. Round trips: create 9 → 5, no-op 8 → 4, remove 8 → 5 |
+| [Locales and messages](../../../src/features/i18n/mutation-evidence.ts) | 111 | `locale-mutation-evidence`, `i18n` | E9 | **Done** (`e642aab`). Message save 8 → 5, no-op 8 → 4 |
+| [Plugin registration](../../../src/features/plugins/registration-evidence.ts) | 126 | `plugin-registration-evidence` | E6, E9, E12, E13 | **Done.** Create, toggle and remove 7 → 5. `capturePluginMutationContext` stays until approval and settings move |
+| [Plugin approval](../../../src/features/plugins/approval-evidence.ts) | 213 | `plugin-approval-evidence` | — | **Stays as is (rule 6).** It would need four bespoke hooks: containment revokes that skip the regulated gate, a guard batch mid-plan before fetching asset bytes, next IDs from `sqlite_sequence` with their own guards, and policy scans for overlapping storage prefixes. It keeps `capturePluginMutationContext` |
+| [Plugin financial settings](../../../src/features/plugins/settings-evidence.ts) | 76 | `plugin-financial-settings-evidence` | E13, E14 | **Done.** Shares `beginPluginRegistryMutation` with registration. Added a wildcard-grant classification test (passes before and after) |
+| [Credits administration](../../../src/features/credits/admin-mutation.ts) | 108 | `financial-administration-evidence` | E4, E5 `self`, E12, E13 | **Done.** Wallets and ledgers are a follow-up snapshot; ledger IDs come from the clock read. Counted from code: about 9–12 → 6 round trips. The users lookup is now logged as a read even for an unknown recipient (more evidence, not less) |
+| [Published-to-draft pull](../../../src/features/publish/pull.ts) | 133 | `sensitive-read-coverage` | — | **Stays as is (rule 6).** Its classification comes from the published source's read-evidence rows; its local snapshots are deliberately not logged; the existing-draft path logs a strict read keyed by the row's page type; the sensitivity pin has no fixed change count |
+| [Page access policy](../../../src/routes/admin/pages/access.ts) | 152 | `page-access` | — | **Stays as is (rules 1 and 6).** A guard failure answers 409 (reload and retry), not an outage 503; evidence is always class `none` with no policy guard; `INSERT OR IGNORE` grants have no fixed change count |
 
 ## Fit check after Wave A1 (28 November 2026)
+
+*Superseded by P1–P7: the page pattern was designed (page pattern prototype, P1) and every writer in this table now uses the runner, apart from those recorded as staying: metered debits, the plugin publish API, and the trash hold and audit administration routes in Wave A2.*
 
 The runner fits writers that snapshot whole tables and log every read. Page-centric writers deliberately log only the page read, keyed by page type and UUID (often through the request read buffer), check page access partway through planning, and some change the classification policy version inside their own batch. **Decision: the page pattern is deferred.** Writers that need it stay as they are until it is designed, rather than growing the runner one writer at a time.
 
@@ -86,6 +98,8 @@ The runner fits writers that snapshot whole tables and log every read. Page-cent
 The page pattern would need, at least: per-snapshot read logging that can be off or custom (including request-buffered page reads), a page-access check in the actor step, writes that move the policy version, and 409 or denial answers next to the 503 path.
 
 ## Stopping point: keep the runner simple (28 November 2026)
+
+*Superseded the same day: the page pattern prototype and P1–P7 reopened the port. Plugin state, automatic identity, record holds, taxonomy ensure and Wave D now use the runner; display name and the rest of Wave E have not moved.*
 
 **Decision: the runner stays at its current scope.** It serves signed-in admin changes that snapshot whole tables and log every read. Six writers use it: host settings, locales, runtime types, plugin registration, plugin limits and pricing, and credits administration. Every one of them dropped round trips (typically 7–9 down to 4–5). The code did not shrink: the runner is 234 lines, and the six writers together grew by 36 lines. What it bought is one fixed order of steps and fewer round trips.
 
@@ -114,6 +128,8 @@ Next candidates for the aggregate are the draft editor and the batch writer, whi
 ## P1 draft editor on the page aggregate
 
 **Goal:** move [`saveDraftContent` and `removeDraftHistory`](../../../src/core/compliance/evidence/pages/draft-content.ts) (147 lines; the page editor, quick create, restore and history deletion) onto `PageSnapshot`, so the second and largest page writer proves the aggregate generalizes. The runner stays as it is apart from one read mode.
+
+*As built:* the content options became a separate source, `contentSnapshot` in [`content-snapshot.ts`](../../../src/core/pages/database/content-snapshot.ts), next to `associationSnapshot`; there is no single `PageSnapshot` type.
 
 **Why this one next:** it runs inside a signed-in request, like tag association. The batch writer and the trash lifecycle also run from queued jobs with only `env` and a user. That is the environment-only context the runner deliberately excludes, so they wait for a separate decision (P3).
 
@@ -162,12 +178,12 @@ The same HTTP fixtures executed the following D1 calls before and after P1. Thes
 
 | Phase | Writers | Status |
 |---|---|---|
-| P2 | Plugin page update, create and duplicate | Implemented. Targeted verification passed. Standard full-suite verification is pending. |
-| P3 | Batch weights and bulk edits, trash lifecycle, plugin page delete | Implemented. Targeted verification passed. Standard full-suite verification is pending. |
-| P4 | Taxonomies and tags | Implemented. Targeted verification passed. Standard full-suite verification is pending. |
-| P5 | Plugin taxonomy and tag ensure | Implemented. Targeted verification passed. Standard full-suite verification is pending. |
-| P6 | Plugin state PUT and DELETE | Implemented. Targeted verification passed. Standard full-suite verification is pending. |
-| P7 | Automatic plugin identity claims | Implemented. Targeted verification passed. Standard full-suite verification is pending. |
+| P2 | Plugin page update, create and duplicate | **Done.** Targeted verification passed; the standard full suite passed on 30 November. |
+| P3 | Batch weights and bulk edits, trash lifecycle, plugin page delete | **Done.** Targeted verification passed; the standard full suite passed on 30 November. |
+| P4 | Taxonomies and tags | **Done.** Targeted verification passed; the standard full suite passed on 30 November. |
+| P5 | Plugin taxonomy and tag ensure | **Done.** Targeted verification passed; the standard full suite passed on 30 November. |
+| P6 | Plugin state PUT and DELETE | **Done.** Targeted verification passed; the standard full suite passed on 30 November. |
+| P7 | Automatic plugin identity claims | **Done.** Targeted verification passed; the standard full suite passed on 30 November. |
 
 #### P2 fit check
 
@@ -296,27 +312,27 @@ After a confirmed SQLite rollback, the writer uses a read-only runner plan to va
 
 The state and identity evidence suite passed all **106 existing tests** in standalone workerd. The complete targeted regression run passed **1,916 tests**. Removing the runner's final state checks caused five identity regressions to fail. Standard `npm test` remains blocked by the localhost listener restriction.
 
-### Wave A2: page and taxonomy writers
+### Wave A2: page and taxonomy writers — done
 
 | Writer | Lines | Tests | Needs | Notes |
 |---|---|---|---|---|
-| [Page–tag association](../../../src/core/compliance/evidence/pages/tag-associations.ts) | 102 | `page-tag-association-evidence` | page aggregate | **Done** (page pattern prototype) |
-| [Taxonomies and tags](../../../src/core/compliance/evidence/taxonomy/mutations.ts) | 272 | `taxonomy-mutation-evidence`, `classification-policy-version`, `config-transfer` | E3, E15 | **Done** (P4). Exact generation advance and request-buffered reads. |
-| [Draft content and history](../../../src/core/compliance/evidence/pages/draft-content.ts) | 147 | `content-mutation-evidence`, `quick-create-mutation-evidence` | E2, E3, E4, E6, E9 | **Done** (P1). Uses the page aggregate to guard content, versions, links, floors, and the owner policy. |
-| [Trash routes](../../../src/features/trash/routes.ts) | 232 | `page-lifecycle-mutation-evidence` | — | **Stays as is.** Hold changes are about six lines with no snapshot and no policy guard; the runner would only add guards |
-| [Audit administration](../../../src/features/audit/routes.ts) | 319 | `audit-review`, `classification-policy-version` | — | **Stays as is.** `data_class.set` moves the policy version in its batch and answers a declassification with 409; already about 20 lines |
+| [Page–tag association](../../../src/core/compliance/evidence/pages/tag-associations.ts) | 62 | `page-tag-association-evidence` | page aggregate | **Done** (page pattern prototype) |
+| [Taxonomies and tags](../../../src/core/compliance/evidence/taxonomy/mutations.ts) | 208 | `taxonomy-mutation-evidence`, `classification-policy-version`, `config-transfer` | E3, E15 | **Done** (P4). Exact generation advance and request-buffered reads. |
+| [Draft content and history](../../../src/core/compliance/evidence/pages/draft-content.ts) | 136 | `content-mutation-evidence`, `quick-create-mutation-evidence` | E2, E3, E4, E6, E9 | **Done** (P1). Uses the page aggregate to guard content, versions, links, floors, and the owner policy. |
+| [Trash routes](../../../src/features/trash/routes.ts) | 234 | `page-lifecycle-mutation-evidence` | — | **Stays as is.** Hold changes are about six lines with no snapshot and no policy guard; the runner would only add guards |
+| [Audit administration](../../../src/features/audit/routes.ts) | 321 | `audit-review`, `classification-policy-version` | — | **Stays as is.** `data_class.set` moves the policy version in its batch and answers a declassification with 409; already about 20 lines |
 
-### Wave A3: users and roles (about 1–2 days; decision first)
+### Wave A3: users and roles — not started (about 1–2 days; decision first)
 
 [`role-writes.ts`](../../../src/features/users-roles/role-writes.ts), [`roles.ts`](../../../src/features/users-roles/routes/roles.ts), [`users.ts`](../../../src/features/users-roles/routes/users.ts) and [`ip-access.ts`](../../../src/features/users-roles/routes/ip-access.ts) (about 700 lines; tests `role-mutation-audit`, `role-store`, `ip-access`, `initial-user-roles`). These build receipts with `mutationAuditSelect`, which writes one receipt per affected row from SQL inside the batch (for example, every user losing a deleted role). **Decision gate:** add a receipt-from-SQL variant to the runner (E1b), or leave this family as is. Recommendation: leave it unless Wave A2 shows the declarations staying small, because its SQL-projected receipts are already a single coherent pattern.
 
-### Wave B: queued jobs — P3 implementation
+### Wave B: queued jobs — done (P3)
 
 | Writer | Lines | Tests | Needs | Notes |
 |---|---|---|---|---|
-| [Batch weights, reorder and bulk edits](../../../src/core/compliance/evidence/pages/batch.ts) | 204 | `page-batch-mutation-evidence`, `bulk-publish-round-trips` | E5 `job`, E1, E2, E7 | Runner handles attributed batch and per-page receipts. Existing round-trip budget passed. |
-| [Job progress checkpoint](../../../src/features/jobs/local-bulk-checkpoint.ts) | 47 | `page-batch-mutation-evidence` | E7 | Runs in the plan's `tail` before final verification. |
-| [Trash, restore and purge lifecycle](../../../src/features/trash/lifecycle-mutation-evidence.ts) | 236 | `page-lifecycle-mutation-evidence`, `record-lifecycle`, `plugin-page-delete-evidence` | E5 `job`, E1, E11 | Runner checks exact outcome before publication withdrawal after a lost acknowledgement. |
+| [Batch weights, reorder and bulk edits](../../../src/core/compliance/evidence/pages/batch.ts) | 234 | `page-batch-mutation-evidence`, `bulk-publish-round-trips` | E5 `job`, E1, E2, E7 | **Done** (P3). Runner handles attributed batch and per-page receipts. Existing round-trip budget passed. |
+| [Job progress checkpoint](../../../src/features/jobs/local-bulk-checkpoint.ts) | 48 | `page-batch-mutation-evidence` | E7 | **Done** (P3). Runs in the plan's `tail` before final verification. |
+| [Trash, restore and purge lifecycle](../../../src/features/trash/lifecycle-mutation-evidence.ts) | 287 | `page-lifecycle-mutation-evidence`, `record-lifecycle`, `plugin-page-delete-evidence` | E5 `job`, E1, E11 | **Done** (P3). Runner checks exact outcome before publication withdrawal after a lost acknowledgement. |
 
 ### Wave C: plugin credential — complete
 
@@ -324,17 +340,17 @@ Request-based writers use the captured plugin credential authority, with a store
 
 | Writer | Lines | Tests | Needs | Notes |
 |---|---|---|---|---|
-| [Automatic plugin identity](../../../src/features/plugins/automatic-identity-evidence.ts) | 103 | `plugin-state-mutation-evidence`, `plugin-registration-evidence` | E5 system | **Done** (P7). Uses the system adapter with read-only winner recovery. |
+| [Automatic plugin identity](../../../src/features/plugins/automatic-identity-evidence.ts) | 105 | `plugin-state-mutation-evidence`, `plugin-registration-evidence` | E5 system | **Done** (P7). Uses the system adapter with read-only winner recovery. |
 | [Plugin state](../../../src/features/plugins/state-evidence.ts) | 100 | `plugin-state-mutation-evidence`, `plugin-state` | E1, E5 | **Done** (P6). Reuses the captured store authority. |
-| [Record holds](../../../src/features/plugins/hold-evidence.ts) | 129 | `plugin-holds` | E1, E5 | **Done.** The runner commits conditional expiry cleanup, placement/extension and receipts. The caller retains the bounded stale-extension replan. |
+| [Record holds](../../../src/features/plugins/hold-evidence.ts) | 130 | `plugin-holds` | E1, E5 | **Done.** The runner commits conditional expiry cleanup, placement/extension and receipts. The caller retains the bounded stale-extension replan. |
 | [Taxonomy ensure](../../../src/features/plugins/taxonomy-ensure.ts) | 104 | `cms-api` | E1, E5 | **Done** (P5). Separate taxonomy approval and per-taxonomy receipts. |
-| [Tag ensure](../../../src/features/plugins/tag-ensure-evidence.ts) | 172 | `plugin-tag-ensure-evidence`, `cms-api` | E1, E5, E9 | **Done** (P5). Per-tag and batch receipts, guarded return rows and outcome evidence. |
-| [Page update](../../../src/features/plugins/page-update-evidence.ts) | 185 | `plugin-page-update-evidence` | E2, E4 | **Done** (P2). Keeps the highest audit `seq` as a concurrency witness. |
-| [Page create and duplicate](../../../src/features/plugins/page-create-evidence.ts) | 199 | `plugin-page-create-evidence`, `plugin-page-duplicate-evidence` | E1, E2, E4 | **Done** (P2). Keeps quota, credit compensation and progress in the writer. |
+| [Tag ensure](../../../src/features/plugins/tag-ensure-evidence.ts) | 173 | `plugin-tag-ensure-evidence`, `cms-api` | E1, E5, E9 | **Done** (P5). Per-tag and batch receipts, guarded return rows and outcome evidence. |
+| [Page update](../../../src/features/plugins/page-update-evidence.ts) | 278 | `plugin-page-update-evidence` | E2, E4 | **Done** (P2). Keeps the highest audit `seq` as a concurrency witness. |
+| [Page create and duplicate](../../../src/features/plugins/page-create-evidence.ts) | 344 | `plugin-page-create-evidence`, `plugin-page-duplicate-evidence` | E1, E2, E4 | **Done** (P2). Keeps quota, credit compensation and progress in the writer. |
 | [Page delete](../../../src/features/plugins/page-delete-evidence.ts) | 113 | `plugin-page-delete-evidence` | Wave B lifecycle | **Done** (P3). Each content chunk commits through the lifecycle runner. The route retains operation intent and progress. |
-| [Metered debits](../../../src/features/credits/debit-evidence.ts) and [contributor credits API](../../../src/features/credits/routes/contributor-api.ts) | 506 | `plugin-credits`, `credits`, `diamond-credits` | — | **Retains its transaction (rule 6).** The receipt precedes the debit. The keyed reply is captured before the balance changes, and settlement and ledger checks depend on statement order. A port would need receipt-first writes and dedicated transaction-time settlement and reply checks. |
+| [Metered debits](../../../src/features/credits/debit-evidence.ts) and [contributor credits API](../../../src/features/credits/routes/contributor-api.ts) | 509 | `plugin-credits`, `credits`, `diamond-credits` | — | **Retains its transaction (rule 6).** The receipt precedes the debit. The keyed reply is captured before the balance changes, and settlement and ledger checks depend on statement order. A port would need receipt-first writes and dedicated transaction-time settlement and reply checks. |
 | [Plugin publish API](../../../src/features/plugins/routes/publish-api.ts) | 157 | `outbound-publication-audit` | — | **Retains its delivery audit.** Intent is durable before dispatch. The outcome follows each destination response, including uncertain delivery. These boundaries span D1, R2 and plugin Workers. |
-| [Submission ingestion](../../../src/features/publish/submission-ingest.ts) | 288 | `submission-ingest` | E1, E5, E6, E10 | **Done.** Cron and credentialed requests share the runner's private-D1 commit. Published-source reads precede it and submission hooks follow acknowledgment. |
+| [Submission ingestion](../../../src/features/publish/submission-ingest.ts) | 291 | `submission-ingest` | E1, E5, E6, E10 | **Done.** Cron and credentialed requests share the runner's private-D1 commit. Published-source reads precede it and submission hooks follow acknowledgment. |
 
 Hold placement, extension and expired-hold replacement stayed at 13 private-D1 calls. An unchanged hold stayed at 12. The runner accepts zero or one changed row for the expiry cleanup and requires exactly one for the placement or extension itself.
 
@@ -352,8 +368,8 @@ The targeted standalone workerd run passed **2,108 distinct tests** across 33 fi
 | Writer | Lines | Tests | Needs | Notes |
 |---|---|---|---|---|
 | [Job retention](../../../src/features/jobs/services.ts) | 77 | `record-lifecycle` | E5 `system` | **Done.** Reuses the system adapter, and commits the payload clear with its receipt and final state checks. |
-| [Job enqueue, claim and outcome](../../../src/features/jobs/queue.ts) | 341 | `page-batch-mutation-evidence`, `sensitivity-floors` | E5 | **Done.** The runner commits each row change and receipt. Claim and outcome recovery retain their exact row and operation-ID checks, including the losing worker's return value. |
-| [Recurring billing](../../../src/features/credits/subscriptions.ts) | 422 | `credit-subscriptions` | E1, E5, E11 | **Done with a transaction boundary.** Usage reports and schedule-only outcomes use the runner. Paid settlement shares the Wave C debit writer and retains its receipt-first transaction, which advances the billing date with the wallet debit and ledger entry. |
+| [Job enqueue, claim and outcome](../../../src/features/jobs/queue.ts) | 342 | `page-batch-mutation-evidence`, `sensitivity-floors` | E5 | **Done.** The runner commits each row change and receipt. Claim and outcome recovery retain their exact row and operation-ID checks, including the losing worker's return value. |
+| [Recurring billing](../../../src/features/credits/subscriptions.ts) | 423 | `credit-subscriptions` | E1, E5, E11 | **Done with a transaction boundary.** Usage reports and schedule-only outcomes use the runner. Paid settlement shares the Wave C debit writer and retains its receipt-first transaction, which advances the billing date with the wallet debit and ledger entry. |
 
 Retention selects up to 500 eligible jobs using only their identifiers, statuses and timestamps. The runner checks that every selected job still matches, clears its request body and user snapshot, records the exact classified receipt, and verifies the final state. Idle scans stayed at one private-D1 call and active scans at three.
 
@@ -371,30 +387,30 @@ Request enqueue now reuses the policy already captured with session authority. S
 
 The completed Wave D run passed **2,137 targeted tests** across 34 files in standalone workerd. The new queue rollback and schedule acknowledgment tests passed on both the original and migrated writers. Removing the relevant assertion, authority recheck, or recovery caused the corresponding regression to fail. Repository checks passed.
 
-### Wave E: outbox and counter sinks (about 1–2 days)
+### Wave E: outbox and counter sinks — not started (about 1–2 days)
 
 | Writer | Lines | Tests | Needs | Notes |
 |---|---|---|---|---|
-| [Identity disconnect and display name](../../../src/core/auth/accounts/self-profile.ts) | 160 | `self-profile-mutation-audit` | E8 `outbox`, E5 `self` | Disconnect uses the outbox; a name edit uses the primary sink |
+| [Identity disconnect and display name](../../../src/core/auth/accounts/self-profile.ts) | 163 | `self-profile-mutation-audit` | E8 `outbox`, E5 `self` | Disconnect uses the outbox; a name edit uses the primary sink |
 | [Session removal](../../../src/core/compliance/audit/session-evidence.ts) | 99 | `session-lifecycle-evidence` | E8 `outbox`, `system` | Up to 50 receipts in one batch; delivery is left to the sweeper |
-| [Authentication denials](../../../src/core/compliance/audit/denials.ts) | 58 | `auth-denial-evidence` | E8 | Standalone refusals with no business write. **Probably stays as is**: there is nothing for the runner to guard |
+| [Authentication denials](../../../src/core/compliance/audit/denials.ts) | 60 | `auth-denial-evidence` | E8 | Standalone refusals with no business write. **Probably stays as is**: there is nothing for the runner to guard |
 | [Plugin sequences](../../../src/features/plugins/sequence-evidence.ts) | 74 | `plugin-sequence-mutation-evidence`, `plugin-sequences` | E8 `planned` | Counter values live in the receipt detail |
 
-### Wave F: sign-in flows (half a day to evaluate)
+### Wave F: sign-in flows — not yet evaluated (half a day)
 
 [`sessions.ts`](../../../src/core/auth/sessions/sessions.ts), [`oauth-account.ts`](../../../src/core/auth/accounts/oauth-account.ts) and [`registration.ts`](../../../src/core/auth/accounts/registration.ts) (535 lines). These run before a CMS session exists, or create one, with bespoke envelopes and token handling. **Recommendation: keep them as they are**, unless Waves A–E leave the adapters able to express them with no new hooks. Record the decision here either way.
 
 ### Out of scope: best-effort `logAudit` callers
 
-These write their audit row after the change, not in the same transaction: [`pages/events.ts`](../../../src/core/pages/events.ts), [`bulk-action.ts`](../../../src/core/pages/bulk-action.ts) summaries, media [upload](../../../src/features/media/routes/upload.ts) and [files](../../../src/features/media/routes/files.ts), plugin [hooks](../../../src/features/plugins/hooks.ts) and [hook API](../../../src/features/plugins/api/hooks.ts), [plugin management](../../../src/features/plugins/routes/manage.ts) and [publish routes](../../../src/features/publish/routes.ts). Moving them onto the runner would make them refuse the change when audit is unavailable. That is a behavior change belonging to the W4b R3–R6 scope, not this refactor, and needs its own decision.
+These write their audit rows after the change, not in the same transaction (through `logAudit`, `logAuditBatch` or `logAuditBatchVia`): [`pages/events.ts`](../../../src/core/pages/events.ts), [`bulk-action.ts`](../../../src/core/pages/bulk-action.ts) summaries, media [upload](../../../src/features/media/routes/upload.ts) and [files](../../../src/features/media/routes/files.ts), plugin [hooks](../../../src/features/plugins/hooks.ts) and [hook API](../../../src/features/plugins/api/hooks.ts), [plugin management](../../../src/features/plugins/routes/manage.ts) and [publish routes](../../../src/features/publish/routes.ts). Moving them onto the runner would make them refuse the change when audit is unavailable. That is a behavior change belonging to the W4b R3–R6 scope, not this refactor, and needs its own decision.
 
 ## Order and dependencies
 
 ```text
-Wave 0 (done) ─┬─ A1 ─ A2 ─┬─ A3 (decision)
-               │           └─ B ─┬─ C (page delete after B)
-               │                 └─ D
-               └──────────────────── E (after A1 introduces E5 self)
+Wave 0 ✓ ─┬─ A1 ✓ ─ A2 ✓ ─┬─ A3 (decision pending)
+          │               └─ B ✓ ─┬─ C ✓
+          │                       └─ D ✓
+          └──────────────────────── E (not started; E5 self exists)
 F: evaluate after E
 ```
 
@@ -402,12 +418,12 @@ Waves must run in this order within one checkout, because each wave extends the 
 
 ## Estimate and done criteria
 
-Rough total: **12–17 engineering days** for Waves A1–E, plus half a day to decide on A3 and F. The plan is done when:
+Original rough total: **12–17 engineering days** for Waves A1–E, plus half a day to decide on A3 and F. **Remaining:** Wave E (about 1–2 days, including the E8 sinks) and the A3 and F decisions. The plan is done when:
 
 - Every writer in Waves A1–E either uses the runner or has a recorded escape-hatch reason in this file.
 - Every original test file passes unchanged, and `npm test` passes at each commit.
 - Round trips for each ported writer are recorded, and none got worse.
-- The runner's header comment still describes the full recipe, including every extension E1–E11 that landed.
+- The runner's header comment still describes the full recipe, including every extension that landed. On 30 November it covers everything built so far; E8 must be added with Wave E.
 
 ## Enabled afterwards
 
