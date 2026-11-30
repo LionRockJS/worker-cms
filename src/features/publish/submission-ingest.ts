@@ -14,6 +14,7 @@ import { liveSourceReads } from './read-audit';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
 import { reindexAfterWrite } from '../../core/search/blind-index';
+import { publishedPageKeys, publishProjector } from './projection';
 // ============================================================
 // Generic submission ingest — published DB → draft pages.
 //
@@ -28,9 +29,11 @@ import { reindexAfterWrite } from '../../core/search/blind-index';
 // (created_at, uuid) cursor in the settings table. A pass that reaches the
 // end leaves the cursor there, so idle cron ticks read nothing and write
 // nothing; the full re-scan restarts once REPASS_MS after that pass ended.
-// Ingest never mutates or
-// deletes a published row; purging a mirror erases its source separately
-// (submission-erasure.ts).
+// Ingest never deletes a published row; purging a mirror erases its source
+// separately (submission-erasure.ts). The one change it makes to a source is
+// for page types with sealed fields: once mirrored, the row's lect is replaced
+// by what publishing would put there (fields stripped, or sealed with their
+// keys), so the inbox does not keep the plaintext the public Worker wrote.
 //
 // Budget: creates per run are capped so one invocation (cron tick or
 // /__cms/ingest/submissions call) stays well inside the subrequest budget —
@@ -163,9 +166,9 @@ export async function ingestSubmissions(
       plans.push({ ...row, page_id: row.page_id !== null && parentIds.has(row.page_id) ? row.page_id : null, versionUuid: crypto.randomUUID() });
     }
   }
-  // The draft mirror stores declared fields sealed. The published source row
-  // keeps what the public Worker wrote until a later phase replaces it.
+  // The draft mirror stores declared fields sealed.
   const fields = await LectFieldCrypto.forEnv(env);
+  const sourceLects = new Map(plans.map(plan => [plan.uuid, plan.lect]));
   const sealed = await fields.sealMany(plans.map(plan => ({ pageType: plan.page_type, pageUuid: plan.uuid, lect: plan.lect })));
   plans.forEach((plan, index) => { plan.lect = sealed[index]; });
   if (sourceRows.length) {
@@ -292,8 +295,35 @@ export async function ingestSubmissions(
   })) as Array<{ id: number; uuid: string; page_type: string | null; name: string; slug: string }>;
   result.created = pages.length;
   await reindexAfterWrite(env, pages.map(page => page.uuid));
+  await protectPublishedSources(env, plans.filter(plan => fields.declaration(plan.page_type)), sourceLects);
   for (const page of pages) {
     await coreExtensions().notifyPageEvent?.(env, undefined, 'submission', [page], actor);
   }
   return result;
+}
+
+/**
+ * Replaces mirrored submissions' published lect with its publish projection,
+ * after the mirror committed. Guarded on the row still holding what was read,
+ * so a source changed since is left for review rather than overwritten. A
+ * failure is logged: the mirror stands, and the source keeps its plaintext
+ * until a later backfill.
+ */
+async function protectPublishedSources(env: Env, plans: Array<{ uuid: string; page_type: string | null; lect: string | null }>, sourceLects: Map<string, string | null>): Promise<void> {
+  const published = env.PUBLISHED_DB;
+  if (!plans.length || !published) return;
+  try {
+    const [project, keys] = await Promise.all([publishProjector(env), publishedPageKeys(env, plans)]);
+    const statements = plans.flatMap(plan => [
+      published.prepare('UPDATE pages SET lect = ? WHERE uuid = ? AND lect IS ?').bind(project(plan), plan.uuid, sourceLects.get(plan.uuid) ?? null),
+      ...(keys ? [
+        published.prepare('DELETE FROM published_page_keys WHERE page_uuid = ?').bind(plan.uuid),
+        ...(keys.get(plan.uuid) ?? []).map(row => published.prepare('INSERT INTO published_page_keys (page_uuid, version, wrapped_dek) VALUES (?, ?, ?)')
+          .bind(plan.uuid, row.version, row.wrapped_dek)),
+      ] : []),
+    ]);
+    for (let index = 0; index < statements.length; index += 90) await published.batch(statements.slice(index, index + 90));
+  } catch (error) {
+    console.error('submission source protection failed', error);
+  }
 }

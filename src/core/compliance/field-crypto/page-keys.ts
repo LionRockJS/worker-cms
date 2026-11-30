@@ -16,7 +16,7 @@
 // ============================================================
 
 import { base64urlDecode, base64urlEncode } from './encoding';
-import { FieldCryptoError, wrappingKey, type Keyring } from './keyring';
+import { FieldCryptoError, publishWrappingKey, wrappingKey, type Keyring } from './keyring';
 
 interface PageKeyRow {
   page_uuid: string;
@@ -83,6 +83,32 @@ export class PageKeys {
       this.#keys.set(id, key);
     }
     return key;
+  }
+
+  /**
+   * Every live key of these pages, re-wrapped under the publish root for the
+   * published database. Shredded versions are left out, so republishing after
+   * an erasure drops them there too.
+   */
+  async exportForPublish(pageUuids: string[], publishRoot: Uint8Array): Promise<Array<{ page_uuid: string; version: number; wrapped_dek: string }>> {
+    await this.preload(pageUuids.filter((uuid) => !this.#latest.has(uuid)));
+    const wanted = new Set(pageUuids);
+    const target = await publishWrappingKey(publishRoot);
+    const exported: Array<{ page_uuid: string; version: number; wrapped_dek: string }> = [];
+    for (const row of this.#rows.values()) {
+      if (!wanted.has(row.page_uuid) || !row.wrapped_dek) continue;
+      let dek: CryptoKey;
+      try {
+        dek = await crypto.subtle.unwrapKey('raw', base64urlDecode(row.wrapped_dek), await wrappingKey(this.keyring, row.kek_kid), 'AES-KW',
+          { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+      } catch (error) {
+        if (error instanceof FieldCryptoError) throw error;
+        throw new FieldCryptoError('key_invalid', 'Stored page key does not unwrap');
+      }
+      const wrapped = new Uint8Array(await crypto.subtle.wrapKey('raw', dek, target, 'AES-KW'));
+      exported.push({ page_uuid: row.page_uuid, version: row.version, wrapped_dek: base64urlEncode(wrapped) });
+    }
+    return exported;
   }
 
   /** Reads the keys of many pages in one query, so a list costs no query per row. */

@@ -41,7 +41,12 @@ const BATCH_CHUNK = 90;
 /** Uuids per live-id lookup, under D1's cap on bound parameters. */
 const ID_LOOKUP_CHUNK = 90;
 
-export function d1Adapter(publishedDb: D1DatabaseClient): PublishAdapter {
+/** Wrapped page keys per page for the published copy, or null when no page
+ *  type declares sealed fields (see projection.ts publishedPageKeys). */
+export type PublishedKeySource = (pages: Array<{ uuid: string; page_type: string | null }>) =>
+  Promise<Map<string, Array<{ version: number; wrapped_dek: string }>> | null>;
+
+export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKeySource): PublishAdapter {
   async function liveRows(where: string, params: string[]): Promise<LivePageSnapshot[]> {
     const source = await readD1PageSource<LivePageSnapshot>(publishedDb, 'live', where, params);
     return source.rows.map((row, index) => ({ ...row, taxonomy_slugs: source.provenance[index].taxonomy_slugs }));
@@ -120,6 +125,12 @@ export function d1Adapter(publishedDb: D1DatabaseClient): PublishAdapter {
     page.editors,
   );
 
+  const keyStatements = (uuid: string, rows: Array<{ version: number; wrapped_dek: string }>): D1PreparedStatement[] => [
+    publishedDb.prepare('DELETE FROM published_page_keys WHERE page_uuid = ?').bind(uuid),
+    ...rows.map((row) => publishedDb.prepare('INSERT INTO published_page_keys (page_uuid, version, wrapped_dek) VALUES (?, ?, ?)')
+      .bind(uuid, row.version, row.wrapped_dek)),
+  ];
+
   const linkStatement = (pageId: number, tag: PublishSnapshot['tags'][number]): D1PreparedStatement => (
     publishedDb.prepare(`INSERT INTO page_tags (id, uuid, page_id, tag_id, weight) VALUES (${nextIdSql('page_tags')}, ?, ?, ?, ?)`)
       .bind(tag.uuid, pageId, tag.tag_id, tag.weight)
@@ -187,6 +198,9 @@ export function d1Adapter(publishedDb: D1DatabaseClient): PublishAdapter {
     }
     await runGrouped([...catalogue.values()].map(catalogueStatements));
 
+    // Keys travel with their page, so a page is never live without the keys
+    // its sealed values need, nor left with keys it no longer carries values for.
+    const keys = await pageKeys?.(snapshots.map(({ page }) => ({ uuid: page.uuid, page_type: page.page_type }))) ?? null;
     await runGrouped(snapshots.map(({ page, tags }) => {
       const staleId = existingIds.get(page.uuid);
       return [
@@ -196,6 +210,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient): PublishAdapter {
         publishedDb.prepare('DELETE FROM page_tags WHERE page_id = ?').bind(page.id),
         pageStatement(page),
         ...tags.map((tag) => linkStatement(page.id, tag)),
+        ...(keys ? keyStatements(page.uuid, keys.get(page.uuid) ?? []) : []),
       ];
     }));
   };
@@ -219,6 +234,9 @@ export function d1Adapter(publishedDb: D1DatabaseClient): PublishAdapter {
       if (livePage) {
         await publishedDb.prepare('DELETE FROM page_tags WHERE page_id = ?').bind(livePage.id).run();
       }
+      if (await pageKeys?.([])) {
+        await publishedDb.prepare('DELETE FROM published_page_keys WHERE page_uuid = ?').bind(uuid).run();
+      }
 
       await publishedDb.prepare('DELETE FROM pages WHERE uuid = ?')
         .bind(uuid)
@@ -230,10 +248,12 @@ export function d1Adapter(publishedDb: D1DatabaseClient): PublishAdapter {
       // batch round-trip. Chunk to stay under D1's bound-parameter cap; callers
       // already pass bounded slices, this is a reuse-safe guard.
       const unique = Array.from(new Set(uuids));
+      const keyed = !!await pageKeys?.([]);
       for (let index = 0; index < unique.length; index += 90) {
         const chunk = unique.slice(index, index + 90);
         const placeholders = chunk.map(() => '?').join(',');
         await publishedDb.batch([
+          ...(keyed ? [publishedDb.prepare(`DELETE FROM published_page_keys WHERE page_uuid IN (${placeholders})`).bind(...chunk)] : []),
           publishedDb.prepare(
             `DELETE FROM page_tags WHERE page_id IN (SELECT id FROM pages WHERE uuid IN (${placeholders}))`,
           ).bind(...chunk),

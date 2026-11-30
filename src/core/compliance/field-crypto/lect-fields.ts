@@ -19,7 +19,7 @@ import type { SensitiveFieldMap, SensitiveTypeDeclaration } from '../../../contr
 import { FieldCryptoError, parseKeyring } from './keyring';
 import { PageKeys } from './page-keys';
 import { isSealed, openValue, sealValue, type FieldContext } from './seal';
-import { resolveSensitiveFields } from './sensitive-fields';
+import { fieldPublishMode, resolveSensitiveFields } from './sensitive-fields';
 
 type Scalar = string | number | boolean | null;
 type Record_ = Record<string, unknown>;
@@ -102,6 +102,25 @@ async function mapPath(node: unknown, previous: unknown, path: string[], visit: 
   return { ...node, [key]: next };
 }
 
+/** Removes the leaves under `path` from `node` in place. */
+function deletePath(node: unknown, path: string[]): void {
+  if (!isRecord(node)) return;
+  const [segment, ...rest] = path;
+  const array = segment.endsWith('[*]');
+  const key = array ? segment.slice(0, -3) : segment;
+  if (!Object.hasOwn(node, key)) return;
+  if (!rest.length) {
+    delete node[key];
+    return;
+  }
+  const value = node[key];
+  if (array) {
+    if (Array.isArray(value)) for (const item of value) deletePath(item, rest);
+  } else {
+    deletePath(value, rest);
+  }
+}
+
 export class LectFieldCrypto {
   #keys: PageKeys | null = null;
 
@@ -131,6 +150,28 @@ export class LectFieldCrypto {
   async preload(pages: Array<{ page_type: string | null; uuid: string }>): Promise<void> {
     const uuids = pages.filter((page) => this.declaration(page.page_type)).map((page) => page.uuid);
     if (uuids.length) await this.keys.preload(uuids);
+  }
+
+  /**
+   * The lect as it may be published: declared fields of a `strip` type, and
+   * PHI fields of any type, are removed; PII fields of a `ciphertext` type stay
+   * sealed. Undeclared types are returned byte-identical, so their draft and
+   * live copies keep comparing equal.
+   */
+  projectForPublish(pageType: string | null, lect: string | null): string | null {
+    const declaration = this.declaration(pageType);
+    const parsed = parse(lect);
+    if (!declaration || !parsed) return lect;
+    const stripped = Object.keys(declaration.fields).filter((field) => fieldPublishMode(declaration, field) === 'strip');
+    if (!stripped.length) return lect;
+    for (const field of stripped) deletePath(parsed, field.split('.'));
+    return JSON.stringify(parsed);
+  }
+
+  /** Whether published copies of this type carry sealed values, and so need keys. */
+  publishesCiphertext(pageType: string | null): boolean {
+    const declaration = this.declaration(pageType);
+    return !!declaration && Object.keys(declaration.fields).some((field) => fieldPublishMode(declaration, field) === 'ciphertext');
   }
 
   /** Seals many pages: their keys are made in one batch first. */

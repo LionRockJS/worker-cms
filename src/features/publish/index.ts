@@ -28,7 +28,7 @@ import { coreExtensions } from '../../core/extensions';
 import { pluginAdapter } from './plugin-adapter';
 import { r2Adapter } from './r2';
 import { isSubmissionMirror, submissionMirrorIds } from './submission-mirrors';
-import { projectLect, publishLectRules } from './projection';
+import { publishedPageKeys, publishProjector } from './projection';
 import { regulatedPages } from '../../core/compliance/regulated/pages';
 import { auditPublishTransfer, auditWithdrawal, sendPublicationDelivery, PublicationDispatchRefusedError, withdrawalReads, type WithdrawalRead } from './audit';
 import type { AuditActor } from '../../core/compliance/audit/types';
@@ -54,7 +54,7 @@ export async function getPublishAdapters(env: Env): Promise<PublishAdapter[]> {
 
   for (const target of targets) {
     if (target === 'd1') {
-      if (env.PUBLISHED_DB) adapters.push(d1Adapter(env.PUBLISHED_DB));
+      if (env.PUBLISHED_DB) adapters.push(d1Adapter(env.PUBLISHED_DB, (pages) => publishedPageKeys(env, pages)));
       else console.error('Publish target "d1" requires the PUBLISHED_DB binding');
     } else if (target === 'r2') {
       if (env.PUBLISH_BUCKET) adapters.push(r2Adapter(env.PUBLISH_BUCKET));
@@ -89,12 +89,12 @@ async function buildSnapshots(env: Env, pages: Page[]): Promise<PublishSnapshot[
 
   // Data minimization: project the lect BEFORE fan-out so every publish
   // target (D1, R2, plugin targets) receives the same thinned snapshot.
-  const rules = await publishLectRules(env);
+  const project = await publishProjector(env);
   const tagsByPage = await readSnapshotTags(env, pages.map((page) => page.id));
   const publishedAt = new Date().toISOString();
 
   return pages.map((page) => ({
-    page: { ...page, lect: projectLect(page.lect, rules[page.page_type ?? '']) },
+    page: { ...page, lect: project(page) },
     ...(tagsByPage.get(page.id) ?? { tags: [], tagCatalogue: [] }),
     publishedAt,
   }));

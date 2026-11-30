@@ -37,7 +37,7 @@ describe('flattened migration contract', () => {
     // src/features/publish/published.sql) is what fresh installs get. A published
     // database that has not applied that table needs it created by hand.
     expect(env.TEST_PUBLISHED_MIGRATIONS.map((migration) => migration.name))
-      .toEqual(['0001_published_schema.sql']);
+      .toEqual(['0001_published_schema.sql', '0003_published_page_keys.sql']);
   });
 
   it('creates the complete private schema without transitional tables', async () => {
@@ -122,7 +122,7 @@ describe('flattened migration contract', () => {
     // `tags` is the tag catalogue the publish path mirrors, so a reader can
     // resolve a page_tags link to a name and a grouping. `taxonomies` stays
     // CMS-only — the published grouping key is the tag's own taxonomy_slug.
-    expect(await objectNames(env.PUBLISHED_DB, 'table')).toEqual(['page_tags', 'pages', 'tags']);
+    expect(await objectNames(env.PUBLISHED_DB, 'table')).toEqual(['page_tags', 'pages', 'published_page_keys', 'tags']);
     expect(await objectNames(env.PUBLISHED_DB, 'index')).toEqual(expect.arrayContaining([
       'idx_pages_created_at_uuid', 'idx_pages_page_type_created_at',
       'idx_pages_page_type_page_id', 'idx_tags_taxonomy_slug_weight_name',

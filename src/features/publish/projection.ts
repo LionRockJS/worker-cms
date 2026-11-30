@@ -14,6 +14,8 @@
 import type { Env } from '../../types';
 import { coreExtensions } from '../../core/extensions';
 import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
+import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
+import { parsePublishKek } from '../../core/compliance/field-crypto/keyring';
 
 /** What survives publication for a page type: an allow-list, a deny-list, or
  *  neither (the whole lect is published). */
@@ -36,8 +38,43 @@ export async function publishLectRules(env: Env): Promise<Record<string, Publish
 export async function draftLectProjector(
   env: Env,
 ): Promise<(page: { page_type?: string | null; lect?: string | null }) => string | null> {
-  const rules = await publishLectRules(env);
-  return (page) => projectLect(page.lect ?? null, rules[page.page_type ?? '']);
+  return publishProjector(env);
+}
+
+/**
+ * Everything publication does to a lect: the owning plugin's keep/drop rule,
+ * then the host's sealed-field rule — declared fields are stripped unless the
+ * type publishes ciphertext, and PHI is always stripped. The host rule runs
+ * last, so no plugin rule can bring a stripped field back.
+ */
+export async function publishProjector(
+  env: Env,
+): Promise<(page: { page_type?: string | null; lect?: string | null }) => string | null> {
+  const [rules, fields] = await Promise.all([publishLectRules(env), LectFieldCrypto.forEnv(env)]);
+  return (page) => fields.projectForPublish(page.page_type ?? null, projectLect(page.lect ?? null, rules[page.page_type ?? '']));
+}
+
+/**
+ * Wrapped page keys the published database needs: those of pages whose type
+ * publishes ciphertext, re-wrapped under PII_PUBLISH_KEK. Every listed page
+ * gets an entry (empty for the rest), so a writer can replace what was there.
+ * Null when no page type declares sealed fields: the published database is
+ * then left exactly as before, and need not have the keys table.
+ * Throws when ciphertext is due and the publish root is missing.
+ */
+export async function publishedPageKeys(
+  env: Env,
+  pages: Array<{ uuid: string; page_type: string | null }>,
+): Promise<Map<string, Array<{ version: number; wrapped_dek: string }>> | null> {
+  const fields = await LectFieldCrypto.forEnv(env);
+  if (!fields.hasDeclarations) return null;
+  const keys = new Map(pages.map((page) => [page.uuid, [] as Array<{ version: number; wrapped_dek: string }>]));
+  const ciphertext = pages.filter((page) => fields.publishesCiphertext(page.page_type)).map((page) => page.uuid);
+  if (!ciphertext.length) return keys;
+  for (const row of await fields.keys.exportForPublish(ciphertext, parsePublishKek(env.PII_PUBLISH_KEK))) {
+    keys.get(row.page_uuid)?.push({ version: row.version, wrapped_dek: row.wrapped_dek });
+  }
+  return keys;
 }
 
 /**
