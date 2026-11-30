@@ -112,7 +112,7 @@ Evidence: [projection behavior](/Users/colin/Documents/code/workers/cms/src/core
 
 **Code finding; external monitoring controls remain unknown.** Administrative mutations commonly log useful audit records, but `logAudit()` writes after the mutation through `waitUntil()` and logs failures without retrying. OAuth login/logout, refresh failures, and account linking/unlinking lack equivalent durable security-event records in the reviewed routes. Deployment files do not explicitly configure observability, and no tracked repository CI workflow was found; external systems may provide either.
 
-Evidence: [audit delivery](/Users/colin/Documents/code/workers/cms/src/core/compliance/audit/audit.ts:19), [authentication routes](/Users/colin/Documents/code/workers/cms/src/routes/auth.ts:519), [profile identity removal](/Users/colin/Documents/code/workers/cms/src/routes/admin/profile.ts:190).
+Evidence: [audit delivery](/Users/colin/Documents/code/workers/cms/src/core/compliance/audit/writers.ts), [authentication routes](/Users/colin/Documents/code/workers/cms/src/routes/auth.ts:519), [profile identity removal](/Users/colin/Documents/code/workers/cms/src/routes/admin/profile.ts:190).
 
 **Fix:** define an event catalogue for identity, authorization, plugins, export/publication, and administrative changes. Record request correlation, actor and authentication principal separately, target, outcome, and policy version while excluding credentials and unnecessary PII. Use a transactional outbox for critical changes and reliable delivery to restricted, tamper-resistant storage. Alert on missing events/delivery failures, repeated denials, privilege changes, and plugin capability expansion.
 

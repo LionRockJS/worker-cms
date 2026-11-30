@@ -6,7 +6,7 @@ import { auditUnavailable, flushReadAudit, recordTableReads } from '../../../cor
 import { Hono } from 'hono';
 import { usersPage, userFormPage } from '../templates/users';
 import type { Env, Variables, User } from '../../../types';
-import { mutationAuditEvidence } from '../../../core/compliance/audit/audit';
+import { mutationAuditEvidence } from '../../../core/compliance/audit/receipts';
 import { abortIf } from '../../../core/db/transaction-guard';
 import { accessMutationClass, accessMutationUnavailable, unsafeAccessEvidence, authorizeAccessMutation } from '../mutation-audit';
 import { safeRoleAuditValue } from '../../../core/auth/access/role-mutation-sql';

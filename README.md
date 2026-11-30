@@ -1755,7 +1755,10 @@ features on and off.
 │   │   ├── security/      # Security headers, origin checks, IP policy, rate limits
 │   │   ├── compliance/    # Regulated policy, classification, record holds,
 │   │   │                  #   audit recording and mutation evidence
-│   │   │   └── evidence/pages/  # Draft content, batch edits, and tag associations
+│   │   │   ├── classification/    # Policy resolution, transaction guards, and retained floors
+│   │   │   ├── evidence/pages/     # Draft content, batch edits, and tag associations
+│   │   │   ├── evidence/taxonomy/  # Taxonomy snapshots and tag and taxonomy writes
+│   │   │   └── regulated/          # Deployment inventory, write containment, and protected pages
 │   │   ├── auth/          # Admin authentication and authorization
 │   │   │   ├── accounts/  # OAuth, registration, and self-service profiles
 │   │   │   │   └── database/  # User display lookups

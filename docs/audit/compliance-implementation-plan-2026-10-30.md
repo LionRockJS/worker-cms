@@ -53,7 +53,7 @@ Inventory classified page types, registered public media, private prefixes, publ
 
 ### W1 — one authoritative policy boundary
 
-Primary files: `src/core/compliance/data-classes.ts`, `src/core/compliance/audit/access-log.ts`, `src/core/schema.sql`, `src/types.ts`; profile validation tools and additive migrations.
+Primary files: `src/core/compliance/classification/resolve.ts`, `src/core/compliance/audit/access-log.ts`, `src/core/schema.sql`, `src/types.ts`; profile validation tools and additive migrations.
 
 - Add an explicit regulated deployment mode and readiness checks. Missing schema, unknown required classifications or policy-read errors must produce a safe unavailable result for affected routes, never silently become “unclassified.” Distinguish an intentionally public container from an unknown/unclassified container in this mode.
 - Resolve policy before any sensitive body, stream or external transfer starts. A post-handler middleware guard cannot recover bytes already streamed or a plugin request already sent.
@@ -87,7 +87,7 @@ Primary files: `src/core/publish/projection.ts`, `src/core/publish/index.ts`, `s
 
 ### W4 — make evidence durable and complete
 
-Primary files: `src/core/compliance/audit/audit.ts`, `src/core/compliance/audit/access-log.ts`, plugin file/page APIs, admin mutation callers, core schema, relevant job/ingest handlers.
+Primary files: `src/core/compliance/audit/writers.ts`, `src/core/compliance/audit/access-log.ts`, plugin file/page APIs, admin mutation callers, core schema, relevant job/ingest handlers.
 
 **W4a: reads.** Inventory direct/indirect reads: private files, metadata/listing, pages/history, search/export, WebSockets, jobs, service contributors and downstream consumers. Instrument confirmed omissions first; treat remaining routes as a coverage audit rather than asserting they are all broken. Preserve per-event actor identity and delegation, correct classification, target counts and a restricted full manifest where truncated IDs cannot support investigation. Avoid raw query terms, tokens and document bodies. Define how autonomous service actions map to an accountable service owner.
 

@@ -1,72 +1,20 @@
-// ============================================================
-// Read logging.
-//
-// Handlers announce what they returned; this middleware decides what is worth
-// recording and writes it once. Two reasons for the indirection:
-//
-//   - Reads are grouped by container rather than logged once per result.
-//     Classified identifiers are split into bounded rows so none are discarded.
-//   - Classification is resolved after the handler ran, in one place. A handler
-//     never has to know whether what it served is regulated, so a new read
-//     surface cannot forget to check.
-//
-// An unclassified container records nothing, so an install with no regulated
-// data pays one `data_classes` query on requests that announced a read and
-// writes no rows at all.
-//
-// See docs/audit/access-logging-design-2026-10-29.md.
-// ============================================================
+// Collect reads on the request context and flush them before a response or
+// disclosure. Read classification and row preparation live in read-classification.ts.
 
 import { createMiddleware } from 'hono/factory';
 import type { Env, Variables } from '../../../types';
-import { requestContext } from '../../http/request-context';
-import {
-  classFor,
-  failsClosed,
-  resolveDataClasses,
-  retentionClassFor,
-  type ContainerKind,
-  type DataClass,
-  type DataClassMap,
-} from '../data-classes';
-import { contextActor, writeAuditRows, writeBackgroundAuditRows, type AuditActor, type AuditRow } from './audit';
-import { wantsJsonResponse } from '../../http/error-response';
 import type { AppContext } from '../../http/context';
-import { inventoried } from '../regulated-profile';
-import { pageSensitivityFloors, typeSensitivityFloors } from '../sensitivity';
-
-/** Bound each evidence row, preserving larger identifier sets in linked parts. */
-const TARGET_ID_CAP = 100;
+import { wantsJsonResponse } from '../../http/error-response';
+import { requestContext } from '../../http/request-context';
+import type { DataClassMap } from '../classification/model';
+import { contextActor } from './envelope';
+import { prepareReadAudits } from './read-classification';
+import type { AuditActor, AuditRow, PendingRead } from './types';
+import { writeAuditRows, writeBackgroundAuditRows } from './writers';
 
 /** Shared read boundaries use this to withhold a response without exposing source errors. */
 export class ReadAuditUnavailableError extends Error {
   constructor() { super('Sensitive read audit unavailable'); }
-}
-
-/** One announced read, before classification has been applied. */
-export interface PendingRead {
-  /** 'page.read' | 'page.list' | 'page.search' | 'media.read' | ... */
-  action: string;
-  kind: ContainerKind;
-  /** The container: a page type slug, an R2 key, a contributor id. */
-  key: string;
-  /** 'page' | 'media' | 'query' | ... */
-  targetType: string;
-  ids: string[];
-  /** Rows returned, which may exceed ids.length once capped. */
-  count: number;
-  /** Hash of the criteria for a search; never the terms themselves. */
-  queryFingerprint?: string;
-  /** Set by a caller that knows better than the request context — a
-   *  contributor API read acting for a user. */
-  actor?: AuditActor;
-  /** Host-owned metadata only; never bodies, query terms or credentials. */
-  detail?: Record<string, unknown>;
-  eventClass?: 'read' | 'export';
-  /** Trusted source sensitivity (e.g. an audit row); policy can raise it, never lower it. */
-  minimumClass?: DataClass;
-  /** Trusted UUID provenance for deferred metadata whose draft ID may be gone. */
-  uuidById?: Record<string, string>;
 }
 
 function buffer(): PendingRead[] | undefined {
@@ -173,136 +121,6 @@ export async function flushReadAudit(c: AppContext, disclosure?: { destination: 
     console.error('access log unavailable; refusing disclosure', error);
     return auditUnavailable(c);
   }
-}
-
-/**
- * A stable, non-reversible token for a set of search criteria. The terms
- * themselves are never stored — in a CMS holding regulated data a search string
- * is frequently the identifier being searched for.
- */
-export async function queryFingerprint(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function rowFor(read: PendingRead, dataClass: 'pii' | 'phi'): AuditRow {
-  const single = read.ids.length === 1 && read.count === 1;
-  return {
-    action: read.action,
-    eventClass: read.eventClass ?? 'read',
-    dataClass,
-    retentionClass: retentionClassFor(dataClass),
-    outcome: 'success',
-    targetType: read.targetType,
-    targetId: single ? read.ids[0] : null,
-    targetIds: single ? null : read.ids.slice(0, TARGET_ID_CAP),
-    targetCount: read.count,
-    containerKey: read.key,
-    queryFingerprint: read.queryFingerprint ?? null,
-    detail: read.detail ?? null,
-  };
-}
-
-/** Build the same classified evidence for HTTP and background work. */
-export async function prepareReadAudits(env: Env, pending: PendingRead[], fallbackActor: AuditActor, fresh = false, policy?: DataClassMap) {
-  const classes = policy ?? await resolveDataClasses(env, fresh);
-  if (!classes.ok) throw new Error('Classification unavailable');
-  // A tag association can itself be PHI even when the page type is public.
-  // Expand before the output ID cap so later results are not silently missed.
-  const reads: PendingRead[] = [];
-  type FloorSource = Parameters<typeof pageSensitivityFloors>[2];
-  const sourceFor = (read: PendingRead): FloorSource => read.kind !== 'page_type' ? undefined : read.targetType === 'page' ? (read.action.startsWith('page.trash') ? 'trash_pages' : 'pages')
-    : read.targetType === 'page_version' ? 'page_versions' : ['published_page', 'live_page'].includes(read.targetType) ? 'uuid' : undefined;
-  const sourceIds = new Map<Exclude<FloorSource, undefined>, Set<string>>();
-  for (const read of pending) {
-    const source = sourceFor(read);
-    if (source && !read.ids.every(id => read.uuidById?.[id])) sourceIds.set(source, new Set([...(sourceIds.get(source) ?? []), ...read.ids]));
-    if (read.uuidById) sourceIds.set('uuid', new Set([...(sourceIds.get('uuid') ?? []), ...Object.values(read.uuidById)]));
-  }
-  const bySource = new Map<FloorSource, Map<string, DataClass>>();
-  for (const [source, ids] of sourceIds) bySource.set(source, await pageSensitivityFloors(env, [...ids], source));
-  const queries = pending.filter(read => read.kind === 'page_type' && read.targetType === 'query');
-  const typeFloors = await typeSensitivityFloors(env, queries.filter(read => !read.action.startsWith('page.trash')).map(read => read.key));
-  const trashFloors = await typeSensitivityFloors(env, queries.filter(read => read.action.startsWith('page.trash')).map(read => read.key), true);
-  for (const read of pending) {
-    if (read.kind === 'page_type' && read.targetType === 'query') {
-      const floor = (read.action.startsWith('page.trash') ? trashFloors : typeFloors).get(read.key);
-      reads.push({ ...read, minimumClass: floor === 'phi' || read.minimumClass === 'phi' ? 'phi' : floor ?? read.minimumClass });
-      continue;
-    }
-    const source = sourceFor(read);
-    if (!source || !read.ids.length) { reads.push(read); continue; }
-    const floors = bySource.get(source) ?? new Map<string, DataClass>();
-    const hasUuidFloor = Object.values(read.uuidById ?? {}).some(uuid => bySource.get('uuid')?.has(uuid));
-    if (!floors.size && !hasUuidFloor) { reads.push(read); continue; }
-    if (read.count !== read.ids.length) throw new Error('Floored read identifier manifest incomplete');
-    const partitions = new Map<DataClass | undefined, string[]>();
-    for (const id of read.ids) {
-      const uuidFloor = read.uuidById?.[id] ? bySource.get('uuid')?.get(read.uuidById[id]) : undefined;
-      const floor = floors.get(id) === 'phi' || uuidFloor === 'phi' ? 'phi' : floors.get(id) ?? uuidFloor;
-      const minimum = floor === 'phi' || read.minimumClass === 'phi' ? 'phi' : floor ?? read.minimumClass;
-      const ids = partitions.get(minimum) ?? []; ids.push(id); partitions.set(minimum, ids);
-    }
-    for (const [minimumClass, ids] of partitions) reads.push({ ...read, ids, count: ids.length, minimumClass });
-  }
-  if (env.REGULATED_MODE === 'true' || [...classes.exact.keys()].some(key => key.startsWith('taxonomy:'))) {
-    for (const read of pending) {
-      if (read.kind !== 'page_type' || !['page', 'published_page'].includes(read.targetType) || !read.ids.length) continue;
-      const published = read.targetType === 'published_page';
-      const db = published ? env.PUBLISHED_DB : env.DB;
-      if (!db) throw new Error('Page classification source unavailable');
-      const links = await db.prepare(`SELECT DISTINCT ${published ? 'p.uuid' : 'pt.page_id'} AS page_id, t.taxonomy_slug, t.id AS tag_id
-        FROM ${read.action.startsWith('page.trash') ? 'trash_page_tags' : 'page_tags'} pt LEFT JOIN tags t ON t.id = pt.tag_id
-        ${published ? 'JOIN pages p ON p.id = pt.page_id' : ''}
-        WHERE ${published ? 'p.uuid' : 'pt.page_id'} IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(read.ids))
-        .all<{ page_id: number | string; taxonomy_slug: string | null; tag_id: number | null }>();
-      const groups = new Map<string, Set<string>>();
-      for (const link of links.results) {
-        if (link.tag_id === null) throw new Error('Page taxonomy source unavailable');
-        const key = link.taxonomy_slug ?? 'default';
-        if (!inventoried(env, 'taxonomy', key)) throw new Error('Taxonomy not inventoried');
-        if (!classFor(classes, 'taxonomy', key)) continue;
-        const ids = groups.get(key) ?? new Set<string>();
-        ids.add(String(link.page_id));
-        groups.set(key, ids);
-      }
-      for (const [key, ids] of groups) reads.push({ ...read, kind: 'taxonomy', key, ids: [...ids], count: ids.size });
-    }
-  }
-  // Keep attribution per event: a request can contain more than one actor.
-  const groups = new Map<string, { actor: AuditActor; rows: AuditRow[]; strict: boolean }>();
-  for (const read of reads) {
-    if (!inventoried(env, read.kind, read.key)) throw new Error('Container not inventoried');
-    const policyClass = classFor(classes, read.kind, read.key);
-    const dataClass = policyClass === 'phi' || read.minimumClass === 'phi' ? 'phi' : policyClass ?? read.minimumClass;
-    if (!dataClass) continue;
-    if (read.eventClass === 'export' && read.targetType !== 'query' && read.count !== read.ids.length) {
-      throw new Error('Export identifier manifest incomplete');
-    }
-    const actor = read.actor ?? requestContext.getStore()?.readActor ?? fallbackActor;
-    const key = JSON.stringify(actor);
-    let group = groups.get(key);
-    if (!group) {
-      group = { actor, rows: [], strict: false };
-      groups.set(key, group);
-    }
-    if (read.ids.length > TARGET_ID_CAP) {
-      // Keep every classified identifier without an unbounded audit row.
-      // Each chunk contributes its own count, so monitoring totals stay correct.
-      const manifestId = crypto.randomUUID();
-      const parts = Math.ceil(read.ids.length / TARGET_ID_CAP);
-      for (let offset = 0; offset < read.ids.length; offset += TARGET_ID_CAP) {
-        const ids = read.ids.slice(offset, offset + TARGET_ID_CAP);
-        const extra = offset + TARGET_ID_CAP >= read.ids.length ? Math.max(0, read.count - read.ids.length) : 0;
-        group.rows.push(rowFor({ ...read, ids, count: ids.length + extra, detail: { ...read.detail,
-          manifest_id: manifestId, manifest_part: offset / TARGET_ID_CAP + 1, manifest_parts: parts,
-          manifest_id_count: read.ids.length, manifest_target_count: read.count, manifest_complete: read.ids.length === read.count,
-        } }, dataClass));
-      }
-    } else group.rows.push(rowFor(read, dataClass));
-    group.strict ||= failsClosed(dataClass);
-  }
-  return [...groups.values()];
 }
 
 /** `policy`: one the caller has proven was current when it read the rows. */

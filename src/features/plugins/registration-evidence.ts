@@ -2,13 +2,14 @@ import { json,fingerprint,snapshot,guard,resultGuard,type Row } from '../../core
 import { beginAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import type { MutationPlan, PlannedWrite } from '../../core/compliance/evidence/audited-mutation/contracts';
 import type { AppContext } from '../../core/http/context';
-import { classFor,classificationPolicyGuard,strongestClass,type ContainerKind } from '../../core/compliance/data-classes';
+import { classFor, strongestClass, type ContainerKind } from '../../core/compliance/classification/model';
+import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import { captureMutationAuthority } from '../../core/compliance/evidence/mutation-authority';
-import { contextActor } from '../../core/compliance/audit/audit';
+import { contextActor } from '../../core/compliance/audit/envelope';
 import { nextIdSql } from '../../core/db/snapshot-id';
 import { auditBackgroundReads,flushReadAudit } from '../../core/compliance/audit/access-log';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
-import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { clearConfigCache } from '../../core/content-types/content-config';
 import { clearManifestCache } from './registry';
 import { generatePluginSecret,type PluginInput } from './store';

@@ -4,8 +4,10 @@ import type { OAuthLinkSession } from './oauth-link-session';
 import { oauthLinkSessionGuard } from './oauth-link-session';
 import { identityGuard } from './oauth-identity-guard';
 import { safeRoleAuditValue } from '../access/role-mutation-sql';
-import { oauthAccountAuditEvidence } from '../../compliance/audit/audit';
-import { classFor, resolveDataClasses, classificationPolicyGuard, strongestClass } from '../../compliance/data-classes';
+import { oauthAccountAuditEvidence } from '../../compliance/audit/receipts';
+import { classFor, strongestClass } from '../../compliance/classification/model';
+import { resolveDataClasses } from '../../compliance/classification/resolve';
+import { classificationPolicyGuard } from '../../compliance/classification/guards';
 import { abortIf } from '../../db/transaction-guard';
 import { isOwnAvatar } from './self-profile';
 

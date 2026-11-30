@@ -4,7 +4,7 @@
 
 import { PERMISSIONS } from '../../types';
 import type { Env, Permission } from '../../types';
-import { mutationAuditEvidence } from '../../core/compliance/audit/audit';
+import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
 import { auditUnavailable, flushReadAudit } from '../../core/compliance/audit/access-log';
 import { accessMutationClass, accessMutationUnavailable, unsafeAccessEvidence, authorizeAccessMutation } from './mutation-audit';
 import { safeRoleAuditValue } from '../../core/auth/access/role-mutation-sql';

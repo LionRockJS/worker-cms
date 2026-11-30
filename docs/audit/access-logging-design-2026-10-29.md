@@ -8,7 +8,7 @@ does not cover.
 ## 1. Problem
 
 `audit_log` (`src/core/schema.sql:148`) is a **change log**, not an access log.
-`logAudit()` (`src/core/compliance/audit/audit.ts`) is called from 61 sites, every one a
+`logAudit()` (`src/core/compliance/audit/writers.ts`) is called from 61 sites, every one a
 mutation. There are no read events, no authentication events, no request
 context, no reader, no retention policy and no integrity control. Four
 consequences:

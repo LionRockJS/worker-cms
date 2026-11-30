@@ -1,8 +1,9 @@
 import type { Env, JWTPayload } from '../../types';
-import type { AuditActor } from '../../core/compliance/audit/audit';
-import { writeBackgroundAuditRows } from '../../core/compliance/audit/audit';
-import { prepareReadAudits, type PendingRead } from '../../core/compliance/audit/access-log';
-import { resolveDataClasses } from '../../core/compliance/data-classes';
+import type { AuditActor } from '../../core/compliance/audit/types';
+import { writeBackgroundAuditRows } from '../../core/compliance/audit/writers';
+import { prepareReadAudits } from '../../core/compliance/audit/read-classification';
+import type { PendingRead } from '../../core/compliance/audit/types';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { listPageTypeApprovals, pageTypeScopeAllows } from './page-types';
 import type { ResolvedPlugin } from './types';
 import type { HookEvent, HookPage } from './hooks';

@@ -1,4 +1,4 @@
-import type { AuditActor } from './compliance/audit/audit';
+import type { AuditActor } from './compliance/audit/types';
 // Extension points core offers to droppable platform features.
 //
 // Core used to reach into src/plugins directly — the chrome asked it for

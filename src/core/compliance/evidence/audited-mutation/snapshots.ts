@@ -1,9 +1,11 @@
 import type { Env } from '../../../../types';
 import { guard, snapshotRows, snapshotStatement } from '../../../db/bounded-mutation';
 import type { AppContext } from '../../../http/context';
-import { auditBackgroundReads, flushReadAudit, recordRead, type PendingRead } from '../../audit/access-log';
-import type { AuditActor } from '../../audit/audit';
-import { classFor, classificationPolicyGuard, strongestClass } from '../../data-classes';
+import { auditBackgroundReads, flushReadAudit, recordRead } from '../../audit/access-log';
+import type { PendingRead } from '../../audit/types';
+import type { AuditActor } from '../../audit/types';
+import { classFor, strongestClass } from '../../classification/model';
+import { classificationPolicyGuard } from '../../classification/guards';
 import type {
   Binding,
   Containers,

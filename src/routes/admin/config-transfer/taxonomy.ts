@@ -1,8 +1,8 @@
 import type { Taxonomy } from '../../../types';
 import { exportRows } from '../../../core/config-export';
 import { isRecord, planChange, skipItem, type ConfigTransferSection } from '../../../core/config-transfer';
-import { contextActor } from '../../../core/compliance/audit/audit';
-import { saveTaxonomy } from '../../../core/compliance/evidence/taxonomy-mutation-evidence';
+import { contextActor } from '../../../core/compliance/audit/envelope';
+import { saveTaxonomy } from '../../../core/compliance/evidence/taxonomy/mutations';
 import { recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
 import { slugify } from '../../../core/http/forms';
 import { publication } from '../../../features/services';

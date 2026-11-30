@@ -1,5 +1,6 @@
 import type { AppContext } from '../../core/http/context';
-import { contextActor, type AuditActor } from '../../core/compliance/audit/audit';
+import { contextActor } from '../../core/compliance/audit/envelope';
+import type { AuditActor } from '../../core/compliance/audit/types';
 import type { Env } from '../../types';
 import { auditReads, auditUnavailable } from '../../core/compliance/audit/access-log';
 import { auditOutboundIntent } from '../../core/compliance/audit/outbound-audit';

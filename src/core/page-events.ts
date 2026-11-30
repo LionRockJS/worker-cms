@@ -7,7 +7,7 @@
 // directly, which put src/routes on the plugin feature's import graph and made
 // the platform impossible to drop.
 
-import { logAudit } from './compliance/audit/audit';
+import { logAudit } from './compliance/audit/writers';
 import { coreExtensions, type PageEvent, type PageEventPage } from './extensions';
 import type { AppContext } from './http/context';
 

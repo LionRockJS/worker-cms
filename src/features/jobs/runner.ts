@@ -36,7 +36,7 @@ import {
 } from './queue';
 import { prepareLocalBulkCheckpoint } from './local-bulk-checkpoint';
 import { appendQuery } from '../../core/http/forms';
-import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 
 export async function runCmsAdminJob(env: Env, jobId: string): Promise<void> {
   // Keep durable work queued; do not claim it and convert containment into a

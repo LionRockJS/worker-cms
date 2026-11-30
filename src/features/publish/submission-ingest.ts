@@ -1,7 +1,9 @@
 import type { SubmissionIngestAuthority } from '../publication';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
-import type { AuditActor } from '../../core/compliance/audit/audit';
-import { classificationPolicyGuard, classFor, resolveDataClasses } from '../../core/compliance/data-classes';
+import type { AuditActor } from '../../core/compliance/audit/types';
+import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
+import { classFor } from '../../core/compliance/classification/model';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { abortIf } from '../../core/db/transaction-guard';
 import { fingerprint, guard, json, resultGuard, snapshot, snapshotRows, snapshotStatement } from '../../core/db/bounded-mutation';
 import { beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
@@ -9,7 +11,7 @@ import type { MutationGroup, PlannedWrite } from '../../core/compliance/evidence
 import { NEXT_SNAPSHOT_ID_SQL } from '../../core/db/snapshot-id';
 import { readD1PageSource } from './d1';
 import { liveSourceReads } from './read-audit';
-import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 // ============================================================
 // Generic submission ingest — published DB → draft pages.
 //

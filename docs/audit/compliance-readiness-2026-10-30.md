@@ -21,7 +21,7 @@ HIPAA applicability depends on whether the deployment serves a covered entity or
 - `src/core/security/headers.ts`: security headers and no-store handling for protected surfaces.
 - `src/features/media/routes/public.ts`: public registration checks and private-object marker enforcement before thumbnail-cache access.
 - `src/core/compliance/audit/access-log.ts`: classified, instrumented PHI reads await the audit write and return 503 on audit-write failure.
-- `src/core/compliance/audit/audit.ts`: authentication, authorization-denial and mutation event infrastructure, with user/session attribution.
+- `src/core/compliance/audit/writers.ts`: authentication, authorization-denial and mutation event infrastructure, with user/session attribution.
 - `src/features/audit/sweep.ts`: archive-before-prune behavior, segment hashes, chained seals, and verification support. No archive bucket means no pruning.
 
 These are implementation observations, not confirmation that production uses this revision or configuration.
@@ -40,7 +40,7 @@ These are implementation observations, not confirmation that production uses thi
 
 ### F2 — High: classification lookup failures disable read auditing
 
-**Confirmed:** `src/core/compliance/data-classes.ts:55` catches database lookup errors and returns an empty classification map. `src/core/compliance/audit/access-log.ts:143` then skips unclassified reads. The strict PHI audit-write path does not protect against failure to determine classification.
+**Confirmed:** `src/core/compliance/classification/resolve.ts` catches database lookup errors and returns an empty classification map. `src/core/compliance/audit/access-log.ts:143` then skips unclassified reads. The strict PHI audit-write path does not protect against failure to determine classification.
 
 **Improve:** add a deployment-level regulated-data profile that fails closed when classification is unavailable, missing, invalid or not migrated. Require an explicit inventory of classified containers before enabling the workload. Treat declassification as a privileged, durably audited change with review.
 
@@ -60,7 +60,7 @@ These are implementation observations, not confirmation that production uses thi
 
 ### F4 — High: audit coverage and mutation durability remain incomplete
 
-**Confirmed:** `src/features/plugins/api/files.ts:117` serves authenticated object GET/list requests without announcing a classified read. Global access logging only processes announced reads, so classifying the prefix does not cover this path. `src/core/compliance/audit/audit.ts:123` labels ordinary mutations `dataClass: 'none'`; mutation/auth writes remain best-effort and errors are swallowed. Classification changes also use this best-effort path.
+**Confirmed:** `src/features/plugins/api/files.ts:117` serves authenticated object GET/list requests without announcing a classified read. Global access logging only processes announced reads, so classifying the prefix does not cover this path. `src/core/compliance/audit/envelope.ts` labels ordinary mutations `dataClass: 'none'`; mutation/auth writes remain best-effort and errors are swallowed. Classification changes also use this best-effort path.
 
 **Improve:** instrument private file GET/list and relevant HEAD/export surfaces with plugin/delegated-user identity. Build a coverage matrix for page history, search, export, WebSockets, jobs, submission ingestion and downstream plugin/public consumers; do not assume middleware sees direct D1/R2 access. Persist regulated mutations and their audit/outbox rows atomically where possible, with durable retry, duplicate handling and failure alerts. Classify PHI mutations correctly. For bulk access retain an authorized restricted manifest of all affected IDs rather than only the first 100 where incident reconstruction requires it.
 

@@ -19,7 +19,7 @@ import {
   publishPagesToTargets,
   unpublishPageFromTargets,
 } from '../src/features/publish';
-import { regulatedPages } from '../src/core/compliance/regulated-pages';
+import { regulatedPages } from '../src/core/compliance/regulated/pages';
 import type { Env, JWTPayload, Page } from '../src/types';
 
 const IncomingRequest = Request;

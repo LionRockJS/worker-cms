@@ -1,14 +1,16 @@
 import type { Page, PageTag } from '../../types';
 import { pageAccessGuard, pageAccessFilter } from '../../core/auth/access/page-access';
-import { contextActor, mutationAuditEvidence } from '../../core/compliance/audit/audit';
+import { contextActor } from '../../core/compliance/audit/envelope';
+import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
 import { guard, json, snapshot } from '../../core/db/bounded-mutation';
-import { classFor, classificationPolicyGuard, strongestClass } from '../../core/compliance/data-classes';
-import { pinSensitivityStatement } from '../../core/compliance/sensitivity';
+import { classFor, strongestClass } from '../../core/compliance/classification/model';
+import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
+import { pinSensitivityStatement } from '../../core/compliance/classification/sensitivity-floors';
 import { abortIf } from '../../core/db/transaction-guard';
 import { captureMutationAuthority } from '../../core/compliance/evidence/mutation-authority';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
 import type { AppContext } from '../../core/http/context';
-import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/db/snapshot-id';
 import { liveSourceReads } from './read-audit';
 

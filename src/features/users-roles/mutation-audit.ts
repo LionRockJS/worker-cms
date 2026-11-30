@@ -1,7 +1,10 @@
 import type { Env } from '../../types';
 import type { AppContext } from '../../core/http/context';
-import { classFor, resolveDataClasses, strongestClass } from '../../core/compliance/data-classes';
-import { contextActor, mutationAuditSelect, type AuditActor, type AuditRequest, type AuditRow } from '../../core/compliance/audit/audit';
+import { classFor, strongestClass } from '../../core/compliance/classification/model';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
+import { contextActor } from '../../core/compliance/audit/envelope';
+import { mutationAuditSelect } from '../../core/compliance/audit/statements';
+import type { AuditActor, AuditRequest, AuditRow } from '../../core/compliance/audit/types';
 import { USER_HAS_ROLE_SQL, USER_WITHOUT_ROLE_SQL } from '../../core/auth/access/role-mutation-sql';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { captureAccessAuthorization, type AccessAuthorization } from '../../core/auth/access/access-authorization';
@@ -24,7 +27,7 @@ Promise<{ authorization: AccessAuthorization; refused?: undefined } | { authoriz
 
 /** The highest classification of the tables whose policy/identifiers change.
  * Null means policy could not be resolved; 'none' is a valid ordinary install. */
-export async function accessMutationClass(env: Env, tables: readonly string[]): Promise<{ dataClass: 'none' | 'pii' | 'phi'; policy: import('../../core/compliance/data-classes').DataClassMap } | null> {
+export async function accessMutationClass(env: Env, tables: readonly string[]): Promise<{ dataClass: 'none' | 'pii' | 'phi'; policy: import('../../core/compliance/classification/model').DataClassMap } | null> {
   const policy = await resolveDataClasses(env, true);
   if (!policy.ok) return null;
   const classes = tables.map(table => classFor(policy, 'table', table));

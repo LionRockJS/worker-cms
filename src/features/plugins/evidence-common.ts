@@ -4,9 +4,12 @@
 // registry row and identity pin that authenticated it.
 
 import type { AppContext } from '../../core/http/context';
-import { ServiceMutationUnavailableError, type AuditActor } from '../../core/compliance/audit/audit';
+import { ServiceMutationUnavailableError } from '../../core/compliance/audit/receipts';
+import type { AuditActor } from '../../core/compliance/audit/types';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
-import { resolveDataClasses, classFor, classificationPolicyGuard, strongestClass } from '../../core/compliance/data-classes';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
+import { classFor, strongestClass } from '../../core/compliance/classification/model';
+import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import { snapshot, guard, type Row } from '../../core/db/bounded-mutation';
 import { timingSafeEqualStr } from '../../core/security/crypto';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';

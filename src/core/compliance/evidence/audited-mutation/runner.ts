@@ -3,10 +3,13 @@ import { json } from '../../../db/bounded-mutation';
 import { abortIf } from '../../../db/transaction-guard';
 import type { AppContext } from '../../../http/context';
 import { flushReadAudit } from '../../audit/access-log';
-import { attributedMutationAuditEvidence, contextActor, serviceMutationAuditEvidence, type AuditActor, type AuditEntry } from '../../audit/audit';
+import { attributedMutationAuditEvidence, serviceMutationAuditEvidence } from '../../audit/receipts';
+import { contextActor } from '../../audit/envelope';
+import type { AuditActor, AuditEntry } from '../../audit/types';
 import { recordAuditOutage } from '../../audit/audit-outages';
-import { classificationPolicyGuard, type DataClass } from '../../data-classes';
-import { assertRegulatedWritesAllowed } from '../../regulated-writes';
+import { classificationPolicyGuard } from '../../classification/guards';
+import type { DataClass } from '../../classification/model';
+import { assertRegulatedWritesAllowed } from '../../regulated/writes';
 import { captureMutationAuthority } from '../mutation-authority';
 import type {
   AuditedMutation,

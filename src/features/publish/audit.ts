@@ -1,10 +1,12 @@
 import type { Env, Page } from '../../types';
-import { writeBackgroundAuditRows, type AuditActor, type AuditRow } from '../../core/compliance/audit/audit';
-import { prepareReadAudits, type PendingRead } from '../../core/compliance/audit/access-log';
+import { writeBackgroundAuditRows } from '../../core/compliance/audit/writers';
+import type { AuditActor, AuditRow } from '../../core/compliance/audit/types';
+import { prepareReadAudits } from '../../core/compliance/audit/read-classification';
+import type { PendingRead } from '../../core/compliance/audit/types';
 import type { PublishAdapter, PublishedTag } from '../../contracts/publish';
 import { auditOutboundIntent } from '../../core/compliance/audit/outbound-audit';
-import { strongestClass } from '../../core/compliance/data-classes';
-import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
+import { strongestClass } from '../../core/compliance/classification/model';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 
 /** Await disclosure intent before a publish destination receives content.
  * This is the existing read evidence pipeline, with destination attribution. */

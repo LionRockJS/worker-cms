@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import worker from '../src/index';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { readRolePermissionSnapshot, saveRolePermissions } from '../src/features/users-roles/role-store';
-import { auditEvidence } from '../src/core/compliance/audit/audit';
+import { auditEvidence } from '../src/core/compliance/audit/receipts';
 import { captureAccessAuthorization } from '../src/core/auth/access/access-authorization';
 import { verifyJWT } from '../src/core/auth/sessions/jwt';
 import { signJWT } from './auth-fixtures';
@@ -199,7 +199,7 @@ it('rolls back an ignored audit even if a legacy settings value column is nullab
 it('refuses direct unregulated permission persistence without supplied evidence', async () => {
   await seedRole();
   const before = await readRolePermissionSnapshot(env, role);
-  await expect(saveRolePermissions(env, role, 'Changed', ['content:write'], before, undefined as unknown as import('../src/core/compliance/audit/audit').MutationAuditEvidence)).rejects.toThrow('Role mutation evidence is required');
+  await expect(saveRolePermissions(env, role, 'Changed', ['content:write'], before, undefined as unknown as import('../src/core/compliance/audit/types').MutationAuditEvidence)).rejects.toThrow('Role mutation evidence is required');
   expect(await grants()).toEqual(['content:read']);
 });
 

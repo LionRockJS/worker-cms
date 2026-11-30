@@ -24,7 +24,7 @@ import { pluginViewSource } from './view-source';
 import { listEnabledPlugins, getPlugin } from './store';
 import { listIdentityApprovals } from './identity';
 import { claimAutomaticPluginIdentity } from './automatic-identity-evidence';
-import { regulatedWritesBlocked } from '../../core/compliance/regulated-writes';
+import { regulatedWritesBlocked } from '../../core/compliance/regulated/writes';
 
 /** Reserved prefix every plugin Worker serves its CMS-facing endpoints under. */
 export const PLUGIN_PREFIX = '/__plugin';

@@ -1,4 +1,5 @@
-import { queryFingerprint, recordRead, ReadAuditUnavailableError } from '../../compliance/audit/access-log';
+import { queryFingerprint } from '../../compliance/audit/read-classification';
+import { recordRead, ReadAuditUnavailableError } from '../../compliance/audit/access-log';
 
 /** Return a count and its sensitivity from the same source statement. The
  * namespace scan also protects zero-result probes of a type holding floors. */

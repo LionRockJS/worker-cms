@@ -1,10 +1,13 @@
 import type { AppContext } from '../../http/context';
 import type { User } from '../../../types';
-import { classFor, resolveDataClasses, classificationPolicyGuard, strongestClass } from '../../compliance/data-classes';
-import { contextActor, mutationAuditEnvelope, mutationAuditEvidence } from '../../compliance/audit/audit';
+import { classFor, strongestClass } from '../../compliance/classification/model';
+import { resolveDataClasses } from '../../compliance/classification/resolve';
+import { classificationPolicyGuard } from '../../compliance/classification/guards';
+import { contextActor, mutationAuditEnvelope } from '../../compliance/audit/envelope';
+import { mutationAuditEvidence } from '../../compliance/audit/receipts';
 import { auditOutboxEvidence, drainAuditMutationOutbox } from '../../compliance/audit/audit-mutation-outbox';
 import { abortIf } from '../../db/transaction-guard';
-import { assertRegulatedWritesAllowed } from '../../compliance/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../compliance/regulated/writes';
 import { flushReadAudit } from '../../compliance/audit/access-log';
 import { oauthLinkSessionGuard } from './oauth-link-session';
 import { safeRoleAuditValue } from '../access/role-mutation-sql';

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import worker from '../src/index';
 import { createExecutionContext } from 'cloudflare:test';
-import { assertRegulatedReady, inventoried } from '../src/core/compliance/regulated-profile';
+import { assertRegulatedReady, inventoried } from '../src/core/compliance/regulated/profile';
 import { accessLog, recordRead } from '../src/core/compliance/audit/access-log';
 import { requestContext } from '../src/core/http/request-context';
 import type { Env } from '../src/types';

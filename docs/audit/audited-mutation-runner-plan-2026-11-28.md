@@ -301,7 +301,7 @@ The state and identity evidence suite passed all **106 existing tests** in stand
 | Writer | Lines | Tests | Needs | Notes |
 |---|---|---|---|---|
 | [Page–tag association](../../src/core/compliance/evidence/pages/tag-associations.ts) | 102 | `page-tag-association-evidence` | page aggregate | **Done** (page pattern prototype) |
-| [Taxonomies and tags](../../src/core/compliance/evidence/taxonomy-mutation-evidence.ts) | 272 | `taxonomy-mutation-evidence`, `classification-policy-version`, `config-transfer` | E3, E15 | **Done** (P4). Exact generation advance and request-buffered reads. |
+| [Taxonomies and tags](../../src/core/compliance/evidence/taxonomy/mutations.ts) | 272 | `taxonomy-mutation-evidence`, `classification-policy-version`, `config-transfer` | E3, E15 | **Done** (P4). Exact generation advance and request-buffered reads. |
 | [Draft content and history](../../src/core/compliance/evidence/pages/draft-content.ts) | 147 | `content-mutation-evidence`, `quick-create-mutation-evidence` | E2, E3, E4, E6, E9 | **Done** (P1). Uses the page aggregate to guard content, versions, links, floors, and the owner policy. |
 | [Trash routes](../../src/features/trash/routes.ts) | 232 | `page-lifecycle-mutation-evidence` | — | **Stays as is.** Hold changes are about six lines with no snapshot and no policy guard; the runner would only add guards |
 | [Audit administration](../../src/features/audit/routes.ts) | 319 | `audit-review`, `classification-policy-version` | — | **Stays as is.** `data_class.set` moves the policy version in its batch and answers a declassification with 409; already about 20 lines |

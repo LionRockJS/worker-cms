@@ -6,9 +6,8 @@
 // ============================================================
 
 import type { Permission } from '../../types';
-import type { DataClassMap } from '../compliance/data-classes';
-import type { PendingRead } from '../compliance/audit/access-log';
-import type { AuditActor, AuditRequest } from '../compliance/audit/audit';
+import type { DataClassMap } from '../compliance/classification/model';
+import type { AuditActor, AuditRequest, PendingRead } from '../compliance/audit/types';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 interface RequestContext {

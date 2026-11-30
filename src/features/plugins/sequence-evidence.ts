@@ -1,10 +1,10 @@
 import type { AppContext } from '../../core/http/context';
-import { serviceMutationAuditEvidence, servicePlannedMutationAuditEvidence } from '../../core/compliance/audit/audit';
+import { serviceMutationAuditEvidence, servicePlannedMutationAuditEvidence } from '../../core/compliance/audit/receipts';
 import { fingerprint } from '../../core/db/bounded-mutation';
 import { abortIf } from '../../core/db/transaction-guard';
 import { auditBackgroundReads, flushReadAudit } from '../../core/compliance/audit/access-log';
 import { capturePluginStoreAuthority, noteActingUser, unavailable } from './evidence-common';
-import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { MAX_SEQUENCES_PER_PLUGIN, isValidSequenceKey } from './sequences';
 import type { PluginAuth } from './api/types';
 

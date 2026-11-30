@@ -9,7 +9,8 @@ import { recordTagReads, recordTaxonomyReads } from '../../core/compliance/audit
 import type { AppContext } from '../../core/http/context';
 import { advancedSearchPage, bulkReplacePreviewPage } from './template';
 import { num } from '../../core/http/forms';
-import { queryFingerprint, recordRead } from '../../core/compliance/audit/access-log';
+import { queryFingerprint } from '../../core/compliance/audit/read-classification';
+import { recordRead } from '../../core/compliance/audit/access-log';
 import {
   advancedSearchOperator,
   advancedSearchOrder,

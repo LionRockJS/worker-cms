@@ -1,5 +1,5 @@
 import { recordTableReads } from '../../core/compliance/audit/access-log';
-import type { AuditActor } from '../../core/compliance/audit/audit';
+import type { AuditActor } from '../../core/compliance/audit/types';
 import { CREDIT_CURRENCIES, type CreditCurrency } from './currencies';
 
 /** Wallets use composite keys; even a zero/default balance discloses that wallet's state. */

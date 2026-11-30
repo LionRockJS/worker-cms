@@ -19,7 +19,7 @@ import type { PluginPageMutationAuthority } from '../page-update-evidence';
 import { preparePluginPageCreates, commitPluginPageCreates, recordPluginCreateReservationRefusal, recordPluginCreateFailure, PluginPageCreateUnavailableError } from '../page-create-evidence';
 import { serializePage } from './serialize';
 import type { Page } from '../../../types';
-import { assertRegulatedWritesAllowed } from '../../../core/compliance/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../../core/compliance/regulated/writes';
 import { recordAuditOutage } from '../../../core/compliance/audit/audit-outages';
 
 /** Largest batch accepted by POST /pages/batch — bounds D1 write volume per call. */

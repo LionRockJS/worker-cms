@@ -14,8 +14,8 @@ import type { PluginHookEvent } from './types';
 import { pluginsForHook, pluginById, PLUGIN_ORIGIN, PLUGIN_PREFIX } from './registry';
 import { pluginTenantId } from './proxy';
 import { auditHookDelivery } from './hook-audit';
-import type { AuditActor } from '../../core/compliance/audit/audit';
-import { logAudit } from '../../core/compliance/audit/audit';
+import type { AuditActor } from '../../core/compliance/audit/types';
+import { logAudit } from '../../core/compliance/audit/writers';
 
 /** A minimal page snapshot delivered to plugins. Plugins receive whatever the
  *  triggering handler has on hand — `id` is always present. */

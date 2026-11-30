@@ -2,7 +2,8 @@
 // is the calling plugin, not a signed-in user, so these never read c.get('user').
 
 import type { AppContext } from '../../../core/http/context';
-import { logAuditBatchVia, type AuditActor } from '../../../core/compliance/audit/audit';
+import { logAuditBatchVia } from '../../../core/compliance/audit/writers';
+import type { AuditActor } from '../../../core/compliance/audit/types';
 import { actingUserId } from './create';
 import { deliverHooks, type HookEvent, type HookPage } from '../hooks';
 

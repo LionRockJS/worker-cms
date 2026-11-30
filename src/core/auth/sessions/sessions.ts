@@ -1,9 +1,10 @@
-import { regulatedWritesBlocked } from '../../compliance/regulated-writes';
+import { regulatedWritesBlocked } from '../../compliance/regulated/writes';
 import { accountIpAllowed, connectingIp } from '../../security/ip-access';
 import type { Env, JWTPayload } from '../../../types';
 import { generateTokenId, hashToken, signJWT, verifyJWT } from './jwt';
 import type { AppContext } from '../../http/context';
-import { sessionAuditEnvelope, sessionAuditEvidence } from '../../compliance/audit/audit';
+import { sessionAuditEnvelope } from '../../compliance/audit/envelope';
+import { sessionAuditEvidence } from '../../compliance/audit/receipts';
 import { abortIf } from '../../db/transaction-guard';
 import { safeRoleAuditValue } from '../access/role-mutation-sql';
 import { identityGuard } from '../accounts/oauth-identity-guard';

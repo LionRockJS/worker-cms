@@ -1,6 +1,7 @@
 import type { Env } from '../../types';
-import { serviceMutationAuditEvidence, type AuditActor } from '../../core/compliance/audit/audit';
-import { classFor, strongestClass, type DataClassMap } from '../../core/compliance/data-classes';
+import { serviceMutationAuditEvidence } from '../../core/compliance/audit/receipts';
+import type { AuditActor } from '../../core/compliance/audit/types';
+import { classFor, strongestClass, type DataClassMap } from '../../core/compliance/classification/model';
 import { abortIf } from '../../core/db/transaction-guard';
 import type { AppContext } from '../../core/http/context';
 import type { CreditSource, DebitSettlement } from './balances';

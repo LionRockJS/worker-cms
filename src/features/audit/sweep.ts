@@ -26,7 +26,7 @@
 // ============================================================
 
 import type { Env } from '../../types';
-import type { AuditRow } from '../../core/compliance/audit/audit';
+import type { AuditRow } from '../../core/compliance/audit/types';
 import { monitorSource, recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { hotDaysFor, pruneExpiredAuditEvents } from '../../core/compliance/audit/audit-retention';
 

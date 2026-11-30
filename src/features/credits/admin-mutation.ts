@@ -4,10 +4,10 @@ import type { MutationPlan, PlannedWrite, SnapshotSpec } from '../../core/compli
 import { splitRoles } from '../../core/auth/access/roles';
 import { recordPolicyDenial } from '../../core/compliance/audit/denials';
 import type { PermissionDenialReason } from '../../core/compliance/audit/denial-contract';
-import type { ContainerKind } from '../../core/compliance/data-classes';
+import type { ContainerKind } from '../../core/compliance/classification/model';
 import { abortIf } from '../../core/db/transaction-guard';
 import { json,guard,resultGuard,type Row } from '../../core/db/bounded-mutation';
-import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import type { CreditCurrency } from './currencies';
 import { isCreditCurrency } from './currencies';
 

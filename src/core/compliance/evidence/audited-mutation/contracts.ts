@@ -1,8 +1,7 @@
 import type { AccessAuthorization } from '../../../auth/access/access-authorization';
 import type { AppContext } from '../../../http/context';
-import type { PendingRead } from '../../audit/access-log';
-import type { AuditEntry } from '../../audit/audit';
-import type { ContainerKind, DataClass, DataClassMap } from '../../data-classes';
+import type { AuditEntry, PendingRead } from '../../audit/types';
+import type { ContainerKind, DataClass, DataClassMap } from '../../classification/model';
 
 export type Binding = string | number | null;
 type WriteBinding = Binding | { document: string };

@@ -37,7 +37,7 @@ import { uiTranslator } from '../../../core/i18n';
 import { requirePermission } from '../../../core/auth/access/guards';
 import { userCan } from '../../../core/auth/access/permissions';
 import { notifyPageSaved } from '../../../core/durable-objects/page-sync-client';
-import { contextActor } from '../../../core/compliance/audit/audit';
+import { contextActor } from '../../../core/compliance/audit/envelope';
 import { recordPageReads } from '../../../core/compliance/audit/access-log';
 import {
   defaultTimezone,

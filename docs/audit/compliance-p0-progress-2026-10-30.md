@@ -327,7 +327,7 @@ Inspected the existing hook, submission-ingest and queued-job implementations be
 
 | Surface | Implemented control | Evidence / boundary |
 |---|---|---|
-| Off-request audit path | HTTP and background execution share classification, inventory checks, actor grouping, taxonomy inheritance and bounded PHI IDs; background writes have no invented HTTP identity | `src/core/compliance/audit/access-log.ts`, `src/core/compliance/audit/audit.ts`; fresh policy resolution for background work |
+| Off-request audit path | HTTP and background execution share classification, inventory checks, actor grouping, taxonomy inheritance and bounded PHI IDs; background writes have no invented HTTP identity | `src/core/compliance/audit/access-log.ts`, `src/core/compliance/audit/writers.ts`; fresh policy resolution for background work |
 | Plugin lifecycle hooks | Persist disclosure intent before sending each destination/chunk; classify page metadata, taxonomy associations, destination contributor and forwarded users; PHI requires declared and host-approved page-type scope | `src/features/plugins/hook-audit.ts`, `hooks.ts`; current plugin enablement/secret/subscription and scope approvals rechecked per chunk |
 | Submission ingestion | Record scanned published UUIDs before copy/cursor changes; inherit published tag classifications; retain source taxonomy policies for submission hook disclosure | `src/core/db/submission-ingest.ts`; autonomous actor `system:submission-ingest`, or calling plugin attribution |
 | Queued bulk actions | Audit selected page slices before the existing mutation engine; refresh the initiating account and effective capabilities | `src/features/jobs/runner.ts`; deleted accounts and revoked grants fail the job before mutation |
@@ -424,7 +424,7 @@ Inspected the existing audit review, archive backlog/verification, scheduled ser
 
 | Area | Implemented control | Source evidence / boundary |
 |---|---|---|
-| Failure detection | Core single/batched authentication, mutation and strict/background audit writers report failed writes; invalid/unavailable classification reports a policy fault | `src/core/compliance/audit/audit.ts`, `data-classes.ts`; normal strict refusal and containment behavior retained |
+| Failure detection | Core single/batched authentication, mutation and strict/background audit writers report failed writes; invalid/unavailable classification reports a policy fault | `src/core/compliance/audit/writers.ts`, `classification/resolve.ts`; normal strict refusal and containment behavior retained |
 | Separate failure evidence | Opt-in private `AUDIT_OUTAGE_BUCKET`, separate from primary D1 and sealed archive, retains bounded diagnostic projections with original actor/source attribution | `src/core/compliance/audit/audit-outages.ts`; raw detail/payloads excluded; URL/email-shaped identifiers redacted; incomplete capture is explicit |
 | Independent receiver integration | PHI-free alert contract, stable source/incident identity, persisted acknowledgement/backoff and bounded rotating retry scans | Deployment-owned `AUDIT_MONITOR` binding; acknowledgements prove transport acceptance only; duplicate delivery requires receiver deduplication |
 | Scheduled health | Actual primary/journal write probes, classification/readiness and reused archive checks; checks run before regulated admission and normal content work remains gated | Neutral `monitor` feature-service hook; newest archive segment and lag checked; no whole-archive or provider-wide availability claim |

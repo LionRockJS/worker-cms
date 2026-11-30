@@ -1,5 +1,6 @@
 import { IpAccessUnavailableError } from './core/security/ip-access';
-import { auditRequestFrom,ServiceMutationUnavailableError } from './core/compliance/audit/audit';
+import { auditRequestFrom } from './core/compliance/audit/envelope';
+import { ServiceMutationUnavailableError } from './core/compliance/audit/receipts';
 import { SettingsMutationUnavailableError } from './core/compliance/evidence/settings-mutation-evidence';
 import { PageTagEvidenceUnavailableError } from './core/compliance/evidence/pages/tag-associations';
 import { PageLifecycleUnavailableError } from './core/pages/trash-lifecycle';
@@ -28,8 +29,8 @@ import {
   withSecurityHeaders,
 } from './core/security/headers';
 import { accessLog, auditUnavailable, ReadAuditUnavailableError } from './core/compliance/audit/access-log';
-import { assertRegulatedReady } from './core/compliance/regulated-profile';
-import { assertRegulatedWritesAllowed, regulatedRequestWriteBlocked, RegulatedWritesUnavailableError } from './core/compliance/regulated-writes';
+import { assertRegulatedReady } from './core/compliance/regulated/profile';
+import { assertRegulatedWritesAllowed, regulatedRequestWriteBlocked, RegulatedWritesUnavailableError } from './core/compliance/regulated/writes';
 import { featureInstalled } from './features';
 import { generateCspNonce, requestContext } from './core/http/request-context';
 import { viewRevision } from './core/http/view-revision';

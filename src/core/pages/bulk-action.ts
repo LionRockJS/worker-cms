@@ -15,12 +15,13 @@ import { publication, requireTrashLifecycle } from '../../features/services';
 import type { Env, JWTPayload, Page } from '../../types';
 import type { TrashedPageRef } from './trash-lifecycle';
 import { advancedSearchMatchingPageIds, type AdvancedSearchCriterion, type AdvancedSearchOperator } from '../search/database/search';
-import { logAuditBatch, type AuditActor } from '../compliance/audit/audit';
+import { logAuditBatch } from '../compliance/audit/writers';
+import type { AuditActor } from '../compliance/audit/types';
 import { withDraftMetadata } from './draft-metadata';
 import { safeParseLect, stringifyLect } from './lect/storage';
 import { draftPagesByIds } from './database/page-queries';
 import { replaceLectText, replaceLiteralText } from './lect/replace-text';
-import { assertRegulatedWritesAllowed } from '../compliance/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../compliance/regulated/writes';
 
 /** The bulk actions a page listing offers. */
 export type BulkPageAction = 'publish' | 'unpublish' | 'delete' | 'add_tag' | 'remove_tag' | 'replace_text';

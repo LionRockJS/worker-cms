@@ -1,17 +1,6 @@
-import type { Env } from '../../types';
-import type { DataClass } from './data-classes';
-import type { AuditRow } from './audit/audit';
-
-// Presence checks are part of classification admission, including on an
-// existing deployment with retained trash tables but the feature disabled.
-const coreObjects = ['table:data_class_floors', 'table:page_sensitivity_floors', 'view:sensitivity_page_sources',
-  ...['class_insert', 'class_update', 'page_insert', 'page_update', 'link_insert', 'link_update', 'tag_update', 'policy_insert', 'policy_update',
-    'retype_guard', 'tag_move_guard', 'taxonomy_rename'].map(name => `trigger:sensitivity_${name}`)];
-const trashObjects = ['view:sensitivity_trash_sources',
-  ...['page_insert', 'page_update', 'link_insert', 'link_update', 'tag_update', 'policy_insert', 'policy_update'].map(name => `trigger:sensitivity_trash_${name}`)];
-const missing = (objects: string[]) => `(SELECT COUNT(*) FROM sqlite_master WHERE type || ':' || name IN (${objects.map(name => `'${name}'`).join(',')})) <> ${objects.length}`;
-export const sensitivitySchemaFailureSql = `${missing(coreObjects)} OR
-  (EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'trash_pages') AND ${missing(trashObjects)})`;
+import type { Env } from '../../../types';
+import type { AuditRow } from '../audit/types';
+import type { DataClass } from './model';
 
 /** Durable page identity survives retyping, association changes and trash/restore. */
 export async function pageSensitivityFloors(env: Env, ids: string[], source: 'pages' | 'trash_pages' | 'page_versions' | 'uuid' = 'pages'): Promise<Map<string, DataClass>> {

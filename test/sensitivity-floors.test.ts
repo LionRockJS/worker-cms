@@ -1,9 +1,10 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
-import { resolveDataClasses, classFor } from '../src/core/compliance/data-classes';
-import { pageSensitivityFloors } from '../src/core/compliance/sensitivity';
-import { prepareReadAudits } from '../src/core/compliance/audit/access-log';
+import { resolveDataClasses } from '../src/core/compliance/classification/resolve';
+import { classFor } from '../src/core/compliance/classification/model';
+import { pageSensitivityFloors } from '../src/core/compliance/classification/sensitivity-floors';
+import { prepareReadAudits } from '../src/core/compliance/audit/read-classification';
 import { publishPageToTargets } from '../src/features/publish';
 import { getLiveLect } from '../src/features/publish';
 import { createAdvancedSearchBulkActionJob, getAdminJob } from '../src/features/jobs/queue';

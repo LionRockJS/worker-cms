@@ -1,6 +1,6 @@
 import type { FeatureServiceEntry } from '../services';
 import type { Env } from '../../types';
-import { resolveDataClasses } from '../../core/compliance/data-classes';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { abortIf } from '../../core/db/transaction-guard';
 import { beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import { cmsAdminJobMessage } from './queue';

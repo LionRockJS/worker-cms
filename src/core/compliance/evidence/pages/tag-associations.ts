@@ -1,7 +1,7 @@
 import type { AppContext } from '../../../http/context';
-import type { ContainerKind } from '../../data-classes';
+import type { ContainerKind } from '../../classification/model';
 import { json, type Row } from '../../../db/bounded-mutation';
-import { assertRegulatedWritesAllowed } from '../../regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../regulated/writes';
 import { associationSnapshot, PAGE_LINK } from '../../../pages/database/association-snapshot';
 import { beginAuditedMutation } from '../audited-mutation/runner';
 import type { MutationPlan } from '../audited-mutation/contracts';

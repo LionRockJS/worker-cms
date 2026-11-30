@@ -1,12 +1,12 @@
 import type { AppContext } from '../../core/http/context';
 import { beginAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import type { MutationPlan } from '../../core/compliance/evidence/audited-mutation/contracts';
-import type { ContainerKind } from '../../core/compliance/data-classes';
-import { contextActor } from '../../core/compliance/audit/audit';
+import type { ContainerKind } from '../../core/compliance/classification/model';
+import { contextActor } from '../../core/compliance/audit/envelope';
 import { guard, json, resultGuard, type Row } from '../../core/db/bounded-mutation';
 import { nextIdSql } from '../../core/db/snapshot-id';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
-import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { clearConfigCache } from '../../core/content-types/content-config';
 import { PAGE_TYPE_EXTENSIONS_SETTING_KEY,type PageTypeExtension } from '../../core/content-types/database/page-type-store';
 

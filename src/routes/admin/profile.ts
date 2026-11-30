@@ -9,7 +9,7 @@ import { allRoleOptions } from '../../core/auth/access/role-options';
 import { featureAdminScreenProps } from '../../features/services';
 import { localeRegistry, resolveUiLocale, setUiLocaleCookie } from '../../core/i18n';
 import { appendQuery, safeAdminReturnPath, str } from '../../core/http/forms';
-import { contextActor } from '../../core/compliance/audit/audit';
+import { contextActor } from '../../core/compliance/audit/envelope';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { disableOwnAccount, disconnectOwnIdentity, isOwnAvatar, OWN_AVATAR_MAX_LENGTH, OWN_AVATAR_PATTERN, updateOwnAvatar, updateOwnProfileName } from '../../core/auth/accounts/self-profile';
 import { recordTableReads } from '../../core/compliance/audit/access-log';

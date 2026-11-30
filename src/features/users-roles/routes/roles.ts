@@ -7,7 +7,7 @@ import { roleFormPage, rolesPage, type PermissionGroup } from '../templates/role
 import { PERMISSIONS, PERMISSION_DESCRIPTIONS, USER_ROLES } from '../../../types';
 import type { Env, Variables, Permission } from '../../../types';
 import { slugify, str } from '../../../core/http/forms';
-import { mutationAuditEvidence } from '../../../core/compliance/audit/audit';
+import { mutationAuditEvidence } from '../../../core/compliance/audit/receipts';
 import { auditUnavailable, flushReadAudit } from '../../../core/compliance/audit/access-log';
 import { accessMutationClass, accessMutationUnavailable, roleRemovalAuditEvidence, unsafeAccessEvidence, authorizeAccessMutation } from '../mutation-audit';
 import { safeRoleAuditValue } from '../../../core/auth/access/role-mutation-sql';

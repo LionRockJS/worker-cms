@@ -5,7 +5,7 @@ import { recordPolicyDenial } from '../../../core/compliance/audit/denials';
 import { permissionsFor, splitRoles } from '../../../core/auth/access/roles';
 import { getRoleForEdit } from '../role-store';
 import { storedIpAllowlist, connectingIp, ipMatchesRoleAllowlists, parseIpAllowlist } from '../../../core/security/ip-access';
-import { mutationAuditEvidence } from '../../../core/compliance/audit/audit';
+import { mutationAuditEvidence } from '../../../core/compliance/audit/receipts';
 import { abortIf } from '../../../core/db/transaction-guard';
 import { auditUnavailable, flushReadAudit } from '../../../core/compliance/audit/access-log';
 import { authorizeAccessMutation, accessMutationClass, accessMutationUnavailable } from '../mutation-audit';

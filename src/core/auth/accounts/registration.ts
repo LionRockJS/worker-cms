@@ -1,7 +1,8 @@
 import type { AppContext } from '../../http/context';
 import type { AuthDbUser } from '../sessions/sessions';
-import { registrationAuditEvidence } from '../../compliance/audit/audit';
-import { classFor, resolveDataClasses, strongestClass } from '../../compliance/data-classes';
+import { registrationAuditEvidence } from '../../compliance/audit/receipts';
+import { classFor, strongestClass } from '../../compliance/classification/model';
+import { resolveDataClasses } from '../../compliance/classification/resolve';
 import { abortIf } from '../../db/transaction-guard';
 import { initialUserRoles, type InitialRoleIdentity } from './initial-user-roles';
 import { USER_ROLES } from '../../../types';

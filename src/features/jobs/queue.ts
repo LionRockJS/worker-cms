@@ -6,12 +6,13 @@
 
 import type { Env, JWTPayload } from '../../types';
 import { captureAccessAuthorization, captureSelfAuthorization, type AccessAuthorization } from '../../core/auth/access/access-authorization';
-import { contextActor, type AuditActor } from '../../core/compliance/audit/audit';
-import { resolveDataClasses } from '../../core/compliance/data-classes';
+import { contextActor } from '../../core/compliance/audit/envelope';
+import type { AuditActor } from '../../core/compliance/audit/types';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { abortIf } from '../../core/db/transaction-guard';
 import { beginServiceAuditedMutation, beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import type { AppContext } from '../../core/http/context';
-import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../core/search/database/search';
 import type { BulkPageAction } from '../../core/pages/bulk-action';
 import type { CmsAdminJobMessage } from '../../core/extensions';

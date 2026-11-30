@@ -9,7 +9,7 @@ import type { AppContext } from '../../core/http/context';
 import { beginServiceAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import type { MutationGroup } from '../../core/compliance/evidence/audited-mutation/contracts';
 import { auditBackgroundReads, flushReadAudit } from '../../core/compliance/audit/access-log';
-import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { ACTIVE_HOLD, CLOSE_EXPIRED_HOLD, KEEP_UNTIL } from '../../core/compliance/record-holds';
 import { pageTypeScopeAllows } from './page-types';
 import { capturePluginStoreAuthority, noteActingUser, unavailable } from './evidence-common';

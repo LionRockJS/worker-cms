@@ -1,8 +1,8 @@
 import type { Page, PageVersion } from '../../../../types';
 import type { AppContext } from '../../../http/context';
-import type { ContainerKind } from '../../data-classes';
+import type { ContainerKind } from '../../classification/model';
 import { recordPolicyDenial } from '../../audit/denials';
-import { contextActor } from '../../audit/audit';
+import { contextActor } from '../../audit/envelope';
 import { recordAuditOutage } from '../../audit/audit-outages';
 import { abortIf } from '../../../db/transaction-guard';
 import { DRAFT_CONTENT_FIELDS, contentSnapshot, type DraftContent } from '../../../pages/database/content-snapshot';

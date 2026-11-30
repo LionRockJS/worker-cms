@@ -8,7 +8,7 @@ import { createAdvancedSearchBulkActionJob, createPluginAdminActionJob, getAdmin
 import { runCmsAdminJob } from '../src/features/jobs/runner';
 import type { JWTPayload } from '../src/types';
 import { requestContext } from '../src/core/http/request-context';
-import { resolveDataClasses } from '../src/core/compliance/data-classes';
+import { resolveDataClasses } from '../src/core/compliance/classification/resolve';
 import { resolveRolePermissions } from '../src/core/auth/access/roles';
 
 const actor: JWTPayload = { sub: '311', email: 'operator@example.invalid', name: 'Operator', role: 'admin', type: 'access', iat: 1, exp: 9999999999 };

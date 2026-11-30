@@ -7,7 +7,7 @@ import { signJWT } from './auth-fixtures';
 import { verifyJWT } from '../src/core/auth/sessions/jwt';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { captureAccessAuthorization } from '../src/core/auth/access/access-authorization';
-import { auditEvidence, mutationAuditEvidence } from '../src/core/compliance/audit/audit';
+import { auditEvidence, mutationAuditEvidence } from '../src/core/compliance/audit/receipts';
 import { roleRemovalAuditEvidence } from '../src/features/users-roles/mutation-audit';
 import { deleteCustomRole, readRolePermissionSnapshot, saveRolePermissions } from '../src/features/users-roles/role-store';
 import { Hono } from 'hono';

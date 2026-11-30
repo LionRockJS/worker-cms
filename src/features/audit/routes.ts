@@ -13,24 +13,25 @@ import { archiveHealth, reviewSignals } from './signals';
 import type { Env, Variables } from '../../types';
 import { dashboardPagination, renderPage } from '../../core/render/chrome';
 import { dashboardPageNumber, dashboardPageSize } from '../../core/http/forms';
-import { contextActor, logAudit, mutationAuditEvidence, writeAuditRows } from '../../core/compliance/audit/audit';
+import { contextActor } from '../../core/compliance/audit/envelope';
+import { logAudit, writeAuditRows } from '../../core/compliance/audit/writers';
+import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
 import { auditUnavailable, recordRead, recordTableReads } from '../../core/compliance/audit/access-log';
 import { abortIf } from '../../core/db/transaction-guard';
 import { outageEnabled, recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { outagePage, readOutage, reconcileOutage, type OutageReview } from './outages';
 import { lastSignalReview, REFERENCE_PATTERN, REVIEW_OUTCOMES, reviewIntervalDays, reviewOverdue, SIGNAL_REVIEW_ACTION,
   SIGNAL_REVIEW_TARGET, type ReviewOutcome } from './signal-review';
+import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import {
-  classificationPolicyGuard,
   CONTAINER_KINDS,
   DATA_CLASSES,
-  clearDataClassCache,
   classFor,
-  resolveDataClasses,
   type ContainerKind,
   type DataClass,
   type DataClassRow,
-} from '../../core/compliance/data-classes';
+} from '../../core/compliance/classification/model';
+import { clearDataClassCache, resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { requirePermission } from '../../core/auth/access/guards';
 import { userCan } from '../../core/auth/access/permissions';
 

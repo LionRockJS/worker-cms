@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { announcePageEvent } from '../../../core/page-events';
 import type { Env, Variables } from '../../../types';
 import { requirePermission } from '../../../core/auth/access/guards';
-import { contextActor } from '../../../core/compliance/audit/audit';
+import { contextActor } from '../../../core/compliance/audit/envelope';
 import { publication, requireTrashLifecycle } from '../../../features/services';
 
 export const pageLifecycleRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

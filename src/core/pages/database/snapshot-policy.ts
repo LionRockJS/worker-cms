@@ -1,4 +1,4 @@
-import type { ContainerKind, DataClass } from '../../compliance/data-classes';
+import type { ContainerKind, DataClass } from '../../compliance/classification/model';
 import { json, snapshotRows, snapshotStatement, type Row } from '../../db/bounded-mutation';
 import type { AppContext } from '../../http/context';
 

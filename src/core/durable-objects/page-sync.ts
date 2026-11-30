@@ -1,6 +1,6 @@
 import { pageAllowed, pagePolicy } from '../auth/access/page-access';
-import { resolveDataClasses } from '../compliance/data-classes';
-import { regulatedPages } from '../compliance/regulated-pages';
+import { resolveDataClasses } from '../compliance/classification/resolve';
+import { regulatedPages } from '../compliance/regulated/pages';
 import { sessionIdleTtl, validateAccessSession } from '../auth/sessions/sessions';
 import { effectivePermissions, resolveRolePermissions } from '../auth/access/roles';
 // Durable Object: one instance per page, handles hybrid WebSocket live sync.

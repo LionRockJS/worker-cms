@@ -3,12 +3,13 @@ import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../../db/snapshot-id';
 import type { Env, JWTPayload, Page } from '../../../../types';
 import type { AppContext } from '../../../http/context';
 import { captureAccessAuthorization, captureContentJobAuthorization } from '../../../auth/access/access-authorization';
-import { classFor, classificationPolicyGuard, strongestClass, type DataClass } from '../../data-classes';
-import type { AuditActor } from '../../audit/audit';
+import { classFor, strongestClass, type DataClass } from '../../classification/model';
+import { classificationPolicyGuard } from '../../classification/guards';
+import type { AuditActor } from '../../audit/types';
 import { abortIf } from '../../../db/transaction-guard';
 import { auditBackgroundReads } from '../../audit/access-log';
 import { recordAuditOutage } from '../../audit/audit-outages';
-import { assertRegulatedWritesAllowed } from '../../regulated-writes';
+import { assertRegulatedWritesAllowed } from '../../regulated/writes';
 import { beginAttributedAuditedMutation } from '../audited-mutation/runner';
 import type { MutationGroup, PlannedWrite } from '../audited-mutation/contracts';
 

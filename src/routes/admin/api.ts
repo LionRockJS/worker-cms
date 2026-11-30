@@ -4,8 +4,9 @@ import { rejectCrossSiteRequest } from '../../core/security/headers';
 // Admin JSON API endpoints.
 
 import { Hono } from 'hono';
-import { recordRead, recordPageReads, recordTagReads, queryFingerprint } from '../../core/compliance/audit/access-log';
-import { regulatedPages } from '../../core/compliance/regulated-pages';
+import { recordRead, recordPageReads, recordTagReads } from '../../core/compliance/audit/access-log';
+import { queryFingerprint } from '../../core/compliance/audit/read-classification';
+import { regulatedPages } from '../../core/compliance/regulated/pages';
 import { getLectLocalizedValue } from '../../core/pages/lect/fields';
 import { safeParseLect } from '../../core/pages/lect/storage';
 import type { Env, Variables, Tag, Taxonomy, Page } from '../../types';

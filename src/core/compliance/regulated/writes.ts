@@ -1,4 +1,4 @@
-import type { Env } from '../../types';
+import type { Env } from '../../../types';
 
 /** W4b remains incomplete. Regulated admission permits protected reads,
  * never an operator flag that bypasses durable business/policy receipts. */

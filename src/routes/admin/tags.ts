@@ -1,5 +1,5 @@
 import { readNotice } from '../../core/http/notice';
-import { TagParentCycleError,saveTag,deleteTag,saveTaxonomy,deleteTaxonomy,updateTagWeights } from '../../core/compliance/evidence/taxonomy-mutation-evidence';
+import { TagParentCycleError,saveTag,deleteTag,saveTaxonomy,deleteTaxonomy,updateTagWeights } from '../../core/compliance/evidence/taxonomy/mutations';
 import { contentMutationUnavailable } from '../../core/compliance/evidence/pages/draft-content';
 import { recordTagReads, recordTaxonomyReads } from '../../core/compliance/audit/access-log';
 // Tag and taxonomy management.
@@ -22,7 +22,7 @@ import {
 } from '../../core/http/forms';
 import type { FormValue } from '../../core/http/forms';
 import { ensureDefaultLectName } from '../../core/pages/editor';
-import { contextActor } from '../../core/compliance/audit/audit';
+import { contextActor } from '../../core/compliance/audit/envelope';
 import { requirePermission } from '../../core/auth/access/guards';
 import { publication } from '../../features/services';
 import { renderPage } from '../../core/render/chrome';

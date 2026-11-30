@@ -12,7 +12,7 @@ import type { AppContext } from '../core/http/context';
 import type { PublicationService } from './publication';
 import type { Env } from '../types';
 import { featureServiceEntries } from '../generated/services';
-import { regulatedWritesBlocked } from '../core/compliance/regulated-writes';
+import { regulatedWritesBlocked } from '../core/compliance/regulated/writes';
 
 export type { DashboardPageRow, DashboardStatusFilterLink } from './publication';
 

@@ -5,7 +5,7 @@ import worker from '../src/index';
 import { rotateAuthSession, validateAccessSession, createAuthSession } from '../src/core/auth/sessions/sessions';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { auditMutationOutboxHealth, drainAuditMutationOutbox } from '../src/core/compliance/audit/audit-mutation-outbox';
-import { auditDeliveryEvidence } from '../src/core/compliance/audit/audit';
+import { auditDeliveryEvidence } from '../src/core/compliance/audit/receipts';
 import type { Env } from '../src/types';
 import { unsigned } from './notice-fixtures';
 

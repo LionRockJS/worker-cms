@@ -5,11 +5,12 @@ import type { Env, Variables } from '../../types';
 import { announcePageEvent } from '../../core/page-events';
 import { appendQuery, safeAdminReturnPath } from '../../core/http/forms';
 import { requirePermission } from '../../core/auth/access/guards';
-import { contextActor, logAudit } from '../../core/compliance/audit/audit';
+import { contextActor } from '../../core/compliance/audit/envelope';
+import { logAudit } from '../../core/compliance/audit/writers';
 import { publishFlash, publishPageToTargets, publishTagsToTargets, unpublishPageFromTargets } from './index';
 import { pullPublishedPageToDraft } from './pull';
 import { contentMutationUnavailable } from '../../core/compliance/evidence/pages/draft-content';
-import { RegulatedWritesUnavailableError } from '../../core/compliance/regulated-writes';
+import { RegulatedWritesUnavailableError } from '../../core/compliance/regulated/writes';
 import { ReadAuditUnavailableError } from '../../core/compliance/audit/access-log';
 import { isSubmissionMirror } from './submission-mirrors';
 

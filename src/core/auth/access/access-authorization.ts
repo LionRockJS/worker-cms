@@ -2,7 +2,9 @@ import { ipMatchesRoleAllowlists, storedIpAllowlist } from '../../security/ip-ac
 import type { Env, JWTPayload, Permission } from '../../../types';
 import { buildRolePermissions, effectivePermissions, splitRoles } from './roles';
 import { safeRoleAuditValue } from './role-mutation-sql';
-import { resolveDataClasses, classificationPolicyFailureSql, type DataClassMap } from '../../compliance/data-classes';
+import { resolveDataClasses } from '../../compliance/classification/resolve';
+import { classificationPolicyFailureSql } from '../../compliance/classification/guards';
+import type { DataClassMap } from '../../compliance/classification/model';
 import { abortIf } from '../../db/transaction-guard';
 import { requestContext } from '../../http/request-context';
 

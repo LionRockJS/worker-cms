@@ -1,5 +1,5 @@
 import type { Env } from '../../../types';
-import type { AuditActor, AuditRow } from './audit';
+import type { AuditActor, AuditRow } from './types';
 
 export const OUTAGE_PREFIX = 'audit-outages/';
 export type OutageReason = 'audit-write' | 'classification' | 'health' | 'archive';

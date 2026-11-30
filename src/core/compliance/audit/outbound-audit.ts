@@ -1,6 +1,8 @@
 import type { Env } from '../../../types';
-import { writeBackgroundAuditRows, type AuditActor, type AuditRow } from './audit';
-import { prepareReadAudits, type PendingRead } from './access-log';
+import { writeBackgroundAuditRows } from './writers';
+import type { AuditActor, AuditRow } from './types';
+import { prepareReadAudits } from './read-classification';
+import type { PendingRead } from './types';
 
 /** Administrative exchanges need intent evidence even without a PII/PHI
  * declaration. Containment may continue with explicit degraded evidence. */

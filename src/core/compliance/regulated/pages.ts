@@ -22,10 +22,11 @@
 // published before it was classified has to stay possible.
 // ============================================================
 
-import { inventoried } from './regulated-profile';
-import type { Env, Page } from '../../types';
-import { classFor, resolveDataClasses, type DataClassMap } from './data-classes';
-import { pageSensitivityFloors } from './sensitivity';
+import { inventoried } from './profile';
+import type { Env, Page } from '../../../types';
+import { classFor, type DataClassMap } from '../classification/model';
+import { resolveDataClasses } from '../classification/resolve';
+import { pageSensitivityFloors } from '../classification/sensitivity-floors';
 
 /** Classification, structural and deployment-containment refusals share the
  * publication result contract; none is a successful target receipt. */

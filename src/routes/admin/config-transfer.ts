@@ -11,8 +11,8 @@ import {
   ConfigTransferItemError, configBundleBytes, parseConfigBundle,
   type ConfigTransferBundle, type ConfigTransferPlanItem, type ConfigTransferSection,
 } from '../../core/config-transfer';
-import { TagParentCycleError } from '../../core/compliance/evidence/taxonomy-mutation-evidence';
-import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
+import { TagParentCycleError } from '../../core/compliance/evidence/taxonomy/mutations';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { flushReadAudit } from '../../core/compliance/audit/access-log';
 import { renderPage } from '../../core/render/chrome';
 import {
