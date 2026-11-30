@@ -7,7 +7,8 @@ import { serviceMutationAuditEvidence, ServiceMutationUnavailableError } from '.
 import { classFor, classificationPolicyGuard, strongestClass } from '../../core/compliance/data-classes';
 import { snapshotRows, snapshotStatement, guard, resultGuard, fingerprint, json, type Row } from '../../core/db/bounded-mutation';
 import { abortIf } from '../../core/db/transaction-guard';
-import { beginServiceAuditedMutation, type PlannedWrite, type MutationGroup } from '../../core/compliance/evidence/audited-mutation';
+import { beginServiceAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
+import type { PlannedWrite, MutationGroup } from '../../core/compliance/evidence/audited-mutation/contracts';
 import { auditBackgroundReads, flushReadAudit } from '../../core/compliance/audit/access-log';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';

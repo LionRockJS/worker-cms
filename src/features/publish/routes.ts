@@ -8,7 +8,7 @@ import { requirePermission } from '../../core/auth/access/guards';
 import { contextActor, logAudit } from '../../core/compliance/audit/audit';
 import { publishFlash, publishPageToTargets, publishTagsToTargets, unpublishPageFromTargets } from './index';
 import { pullPublishedPageToDraft } from './pull';
-import { contentMutationUnavailable } from '../../core/compliance/evidence/mutation-evidence';
+import { contentMutationUnavailable } from '../../core/compliance/evidence/pages/draft-content';
 import { RegulatedWritesUnavailableError } from '../../core/compliance/regulated-writes';
 import { ReadAuditUnavailableError } from '../../core/compliance/audit/access-log';
 import { isSubmissionMirror } from './submission-mirrors';

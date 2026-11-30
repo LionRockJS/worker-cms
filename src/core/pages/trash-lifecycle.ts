@@ -2,7 +2,7 @@ import type { Env, JWTPayload } from '../../types';
 import type { AuditActor } from '../compliance/audit/audit';
 import type { DataClassMap } from '../compliance/data-classes';
 import type { AppContext } from '../http/context';
-import type { ContentBatchContext } from '../compliance/evidence/batch-mutation-evidence';
+import type { ContentBatchContext } from '../compliance/evidence/pages/batch';
 
 /** Trusted service adapter, constructed by the credential-owning feature.
  * The trash service never resolves contributor credentials or manufactures a CMS user. */

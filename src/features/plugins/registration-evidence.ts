@@ -1,5 +1,6 @@
 import { json,fingerprint,snapshot,guard,resultGuard,type Row } from '../../core/db/bounded-mutation';
-import { beginAuditedMutation, type MutationPlan, type PlannedWrite } from '../../core/compliance/evidence/audited-mutation';
+import { beginAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
+import type { MutationPlan, PlannedWrite } from '../../core/compliance/evidence/audited-mutation/contracts';
 import type { AppContext } from '../../core/http/context';
 import { classFor,classificationPolicyGuard,strongestClass,type ContainerKind } from '../../core/compliance/data-classes';
 import { captureMutationAuthority } from '../../core/compliance/evidence/mutation-authority';

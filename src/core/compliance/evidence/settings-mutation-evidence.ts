@@ -1,5 +1,5 @@
 import type { AppContext } from '../../http/context';
-import { beginAuditedMutation } from './audited-mutation';
+import { beginAuditedMutation } from './audited-mutation/runner';
 import { json, resultGuard } from '../../db/bounded-mutation';
 import { APP_BRANDING_SETTING_KEY } from '../../settings/branding';
 import { ADMIN_HOME_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY, SHOW_CREDITS_SETTING_KEY } from '../../settings/admin-preferences';

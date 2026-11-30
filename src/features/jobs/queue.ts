@@ -9,7 +9,7 @@ import { captureAccessAuthorization, captureSelfAuthorization, type AccessAuthor
 import { contextActor, type AuditActor } from '../../core/compliance/audit/audit';
 import { resolveDataClasses } from '../../core/compliance/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';
-import { beginServiceAuditedMutation, beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation';
+import { beginServiceAuditedMutation, beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import type { AppContext } from '../../core/http/context';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../core/search/database/search';

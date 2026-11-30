@@ -1,6 +1,6 @@
 import type { AppContext } from '../../core/http/context';
 import type { ContainerKind, DataClass } from '../../core/compliance/data-classes';
-import type { MutationPlan } from '../../core/compliance/evidence/audited-mutation';
+import type { MutationPlan } from '../../core/compliance/evidence/audited-mutation/contracts';
 import { json,guard,resultGuard,fingerprint,type Row } from '../../core/db/bounded-mutation';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 import { recordPolicyDenial } from '../../core/compliance/audit/denials';

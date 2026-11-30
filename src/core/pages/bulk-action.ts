@@ -1,5 +1,5 @@
 import { pageAccessFilter, type PageAccessFilter } from '../auth/access/page-access';
-import { applyLocalPageChanges, type LocalPageChange, type ContentBatchContext } from '../compliance/evidence/batch-mutation-evidence';
+import { applyLocalPageChanges, type LocalPageChange, type ContentBatchContext } from '../compliance/evidence/pages/batch';
 // Applying one action to many pages: publish, unpublish, move to trash, change tags,
 // or replace text in draft content.
 //

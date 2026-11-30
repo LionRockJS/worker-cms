@@ -1,6 +1,6 @@
 # Durable draft-editor content evidence
 
-Local W4b continuation, 2 November 2026, after `38aa132`. The core request service is `src/core/compliance/evidence/mutation-evidence.ts`; the native/plugin-form admin editor uses it through `src/routes/admin/pages/crud.ts`. This is the first content-writer slice, not completion of all content mutations.
+Local W4b continuation, 2 November 2026, after `38aa132`. The core request service is `src/core/compliance/evidence/pages/draft-content.ts`; the native/plugin-form admin editor uses it through `src/routes/admin/pages/crud.ts`. This is the first content-writer slice, not completion of all content mutations.
 
 | Covered operation | Atomic evidence and state |
 |---|---|
@@ -16,7 +16,7 @@ Success evidence identifies a page by its internal stable UUID. Historical and o
 
 Classification is the highest applicable table, prior/new page-type, prior/selected tag-taxonomy and retained UUID floor. The service snapshots page-tag membership, tag taxonomy ownership, UUID floor and version IDs. A changed association/taxonomy/floor/history set, stale page snapshot, revoked/expired session, actor-role/grant change or policy generation invalidates the transaction. Existing sensitivity retype restrictions retain their reviewed-declassification 409 response. Strict pending protected-read evidence is flushed before mutation.
 
-The P1 refactor loads the related rows through `src/core/pages/database/content-snapshot.ts` and commits the declared writes, receipt and final checks through `src/core/compliance/evidence/audited-mutation.ts`. The existing-page read uses the request buffer with its page-type key, UUID provenance and request attribution.
+The P1 refactor loads the related rows through `src/core/pages/database/content-snapshot.ts` and commits the declared writes, receipt and final checks through `src/core/compliance/evidence/audited-mutation/runner.ts`. The existing-page read uses the request buffer with its page-type key, UUID provenance and request attribution.
 
 Page data, tags, new history and the exact success row share one D1 batch. Final checks reject ignored/rewritten audit or business writes, missing/mismatched snapshots, incomplete tags and incompatible final UUID sensitivity. History deletion checks the exact selected affected count before its receipt and checks remaining membership afterward. A page/version/tag write cannot become successful merely because a statement returned without throwing.
 

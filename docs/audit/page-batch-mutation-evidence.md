@@ -1,6 +1,6 @@
 # Durable weights, reorder and local bulk evidence
 
-Local W4b continuation, 2 November 2026, following `2c385b7`. Core implements the shared batch contract in `src/core/compliance/evidence/batch-mutation-evidence.ts`; admin weight/reorder routes and inline/queued local bulk edits use it. No schema or regulated-write bypass is added.
+Local W4b continuation, 2 November 2026, following `2c385b7`. Core implements the shared batch contract in `src/core/compliance/evidence/pages/batch.ts`; admin weight/reorder routes and inline/queued local bulk edits use it. No schema or regulated-write bypass is added.
 
 ## Covered changes
 
@@ -18,7 +18,7 @@ Detail excludes names, slugs, body content, find/replacement strings, taxonomy l
 
 ## Guards and bounds
 
-The P3 refactor submits writes, per-page or aggregate receipts and final checks through `src/core/compliance/evidence/audited-mutation.ts`. Claimed jobs pass their subject and lease guards, and the existing checkpoint statements run before the runner verifies the final page state and receipts.
+The P3 refactor submits writes, per-page or aggregate receipts and final checks through `src/core/compliance/evidence/audited-mutation/runner.ts`. Claimed jobs pass their subject and lease guards, and the existing checkpoint statements run before the runner verifies the final page state and receipts.
 
 Admission rechecks current actor roles/grants, classification generation and the supported authorization context. Snapshot checks cover affected page metadata (full page snapshots for local edits), existing tag memberships, tag taxonomy ownership, retained UUID floors and relevant history membership. Classification conservatively includes applicable content-table/page-type/tag-taxonomy/UUID-floor protection; a local slice can retain a higher common tag ceiling. Tag edits can raise a retained floor but cannot lower it or leave evidence below final sensitivity.
 

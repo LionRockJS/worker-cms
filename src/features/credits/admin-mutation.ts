@@ -1,5 +1,6 @@
 import type { AppContext } from '../../core/http/context';
-import { beginAuditedMutation,type MutationPlan,type PlannedWrite,type SnapshotSpec } from '../../core/compliance/evidence/audited-mutation';
+import { beginAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
+import type { MutationPlan, PlannedWrite, SnapshotSpec } from '../../core/compliance/evidence/audited-mutation/contracts';
 import { splitRoles } from '../../core/auth/access/roles';
 import { recordPolicyDenial } from '../../core/compliance/audit/denials';
 import type { PermissionDenialReason } from '../../core/compliance/audit/denial-contract';

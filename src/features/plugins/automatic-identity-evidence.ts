@@ -4,7 +4,8 @@ import { REGISTRY, IDENTITY } from './evidence-common';
 import { ServiceMutationUnavailableError, type AuditActor } from '../../core/compliance/audit/audit';
 import { resolveDataClasses } from '../../core/compliance/data-classes';
 import { guard, fingerprint, json, resultGuard, type Row } from '../../core/db/bounded-mutation';
-import { beginSystemAuditedMutation, type SnapshotSpec } from '../../core/compliance/evidence/audited-mutation';
+import { beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
+import type { SnapshotSpec } from '../../core/compliance/evidence/audited-mutation/contracts';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated-writes';
 

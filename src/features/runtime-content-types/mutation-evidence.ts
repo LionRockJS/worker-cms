@@ -1,5 +1,6 @@
 import type { AppContext } from '../../core/http/context';
-import { beginAuditedMutation, type MutationPlan } from '../../core/compliance/evidence/audited-mutation';
+import { beginAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
+import type { MutationPlan } from '../../core/compliance/evidence/audited-mutation/contracts';
 import type { ContainerKind } from '../../core/compliance/data-classes';
 import { contextActor } from '../../core/compliance/audit/audit';
 import { guard, json, resultGuard, type Row } from '../../core/db/bounded-mutation';

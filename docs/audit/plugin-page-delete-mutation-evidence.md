@@ -14,7 +14,7 @@ Selection and source/metadata audit writes are awaited before mutation. Effectiv
 
 ## Atomic local outcome
 
-The P3 refactor runs each local trash chunk through `src/core/compliance/evidence/audited-mutation.ts` using the policy captured with the plugin credential. The route retains the exact intent receipt used to admit each chunk and advances progress from the acknowledged result.
+The P3 refactor runs each local trash chunk through `src/core/compliance/evidence/audited-mutation/runner.ts` using the policy captured with the plugin credential. The route retains the exact intent receipt used to admit each chunk and advances progress from the acknowledged result.
 
 A guarded `page.delete.intent` records the operation ID, bounded target identities and selection fingerprint before any trash move. Each chunk rechecks that intent. The shared core lifecycle writer preserves its page, version, link, destination-collision, parent and sensitivity checks. It copies complete page/history/tag state, preserves original source-parent references, then removes draft rows. Deleting only a parent leaves unselected draft children in place. It does not purge held records or bypass W12 hold/erasure controls.
 

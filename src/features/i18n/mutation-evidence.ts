@@ -1,5 +1,6 @@
 import type { AppContext } from '../../core/http/context';
-import { beginAuditedMutation, type PlannedWrite } from '../../core/compliance/evidence/audited-mutation';
+import { beginAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
+import type { PlannedWrite } from '../../core/compliance/evidence/audited-mutation/contracts';
 import { recordPolicyDenial } from '../../core/compliance/audit/denials';
 import type { PermissionDenialReason } from '../../core/compliance/audit/denial-contract';
 import { abortIf } from '../../core/db/transaction-guard';

@@ -1,6 +1,6 @@
 import { readNotice } from '../../core/http/notice';
 import { TagParentCycleError,saveTag,deleteTag,saveTaxonomy,deleteTaxonomy,updateTagWeights } from '../../core/compliance/evidence/taxonomy-mutation-evidence';
-import { contentMutationUnavailable } from '../../core/compliance/evidence/mutation-evidence';
+import { contentMutationUnavailable } from '../../core/compliance/evidence/pages/draft-content';
 import { recordTagReads, recordTaxonomyReads } from '../../core/compliance/audit/access-log';
 // Tag and taxonomy management.
 

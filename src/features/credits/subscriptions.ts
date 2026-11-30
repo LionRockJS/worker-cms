@@ -41,7 +41,7 @@ import { ServiceMutationUnavailableError } from '../../core/compliance/audit/aud
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { classFor, resolveDataClasses, strongestClass } from '../../core/compliance/data-classes';
 import { abortIf } from '../../core/db/transaction-guard';
-import { beginServiceAuditedMutation, beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation';
+import { beginServiceAuditedMutation, beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import type { ApiCallerIdentity } from '../../core/extensions';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
 import type { AppContext } from '../../core/http/context';

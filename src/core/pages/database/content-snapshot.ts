@@ -1,7 +1,7 @@
 import type { Page } from '../../../types';
 import { pageAccessGuard, pageAllowed } from '../../auth/access/page-access';
 import type { DataClass } from '../../compliance/data-classes';
-import type { SnapshotSource } from '../../compliance/evidence/audited-mutation';
+import type { SnapshotSource } from '../../compliance/evidence/audited-mutation/contracts';
 import { json } from '../../db/bounded-mutation';
 import { abortIf } from '../../db/transaction-guard';
 import { pageContainers, pageRead, readRelatedRows, retainedFloorClasses, sensitivityLevel } from './snapshot-policy';

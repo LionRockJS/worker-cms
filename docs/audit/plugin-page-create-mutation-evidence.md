@@ -24,7 +24,7 @@ An observed quota refusal requires a guarded classified `page.create.denied` rec
 
 ## Intent, content receipts and separate financial effects
 
-The P2 refactor runs the intent, denial and content transactions through `src/core/compliance/evidence/audited-mutation.ts`. Catalogues and relationships load in one policy-guarded D1 batch. The runner reports whether it submitted the content batch so the existing caller can apply the refund decision.
+The P2 refactor runs the intent, denial and content transactions through `src/core/compliance/evidence/audited-mutation/runner.ts`. Catalogues and relationships load in one policy-guarded D1 batch. The runner reports whether it submitted the content batch so the existing caller can apply the refund decision.
 
 A successful preflight commits `page.create.intent`, targeted at an internal creation-operation UUID, with the accepted internal page-ID/UUID manifest and `phase:intent`. It is evidence of preparation, not proof of created content or delivered external effects. Exact receipt and source checks surround this phase. Its acknowledgment must succeed before the reservation service is called. A lost intent acknowledgment may leave that intent committed, but starts no charge or content batch and is never automatically replayed.
 

@@ -1755,6 +1755,7 @@ features on and off.
 │   │   ├── security/      # Security headers, origin checks, IP policy, rate limits
 │   │   ├── compliance/    # Regulated policy, classification, record holds,
 │   │   │                  #   audit recording and mutation evidence
+│   │   │   └── evidence/pages/  # Draft content, batch edits, and tag associations
 │   │   ├── auth/          # Admin authentication and authorization
 │   │   │   ├── accounts/  # OAuth, registration, and self-service profiles
 │   │   │   │   └── database/  # User display lookups

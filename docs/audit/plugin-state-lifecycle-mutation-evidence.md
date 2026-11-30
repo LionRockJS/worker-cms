@@ -12,7 +12,7 @@ The selected registry row, identity ownership scope (row ID or candidate manifes
 
 The pin insert, exact receipt, creation/update-time bounds and final registry/identity/policy assertions share one transaction. Missing/ignored/rewritten business or receipt statements, trigger-induced pin/registry/policy changes and absent security/audit schema refuse. Existing or competing pins are validated without a false new-claim event. An identity owned by another row is never reassigned by this producer.
 
-The [automatic claim writer](../../src/features/plugins/automatic-identity-evidence.ts) uses the [system adapter of the audited mutation runner](../../src/core/compliance/evidence/audited-mutation.ts). It captures the registration and relevant pins together under the classification policy. The writer also uses a read-only runner plan when a confirmed rollback allows it to check for a concurrent winner.
+The [automatic claim writer](../../src/features/plugins/automatic-identity-evidence.ts) uses the [system adapter of the audited mutation runner](../../src/core/compliance/evidence/audited-mutation/runner.ts). It captures the registration and relevant pins together under the classification policy. The writer also uses a read-only runner plan when a confirmed rollback allows it to check for a concurrent winner.
 
 Concurrent first use is handled conservatively. A failed D1 batch identified as a SQLite statement failure has rolled back; the helper may **only read and validate** an already committed matching winner under its original registry/policy snapshot. It never retries the business insert. Transport or lost-acknowledgment errors remain unavailable even if a pin is visible. A later resolution validates the committed pin without duplicating its event. This preserves concurrent first-use behavior without weakening exact receipt checks or pretending that an uncertain response proves rollback.
 
@@ -28,7 +28,7 @@ The authenticated principal is the credential-bearing plugin registration, recor
 
 ## Point-state transaction and private evidence
 
-The [state writer](../../src/features/plugins/state-evidence.ts) uses the [grouped audited mutation runner](../../src/core/compliance/evidence/audited-mutation.ts) with the already captured store authority. The runner reads the selected entry and namespace catalogue together under the captured classification policy and applies the checks for the write, denial or no-op.
+The [state writer](../../src/features/plugins/state-evidence.ts) uses the [grouped audited mutation runner](../../src/core/compliance/evidence/audited-mutation/runner.ts) with the already captured store authority. The runner reads the selected entry and namespace catalogue together under the captured classification policy and applies the checks for the write, denial or no-op.
 
 | Operation | Durable result |
 |---|---|

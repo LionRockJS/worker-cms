@@ -1,6 +1,6 @@
 import { readNotice } from '../../../core/http/notice';
 import { hasReadablePage, requestPageFilter } from '../../../core/auth/access/page-access';
-import { saveDraftContent, contentMutationUnavailable } from '../../../core/compliance/evidence/mutation-evidence';
+import { saveDraftContent, contentMutationUnavailable } from '../../../core/compliance/evidence/pages/draft-content';
 import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
 // The dashboard and page listings: all pages, per-type lists, and the
 // create-by-type entry points.

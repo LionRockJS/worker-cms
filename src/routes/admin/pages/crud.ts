@@ -1,7 +1,7 @@
 import { notice, readNotice } from '../../../core/http/notice';
 import { canManagePageAccess, pagePolicy, requestPageAllowed, requestPageFilter } from '../../../core/auth/access/page-access';
-import { updateDraftWeights } from '../../../core/compliance/evidence/batch-mutation-evidence';
-import { saveDraftContent, removeDraftHistory, contentMutationUnavailable } from '../../../core/compliance/evidence/mutation-evidence';
+import { updateDraftWeights } from '../../../core/compliance/evidence/pages/batch';
+import { saveDraftContent, removeDraftHistory, contentMutationUnavailable } from '../../../core/compliance/evidence/pages/draft-content';
 import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
 // Page create / read / edit / update, plus the weight controls.
 //

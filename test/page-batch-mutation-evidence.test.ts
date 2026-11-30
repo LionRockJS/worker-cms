@@ -5,7 +5,7 @@ import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
 import { verifyJWT } from '../src/core/auth/sessions/jwt';
 import { applyBulkPageAction } from '../src/core/pages/bulk-action';
-import { updateDraftWeights, ContentBatchEvidenceUnavailableError } from '../src/core/compliance/evidence/batch-mutation-evidence';
+import { updateDraftWeights, ContentBatchEvidenceUnavailableError } from '../src/core/compliance/evidence/pages/batch';
 import { runCmsAdminJob } from '../src/features/jobs/runner';
 import { claimAdminJob, completeAdminJob, createAdvancedSearchBulkActionJob, failAdminJob, getAdminJob, requeueAdminJob } from '../src/features/jobs/queue';
 import type { Env,JWTPayload } from '../src/types';

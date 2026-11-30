@@ -1,5 +1,5 @@
 import { requestPageFilter } from '../../core/auth/access/page-access';
-import { mutateHostPageTag } from '../../core/compliance/evidence/tag-association-evidence';
+import { mutateHostPageTag } from '../../core/compliance/evidence/pages/tag-associations';
 import { rejectCrossSiteRequest } from '../../core/security/headers';
 // Admin JSON API endpoints.
 

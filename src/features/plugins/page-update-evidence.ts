@@ -9,7 +9,8 @@ import { snapshot, guard, resultGuard, fingerprint, json, type Row } from '../..
 import { abortIf } from '../../core/db/transaction-guard';
 import { timingSafeEqualStr } from '../../core/security/crypto';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
-import { beginServiceAuditedMutation, type PlannedWrite, type MutationGroup } from '../../core/compliance/evidence/audited-mutation';
+import { beginServiceAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
+import type { PlannedWrite, MutationGroup } from '../../core/compliance/evidence/audited-mutation/contracts';
 import { requestContext } from '../../core/http/request-context';
 import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/db/snapshot-id';
 import { pageTypeScopeAllows } from './page-types';

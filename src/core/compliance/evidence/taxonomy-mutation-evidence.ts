@@ -5,7 +5,8 @@ import { abortIf } from '../../db/transaction-guard';
 import { guard, json } from '../../db/bounded-mutation';
 import { recordTagReads,recordTaxonomyReads } from '../audit/access-log';
 import { assertRegulatedWritesAllowed } from '../regulated-writes';
-import { beginAuditedMutation, type LoadedSource, type SnapshotSource, type PlannedWrite } from './audited-mutation';
+import { beginAuditedMutation } from './audited-mutation/runner';
+import type { LoadedSource, SnapshotSource, PlannedWrite } from './audited-mutation/contracts';
 
 const TAG_FIELDS=['id','uuid','created_at','updated_at','name','slug','weight','taxonomy_slug','parent_tag'] as const;
 const TAX_FIELDS=['id','uuid','created_at','updated_at','name','slug'] as const;

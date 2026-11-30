@@ -1,9 +1,9 @@
 import { IpAccessUnavailableError } from './core/security/ip-access';
 import { auditRequestFrom,ServiceMutationUnavailableError } from './core/compliance/audit/audit';
 import { SettingsMutationUnavailableError } from './core/compliance/evidence/settings-mutation-evidence';
-import { PageTagEvidenceUnavailableError } from './core/compliance/evidence/tag-association-evidence';
+import { PageTagEvidenceUnavailableError } from './core/compliance/evidence/pages/tag-associations';
 import { PageLifecycleUnavailableError } from './core/pages/trash-lifecycle';
-import { ContentBatchEvidenceUnavailableError } from './core/compliance/evidence/batch-mutation-evidence';
+import { ContentBatchEvidenceUnavailableError } from './core/compliance/evidence/pages/batch';
 import { limitRequestBody, BodyTooLargeError } from './core/http/body-limit';
 import { baitPathBan } from './core/security/bait-paths';
 // ============================================================
