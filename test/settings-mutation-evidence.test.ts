@@ -6,9 +6,13 @@ import { verifyJWT } from '../src/core/auth/sessions/jwt';
 import worker from '../src/index';
 import { signJWT } from './auth-fixtures';
 import { HOST_SETTINGS_KEYS,prepareHostSettingsMutation } from '../src/core/compliance/evidence/settings-mutation-evidence';
-import { APP_BRANDING_SETTING_KEY } from '../src/core/settings/branding';
-import { SYSTEM_TIMEZONE_SETTING_KEY, SHOW_CREDITS_SETTING_KEY } from '../src/core/settings/admin-preferences';
-import { SIDEBAR_MENU_SETTING_KEY, sidebarChromeSettingsFromRaw } from '../src/core/settings/sidebar';
+import {
+  APP_BRANDING_SETTING_KEY,
+  SHOW_CREDITS_SETTING_KEY,
+  SIDEBAR_MENU_SETTING_KEY,
+  SYSTEM_TIMEZONE_SETTING_KEY,
+} from '../src/core/settings/keys';
+import { sidebarChromeSettingsFromRaw } from '../src/core/settings/sidebar';
 import type { Env,Variables } from '../src/types';
 
 let cookie='',counter=0;

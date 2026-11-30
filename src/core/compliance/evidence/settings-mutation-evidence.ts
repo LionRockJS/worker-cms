@@ -1,10 +1,14 @@
 import type { AppContext } from '../../http/context';
 import { beginAuditedMutation } from './audited-mutation/runner';
 import { json, resultGuard } from '../../db/bounded-mutation';
-import { APP_BRANDING_SETTING_KEY } from '../../settings/branding';
-import { ADMIN_HOME_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY, SHOW_CREDITS_SETTING_KEY } from '../../settings/admin-preferences';
-import { SIDEBAR_MENU_SETTING_KEY } from '../../settings/sidebar';
-import { CUSTOM_ICON_SPRITE_SETTING_KEY } from '../../settings/icons';
+import {
+  ADMIN_HOME_SETTING_KEY,
+  APP_BRANDING_SETTING_KEY,
+  CUSTOM_ICON_SPRITE_SETTING_KEY,
+  SHOW_CREDITS_SETTING_KEY,
+  SIDEBAR_MENU_SETTING_KEY,
+  SYSTEM_TIMEZONE_SETTING_KEY,
+} from '../../settings/keys';
 
 export const HOST_SETTINGS_KEYS=[APP_BRANDING_SETTING_KEY,ADMIN_HOME_SETTING_KEY,SYSTEM_TIMEZONE_SETTING_KEY,SHOW_CREDITS_SETTING_KEY,SIDEBAR_MENU_SETTING_KEY] as const;
 type HostSettingKey = typeof HOST_SETTINGS_KEYS[number] | typeof CUSTOM_ICON_SPRITE_SETTING_KEY;

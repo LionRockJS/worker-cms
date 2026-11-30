@@ -34,7 +34,7 @@ import { dashboardPagination } from '../../../core/render/pagination';
 import { renderPage } from '../../../core/render/chrome';
 import { languageFromRequest, uiTranslator } from '../../../core/i18n';
 import { userCan } from '../../../core/auth/access/permissions';
-import { loadAdminHomeSettings } from '../../../core/settings/admin-preferences';
+import { loadAdminHomeSettings } from '../../../core/settings/admin-home';
 import { requirePageListing, requirePermission } from '../../../core/auth/access/guards';
 import { userIdFromContext, type AppContext } from '../../../core/http/context';
 

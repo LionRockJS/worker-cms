@@ -1,9 +1,7 @@
 import type { Env } from '../../types';
 import { getSetting, saveSetting } from './database/store';
+import { SYSTEM_TIMEZONE_SETTING_KEY } from './keys';
 
-export const ADMIN_HOME_SETTING_KEY = 'admin.home';
-export const SYSTEM_TIMEZONE_SETTING_KEY = 'admin.system_timezone';
-export const SHOW_CREDITS_SETTING_KEY = 'admin.show_credits';
 export const DEFAULT_SYSTEM_TIMEZONE = '+0000';
 
 const FIXED_OFFSET_MINUTES = [
@@ -21,10 +19,6 @@ export const SYSTEM_TIMEZONE_OPTIONS = [...new Set(FIXED_OFFSET_MINUTES)].map((t
     label: `UTC${sign}${hours}:${minutes} (${sign}${hours}${minutes})`,
   };
 });
-
-export interface AdminHomeSettings {
-  href: string;
-}
 
 export function normalizeSystemTimezone(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -54,37 +48,4 @@ export async function saveSystemTimezone(env: Env, value: unknown): Promise<stri
   if (!timeZone) throw new Error('Invalid system timezone');
   await saveSetting(env, SYSTEM_TIMEZONE_SETTING_KEY, timeZone);
   return timeZone;
-}
-
-export async function loadAdminHomeSettings(env: Env): Promise<AdminHomeSettings> {
-  const raw = await getSetting(env, ADMIN_HOME_SETTING_KEY);
-  if (!raw) return defaultAdminHomeSettings();
-
-  try {
-    const saved = JSON.parse(raw);
-    return { href: adminHomePath(saved?.href) };
-  } catch (error) {
-    return defaultAdminHomeSettings();
-  }
-}
-
-export async function saveAdminHomeSettings(env: Env, input: { href: unknown }): Promise<AdminHomeSettings> {
-  const settings = normalizeAdminHomeSettings(input);
-  await saveSetting(env, ADMIN_HOME_SETTING_KEY, JSON.stringify(settings));
-  return settings;
-}
-
-export function normalizeAdminHomeSettings(input: { href: unknown }): AdminHomeSettings {
-  return { href: adminHomePath(input.href) };
-}
-
-function defaultAdminHomeSettings(): AdminHomeSettings {
-  return { href: '/admin' };
-}
-
-function adminHomePath(value: unknown): string {
-  if (typeof value !== 'string') return '/admin';
-  const href = value.trim().slice(0, 300);
-  if (href === '/admin' || href.startsWith('/admin/') || href.startsWith('/admin?')) return href;
-  return '/admin';
 }

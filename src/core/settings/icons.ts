@@ -1,8 +1,8 @@
 import type { Env } from '../../types';
 import { isCustomIconId, type CustomIconId, type CustomIconSprite } from '../render/icon-sprite';
 import { getSetting } from './database/store';
+import { CUSTOM_ICON_SPRITE_SETTING_KEY } from './keys';
 
-export const CUSTOM_ICON_SPRITE_SETTING_KEY = 'admin.custom_icon_sprite';
 
 export const APP_ICON_OPTIONS = [
   { value: 'arrow-left', label: 'Arrow left' },

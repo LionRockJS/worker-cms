@@ -7,7 +7,7 @@ import { userIdFromContext, type AppContext } from '../http/context';
 import { mintFormOnceToken } from '../http/form-once/token';
 import { viewRevision } from '../http/view-revision';
 import { localeRegistry, resolveUiLocale } from '../i18n';
-import { loadSystemTimezone } from '../settings/admin-preferences';
+import { loadSystemTimezone } from '../settings/system-timezone';
 import { loadAppBrandingSettings } from '../settings/branding';
 import { loadCustomIconSprite } from '../settings/icons';
 import { loadSidebarChromeSettings } from '../settings/sidebar';

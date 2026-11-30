@@ -2,8 +2,8 @@ import type { Env } from '../../types';
 import { isCustomIconId } from '../render/icon-sprite';
 import { getSetting, saveSetting } from './database/store';
 import { isAppIcon, loadCustomIconSprite, type AppIcon } from './icons';
+import { APP_BRANDING_SETTING_KEY } from './keys';
 
-export const APP_BRANDING_SETTING_KEY = 'admin.app_branding';
 
 /**
  * Interface font choices. Every stack is composed of faces the operating

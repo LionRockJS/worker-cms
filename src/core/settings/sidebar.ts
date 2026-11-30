@@ -1,8 +1,8 @@
 import type { Env } from '../../types';
 import { getSetting, saveSetting } from './database/store';
 import { isAppIcon, loadCustomIconSprite, type AppIcon } from './icons';
+import { SIDEBAR_MENU_SETTING_KEY } from './keys';
 
-export const SIDEBAR_MENU_SETTING_KEY = 'admin.sidebar_menu.hidden_items';
 
 export const DEFAULT_SETTINGS_GROUP_WEIGHT = 30;
 export const DEFAULT_PLUGIN_NAV_WEIGHT = 35;
