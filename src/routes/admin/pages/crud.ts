@@ -20,10 +20,19 @@ import { publication, reservePageCreate, type FeatureReservation } from '../../.
 import { blueprintToLect } from '../../../core/pages/lect/blueprint';
 import { safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import type { Env, Variables, Page, PageVersion } from '../../../types';
-import { appendQuery, dashboardPageNumber, dashboardPageSize, editorsFromForm, languageFromRequest, nullableStr, num, safeAdminReturnPath, str, userIdFromContext } from '../../../core/http/forms';
+import { appendQuery, safeAdminReturnPath } from '../../../core/http/urls';
+import { dashboardPageNumber, dashboardPageSize } from '../../../core/http/list-query';
+import { nullableStr, num, str } from '../../../core/http/forms';
+import { userIdFromContext } from '../../../core/http/context';
 import { validatePageBasics } from '../../../core/pages/validation';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
-import { applyStructuredAction, isStructuredEditorAction, lectForPage, lectFromForm } from '../../../core/pages/editor';
+import {
+  applyStructuredAction,
+  editorsFromForm,
+  isStructuredEditorAction,
+  lectForPage,
+  lectFromForm,
+} from '../../../core/pages/editor';
 import { planPageReorder, type ReorderSequenceRow } from '../../../core/pages/reorder';
 import {
   editorTaxonomy,
@@ -34,7 +43,7 @@ import {
 import { fetchEditorUsers, fetchUserName } from '../../../core/auth/accounts/database/user-display';
 import { renderPage } from '../../../core/render/chrome';
 import { maskLectContactFields, maskPrivateValue } from '../../../core/render/privacy';
-import { uiTranslator } from '../../../core/i18n';
+import { languageFromRequest, uiTranslator } from '../../../core/i18n';
 import { requirePermission } from '../../../core/auth/access/guards';
 import { userCan } from '../../../core/auth/access/permissions';
 import { notifyPageSaved } from '../../../core/durable-objects/page-sync-client';

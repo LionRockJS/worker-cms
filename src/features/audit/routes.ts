@@ -13,7 +13,7 @@ import { archiveHealth, reviewSignals } from './signals';
 import type { Env, Variables } from '../../types';
 import { dashboardPagination } from '../../core/render/pagination';
 import { renderPage } from '../../core/render/chrome';
-import { dashboardPageNumber, dashboardPageSize } from '../../core/http/forms';
+import { dashboardPageNumber, dashboardPageSize } from '../../core/http/list-query';
 import { contextActor } from '../../core/compliance/audit/envelope';
 import { logAudit, writeAuditRows } from '../../core/compliance/audit/writers';
 import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';

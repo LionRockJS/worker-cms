@@ -13,7 +13,8 @@ import { classFor } from '../../../core/compliance/classification/model';
 import { inventoried } from '../../../core/compliance/regulated/profile';
 import { scanUpload } from '../../../core/security/upload-scan';
 import { regulatedWritesBlocked } from '../../../core/compliance/regulated/writes';
-import { slugify, str } from '../../../core/http/forms';
+import { slugify } from '../../../core/http/slugs';
+import { str } from '../../../core/http/forms';
 import { validateUpload } from '../security';
 
 export const mediaUploadRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

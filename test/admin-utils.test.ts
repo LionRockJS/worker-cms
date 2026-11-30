@@ -4,14 +4,11 @@ import {
   dashboardPageNumber,
   dashboardPageSize,
   dashboardStatusFilter,
-  editorsFromForm,
-  nullableStr,
-  num,
-  safeAdminReturnPath,
-  slugify,
-  str,
-  strParam,
-} from '../src/core/http/forms';
+} from '../src/core/http/list-query';
+import { editorsFromForm } from '../src/core/pages/editor';
+import { nullableStr, num, str, strParam } from '../src/core/http/forms';
+import { safeAdminReturnPath } from '../src/core/http/urls';
+import { slugify } from '../src/core/http/slugs';
 import { validatePageBasics } from '../src/core/pages/validation';
 import { planPageReorder } from '../src/core/pages/reorder';
 import { publicationStatusForPage } from '../src/features/publish/status';

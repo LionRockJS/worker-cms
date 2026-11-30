@@ -11,8 +11,8 @@ import type { EditViewContext, ReadViewContext } from '../../../core/extensions'
 import { stringifyLect } from '../../../core/pages/lect/storage';
 import type { Lect } from '../../../core/pages/lect/model';
 import type { Page, PageVersion } from '../../../types';
-import { editorsFromForm, nullableStr, num } from '../../../core/http/forms';
-import { blockNamesFor, blockPropsByName, blueprintPropsFor } from '../../../core/pages/editor';
+import { nullableStr, num } from '../../../core/http/forms';
+import { blockNamesFor, blockPropsByName, blueprintPropsFor, editorsFromForm } from '../../../core/pages/editor';
 import { editorTaxonomy, parentPageOption } from '../../../core/pages/database/page-queries';
 import { publication } from '../../../features/services';
 import type { AppContext } from '../../../core/http/context';

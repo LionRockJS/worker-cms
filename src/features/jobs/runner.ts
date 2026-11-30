@@ -35,7 +35,7 @@ import {
   type AdvancedSearchBulkActionPayload,
 } from './queue';
 import { prepareLocalBulkCheckpoint } from './local-bulk-checkpoint';
-import { appendQuery } from '../../core/http/forms';
+import { appendQuery } from '../../core/http/urls';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 
 export async function runCmsAdminJob(env: Env, jobId: string): Promise<void> {

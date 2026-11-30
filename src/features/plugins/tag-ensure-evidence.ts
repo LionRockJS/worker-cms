@@ -12,7 +12,7 @@ import { classFor, strongestClass } from '../../core/compliance/classification/m
 import { auditBackgroundReads, flushReadAudit, recordTagReads } from '../../core/compliance/audit/access-log';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
-import { slugify } from '../../core/http/forms';
+import { slugify } from '../../core/http/slugs';
 import { publication } from '../services';
 
 const TAX=['id','uuid','created_at','updated_at','name','slug'];

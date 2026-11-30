@@ -7,7 +7,7 @@ import { beginServiceAuditedMutation } from '../../core/compliance/evidence/audi
 import { nextIdSql } from '../../core/db/snapshot-id';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
-import { slugify } from '../../core/http/forms';
+import { slugify } from '../../core/http/slugs';
 import { noteActingUser, unavailable } from './evidence-common';
 import { assertPluginPageAuthority, type PluginPageMutationAuthority } from './page-update-evidence';
 

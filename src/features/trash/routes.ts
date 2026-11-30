@@ -17,7 +17,7 @@ import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
 import { dashboardPagination } from '../../core/render/pagination';
 import { renderPage } from '../../core/render/chrome';
 import { userCan } from '../../core/auth/access/permissions';
-import { dashboardPageNumber, dashboardPageSize } from '../../core/http/forms';
+import { dashboardPageNumber, dashboardPageSize } from '../../core/http/list-query';
 import { requireAnyPermission, requirePermission } from '../../core/auth/access/guards';
 import { ACTIVE_HOLD, CLOSE_EXPIRED_HOLD, KEEP_UNTIL } from '../../core/compliance/record-holds';
 

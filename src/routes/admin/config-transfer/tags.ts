@@ -9,7 +9,7 @@ import { normalizeLect, safeParseLect, stringifyLect } from '../../../core/pages
 import { type Lect } from '../../../core/pages/lect/model';
 import { saveTag, TagParentCycleError } from '../../../core/compliance/evidence/taxonomy/mutations';
 import { recordTagReads } from '../../../core/compliance/audit/access-log';
-import { slugify } from '../../../core/http/forms';
+import { slugify } from '../../../core/http/slugs';
 import { publication } from '../../../features/services';
 
 interface TagTransferItem { slug: string; name: string; weight: number; taxonomy: string | null; parent: string | null; lect: Lect }

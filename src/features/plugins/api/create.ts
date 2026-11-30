@@ -12,7 +12,7 @@ import { blueprintToLect } from '../../../core/pages/lect/blueprint';
 import { mergeLects, stringifyLect } from '../../../core/pages/lect/storage';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
-import { slugify } from '../../../core/http/forms';
+import { slugify } from '../../../core/http/slugs';
 import { pageTypeScopeAllows } from '../page-types';
 import { reservePageCreates, type FeatureReservation } from '../../services';
 import type { PluginPageMutationAuthority } from '../page-update-evidence';

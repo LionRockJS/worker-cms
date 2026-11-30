@@ -4,7 +4,7 @@ import { isRecord, planChange, skipItem, type ConfigTransferSection } from '../.
 import { contextActor } from '../../../core/compliance/audit/envelope';
 import { saveTaxonomy } from '../../../core/compliance/evidence/taxonomy/mutations';
 import { recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
-import { slugify } from '../../../core/http/forms';
+import { slugify } from '../../../core/http/slugs';
 import { publication } from '../../../features/services';
 
 export const taxonomiesSection: ConfigTransferSection = {

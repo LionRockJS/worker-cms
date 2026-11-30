@@ -37,6 +37,14 @@ export function lectForPage(config: CmsConfig, pageType: string, stored: string 
   );
 }
 
+export function editorsFromForm(form: FormData): string | null {
+  const ids = str(form.get('editors'))
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => /^\d+$/.test(id));
+  return ids.length ? Array.from(new Set(ids)).join(',') : null;
+}
+
 export function lectFromForm(config: CmsConfig, pageType: string, existing: Lect, form: FormData, language: string): Lect {
   const jsonLect = safeParseLect(str(form.get('lect_json')));
   const postedLect = postToLect(form, language);

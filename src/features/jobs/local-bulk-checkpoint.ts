@@ -3,7 +3,7 @@ import { serviceMutationAuditEvidence } from '../../core/compliance/audit/receip
 import { classFor, strongestClass, type DataClass } from '../../core/compliance/classification/model';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { abortIf } from '../../core/db/transaction-guard';
-import { appendQuery } from '../../core/http/forms';
+import { appendQuery } from '../../core/http/urls';
 import { signedNotice } from '../../core/http/notice';
 import { bulkActionFlash } from '../../core/pages/bulk-action';
 import { claimedJobBindings, claimedJobSql, type AdminJobRecord, type AdvancedSearchBulkActionPayload } from './queue';

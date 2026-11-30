@@ -16,7 +16,7 @@ import { blueprintToLect } from '../../core/pages/lect/blueprint';
 import { mergeLects, safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { withDraftMetadata } from '../../core/pages/draft-metadata';
 import { resolveCmsConfig } from '../../core/content-types/content-config';
-import { slugify } from '../../core/http/forms';
+import { slugify } from '../../core/http/slugs';
 import { pageTypeScopeAllows } from './page-types';
 import { asFiniteNumber, coerceLect, collectionWhere, hasSubmittedValue } from './api/serialize';
 import { forbiddenPageTypeBody } from './api/auth';

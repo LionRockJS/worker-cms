@@ -18,7 +18,7 @@ import { pluginById, PLUGIN_ORIGIN, PLUGIN_PREFIX } from '../registry';
 import type { AppContext } from '../../../core/http/context';
 import { coreExtensions } from '../../../core/extensions';
 import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../../core/auth/access/roles';
-import { appendQuery } from '../../../core/http/forms';
+import { appendQuery } from '../../../core/http/urls';
 import { jsonError, wantsJsonResponse } from '../../../core/http/error-response';
 import { setSyncGrantCookie } from '../../../core/auth/access/sync-grant';
 import { adminLayout } from '../../../core/render/admin-layout';

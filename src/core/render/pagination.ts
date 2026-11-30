@@ -1,4 +1,4 @@
-import { dashboardPageHref } from '../http/forms';
+import { dashboardPageHref } from '../http/list-query';
 import type { DashboardListResult } from '../pages/database/page-queries';
 
 export function dashboardPagination(

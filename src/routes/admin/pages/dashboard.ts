@@ -16,20 +16,27 @@ import { blueprintToLect } from '../../../core/pages/lect/blueprint';
 import { stringifyLect } from '../../../core/pages/lect/storage';
 import type { Env, Variables, Page } from '../../../types';
 import type { BlueprintEntry } from '../../../cms-config';
-import { dashboardPageHref, dashboardPageNumber, dashboardPageSize, dashboardStatusFilter, editorsFromForm, languageFromRequest, num, slugify, str, userIdFromContext } from '../../../core/http/forms';
+import {
+  dashboardPageHref,
+  dashboardPageNumber,
+  dashboardPageSize,
+  dashboardStatusFilter,
+} from '../../../core/http/list-query';
+import { num, str } from '../../../core/http/forms';
+import { slugify } from '../../../core/http/slugs';
 import { coreExtensions } from '../../../core/extensions';
 import { type DashboardPageRow, publication, reservePageCreate } from '../../../features/services';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
-import { lectFromForm } from '../../../core/pages/editor';
+import { editorsFromForm, lectFromForm } from '../../../core/pages/editor';
 import { editorTaxonomy, ensureUniqueDraftSlug, listDashboardDraftPages } from '../../../core/pages/database/page-queries';
 import { recordPageReads } from '../../../core/compliance/audit/access-log';
 import { dashboardPagination } from '../../../core/render/pagination';
 import { renderPage } from '../../../core/render/chrome';
-import { uiTranslator } from '../../../core/i18n';
+import { languageFromRequest, uiTranslator } from '../../../core/i18n';
 import { userCan } from '../../../core/auth/access/permissions';
 import { loadAdminHomeSettings } from '../../../core/settings/admin-preferences';
 import { requirePageListing, requirePermission } from '../../../core/auth/access/guards';
-import type { AppContext } from '../../../core/http/context';
+import { userIdFromContext, type AppContext } from '../../../core/http/context';
 
 
 export const pageDashboardRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();

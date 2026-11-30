@@ -13,14 +13,9 @@ import { getLectLocalizedValue } from '../../core/pages/lect/fields';
 import { mergeLects, safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { postToLect } from '../../core/pages/lect/form';
 import type { Env, Variables, Tag, Taxonomy } from '../../types';
-import {
-  languageFromRequest,
-  nullableStr,
-  num,
-  slugify,
-  str,
-} from '../../core/http/forms';
-import type { FormValue } from '../../core/http/forms';
+import { languageFromRequest } from '../../core/i18n';
+import { slugify } from '../../core/http/slugs';
+import { nullableStr, num, str, type FormValue } from '../../core/http/forms';
 import { ensureDefaultLectName } from '../../core/pages/editor';
 import { contextActor } from '../../core/compliance/audit/envelope';
 import { requirePermission } from '../../core/auth/access/guards';

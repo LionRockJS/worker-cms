@@ -20,7 +20,9 @@ import {
 import { renderAdvancedSearch, renderBulkReplacePreview } from './render';
 import { userCan } from '../../core/auth/access/permissions';
 import type { AppContext } from '../../core/http/context';
-import { appendQuery, dashboardStatusFilter, safeAdminReturnPath, str } from '../../core/http/forms';
+import { appendQuery, safeAdminReturnPath } from '../../core/http/urls';
+import { dashboardStatusFilter } from '../../core/http/list-query';
+import { str } from '../../core/http/forms';
 import {
   advancedSearchOperator,
   advancedSearchSelectedPageType,

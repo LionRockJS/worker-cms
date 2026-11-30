@@ -1,8 +1,10 @@
+import { cmsConfig } from '../cms-config';
 import { getCookie, setCookie } from 'hono/cookie';
 import type { Context } from 'hono';
 import type { Env } from '../types';
 import { getSetting } from './settings/database/store';
 import { coreExtensions } from './extensions';
+import { str } from './http/forms';
 import { recordMetadataReads } from './compliance/audit/access-log';
 
 export const DEFAULT_CONTENT_LANGUAGE = 'mis';
@@ -38,6 +40,15 @@ export function normalizeLocaleCode(value: unknown): string {
   const code = String(value ?? '').trim().toLowerCase().replace(/_/g, '-');
   if (!LOCALE_CODE.test(code)) throw new LocaleInputValidationError('Locale code must be a valid lowercase BCP 47 language tag');
   return code;
+}
+
+export function languageFromRequest(
+  c: { req: { query: (name: string) => string | undefined } },
+  form?: FormData,
+  config: Pick<typeof cmsConfig, 'languages' | 'defaultLanguage'> = cmsConfig,
+): string {
+  const requested = str(form?.get('_language')) || c.req.query('language') || config.defaultLanguage;
+  return config.languages.includes(requested) ? requested : config.defaultLanguage;
 }
 
 export async function listLocales(env: Env): Promise<LocaleRecord[]> {

@@ -47,7 +47,7 @@ import { mergeLects, safeParseLect, stringifyLect } from '../../../core/pages/le
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
 import { ensureUniqueDraftSlug } from '../../../core/pages/database/page-queries';
-import { slugify } from '../../../core/http/forms';
+import { slugify } from '../../../core/http/slugs';
 import { pageTypeScopeAllows } from '../page-types';
 import { publication } from '../../services';
 import { deletePluginPages } from '../page-delete-evidence';
