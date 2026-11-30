@@ -39,7 +39,7 @@ A plugin deployed to Cloudflare cannot reach a LAN-only address such as
 `https://cms.local`; the claim fails and the admin shows "The plugin refused
 the enrollment". Later plugin-to-CMS calls need the same reachability. Give
 such a host a public address, for example with a Cloudflare Tunnel
-([Raspberry Pi guide](raspberry-pi.md#public-address-with-a-cloudflare-tunnel)).
+([Raspberry Pi guide](install/raspberry-pi.md#public-address-with-a-cloudflare-tunnel)).
 
 ## Portable registration settings
 

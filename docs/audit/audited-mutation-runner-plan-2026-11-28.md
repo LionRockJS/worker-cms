@@ -1,6 +1,6 @@
 # Audited mutation runner: porting plan
 
-**Status (29 November 2026)** Host settings, Waves A1, C and D, the page–tag prototype and P1–P7 are complete. Paid subscription settlement retains its documented debit transaction. The standard full suite remains pending.
+**Status (30 November 2026)** Host settings, Waves A1, C and D, the page–tag prototype and P1–P7 are complete. Paid subscription settlement retains its documented debit transaction. After the source folder restructure (through `8e6ae6a`), the standard `npm test` suite passed (4,060 tests across 114 files, with every repository check) and `check:feature-off` passed all 14 profiles.
 
 ## Goal
 
