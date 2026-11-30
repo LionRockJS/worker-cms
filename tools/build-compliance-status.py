@@ -316,8 +316,8 @@ hipaa = [
   'Internal user IDs and session-linked audit actors.',
   'No shared accounts in practice.'),
  ('§164.312(a)(2)(ii)', 'Emergency access procedure', 'not-evidenced',
-  'No break-glass feature in source.',
-  'Documented emergency access path with logging and review.'),
+  'W17 documents named, scoped access through an approved identity or isolated recovery path, with revocation and independent review.',
+  'Approve the recovery path and rehearse scoped access, revocation and audit review.'),
  ('§164.312(a)(2)(iii)', 'Automatic logoff', 'implemented',
   'Inactivity measured from user input; keepalives and hidden tabs do not extend it; tokens and sockets stop at the deadline (F6 closed in source).',
   'Approve the idle interval; verify on the release candidate.'),
@@ -343,11 +343,11 @@ hipaa = [
   'Editing and version history.',
   'Request handling procedure and timelines.'),
  ('§164.528', 'Accounting of disclosures', 'supporting',
-  'Publication intent/outcome and outbound transfer audit records.',
-  'Disclosure-accounting workflow with recipient and purpose.'),
+  'A private register validates confirmed publication evidence and manual disclosures, prepares an individual accounting and records response delivery.',
+  'Reconcile historical coverage and validate one full request in the deployment.'),
  ('§§164.400–414', 'Breach notification', 'supporting',
-  'Audit evidence supports investigation.',
-  'Breach assessment and notification procedure.'),
+  'W17 provides a discovery and assessment worksheet, role-specific notice decisions and a tabletop.',
+  'Approve roles, deadlines and notice templates. Run the tabletop.'),
 ]
 hipaa_out = [
  ('§164.308(a)(2)', 'Assigned security responsibility', 'Naming a security official is an organizational appointment; no code path.'),
@@ -373,7 +373,7 @@ hipaa_plan = {
  '§164.308(a)(8)': ('owner', 'Periodic evaluation records.', ['W7', 'W14']),
  '§164.312(a)(1)': ('deploy', 'Deployed negative tests for private delivery.', ['W2', 'W9']),
  '§164.312(a)(2)(i)': ('owner', 'Confirm no shared accounts in each deployment.', ['W9']),
- '§164.312(a)(2)(ii)': ('owner', 'Approve a scoped emergency access procedure and rehearse activation, revocation and audit review during an outage.', ['W17']),
+ '§164.312(a)(2)(ii)': ('owner', 'Approve the recovery path and rehearse scoped access, revocation and audit review.', ['W17']),
  '§164.312(a)(2)(iii)': ('deploy', 'Approve the idle interval; verify on the release candidate.', ['W6']),
  '§164.312(a)(2)(iv)': ('code', 'Backfill values written before declaration. Write the field-encryption design into <code>docs/audit</code>; it is not there yet.', ['W9']),
  '§164.312(b)': ('code', 'Finish R3–R6; deploy the archive binding and bucket lock.', ['W4', 'R3–R6', 'W5']),
@@ -382,8 +382,8 @@ hipaa_plan = {
  '§164.312(e)(1–2)': ('deploy', 'Verify TLS and <code>CANONICAL_ORIGIN</code> on every deployed path.', ['W9']),
  '§§164.502, 164.514(d)': ('code', 'Masking for plugin views, exports and APIs; approve purposes and destination rules.', ['G3', 'W3', 'W12']),
  '§§164.524, 164.526': ('owner', 'Write the individual-request procedure.', ['W12']),
- '§164.528': ('code', 'Build an individual disclosure accounting from confirmed transfers and manual records. Reconcile a synthetic request.', ['W17']),
- '§§164.400–414': ('owner', 'Extend W13 with a role-specific breach assessment and notification procedure. Exercise decisions, deadlines and handoffs.', ['W17']),
+ '§164.528': ('deploy', 'Reconcile historical coverage and validate one full request in the deployment.', ['W17']),
+ '§§164.400–414': ('owner', 'Approve roles, deadlines and notice templates. Run the tabletop.', ['W17']),
 }
 assert set(hipaa_plan) == {h[0] for h in hipaa}, set(hipaa_plan) ^ {h[0] for h in hipaa}
 iso34_plan = {

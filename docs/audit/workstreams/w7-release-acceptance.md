@@ -94,6 +94,7 @@ Use the identification table in the [P0 acceptance record](../plans/p0-manual-ac
 | W5 | Production `AUDIT_BUCKET` binding and private access; bucket lock refuses overwrite and delete of a sealed segment; `/checkpoints` receiver stores write-once and answers 409 on conflict; a test `archive` incident reaches its owner and is acknowledged; backlog drains at peak load; `0007_enable_audit.sql` applied before deploy | [W5 record](w5-archive-protection.md#still-needs-deployment-evidence-w7) | Not run |
 | W6 | `SESSION_IDLE_TTL` set to the approved value; target schema includes sessions.last_activity_at; an untouched visible regulated admin tab loses access at the deadline, including with an older cached keepalive; verify sign-in redirect on the next refresh; a tab in use stays signed in; an open editor socket closes within 60 seconds of the deadline | [W6 record](w6-session-inactivity.md) | Not run; idle value not yet approved |
 | W16 | Match the protected-run verification receipt to the deployed Worker version. Capture correlated receiver and operator acknowledgements and prove direct production upload is restricted. See the [W16 plan](../plans/compliance-implementation-plan-2026-10-30.md#w16-deployment-and-release-verification). | Not run |
+| W17 | Exercise emergency access and revocation, reconcile and respond to a synthetic disclosure request, and retain the approved breach tabletop evidence. See the [W17 runbook](../runbooks/hipaa-operating-procedures.md). | Not run |
 
 ### Fault injection
 
