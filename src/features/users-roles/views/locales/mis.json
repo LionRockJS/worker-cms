@@ -61,6 +61,7 @@
     "sections_users.balance": "Balance",
     "sections_users.change": "Change",
     "sections_users.delete": "Delete",
+    "sections_users.download_access_review": "Download access review (CSV)",
     "sections_users.email": "Email",
     "sections_users.identity": "Identity",
     "sections_users.name": "Name",

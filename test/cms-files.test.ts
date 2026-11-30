@@ -1,7 +1,9 @@
 import { env, exports } from 'cloudflare:workers';
+import { createExecutionContext } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __clearInjectedFetchers, __injectPluginFetcher } from './plugin-fixtures';
 import { approveFilePrefix, revokeFilePrefix } from '../src/features/plugins/file-prefixes';
+import app from '../src/index';
 
 const worker = (exports as unknown as { default: Fetcher }).default;
 const PLUGIN_ID = 'file-plugin';
@@ -55,6 +57,26 @@ afterEach(async () => {
 });
 
 describe('/__cms/files', () => {
+  it('leaves previously stored bytes intact when screening rejects a replacement', async () => {
+    const key = `${FILE_PREFIX}existing.txt`;
+    const query = `?key=${encodeURIComponent(key)}`;
+    expect((await api('PUT', query, 'existing bytes')).status).toBe(200);
+    const response = await app.fetch(new Request(`http://localhost/__cms/files${query}`, {
+      method: 'PUT', body: 'rejected bytes',
+      headers: { 'x-plugin-id': PLUGIN_ID, 'x-plugin-secret': PLUGIN_SECRET },
+    }), {
+      ...env, MEDIA_SCAN_REQUIRED: 'true',
+      MEDIA_SCANNER: {
+        async fetch(_url: RequestInfo | URL, init?: RequestInit) {
+          const id = new Headers(init?.headers).get('x-cms-scan-id')!;
+          return new Response(null, { status: 422, headers: { 'x-cms-scan-id': id } });
+        },
+      } as Fetcher,
+    }, createExecutionContext());
+    expect(response.status).toBe(422);
+    expect(await (await api('GET', query)).text()).toBe('existing bytes');
+  });
+
   it('authenticates and reads, lists, and writes host-owned generic files', async () => {
     const key = `${FILE_PREFIX}documents/example.txt`;
     const put = await api('PUT', `?key=${encodeURIComponent(key)}`, 'hello');

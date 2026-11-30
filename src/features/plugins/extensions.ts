@@ -46,11 +46,20 @@ registerCoreExtensions({
         continue;
       }
       const id = plugin.manifest.id;
+      const registration = plugin.registration;
+      if (!registration) continue;
+      const recipient = JSON.stringify([registration.uuid, plugin.binding]);
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(recipient));
+      const suffix = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
       targets.push({
         id,
+        approvalKey: `plugin:${id}:${suffix}`,
         async send(path, body) {
           const current = await pluginById(env, id);
-          if (!current?.secret || !current.manifest.publishTarget) throw new Error('Publish plugin is no longer available');
+          if (!current?.secret || !current.manifest.publishTarget ||
+              current.registration?.uuid !== registration.uuid || current.binding !== plugin.binding) {
+            throw new Error('Publish plugin is no longer available');
+          }
           const headers = new Headers({ 'content-type': 'application/json' });
           setPluginAuthHeaders(headers, current.secret, pluginTenantId(env));
           return current.fetcher.fetch(`${PLUGIN_ORIGIN}${PLUGIN_PREFIX}${path}`, {

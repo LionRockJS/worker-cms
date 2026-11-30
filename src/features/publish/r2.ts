@@ -137,6 +137,7 @@ export function r2Adapter(bucket: R2Bucket, prefix = ''): PublishAdapter {
 
   return {
     id: 'r2',
+    approvalKey: 'r2',
 
     async publish(snapshot: PublishSnapshot): Promise<void> {
       await publishSlice([snapshot]);

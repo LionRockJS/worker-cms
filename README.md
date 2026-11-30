@@ -422,7 +422,7 @@ Adding an existing user to this setting does not promote them; use Users
 administration for existing accounts. Removing an entry does not revoke a grant
 already applied. This works without the optional Users/Roles admin feature.
 
-To promote an account created without a grant, update its role to `admin` in the CMS database. Multiple roles can be stored as a comma-separated list, for example `admin,viewer`:
+To promote an account created without a grant, update its role to `admin` in the CMS database. Multiple roles can be stored as a comma-separated list, for example `admin,viewer`. A direct database change bypasses the audit log, so record who made it and when in your change record:
 
 ```bash
 npx wrangler d1 execute cms --remote \

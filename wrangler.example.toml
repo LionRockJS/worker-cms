@@ -65,6 +65,11 @@ migrations_dir = "migrations/published"
 binding = "MEDIA_BUCKET"
 bucket_name = "worker-cms-media"
 
+# Bind an approved scanner before requiring upload scanning in [vars].
+# [[services]]
+# binding = "MEDIA_SCANNER"
+# service = "cms-media-scanner"
+
 # Powers the /media-preview/* thumbnails. Works on workers.dev - no zone or
 # custom domain needed. Remove the binding to serve full-size originals instead.
 [images]
@@ -134,6 +139,8 @@ simple = { limit = 30, period = 60 }
 # binding or CMS redeploy is required. See docs/examples/plugin-events.
 
 [vars]
+# MEDIA_SCAN_REQUIRED = "true"
+# PUBLISH_APPROVALS_REQUIRED = "true"
 # PLUGINS is a deprecated service-binding-era setting and is intentionally unset.
 # Comma-separated built-in publish targets: "d1" (published D1 database) and/or
 # "r2" (static JSON in PUBLISH_BUCKET). Defaults to "d1" when unset. Plugin

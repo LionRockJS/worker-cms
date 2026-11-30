@@ -126,6 +126,74 @@ usersRoutes.get('/users', async (c) => {
   });
 });
 
+/** One RFC 4180 field. A leading formula character is prefixed so a
+ *  spreadsheet shows the value instead of evaluating it. */
+function csvField(value: string | number | null): string {
+  let text = value === null ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+interface AccessReviewRow {
+  id: number; name: string; email: string; role: string; oauth_id: string; created_at: string;
+  disabled_at: string | null; ip_unrestricted: number; last_sign_in_at: string | null;
+  active_sessions: number; last_session_activity: string | null;
+}
+
+/** Periodic access review (A.5.18): every account with its roles, sign-in
+ *  methods, last sign-in and live sessions, so dormant access stands out. */
+usersRoutes.get('/users/access-review.csv', async (c) => {
+  const [users, identities] = await Promise.all([
+    c.env.DB.prepare(`SELECT u.id, u.name, u.email, u.role, u.oauth_id, u.created_at, u.disabled_at, u.ip_unrestricted,
+        s.last_sign_in_at,
+        (SELECT COUNT(*) FROM sessions x WHERE x.user_id = u.id AND x.expires_at > CURRENT_TIMESTAMP) AS active_sessions,
+        (SELECT MAX(COALESCE(x.last_activity_at, x.rotated_at, x.created_at)) FROM sessions x WHERE x.user_id = u.id) AS last_session_activity
+      FROM users u LEFT JOIN user_sign_ins s ON s.user_id = u.id ORDER BY u.id`).all<AccessReviewRow>(),
+    c.env.DB.prepare('SELECT user_id, provider FROM user_oauth_identities ORDER BY user_id, created_at, id').all<UserIdentityProviderRow>(),
+  ]);
+  const ids = users.results.map(user => user.id);
+  recordTableReads('user.access-review', 'users', ids);
+  recordTableReads('user.access-review', 'user_sign_ins', ids);
+  const canRevealPii = await userCan(c, 'pii:reveal');
+  if (canRevealPii) recordTableReads('user.pii-reveal', 'users', ids);
+  const refused = await flushReadAudit(c, { destination: 'download', operation: 'user.access-review' });
+  if (refused) return refused;
+
+  const providers = new Map<number, string[]>();
+  for (const identity of identities.results) {
+    const list = providers.get(identity.user_id) ?? [];
+    if (!list.includes(identity.provider)) list.push(identity.provider);
+    providers.set(identity.user_id, list);
+  }
+  const header = ['id', 'name', 'email', 'roles', 'sign_in_methods', 'status', 'ip_unrestricted', 'created_at',
+    'last_sign_in_at', 'active_sessions', 'last_session_activity'];
+  const lines = [header.map(csvField).join(',')];
+  for (const user of users.results) {
+    const methods = providers.get(user.id) ?? [];
+    const fallback = providerFromOAuthId(user.oauth_id);
+    if (!user.disabled_at && !methods.length && fallback) methods.push(fallback);
+    lines.push([
+      user.id,
+      canRevealPii ? user.name : maskPrivateValue(user.name, 'name'),
+      canRevealPii ? user.email : maskPrivateValue(user.email, 'email'),
+      splitRoles(user.role).join(' '),
+      methods.join(' '),
+      user.disabled_at ? 'disabled' : 'active',
+      user.ip_unrestricted ? 'yes' : 'no',
+      user.created_at,
+      user.last_sign_in_at,
+      user.active_sessions,
+      user.last_session_activity,
+    ].map(csvField).join(','));
+  }
+  const date = new Date().toISOString().slice(0, 10);
+  return new Response(`${lines.join('\r\n')}\r\n`, { headers: {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="access-review-${date}.csv"`,
+    'Cache-Control': 'no-store',
+  } });
+});
+
 usersRoutes.get('/users/:id/edit', async (c) => {
   const id = parseInt(c.req.param('id'), 10);
   const user = await c.env.DB.prepare('SELECT id, name, email, role FROM users WHERE id = ?')
@@ -236,6 +304,7 @@ usersRoutes.post('/users/:id/delete', requirePermission('users:manage'), async (
       abortIf(c.env, `(SELECT COUNT(*) FROM sessions WHERE user_id = ?) <> ?
         OR EXISTS (SELECT 1 FROM sessions WHERE user_id = ? AND id NOT IN (SELECT value FROM json_each(?)))`,
         [id, sessions.length, id, JSON.stringify(sessions)]),
+      c.env.DB.prepare('DELETE FROM user_sign_ins WHERE user_id = ?').bind(id),
       c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
       c.env.DB.prepare('DELETE FROM user_oauth_identities WHERE user_id = ?').bind(id),
       // If authorization's observed role or last-admin state changed, a zero
@@ -247,7 +316,8 @@ usersRoutes.post('/users/:id/delete', requirePermission('users:manage'), async (
       evidence.guard,
       abortIf(c.env, `EXISTS (SELECT 1 FROM users WHERE id = ?)
           OR EXISTS (SELECT 1 FROM sessions WHERE user_id = ?)
-          OR EXISTS (SELECT 1 FROM user_oauth_identities WHERE user_id = ?)`, [id, id, id]),
+          OR EXISTS (SELECT 1 FROM user_oauth_identities WHERE user_id = ?)
+          OR EXISTS (SELECT 1 FROM user_sign_ins WHERE user_id = ?)`, [id, id, id, id]),
     ]);
   } catch {
     return accessMutationUnavailable(c);
@@ -257,15 +327,17 @@ usersRoutes.post('/users/:id/delete', requirePermission('users:manage'), async (
 
 async function userForm(c: AppContext, user: User, error?: string, flash?: string): Promise<Response> {
   recordTableReads('user.read', 'users', [user.id]);
-  const [options, creditPanel] = await Promise.all([
+  const [options, creditPanel, canRevealPii] = await Promise.all([
     allRoleOptions(c.env),
     featureAdminScreenProps(c, { screen: 'user', userId: user.id }),
+    userCan(c, 'pii:reveal'),
   ]);
+  if (canRevealPii) recordTableReads('user.pii-reveal', 'users', [user.id]);
   const held = new Set(user.role.split(',').map((role) => role.trim()).filter(Boolean));
   return renderPage(c, userFormPage, {
     id: user.id,
-    name: user.name,
-    email: user.email,
+    name: canRevealPii ? user.name : maskPrivateValue(user.name, 'name'),
+    email: canRevealPii ? user.email : maskPrivateValue(user.email, 'email'),
     error,
     flash,
     roleOptions: options.map((option) => ({

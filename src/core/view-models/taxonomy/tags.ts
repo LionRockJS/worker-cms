@@ -1,7 +1,7 @@
-import { adminLayout } from '../render/admin-layout';
-import type { BaseTemplateProps } from '../render/layout-types';
-import { renderView } from '../render/client-view';
-import type { Tag } from '../../types';
+import { adminLayout } from '../../render/admin-layout';
+import type { BaseTemplateProps } from '../../render/layout-types';
+import { renderView } from '../../render/client-view';
+import type { Tag } from '../../../types';
 
 export interface TagTaxonomyOption {
   id: string;

@@ -316,6 +316,9 @@ export async function createAuthSession(env: Env, user: AuthDbUser, c?: AppConte
       AND expires_at > CURRENT_TIMESTAMP AND expires_at <= MIN(datetime('now', '+7 days'), datetime(created_at, '+30 days')))`, [user.id, hash]);
     const statements = [sessionUserGuard(env, user)];
     if (identity) statements.push(identityGuard(env, identity, user.id, true));
+    // Access review (A.5.18): the sign-in time commits with its session and receipt.
+    statements.push(env.DB.prepare(`INSERT INTO user_sign_ins (user_id, last_sign_in_at) VALUES (?, CURRENT_TIMESTAMP)
+      ON CONFLICT (user_id) DO UPDATE SET last_sign_in_at = excluded.last_sign_in_at`).bind(user.id), abortIf(env, 'changes() <> 1'));
     statements.push(env.DB.prepare("INSERT INTO sessions (user_id, refresh_token_hash, expires_at) VALUES (?, ?, datetime('now', '+7 days'))").bind(user.id, hash),
       evidence.write, evidence.guard, sessionUserGuard(env, user), guard());
     if (identity) statements.push(identityGuard(env, identity, user.id, true));

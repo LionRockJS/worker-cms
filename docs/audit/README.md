@@ -7,6 +7,9 @@ Records for the 0xCMS ISO 27001 / HIPAA work. The machine-checked registers
 Start with the [implementation plan](plans/compliance-implementation-plan-2026-10-30.md).
 Its milestone section shows the current status and links to everything else.
 
+The [ISO 27001 implementation scope review](reviews/iso-27001-implementation-scope-2026-11-30.md)
+maps the 93 Annex A controls to the repository plan and lists the documented code gaps.
+
 | Folder | What it holds | Read it when |
 |---|---|---|
 | [`plans/`](plans/) | The master plan, the W4b writer register, the audited mutation runner plan, the access-logging design and the blank P0 acceptance form | You need the current status or what is left |

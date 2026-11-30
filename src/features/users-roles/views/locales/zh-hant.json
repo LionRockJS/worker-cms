@@ -61,6 +61,7 @@
     "sections_users.balance": "餘額",
     "sections_users.change": "變動",
     "sections_users.delete": "刪除",
+    "sections_users.download_access_review": "下載存取審查（CSV）",
     "sections_users.email": "電郵",
     "sections_users.identity": "登入身分",
     "sections_users.name": "名稱",

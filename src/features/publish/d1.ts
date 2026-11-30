@@ -202,6 +202,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient): PublishAdapter {
 
   return {
     id: 'd1',
+    approvalKey: 'd1',
 
     async publish(snapshot: PublishSnapshot): Promise<void> {
       await writeSlice([snapshot]);

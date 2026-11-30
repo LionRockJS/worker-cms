@@ -1,70 +1,17 @@
 // Read-only page view: the same structured content the editor shows, rendered
-// as static text instead of form inputs. See routes/admin/pages.ts
+// as static text instead of form inputs. See routes/admin/pages/crud.ts
 // (GET /pages/:id/read). Rendered by sections/read.liquid from the plain view
 // model built here — no snippet loading, CRDT, or presence — so it is safe to
 // show a page without any risk of accidental edits.
 
-import { publication } from '../../features/services';
-import { adminLayout } from '../render/admin-layout';
-import type { BaseTemplateProps } from '../render/layout-types';
-import { renderView } from '../render/client-view';
-import type { PageFieldRenderModel } from './structured-content/fields';
-import { renderStructuredEditor, type ItemGroupRenderModel, type StructuredEditorInput } from './structured-content/model';
-import type { Page, PageVersion, Tag, Taxonomy } from '../../types';
-import type { UiTranslator } from '../i18n';
-
-type ItemRowRenderModel = ItemGroupRenderModel['rows'][number];
-
-/** What snippets/read-fieldset.liquid renders; rows nest their own field sets. */
-interface ReadFieldSet {
-  fields: Array<{ label: string; value: string; extras: Array<{ key: string; value: string }> }>;
-  groups: Array<{
-    name: string;
-    rows: Array<{ label: string; settings: ReadFieldSet | null; content: ReadFieldSet }>;
-  }>;
-}
-
-/** Link/date fields surface their extra parts (label, url, from/until,
- *  timezone) below the value, unless one just repeats the value. */
-function readField(field: PageFieldRenderModel): ReadFieldSet['fields'][number] {
-  const value = (field.value ?? '').toString();
-  const values = field.data.values;
-  const extras: Array<[string, string | undefined]> = [
-    ['read.label', values.label],
-    ['read.url', values.url],
-    ['read.from', values.start],
-    ['read.until', values.end],
-    ['read.timezone', values.timezone],
-  ];
-  return {
-    label: field.label,
-    value,
-    extras: extras
-      .filter(([, extra]) => extra && extra !== value)
-      .map(([key, extra]) => ({ key, value: String(extra) })),
-  };
-}
-
-function readFieldSet(
-  fields: PageFieldRenderModel[],
-  itemGroups: ItemGroupRenderModel[],
-  includeItems: boolean,
-): ReadFieldSet {
-  return {
-    fields: (fields ?? []).map(readField),
-    groups: includeItems
-      ? (itemGroups ?? []).map((group) => ({ name: group.name, rows: group.rows.map(readItemRow) }))
-      : [],
-  };
-}
-
-function readItemRow(row: ItemRowRenderModel): ReadFieldSet['groups'][number]['rows'][number] {
-  return {
-    label: row.label,
-    settings: row.hasSettings ? readFieldSet(row.settingsFields, row.itemGroups, false) : null,
-    content: readFieldSet(row.contentFields, row.itemGroups, true),
-  };
-}
+import { publication } from '../../../features/services';
+import { adminLayout } from '../../render/admin-layout';
+import type { BaseTemplateProps } from '../../render/layout-types';
+import { renderView } from '../../render/client-view';
+import { renderStructuredEditor, type StructuredEditorInput } from '../structured-content/model';
+import { readFieldsets } from './fieldsets';
+import type { Page, PageVersion, Tag, Taxonomy } from '../../../types';
+import type { UiTranslator } from '../../i18n';
 
 /** Trims a stored 'YYYY-MM-DD HH:MM:SS' timestamp to minute precision for display. */
 function displayDate(value: string | null | undefined): string {
@@ -149,17 +96,7 @@ export async function readPage(
       selected: option.selected,
       href: `${readBase}?language=${encodeURIComponent(option.value)}${versionParam}`,
     })),
-    structured: {
-      settings: model.hasSettings ? readFieldSet(model.settingsFields, model.itemGroups, false) : null,
-      content: readFieldSet(model.contentFields, model.itemGroups, true),
-      blocks: model.hasBlocks
-        ? model.blocks.map((block) => ({
-            name: block.name,
-            settings: block.hasSettings ? readFieldSet(block.settingsFields, block.itemGroups, false) : null,
-            content: readFieldSet(block.contentFields, block.itemGroups, true),
-          }))
-        : [],
-    },
+    structured: readFieldsets(model),
     // Selected tags grouped by taxonomy.
     tagGroups: taxonomies
       .map((taxonomy) => ({

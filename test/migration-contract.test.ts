@@ -25,7 +25,9 @@ describe('flattened migration contract', () => {
     // changes go into the baseline only; a database created before them is
     // recreated or patched by hand (README "Schema changes").
     const names = env.TEST_MIGRATIONS.map((migration) => migration.name);
-    expect(names.filter((name) => !/^\d{4}_enable_/.test(name))).toEqual(['0001_initial_schema.sql', '0008_page_access.sql', '0014_page_keys.sql']);
+    expect(names.filter((name) => !/^\d{4}_enable_/.test(name))).toEqual([
+      '0001_initial_schema.sql', '0008_page_access.sql', '0013_user_sign_ins.sql', '0014_page_keys.sql',
+    ]);
     expect(names[0]).toBe('0001_initial_schema.sql');
     // The published database has no feature switches, so an additive file there
     // is hand-written and short-lived: `0002_published_tags.sql` created the tag
@@ -43,10 +45,10 @@ describe('flattened migration contract', () => {
       'data_class_floors', 'data_classes', 'locale_messages', 'locales', 'media_files', 'page_access_policies', 'page_edit_grants', 'page_keys', 'page_sensitivity_floors', 'page_tags', 'page_types',
       'page_versions', 'pages', 'plugin_asset_approvals', 'plugin_capability_approvals', 'plugin_charge_receipts', 'plugin_credit_ledger', 'plugin_credits',
       'plugin_file_prefix_approvals', 'plugin_identity_approvals', 'plugin_page_type_approvals',
-      'plugin_sequences', 'plugin_state', 'plugins', 'record_holds', 'role_permissions', 'roles', 'sessions', 'settings',
+      'plugin_sequences', 'plugin_state', 'plugins', 'publication_approvals', 'record_holds', 'role_permissions', 'roles', 'sessions', 'settings',
       'shared_credit_ledger', 'shared_credits', 'submission_erasures', 'tags', 'taxonomies',
       'trash_page_tags', 'trash_page_versions', 'trash_pages',
-      'user_oauth_identities', 'users',
+      'user_oauth_identities', 'user_sign_ins', 'users',
     ]);
 
     // Both databases now name their tables identically (`pages`, `page_tags`),

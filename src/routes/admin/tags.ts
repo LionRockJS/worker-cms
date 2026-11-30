@@ -5,10 +5,10 @@ import { recordTagReads, recordTaxonomyReads } from '../../core/compliance/audit
 // Tag and taxonomy management.
 
 import { Hono } from 'hono';
-import { taxonomyFormPage, taxonomiesPage } from '../../core/view-models/taxonomies';
-import type { TaxonomyFormData } from '../../core/view-models/taxonomies';
-import { tagFormPage, tagsPage } from '../../core/view-models/tags';
-import type { TagTaxonomyOption } from '../../core/view-models/tags';
+import { taxonomyFormPage, taxonomiesPage } from '../../core/view-models/taxonomy/taxonomies';
+import type { TaxonomyFormData } from '../../core/view-models/taxonomy/taxonomies';
+import { tagFormPage, tagsPage } from '../../core/view-models/taxonomy/tags';
+import type { TagTaxonomyOption } from '../../core/view-models/taxonomy/tags';
 import { getLectLocalizedValue } from '../../core/pages/lect/fields';
 import { mergeLects, safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { postToLect } from '../../core/pages/lect/form';

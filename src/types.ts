@@ -292,6 +292,8 @@ export interface Env {
   /** Optional manual fallback for local/dev environments without version metadata. */
   VIEW_REVISION?: string;
   MEDIA_BUCKET?: R2Bucket;
+  MEDIA_SCANNER?: Fetcher;
+  MEDIA_SCAN_REQUIRED?: string;
   /** Private cache for plugin Liquid/JSON views; enabled per plugin. */
   PLUGIN_VIEWS_BUCKET?: R2Bucket;
   /** Self-hosted, read-only plugin source directory (injected by server scripts). */
@@ -324,6 +326,7 @@ export interface Env {
   PUBLISH_TARGETS?: string;
   /** Bucket for the "r2" publish target (static JSON snapshots). */
   PUBLISH_BUCKET?: R2Bucket;
+  PUBLISH_APPROVALS_REQUIRED?: string;
   PAGE_SYNC: DurableObjectNamespace;
   /** Sharded single-use admin form-token coordinators. */
   FORM_ONCE: DurableObjectNamespace;

@@ -11,7 +11,7 @@ import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/au
 
 import { Hono } from 'hono';
 import { editorPage } from '../../../core/view-models/editor/page';
-import { readPage } from '../../../core/view-models/read';
+import { readPage } from '../../../core/view-models/read/page';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { announcePageEvent } from '../../../core/pages/events';
 import { viewSourceFor } from '../../../core/render/view-source';
@@ -33,6 +33,7 @@ import {
 } from '../../../core/pages/database/page-queries';
 import { fetchEditorUsers, fetchUserName } from '../../../core/auth/accounts/database/user-display';
 import { renderPage } from '../../../core/render/chrome';
+import { maskLectContactFields, maskPrivateValue } from '../../../core/render/privacy';
 import { uiTranslator } from '../../../core/i18n';
 import { requirePermission } from '../../../core/auth/access/guards';
 import { userCan } from '../../../core/auth/access/permissions';
@@ -307,7 +308,7 @@ function pageIdList(value: unknown): number[] | null {
 
 // ── Read page (read-only view) ────────────────────────────────────────────────
 // Same structured content as the editor, rendered as static text instead of
-// inputs. Always uses the built-in read view (plugin edit views are for editing).
+// inputs, either in the built-in read view or in a delegated read view.
 
 pageCrudRoutes.get('/pages/:id/read', async (c) => {
   const pageId = parseInt(c.req.param('id'), 10);
@@ -324,11 +325,18 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
 
   const data = await editorPageData(c, page, page.page_id, requestedVersionId);
   const pageType = page.page_type ?? 'default';
-  const lect = lectForPage(config, pageType, data.version?.lect ?? page.lect);
+  const originalLect = lectForPage(config, pageType, data.version?.lect ?? page.lect);
+  const masked = maskLectContactFields(originalLect);
+  const canReveal = await userCan(c, 'pii:reveal');
+  const hideContact = masked.hasContactFields && !canReveal;
+  const lect = hideContact ? masked.lect : originalLect;
+  const name = hideContact ? maskPrivateValue(page.name, 'name') : page.name;
+  const slug = hideContact ? '***' : page.slug;
+  if (masked.hasContactFields && canReveal) recordPageReads('page.pii-reveal', [page]);
 
   // A plugin that owns this page type's read view renders it (unless ?native=1).
   const access = await pagePolicy(c.env, page.uuid);
-  const pluginView = !access?.enabled && await maybePluginReadView(c, {
+  const pluginView = !hideContact && !access?.enabled && await maybePluginReadView(c, {
     editHref: `/admin/pages/${pageId}/edit`,
     backHref,
     language,
@@ -355,7 +363,7 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
   ]);
 
   return renderPage(c, readPage, {
-    page: { ...page, editors: access?.enabled ? null : page.editors, lect: stringifyLect(lect) },
+    page: { ...page, name, slug, editors: access?.enabled ? null : page.editors, lect: stringifyLect(lect) },
     pageAccessHref: canManagePageAccess(c.get('user'), access?.owner_id ?? page.creator) ? `/admin/pages/${pageId}/access` : '',
     canEdit: await requestPageAllowed(c, pageId, 'write'),
     modifierName: modifierName ?? undefined,

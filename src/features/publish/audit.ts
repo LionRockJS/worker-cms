@@ -3,10 +3,13 @@ import { writeBackgroundAuditRows } from '../../core/compliance/audit/writers';
 import type { AuditActor, AuditRow } from '../../core/compliance/audit/types';
 import { prepareReadAudits } from '../../core/compliance/audit/read-classification';
 import type { PendingRead } from '../../core/compliance/audit/types';
-import type { PublishAdapter, PublishedTag } from '../../contracts/publish';
+import type { PublishAdapter, PublishedTag, PublishSnapshot } from '../../contracts/publish';
 import { auditOutboundIntent } from '../../core/compliance/audit/outbound-audit';
-import { strongestClass } from '../../core/compliance/classification/model';
+import { strongestClass, type DataClassMap } from '../../core/compliance/classification/model';
+import { classificationPolicyFailureSql } from '../../core/compliance/classification/guards';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
+import { requirePublicationApproval } from './approvals';
 
 /** Await disclosure intent before a publish destination receives content.
  * This is the existing read evidence pipeline, with destination attribution. */
@@ -14,30 +17,40 @@ export async function auditPublishTransfer(
   env: Env, adapter: PublishAdapter, operation: 'page' | 'tags',
   pages: Page[], tags: PublishedTag[],
   actor: AuditActor = { userId: null, roles: null, sessionSid: null, via: 'system:publish' },
+  snapshots?: PublishSnapshot[],
 ) {
   assertRegulatedWritesAllowed(env);
-  const detail = { destination: adapter.id, operation, delivery_id: crypto.randomUUID(), phase: 'intent' };
+  const policy = await resolveDataClasses(env, true);
+  if (!policy.ok) throw new Error('Publication classification unavailable');
+  const approvalVersion = await requirePublicationApproval(env, adapter.approvalKey, operation === 'page' ? 'page' : 'taxonomy', tags, snapshots);
+  const detail = { destination: adapter.id, operation, delivery_id: crypto.randomUUID(), phase: 'intent',
+    classification_policy_version: policy.version,
+    ...(approvalVersion === undefined ? {} : { approval_version: approvalVersion }) };
   const targetCount = operation === 'page' ? pages.length : tags.length;
   const reads: PendingRead[] = [];
   // Parent identifiers travel in the snapshot/catalogue even when the parent
   // record itself is absent. Apply its policy before exposing that reference.
-  const describedPages: Array<Pick<Page, 'id' | 'page_type'>> = [...pages];
+  const describedPages: Array<Pick<Page, 'id' | 'uuid' | 'page_type'>> = [...pages];
   const pageIds = new Set(pages.map(page => page.id));
   const parents = [...new Set(pages.flatMap(page => page.page_id != null && !pageIds.has(page.page_id) ? [page.page_id] : []))];
   if (parents.length) {
-    const rows = await env.DB.prepare('SELECT id, page_type FROM pages WHERE id IN (SELECT value FROM json_each(?))')
-      .bind(JSON.stringify(parents)).all<Pick<Page, 'id' | 'page_type'>>();
+    const rows = await env.DB.prepare('SELECT id, uuid, page_type FROM pages WHERE id IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify(parents)).all<Pick<Page, 'id' | 'uuid' | 'page_type'>>();
     if (rows.results.length !== parents.length) throw new Error('Publish parent classification unavailable');
     describedPages.push(...rows.results);
   }
-  const pageGroups = new Map<string, string[]>();
+  const pageGroups = new Map<string, Record<string, string>>();
   for (const page of describedPages) {
     const key = page.page_type ?? 'default';
-    const ids = pageGroups.get(key) ?? [];
-    ids.push(String(page.id)); pageGroups.set(key, ids);
+    const ids = pageGroups.get(key) ?? {};
+    ids[String(page.id)] = page.uuid;
+    pageGroups.set(key, ids);
   }
-  for (const [key, ids] of pageGroups) reads.push({ action: 'page.publish-disclosure', kind: 'page_type', key,
-    targetType: 'page', ids, count: ids.length, detail, eventClass: 'export' });
+  for (const [key, uuidById] of pageGroups) {
+    const ids = Object.keys(uuidById);
+    reads.push({ action: 'page.publish-disclosure', kind: 'page_type', key,
+      targetType: 'page', ids, uuidById, count: ids.length, detail, eventClass: 'export' });
+  }
   const describedTags: Array<Pick<PublishedTag, 'id' | 'taxonomy_slug'>> = [...tags];
   const tagIds = new Set(tags.map(tag => tag.id));
   const parentTags = [...new Set(tags.flatMap(tag => tag.parent_tag != null && !tagIds.has(tag.parent_tag) ? [tag.parent_tag] : []))];
@@ -58,7 +71,7 @@ export async function auditPublishTransfer(
   if (adapter.contributorId) reads.push({ action: 'plugin.publish-disclosure', kind: 'plugin', key: adapter.contributorId,
     targetType: 'plugin', ids: [adapter.contributorId], count: 1, detail, eventClass: 'export' });
 
-  const groups = await prepareReadAudits(env, reads, actor, true);
+  const groups = await prepareReadAudits(env, reads, actor, true, policy);
   // Recheck at transfer time as well as at the earlier publication gate.
   // Contributor classification records the destination; it does not grant an
   // exception to the host's blanket prohibition on publishing PHI content.
@@ -66,7 +79,7 @@ export async function auditPublishTransfer(
     throw new Error('Regulated publication refused');
   }
   for (const group of groups) await writeBackgroundAuditRows(env, group.rows, group.actor, true);
-  const delivery = { actor, destination: adapter.id, operation, id: detail.delivery_id, targetCount,
+  const delivery = { actor, destination: adapter.id, operation, id: detail.delivery_id, targetCount, policy, approvalVersion,
     dataClass: strongestClass(groups.flatMap(group => group.rows.map(row => row.dataClass))) };
   await writeBackgroundAuditRows(env, [deliveryEvent(delivery, 'intent', 'success')], actor, true);
   // Audit preparation/persistence awaits I/O. Do not hand bytes to an adapter
@@ -136,6 +149,8 @@ interface PublicationDelivery {
   id: string;
   targetCount: number;
   dataClass: AuditRow['dataClass'];
+  policy?: DataClassMap;
+  approvalVersion?: number;
   containment?: boolean;
 }
 
@@ -146,6 +161,8 @@ function deliveryEvent(delivery: PublicationDelivery, phase: 'intent' | 'outcome
     outcome, targetType: 'publication_delivery', targetId: delivery.id, targetIds: null,
     targetCount: delivery.targetCount, containerKey: null, queryFingerprint: null,
     detail: { phase, delivery_id: delivery.id, destination: delivery.destination, operation: delivery.operation,
+      ...(delivery.policy ? { classification_policy_version: delivery.policy.version } : {}),
+      ...(delivery.approvalVersion === undefined ? {} : { approval_version: delivery.approvalVersion }),
       ...(result ? { result } : {}) },
   };
 }
@@ -163,6 +180,25 @@ export async function sendPublicationDelivery(env: Env, delivery: PublicationDel
   } catch (error) {
     await record('denied', 'withheld').catch(() => {});
     throw new PublicationDispatchRefusedError(error);
+  }
+  if (delivery.policy) {
+    try {
+      const approvalChanged = delivery.approvalVersion === undefined ? ''
+        : ' OR (SELECT MAX(version) FROM publication_approvals) IS NOT ?';
+      const check = env.DB.prepare(`SELECT 1 WHERE ${classificationPolicyFailureSql(delivery.policy)}${approvalChanged}`);
+      const changed = await (delivery.approvalVersion === undefined ? check : check.bind(delivery.approvalVersion)).first();
+      if (changed) throw new Error('Publication policy changed before dispatch');
+      const approvalSetting = env.PUBLISH_APPROVALS_REQUIRED;
+      if (delivery.approvalVersion === undefined
+        ? approvalSetting !== undefined && approvalSetting !== 'false'
+        : approvalSetting !== 'true') {
+        throw new Error('Publication approval configuration changed before dispatch');
+      }
+      assertRegulatedWritesAllowed(env);
+    } catch (error) {
+      await record('denied', 'withheld').catch(() => {});
+      throw error;
+    }
   }
   try {
     await send();

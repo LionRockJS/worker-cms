@@ -1,4 +1,6 @@
 // ============================================================
+
+import type { Lect } from '../pages/lect/model';
 // Server-side masking of personal data.
 //
 // The client toggle in assets/privacy-table.js masks a rendered cell, which
@@ -49,4 +51,24 @@ export function maskPrivateValue(value: string | null | undefined, kind: Private
   // A display name may hold several tokens; separators are kept so the shape
   // of the original reads the same.
   return text.split(/([\s·]+)/).map(part => (/^[\s·]+$/.test(part) ? part : maskToken(part))).join('');
+}
+
+/** Masks recognizable contact fields in a read-only lect, including language
+ * maps, nested items, blocks and pointers. Free text has no field-level policy. */
+export function maskLectContactFields(lect: Lect): { lect: Lect; hasContactFields: boolean } {
+  let hasContactFields = false;
+  function visit(value: unknown, privateField = false): unknown {
+    if (Array.isArray(value)) return value.map(item => visit(item, privateField));
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => {
+        const name = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const contact = /email|phone/.test(name) || /^(mobile|fax|firstname|lastname|fullname|contactname)$/.test(name);
+        return [key, visit(item, privateField || contact)];
+      }));
+    }
+    if (!privateField || value === null || value === '' || value === undefined) return value;
+    hasContactFields = true;
+    return MASK;
+  }
+  return { lect: visit(lect) as Lect, hasContactFields };
 }

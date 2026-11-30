@@ -239,7 +239,7 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
   const snapshot = (await buildSnapshots(env, [page]))[0];
   const adapters = await getPublishAdapters(env);
   return runOnAll(adapters, async (adapter) => {
-    const delivery = await auditPublishTransfer(env, adapter, 'page', [snapshot.page], snapshot.tagCatalogue, actor);
+    const delivery = await auditPublishTransfer(env, adapter, 'page', [snapshot.page], snapshot.tagCatalogue, actor, [snapshot]);
     await sendPublicationDelivery(env, delivery, () => adapter.publish(snapshot));
   });
 }
@@ -293,12 +293,12 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
   const failures: string[] = [];
   const results = await Promise.allSettled(adapters.map(async (adapter) => {
     if (adapter.publishMany) {
-      const delivery = await auditPublishTransfer(env, adapter, 'page', snapshots.map(s => s.page), snapshots.flatMap(s => s.tagCatalogue), actor);
+      const delivery = await auditPublishTransfer(env, adapter, 'page', snapshots.map(s => s.page), snapshots.flatMap(s => s.tagCatalogue), actor, snapshots);
       await sendPublicationDelivery(env, delivery, () => adapter.publishMany!(snapshots),
         beforeDispatch && (() => beforeDispatch(snapshots.map(snapshot => snapshot.page.uuid))));
     } else {
       for (const snapshot of snapshots) {
-        const delivery = await auditPublishTransfer(env, adapter, 'page', [snapshot.page], snapshot.tagCatalogue, actor);
+        const delivery = await auditPublishTransfer(env, adapter, 'page', [snapshot.page], snapshot.tagCatalogue, actor, [snapshot]);
         await sendPublicationDelivery(env, delivery, () => adapter.publish(snapshot),
           beforeDispatch && (() => beforeDispatch([snapshot.page.uuid])));
       }

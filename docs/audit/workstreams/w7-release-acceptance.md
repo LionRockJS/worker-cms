@@ -14,6 +14,15 @@ Run `npm run check:upgrade -- --from <deployed-revision>`. The current drill rec
 
 On 28 November the local drill from `acc57d7` identified private migrations 0010 and 0011, no published migrations, matching fresh schemas and zero reported rollback hazards. Re-run from the actual deployed revision. Use the target schema check before promotion and exercise real application writes after rollback.
 
+### Local upgrade rehearsal on 30 November 2026
+
+| Starting revision | Private migrations applied in order | Result |
+|---|---|---|
+| `b123ea7c144b` | `0012_enable_publish.sql`, `0013_user_sign_ins.sql` | Both schemas matched a fresh install. Zero rollback hazards and zero triggers to review. |
+| `acc57d7` (CI baseline) | `0010_enable_plugin_capabilities.sql`, `0011_enable_plugin_charge_receipts.sql`, `0012_enable_publish.sql`, `0013_user_sign_ins.sql` | Both schemas matched a fresh install. Zero rollback hazards and zero triggers to review. |
+
+Both local rehearsals required zero published migrations. Migration 0013 adds the last sign-in table for existing private databases. A local SQLite check confirmed that reapplying it preserves recorded sign-ins and that deleting a user removes their sign-in row. The release checklist still requires a rehearsal against a staging copy of the actual deployed database.
+
 ### Local first-milestone checks on 28 November
 
 Type-check, feature profiles, import boundaries, generated files, inventory and requirement checks passed. All 11 Node checks for keepalive and schema validation passed. A local SQLite exercise of the ingestion code verified successful ingestion, PHI retention, retry without duplication and rollback after ignored version, read-evidence or mutation-evidence inserts. Across the broader Node suite, 36 of 37 passed. The self-hosted plugin-view test and the focused Worker suites could not start their loopback listeners in this environment. Worker CI and staging acceptance remain pending.

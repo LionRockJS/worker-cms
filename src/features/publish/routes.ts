@@ -11,10 +11,75 @@ import { publishFlash, publishPageToTargets, publishTagsToTargets, unpublishPage
 import { pullPublishedPageToDraft } from './pull';
 import { contentMutationUnavailable } from '../../core/compliance/evidence/pages/draft-content';
 import { RegulatedWritesUnavailableError } from '../../core/compliance/regulated/writes';
-import { ReadAuditUnavailableError } from '../../core/compliance/audit/access-log';
+import { flushReadAudit, ReadAuditUnavailableError, recordTableReads } from '../../core/compliance/audit/access-log';
 import { isSubmissionMirror } from './submission-mirrors';
+import { captureAccessAuthorization } from '../../core/auth/access/access-authorization';
+import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
+import { classFor } from '../../core/compliance/classification/model';
+import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
+import { latestPublicationApproval, parsePublicationApprovals } from './approvals';
+import { abortIf } from '../../core/db/transaction-guard';
 
 export const publishRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
+
+const approvalHeaders = { 'Cache-Control': 'no-store' } as const;
+
+publishRoutes.get('/settings/publication-approvals', requirePermission('menu:manage'), async c => {
+  try {
+    const authority = await captureAccessAuthorization(c.env, c.get('user'), 'menu:manage');
+    if (!authority.allowed || !authority.admin) return c.notFound();
+    const revision = await latestPublicationApproval(c.env);
+    if (revision) recordTableReads('publish.approvals-read', 'publication_approvals', [revision.version]);
+    const refused = await flushReadAudit(c);
+    if (refused) return refused;
+    return c.json({
+      version: revision?.version ?? 0,
+      rules: revision ? JSON.parse(revision.rules) : [],
+      approvedBy: revision?.approved_by ?? null,
+    }, 200, approvalHeaders);
+  } catch {
+    return c.json({ error: 'publication_approvals_unavailable' }, 503, approvalHeaders);
+  }
+});
+
+publishRoutes.post('/settings/publication-approvals', requirePermission('menu:manage'), async c => {
+  assertRegulatedWritesAllowed(c.env);
+  const input = await c.req.json<{ version?: unknown; rules?: unknown }>().catch(() => null);
+  const rules = parsePublicationApprovals(input?.rules);
+  if (!rules || typeof input?.version !== 'number' || !Number.isSafeInteger(input.version) ||
+      input.version < 0 || input.version >= Number.MAX_SAFE_INTEGER) {
+    return c.json({ error: 'invalid_publication_approvals' }, 400, approvalHeaders);
+  }
+  const encoded = JSON.stringify(rules);
+  if (new TextEncoder().encode(encoded).byteLength > 64 * 1024) {
+    return c.json({ error: 'publication_approvals_too_large' }, 413, approvalHeaders);
+  }
+  try {
+    const user = c.get('user');
+    const authority = await captureAccessAuthorization(c.env, user, 'menu:manage');
+    if (!authority.allowed || !authority.admin) return c.notFound();
+    const current = await latestPublicationApproval(c.env);
+    if (input.version !== (current?.version ?? 0)) return c.json({ error: 'publication_approvals_changed' }, 409, approvalHeaders);
+    const version = input.version + 1;
+    const evidence = mutationAuditEvidence(c, {
+      action: 'publish.approvals-replace', entityType: 'settings', entityId: version,
+      detail: { previous_version: input.version, rule_count: rules.length },
+    }, classFor(authority.policy, 'table', 'publication_approvals') ?? 'none',
+    { requirePreviousChange: true, policy: authority.policy });
+    await c.env.DB.batch([
+      authority.guard(),
+      c.env.DB.prepare('INSERT INTO publication_approvals (version, rules, approved_by) SELECT ?, ?, ? WHERE ? = COALESCE((SELECT MAX(version) FROM publication_approvals), 0)')
+        .bind(version, encoded, user.sub, input.version),
+      evidence.write,
+      evidence.guard,
+      abortIf(c.env, 'NOT EXISTS (SELECT 1 FROM publication_approvals WHERE version = ? AND rules = ? AND approved_by = ?)',
+        [version, encoded, Number(user.sub)]),
+    ]);
+    return c.json({ version }, 200, approvalHeaders);
+  } catch {
+    return c.json({ error: 'publication_approvals_unavailable' }, 503, approvalHeaders);
+  }
+});
 
 // ── Publish (DRAFT → PUBLISHED) ───────────────────────────────────────────────
 

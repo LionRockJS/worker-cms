@@ -1,7 +1,7 @@
-import { adminLayout } from '../render/admin-layout';
-import type { BaseTemplateProps } from '../render/layout-types';
-import { renderView } from '../render/client-view';
-import type { Taxonomy } from '../../types';
+import { adminLayout } from '../../render/admin-layout';
+import type { BaseTemplateProps } from '../../render/layout-types';
+import { renderView } from '../../render/client-view';
+import type { Taxonomy } from '../../../types';
 
 export interface TaxonomyListItem {
   name: string;

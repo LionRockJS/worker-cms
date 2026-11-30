@@ -2,14 +2,68 @@ import { putPublicMedia } from './media-fixtures';
 // Security tests for media upload validation and /media/* serving headers.
 
 import { env, exports } from 'cloudflare:workers';
+import { createExecutionContext } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
 import { MAX_UPLOAD_BYTES } from '../src/features/media/security';
-import type { JWTPayload } from '../src/types';
+import type { Env, JWTPayload } from '../src/types';
+import app from '../src/index';
 
 const worker = (exports as unknown as { default: Fetcher }).default;
 
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+
+describe('upload screening and durable registration', () => {
+  it.each(['rejected', 'mismatched', 'wrong-digest', 'missing', 'clean'] as const)('handles a %s scanner verdict before storage', async outcome => {
+    const directory = `scan-${crypto.randomUUID()}`;
+    const body = new FormData();
+    body.append('dir', directory);
+    body.append('file', new File([PNG_BYTES], 'private.png', { type: 'image/png' }));
+    const scanner: Env['MEDIA_SCANNER'] = outcome === 'missing' ? undefined : {
+      fetch: async (url: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(url, init);
+        const scanned = await request.arrayBuffer();
+        expect([...new Uint8Array(scanned)]).toEqual([...PNG_BYTES]);
+        const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', scanned))]
+          .map(byte => byte.toString(16).padStart(2, '0')).join('');
+        const scanId = request.headers.get('x-cms-scan-id')!;
+        return new Response(null, {
+          status: outcome === 'rejected' ? 422 : 204,
+          headers: { 'x-cms-scan-id': outcome === 'mismatched' ? 'wrong' : scanId,
+            'x-cms-scan-sha256': outcome === 'wrong-digest' ? 'wrong' : digest },
+        });
+      },
+    } as Fetcher;
+    const response = await app.fetch(new Request('http://localhost/admin/upload', {
+      method: 'POST', body, headers: { Cookie: await authCookie(), 'Sec-Fetch-Site': 'same-origin' },
+    }), { ...env, MEDIA_SCAN_REQUIRED: 'true', MEDIA_SCANNER: scanner }, createExecutionContext());
+    expect(response.status).toBe(outcome === 'clean' ? 200 : outcome === 'rejected' ? 422 : 503);
+    const objects = await env.MEDIA_BUCKET.list({ prefix: `${directory}/` });
+    expect(objects.objects).toHaveLength(outcome === 'clean' ? 1 : 0);
+    const rows = await env.DB.prepare('SELECT key FROM media_files WHERE key LIKE ?').bind(`${directory}/%`).all();
+    expect(rows.results).toHaveLength(outcome === 'clean' ? 1 : 0);
+  });
+
+  it('does not register an upload when its audit insert is ignored', async () => {
+    const directory = `audit-${crypto.randomUUID()}`;
+    await env.DB.prepare("CREATE TRIGGER deny_media_audit BEFORE INSERT ON audit_events WHEN NEW.action = 'media.upload' BEGIN SELECT RAISE(IGNORE); END").run();
+    try {
+      const body = new FormData();
+      body.append('dir', directory);
+      body.append('file', new File([PNG_BYTES], 'private.png', { type: 'image/png' }));
+      const response = await worker.fetch(new Request('http://localhost/admin/upload', {
+        method: 'POST', body, headers: { Cookie: await authCookie(), 'Sec-Fetch-Site': 'same-origin' },
+      }));
+      expect(response.status).toBe(503);
+      expect(await env.DB.prepare('SELECT key FROM media_files WHERE key LIKE ?').bind(`${directory}/%`).first()).toBeNull();
+      const [object] = (await env.MEDIA_BUCKET.list({ prefix: `${directory}/` })).objects;
+      expect(object).toBeDefined();
+      expect((await worker.fetch(new Request(`http://localhost/media/${object.key}`))).status).toBe(404);
+    } finally {
+      await env.DB.prepare('DROP TRIGGER deny_media_audit').run();
+    }
+  });
+});
 
 async function authCookie(): Promise<string> {
   const now = Math.floor(Date.now() / 1000);

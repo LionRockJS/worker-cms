@@ -125,19 +125,34 @@ curl -sk --resolve cms.local:443:127.0.0.1 -o /dev/null -w "%{http_code}\n" http
 
 ## 8. First admin
 
-New accounts start as viewers. Sign in once at `https://cms.local`, then
-promote that first account:
+New accounts start as viewers. Grant `admin` to your own account before you
+first sign in, so the grant is recorded in the audit log with the new account.
+In `cms.env`, uncomment `INITIAL_USER_ROLES` and set your provider and account
+ID (or, for Google and Apple, a verified email):
+
+```bash
+INITIAL_USER_ROLES='[{"provider":"github","providerUserId":"1234567","roles":["admin"]}]'
+```
+
+For Microsoft the ID is the account's OAuth `sub`, not the Object ID shown in
+Entra. See README "7. Set the first user's role" for the format. Then restart
+and sign in at `https://cms.local`:
 
 ```bash
 cd ~/worker-cms
+docker compose up -d
+```
+
+If the account already exists, promote it in the database instead. A grant
+made this way bypasses the audit log, so note who made it and when in your
+change record:
+
+```bash
 docker compose exec cms node_modules/.bin/wrangler d1 execute DB --local \
   --command "UPDATE users SET role='admin' WHERE id=1 RETURNING id, role"
 ```
 
-Sign out and back in to pick up the role. `INITIAL_USER_ROLES` in `cms.env`
-grants roles at first sign-in instead, but only for an ID or verified email
-you already know; for Microsoft the ID is the account's OAuth `sub`, not the
-Object ID shown in Entra. See README "7. Set the first user's role".
+Sign out and back in to pick up the role.
 
 ## 9. Trust the certificate
 

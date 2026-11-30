@@ -267,7 +267,7 @@ footer code { color: var(--muted); }
         <div class="deps"><h4>Imports today</h4><ul>
           <li><code>http</code>, <code>auth</code>, <code>settings</code>, <code>i18n</code>, <code>pages</code>, <code>compliance</code>, <code>extensions</code></li>
           <li>render/base-props, sidebar-items → <code>features/index</code> (same layer)</li>
-          <li>view-models/read, dashboard → <code>features/services</code> (Layer 4)</li>
+          <li>view-models/read/page, dashboard/page → <code>features/services</code> (Layer 4)</li>
           <li><span class="doorc">features/index, routers → <code>generated/</code> (wiring)</span></li>
         </ul></div>
       </div>
@@ -383,7 +383,7 @@ footer code { color: var(--muted); }
       <thead><tr><th>Was</th><th>Import</th><th>Now</th></tr></thead>
       <tbody>
         <tr><td class="jump d">5 → 6</td><td><code>render/base-props.ts</code> → <code>features/index.ts</code></td><td>5 → 5. Also <code>render/sidebar-items.ts</code>. The chrome closure is still guarded by rules 1, 2, 6 and 7.</td></tr>
-        <tr><td class="jump d">5 → 6</td><td><code>view-models/read.ts</code>, <code>dashboard/page.ts</code> (type) → <code>features/services.ts</code></td><td>5 → 4.</td></tr>
+        <tr><td class="jump d">5 → 6</td><td><code>view-models/read/page.ts</code>, <code>dashboard/page.ts</code> (type) → <code>features/services.ts</code></td><td>5 → 4.</td></tr>
         <tr><td class="jump d">4 → 6</td><td><code>pages/bulk-action.ts</code> → <code>features/services.ts</code></td><td>4 → 4.</td></tr>
       </tbody>
     </table>

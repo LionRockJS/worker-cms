@@ -30,6 +30,7 @@ export function pluginAdapter(plugin: PublishPluginTarget): PublishAdapter {
   return {
     id: `plugin:${plugin.id}`,
     contributorId: plugin.id,
+    approvalKey: plugin.approvalKey,
 
     async publish(snapshot: PublishSnapshot): Promise<void> {
       await post(plugin, 'page', snapshot);
