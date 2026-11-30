@@ -5,7 +5,7 @@
 | Waves | State |
 |---|---|
 | 0, A1, A2, B, C, D | **Done.** 23 writers use the runner (P1–P7, the page–tag prototype, record holds, submission ingestion and the Wave D cron writers included). The writers marked "stays as is" or "retains" keep their own transactions for the recorded reasons. |
-| E | **Not started.** Self-profile, session removal and plugin sequences still build their own batches. The `outbox` and `planned` sinks (E8) do not exist yet. |
+| E | **Evaluated 30 November: every writer stays as is.** Each conflicts with rule 1, 5 or 6 in a way a test pins; see Wave E. The `outbox` and `planned` sinks (E8) were therefore not built. |
 | A3, F | **Not started.** Both are decisions to record, not ports. |
 
 After the source folder restructure (through `8e6ae6a`), the standard `npm test` suite passed (4,060 tests across 114 files, with every repository check) and `check:feature-off` passed all 14 profiles. Both passed again on 30 November after the `docs/audit` regrouping.
@@ -49,7 +49,7 @@ Each extension is added by the first writer that needs it (named in the "First u
 | E5 | Actor adapters | Signed-in writers use a capability or `self`. Plugin writers supply their captured credential principal, classification and guards. Job writers use their captured subject and lease guards. System writers supply their service principal and policy without requiring an HTTP context. | Credits administration, plugin pages, claimed content jobs and automatic plugin identity (done) |
 | E6 | Result rows | `returning` runs last. A session plan returns the first row and a service plan returns all rows. | Plugin registration and plugin page update (done) |
 | E7 | Trailing statements | A grouped plan can run checkpoint statements after its page receipts and before final state and receipt verification. | Batch edits (done, P3) |
-| E8 | Sinks | `primary` (default), `outbox` (containment operations that must succeed during a primary audit outage, with delivery after commit) and `planned` (counter projections with a final guard) | `outbox`: identity disconnect; `planned`: plugin sequences. **Not built:** waits for Wave E |
+| E8 | Sinks | `primary` (default), `outbox` (containment operations that must succeed during a primary audit outage, with delivery after commit) and `planned` (counter projections with a final guard) | `outbox`: identity disconnect; `planned`: plugin sequences. **Not built:** no Wave E writer can use it (see Wave E) |
 | E9 | Error mapping | `passthrough(error)` keeps the writer's own errors and skips the outage incident. An async `unavailable` callback can record the writer's failure outcome before the runner reports the outage. | Locales (passthrough), plugin tag ensure (async outcome) (done) |
 | E10 | External inputs | Reads from another database (`PUBLISHED_DB`, R2) are passed into `decide` as unguarded input, because they cannot share the private D1 batch | Submission ingestion (done). The published-to-draft pull itself stayed as is |
 | E11 | Lost-acknowledgment reconciliation | The runner can verify exact receipts, state and current authority in a read-only batch after a failed submission. The original write is submitted once. | Trash lifecycle (done, P3) |
@@ -387,14 +387,21 @@ Request enqueue now reuses the policy already captured with session authority. S
 
 The completed Wave D run passed **2,137 targeted tests** across 34 files in standalone workerd. The new queue rollback and schedule acknowledgment tests passed on both the original and migrated writers. Removing the relevant assertion, authority recheck, or recovery caused the corresponding regression to fail. Repository checks passed.
 
-### Wave E: outbox and counter sinks — not started (about 1–2 days)
+### Wave E: outbox and counter sinks — evaluated, all stay (30 November 2026)
 
-| Writer | Lines | Tests | Needs | Notes |
+Every writer was checked against the code and its tests. None can move without breaking rule 1 (tests unchanged), rule 5 (no added round trips) or rule 6 (at most one bespoke hook), so each keeps its own transaction:
+
+| Writer | Lines | Tests | Would need | Decision |
 |---|---|---|---|---|
-| [Identity disconnect and display name](../../../src/core/auth/accounts/self-profile.ts) | 163 | `self-profile-mutation-audit` | E8 `outbox`, E5 `self` | Disconnect uses the outbox; a name edit uses the primary sink |
-| [Session removal](../../../src/core/compliance/audit/session-evidence.ts) | 99 | `session-lifecycle-evidence` | E8 `outbox`, `system` | Up to 50 receipts in one batch; delivery is left to the sweeper |
-| [Authentication denials](../../../src/core/compliance/audit/denials.ts) | 60 | `auth-denial-evidence` | E8 | Standalone refusals with no business write. **Probably stays as is**: there is nothing for the runner to guard |
-| [Plugin sequences](../../../src/features/plugins/sequence-evidence.ts) | 74 | `plugin-sequence-mutation-evidence`, `plugin-sequences` | E8 `planned` | Counter values live in the receipt detail |
+| [Display name and avatar](../../../src/core/auth/accounts/self-profile.ts) | 163 | `self-profile-mutation-audit` | E5 `self` | **Stays (rules 1 and 5).** The runner adds `operation_id` to every receipt, but the test pins the `profile.update` detail exactly (`{ classification_policy_version, fields }`), so a port changes the evidence record. It would also add a round trip: the runner reads authority and the account snapshot in separate batches where the writer reads the account once (counted from code). |
+| [Identity disconnect and account disable](../../../src/core/auth/accounts/self-profile.ts) | (same file) | `self-profile-mutation-audit` | E8 `outbox` | **Stays (rule 6).** These are containment operations. They skip the regulated-writes gate, commit with conservative PHI evidence when the classification policy is unavailable (no policy guard), write to the outbox and drain after commit. The runner always gates and always guards the policy, so a port needs a gate bypass, a policy-optional admission and the outbox sink. |
+| [Session removal](../../../src/core/compliance/audit/session-evidence.ts) | 99 | `session-lifecycle-evidence` | E8 `outbox`, `system` | **Stays (rule 6).** Logout, revocation, cap and expiry cleanup are containment with the same three needs as disconnect. Each removal also guards a caller-selected snapshot with a reason-specific predicate (a logout survives a rotation; cleanup must not remove a refreshed session). |
+| [Authentication denials](../../../src/core/compliance/audit/denials.ts) | 60 | `auth-denial-evidence` | E8 | **Stays.** There is no business write to guard. It writes the primary receipt, retries the same event ID in the outbox if that fails, and reports an outage only after the fallback: a two-store sequence the runner does not have. |
+| [Plugin sequences](../../../src/features/plugins/sequence-evidence.ts) | 74 | `plugin-sequence-mutation-evidence`, `plugin-sequences` | E8 `planned` | **Stays (rules 1 and 6).** Concurrent advances serialize rather than reject a stale read: the test "uses a concurrently advanced value at transaction time rather than rejecting a stale CAS" requires it, while the runner guards every snapshot unchanged. The counter value is computed from the planned receipt inside the batch. A port needs an unguarded snapshot and the `planned` sink. |
+
+With no writer to use them, the E8 sinks were not built (rule 2: no speculative extensions).
+
+**What would reopen this.** One shared change, an option to leave `operation_id` out of single-receipt plans, is a behavior decision rather than a refactor. It would remove the rule 1 conflict for display name here and for three of the Wave A3 writers. It would not fix the display-name round trip, so on its own it moves no writer.
 
 ### Wave F: sign-in flows — not yet evaluated (half a day)
 
@@ -423,7 +430,7 @@ Original rough total: **12–17 engineering days** for Waves A1–E, plus half a
 - Every writer in Waves A1–E either uses the runner or has a recorded escape-hatch reason in this file.
 - Every original test file passes unchanged, and `npm test` passes at each commit.
 - Round trips for each ported writer are recorded, and none got worse.
-- The runner's header comment still describes the full recipe, including every extension that landed. On 30 November it covers everything built so far; E8 must be added with Wave E.
+- The runner's header comment still describes the full recipe, including every extension that landed. On 30 November it covers everything built; E8 was not built.
 
 ## Enabled afterwards
 
