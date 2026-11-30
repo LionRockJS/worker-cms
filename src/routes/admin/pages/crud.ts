@@ -43,6 +43,8 @@ import {
 import { fetchEditorUsers, fetchUserName } from '../../../core/auth/accounts/database/user-display';
 import { renderPage } from '../../../core/render/chrome';
 import { maskLectContactFields, maskPrivateValue } from '../../../core/render/privacy';
+import { LectFieldCrypto } from '../../../core/compliance/field-crypto/lect-fields';
+import type { AppContext } from '../../../core/http/context';
 import { languageFromRequest, uiTranslator } from '../../../core/i18n';
 import { requirePermission } from '../../../core/auth/access/guards';
 import { userCan } from '../../../core/auth/access/permissions';
@@ -319,6 +321,28 @@ function pageIdList(value: unknown): number[] | null {
 // Same structured content as the editor, rendered as static text instead of
 // inputs, either in the built-in read view or in a delegated read view.
 
+/**
+ * Declared lect fields as this viewer may see them: opened with `pii:reveal`,
+ * masked without. `lect` is the previewed version when there is one, else the
+ * draft; `draftLect` is always the draft, for the version diff.
+ */
+async function openViewedLects(
+  c: AppContext,
+  page: Page,
+  data: { version?: PageVersion | null; versions: PageVersion[] },
+  canReveal: boolean,
+): Promise<{ lect: string | null; draftLect: string | null; versions: PageVersion[]; sensitive: boolean }> {
+  const fields = await LectFieldCrypto.forEnv(c.env);
+  if (!fields.declaration(page.page_type)) {
+    return { lect: data.version?.lect ?? page.lect, draftLect: page.lect, versions: data.versions, sensitive: false };
+  }
+  const open = (lect: string | null) => fields.open({ pageType: page.page_type, pageUuid: page.uuid, lect }, canReveal);
+  const draft = await open(page.lect);
+  const preview = data.version ? await open(data.version.lect) : draft;
+  const versions = await Promise.all(data.versions.map(async (version) => ({ ...version, lect: (await open(version.lect)).lect })));
+  return { lect: preview.lect, draftLect: draft.lect, versions, sensitive: draft.sensitive || preview.sensitive };
+}
+
 pageCrudRoutes.get('/pages/:id/read', async (c) => {
   const pageId = parseInt(c.req.param('id'), 10);
   const config = await resolveCmsConfig(c.env);
@@ -334,14 +358,15 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
 
   const data = await editorPageData(c, page, page.page_id, requestedVersionId);
   const pageType = page.page_type ?? 'default';
-  const originalLect = lectForPage(config, pageType, data.version?.lect ?? page.lect);
-  const masked = maskLectContactFields(originalLect);
   const canReveal = await userCan(c, 'pii:reveal');
+  const viewed = await openViewedLects(c, page, data, canReveal);
+  const originalLect = lectForPage(config, pageType, viewed.lect);
+  const masked = maskLectContactFields(originalLect);
   const hideContact = masked.hasContactFields && !canReveal;
   const lect = hideContact ? masked.lect : originalLect;
   const name = hideContact ? maskPrivateValue(page.name, 'name') : page.name;
   const slug = hideContact ? '***' : page.slug;
-  if (masked.hasContactFields && canReveal) recordPageReads('page.pii-reveal', [page]);
+  if ((masked.hasContactFields || viewed.sensitive) && canReveal) recordPageReads('page.pii-reveal', [page]);
 
   // A plugin that owns this page type's read view renders it (unless ?native=1).
   const access = await pagePolicy(c.env, page.uuid);
@@ -362,7 +387,7 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
       editors: page.editors,
       lect: stringifyLect(lect),
     },
-    versions: data.versions,
+    versions: viewed.versions,
   });
   if (pluginView) return pluginView;
 
@@ -385,7 +410,7 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
     taxonomies: data.taxonomy.taxonomies,
     selectedTagIds: data.selectedTagIds,
     backHref,
-    structured: structuredEditorProps(config, language, lect, pageType, data.versions),
+    structured: structuredEditorProps(config, language, lect, pageType, viewed.versions),
     t: await uiTranslator(c),
   });
 });
@@ -417,7 +442,10 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
 
   const data = await editorPageData(c, page, page.page_id, requestedVersionId);
   const pageType = page.page_type ?? 'default';
-  const lect = lectForPage(config, pageType, data.version?.lect ?? page.lect);
+  const canReveal = await userCan(c, 'pii:reveal');
+  const viewed = await openViewedLects(c, page, data, canReveal);
+  if (viewed.sensitive && canReveal) recordPageReads('page.pii-reveal', [page]);
+  const lect = lectForPage(config, pageType, viewed.lect);
 
   const access = await pagePolicy(c.env, page.uuid);
   const manageAccess = canManagePageAccess(c.get('user'), access?.owner_id ?? page.creator);
@@ -439,7 +467,7 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
       editors: page.editors,
       lect: stringifyLect(lect),
     },
-    versions: data.versions,
+    versions: viewed.versions,
     flash: flash || undefined,
   });
   if (pluginView) return pluginView;
@@ -477,8 +505,8 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
     defaultTimezone: defaultTimezone(c),
     t: await uiTranslator(c),
     // Current draft lect, so a version preview can diff against it.
-    draftLect: stringifyLect(lectForPage(config, pageType, page.lect)),
-    structured: structuredEditorProps(config, language, lect, pageType, data.versions),
+    draftLect: stringifyLect(lectForPage(config, pageType, viewed.draftLect)),
+    structured: structuredEditorProps(config, language, lect, pageType, viewed.versions),
   }, viewSourceFor(c.env));
 });
 
@@ -558,7 +586,8 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     recordPageReads('page.validation-read', [page]);
     const data = await editorPageData(c, page, nullableStr(form.get('page_id')) ?? page.page_id);
     const pageType = nullableStr(form.get('page_type')) ?? page.page_type ?? 'default';
-    const lect = lectFromForm(config, pageType, lectForPage(config, pageType, page.lect), form, language);
+    const viewed = await openViewedLects(c, page, data, await userCan(c, 'pii:reveal'));
+    const lect = lectFromForm(config, pageType, lectForPage(config, pageType, viewed.lect), form, language);
 
     const pluginView = !access?.enabled && await maybePluginEditView(c, {
       mode: 'edit',
@@ -567,7 +596,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
       language,
       pageType,
       page: pluginPageFromForm(form, { id: pageId, name, slug, pageType }, lect, page.timezone),
-      versions: data.versions,
+      versions: viewed.versions,
       errors,
     });
     if (pluginView) return pluginView;
@@ -597,7 +626,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
       backHref,
       defaultTimezone: defaultTimezone(c),
       t: await uiTranslator(c),
-      structured: structuredEditorProps(config, language, lect, pageType, data.versions),
+      structured: structuredEditorProps(config, language, lect, pageType, viewed.versions),
     }, viewSourceFor(c.env), 422);
   }
 

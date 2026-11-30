@@ -13,6 +13,7 @@ import type { AppContext } from '../../core/http/context';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/db/snapshot-id';
 import { liveSourceReads } from './read-audit';
+import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
 
 const pageFields = ['uuid', 'created_at', 'updated_at', 'name', 'slug', 'weight', 'start', 'end', 'timezone',
   'page_type', 'lect', 'page_id', 'creator', 'editors'] as const;
@@ -52,6 +53,10 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
     LEFT JOIN tags t ON t.id = link.tag_id) AS links_json FROM pages p WHERE p.uuid = ?`)
     .bind(uuid).first<Page & { links_json: string }>();
   if (!source) return null;
+  // A published copy may hold declared values in clear (published before they
+  // were declared) or sealed for this same page; either way the draft stores
+  // them sealed.
+  source.lect = await (await LectFieldCrypto.forEnv(env)).seal({ pageType: source.page_type, pageUuid: uuid, lect: source.lect });
   const links = JSON.parse(source.links_json) as PublishedLink[];
   if (links.length > 5000 || links.some(link => !Number.isSafeInteger(link.tag_id))) throw new Error('Published links require review');
   const taxonomySlugs = links.every(link => link.taxonomy_slug)

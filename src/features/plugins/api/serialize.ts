@@ -6,8 +6,25 @@ import type { ApiPage, ApiPageTag, AdvancedSearchInput } from './types';
 import { safeParseLect } from '../../../core/pages/lect/storage';
 import type { Lect } from '../../../core/pages/lect/model';
 import type { AdvancedSearchCriterion } from '../../../core/search/database/search';
+import type { Env } from '../../../types';
+import { LectFieldCrypto } from '../../../core/compliance/field-crypto/lect-fields';
 
 // ── Serialization ─────────────────────────────────────────────────────────────
+
+/**
+ * Plugins read declared lect fields in clear, as they did before the fields
+ * were sealed; their read scope was already checked. Open rows before
+ * serializing them. Rows of undeclared types are returned as they are.
+ */
+export async function openPluginPages<T extends Pick<Page, 'uuid' | 'page_type' | 'lect'>>(env: Env, rows: T[]): Promise<T[]> {
+  if (!rows.length) return rows;
+  const fields = await LectFieldCrypto.forEnv(env);
+  if (!rows.some((row) => fields.declaration(row.page_type))) return rows;
+  await fields.preload(rows);
+  return Promise.all(rows.map(async (row) => fields.declaration(row.page_type)
+    ? { ...row, lect: (await fields.open({ pageType: row.page_type, pageUuid: row.uuid, lect: row.lect }, true)).lect }
+    : row));
+}
 
 export function serializePage(page: Page): ApiPage {
   return {

@@ -146,10 +146,13 @@ describe('seal and open', () => {
     expect(await sealValue(keys, context, 'alice@example.com', 'alice@example.com')).not.toBe('alice@example.com');
   });
 
-  it('reserves the enc: prefix except for the stored value passed back', async () => {
+  it('reserves the enc: prefix except for values that open for this page and field', async () => {
     const stored = await sealValue(keys, context, 'alice@example.com');
     expect(await sealValue(keys, context, stored, stored)).toBe(stored);
-    await expectCode(sealValue(keys, context, stored), 'sealed_literal');
+    // Restoring an older version passes back a value sealed for this page.
+    expect(await sealValue(keys, context, stored)).toBe(stored);
+    await expectCode(sealValue(keys, { ...context, field: 'name' }, stored), 'sealed_literal');
+    await expectCode(sealValue(keys, { ...context, pageUuid: 'page-b' }, stored), 'sealed_literal');
     await expectCode(sealValue(keys, context, 'enc:anything'), 'sealed_literal');
   });
 });

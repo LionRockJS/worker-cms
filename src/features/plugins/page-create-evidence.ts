@@ -17,6 +17,7 @@ import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/db/snapshot-id';
 import { createCandidate, limitsForPageType, scopeGroups, countLimitUsage, type LimitViolation, type NormalizedLimitDef } from './limits';
 import { pageTypeScopeAllows } from './page-types';
 import { REGISTRY, IDENTITY, noteActingUser } from './evidence-common';
+import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
 
 const APPROVAL=['id','created_at','updated_at','plugin_id','page_type','access','approved_by'];
 const SETTING=['key','value','created_at','updated_at'];
@@ -54,11 +55,23 @@ function beginCreateMutation(c: AppContext, authority: Authority, check: () => D
     ),
   }, { actor: authority.actor, policy: authority.policy, check });
 }
+/** Declared fields are sealed in place before limits, pricing and evidence see
+ * the plans, so every later check and write uses the stored form. A copy
+ * re-seals its source's values under its own page key. */
+async function sealCreatePlans(c:AppContext,plans:PluginPageCreate[],copy?:PluginPageCopyEvidence):Promise<void>{
+  if(!plans.length)return;
+  const fields=await LectFieldCrypto.forEnv(c.env);
+  if(!plans.some(plan=>fields.declaration(plan.pageType)))return;
+  const sealed=await fields.sealMany(plans.map(plan=>({pageType:plan.pageType,pageUuid:plan.uuid,lect:plan.lect,
+    sourceUuid:copy?.sources.find(source=>source.targetUuid===plan.uuid)?.uuid})));
+  plans.forEach((plan,index)=>{plan.lect=sealed[index]??plan.lect;});
+}
 /** Prepare the complete selected create set before any reservation. Global
  * contributor/configuration snapshots bind the existing quota/pricing resolver
  * to the same registry/pins/grants/settings at admission and completion. */
 export async function preparePluginPageCreates(c:AppContext,authority:Authority,plans:PluginPageCreate[],forbiddenTypes:string[],copy?:PluginPageCopyEvidence){
   assertRegulatedWritesAllowed(c.env);
+  await sealCreatePlans(c,plans,copy);
   try{
     assertPluginPageAuthority(authority,copy?'duplicate':'create');
     const kind=copy?'duplicate':'create';

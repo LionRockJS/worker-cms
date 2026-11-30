@@ -18,6 +18,7 @@ import { requestContext } from '../../core/http/request-context';
 import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/db/snapshot-id';
 import { pageTypeScopeAllows } from './page-types';
 import { REGISTRY, IDENTITY, unavailable, noteActingUser } from './evidence-common';
+import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
 
 const APPROVAL = ['id','created_at','updated_at','plugin_id','page_type','access','approved_by'];
 const PAGE = ['id','uuid','created_at','updated_at','name','slug','weight','start','end','timezone','page_type','lect','page_id','creator','editors'];
@@ -118,9 +119,25 @@ type Sources = Awaited<ReturnType<typeof readPluginPageUpdateSources>>;
 export interface PluginPageUpdate { before: Page; next: Page; action: string; tags?: number[] }
 export interface PluginPageUpdateDenial { page: Page; reason: 'forbidden_page_type'|'version_precondition' }
 
+/**
+ * Plugins read declared fields in clear and write them back in clear; they are
+ * sealed here against the stored lect, so unchanged values keep their
+ * ciphertext and a restored value from the page's own history is accepted.
+ */
+async function sealUpdates(c: AppContext, changes: PluginPageUpdate[]): Promise<void> {
+  if (!changes.length) return;
+  const fields = await LectFieldCrypto.forEnv(c.env);
+  if (!changes.some(change => fields.declaration(change.next.page_type))) return;
+  const sealed = await fields.sealMany(changes.map(({ before, next }) => ({
+    pageType: next.page_type, pageUuid: before.uuid, lect: next.lect, previous: before.lect,
+  })));
+  changes.forEach((change, index) => { change.next = { ...change.next, lect: sealed[index] }; });
+}
+
 /** Commit each accepted page change or denial in the same audited batch. */
 export async function commitPluginPageUpdates(c: AppContext, source: Sources, changes: PluginPageUpdate[], denied: PluginPageUpdateDenial[] = []): Promise<Page[]> {
   const { authority, mutation } = source;
+  await sealUpdates(c, changes);
   const saved = await mutation.commit(async (_rows, tools) => {
     const changeIds = changes.map(change => change.before.id);
     const resultIds = [...changeIds, ...denied.map(row => row.page.id)];

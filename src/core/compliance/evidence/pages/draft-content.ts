@@ -10,6 +10,9 @@ import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../../db/snapshot-id';
 import { beginAuditedMutation } from '../audited-mutation/runner';
 import type { DecideTools, PlannedWrite } from '../audited-mutation/contracts';
 import { ContentBatchEvidenceUnavailableError } from './batch';
+import { LectFieldCrypto } from '../../field-crypto/lect-fields';
+import { FieldCryptoError } from '../../field-crypto/keyring';
+import { userCan } from '../../../auth/access/permissions';
 
 export type { DraftContent } from '../../../pages/database/content-snapshot';
 
@@ -47,12 +50,29 @@ async function loadDraftPage(c: AppContext, tools: DecideTools, before?: Page, t
   return page;
 }
 
+/**
+ * Declared fields are sealed before the mutation plans its writes, so the
+ * page row, its new snapshot and the evidence all carry the stored form. A
+ * writer without `pii:reveal` was shown masks, so its declared values keep
+ * what is stored rather than overwriting it with the mask.
+ */
+async function sealDraftLect(c: AppContext, next: DraftContent, uuid: string, before?: Page): Promise<DraftContent> {
+  const fields = await LectFieldCrypto.forEnv(c.env);
+  if (!fields.declaration(next.page_type)) return next;
+  const lect = await fields.seal({
+    pageType: next.page_type, pageUuid: uuid, lect: next.lect, previous: before?.lect,
+    keepPrevious: !await userCan(c, 'pii:reveal'),
+  });
+  return { ...next, lect };
+}
+
 /** Page, new snapshot, tag replacement and exact classified event commit together. */
 export async function saveDraftContent(c: AppContext, next: DraftContent, tags: unknown[] | undefined, before?: Page, source?: PageVersion, versionAction?: string): Promise<Page> {
+  const uuid = before?.uuid ?? crypto.randomUUID();
+  next = await sealDraftLect(c, next, uuid, before);
   const mutation = await beginDraftMutation(c, before, next);
   const saved = await mutation.commit(async (_rows, tools) => {
     const page = await loadDraftPage(c, tools, before, tags);
-    const uuid = before?.uuid ?? crypto.randomUUID();
     const versionUuid = crypto.randomUUID();
     const action = source ? 'restore' : before ? 'update' : 'create';
     const storedAction = versionAction ?? action;
@@ -131,6 +151,13 @@ export async function removeDraftHistory(c: AppContext, before: Page, versionId?
 
 export async function contentMutationUnavailable(c: AppContext, error?: unknown): Promise<Response> {
   if (sensitivityReview(error)) throw error;
+  // Field encryption refused the content or has no keys: nothing was attempted,
+  // so this is not an audit outage.
+  if (error instanceof FieldCryptoError) {
+    return error.code === 'sealed_literal'
+      ? c.json({ error: error.message }, 422, { 'Cache-Control': 'no-store' })
+      : c.json({ error: 'Field encryption unavailable' }, 503, { 'Cache-Control': 'no-store' });
+  }
   if (!(error instanceof ContentBatchEvidenceUnavailableError)) await recordAuditOutage(c.env, 'health', [], contextActor(c), undefined, { captureIncomplete: true });
   return c.json({ error: 'Content change unavailable' }, 503, { 'Cache-Control': 'no-store' });
 }

@@ -26,34 +26,44 @@ interface PageKeyRow {
 }
 
 const COLUMNS = 'page_uuid, version, kek_kid, wrapped_dek';
+const INSERT_BATCH = 100;
 
 export class PageKeys {
   readonly #rows = new Map<string, PageKeyRow>();
   readonly #keys = new Map<string, Promise<CryptoKey>>();
+  /** Newest version seen per page; 0 once a read found none. */
+  readonly #latest = new Map<string, number>();
 
   constructor(private readonly db: D1DatabaseClient, private readonly keyring: Keyring) {}
 
   /** Key for sealing new values: the newest live version, created on first use. */
   async current(pageUuid: string): Promise<{ version: number; key: CryptoKey }> {
-    const latest = await this.db.prepare(`SELECT ${COLUMNS} FROM page_keys WHERE page_uuid = ? ORDER BY version DESC LIMIT 1`)
-      .bind(pageUuid).first<PageKeyRow>();
-    if (latest?.wrapped_dek) {
-      this.#remember(latest);
-      return { version: latest.version, key: await this.version(pageUuid, latest.version) };
-    }
-    const version = (latest?.version ?? 0) + 1;
-    const kid = this.keyring.kek.current;
-    const dek = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']) as CryptoKey;
-    const wrapped = new Uint8Array(await crypto.subtle.wrapKey('raw', dek, await wrappingKey(this.keyring, kid), 'AES-KW'));
-    // A concurrent first seal may win the insert. Read back whichever key was
-    // stored so every writer of this page uses the same one.
-    await this.db.prepare(`INSERT INTO page_keys (page_uuid, version, kek_kid, wrapped_dek) VALUES (?, ?, ?, ?)
-      ON CONFLICT(page_uuid, version) DO NOTHING`).bind(pageUuid, version, kid, base64urlEncode(wrapped)).run();
-    const stored = await this.db.prepare(`SELECT ${COLUMNS} FROM page_keys WHERE page_uuid = ? AND version = ?`)
-      .bind(pageUuid, version).first<PageKeyRow>();
-    if (!stored?.wrapped_dek) throw new FieldCryptoError('key_unavailable', 'Page key could not be created');
-    this.#remember(stored);
+    if (!this.#live(pageUuid)) await this.ensure([pageUuid]);
+    const version = this.#live(pageUuid);
+    if (!version) throw new FieldCryptoError('key_unavailable', 'Page key could not be created');
     return { version, key: await this.version(pageUuid, version) };
+  }
+
+  /**
+   * Gives every listed page a live key: one read, then one insert batch for
+   * the pages that have none (or only shredded ones), then one read back. A
+   * concurrent writer may win an insert; reading back means every writer of a
+   * page uses whichever key was stored.
+   */
+  async ensure(pageUuids: string[]): Promise<void> {
+    await this.preload(pageUuids.filter((uuid) => !this.#latest.has(uuid)));
+    const needed = [...new Set(pageUuids)].filter((uuid) => !this.#live(uuid));
+    if (!needed.length) return;
+    const kid = this.keyring.kek.current;
+    const wrapping = await wrappingKey(this.keyring, kid);
+    const inserts = await Promise.all(needed.map(async (uuid) => {
+      const dek = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']) as CryptoKey;
+      const wrapped = new Uint8Array(await crypto.subtle.wrapKey('raw', dek, wrapping, 'AES-KW'));
+      return this.db.prepare(`INSERT INTO page_keys (page_uuid, version, kek_kid, wrapped_dek) VALUES (?, ?, ?, ?)
+        ON CONFLICT(page_uuid, version) DO NOTHING`).bind(uuid, (this.#latest.get(uuid) ?? 0) + 1, kid, base64urlEncode(wrapped));
+    }));
+    for (let i = 0; i < inserts.length; i += INSERT_BATCH) await this.db.batch(inserts.slice(i, i + INSERT_BATCH));
+    await this.preload(needed);
   }
 
   /** Key a sealed value names. Throws key_missing or key_shredded. */
@@ -77,11 +87,18 @@ export class PageKeys {
 
   /** Reads the keys of many pages in one query, so a list costs no query per row. */
   async preload(pageUuids: string[]): Promise<void> {
-    const missing = [...new Set(pageUuids)];
-    if (!missing.length) return;
+    const uuids = [...new Set(pageUuids)];
+    if (!uuids.length) return;
     const rows = await this.db.prepare(`SELECT ${COLUMNS} FROM page_keys WHERE page_uuid IN (SELECT value FROM json_each(?))`)
-      .bind(JSON.stringify(missing)).all<PageKeyRow>();
+      .bind(JSON.stringify(uuids)).all<PageKeyRow>();
+    for (const uuid of uuids) this.#latest.set(uuid, 0);
     for (const row of rows.results) this.#remember(row);
+  }
+
+  /** Newest version of a page if it is live, else 0. */
+  #live(pageUuid: string): number {
+    const version = this.#latest.get(pageUuid) ?? 0;
+    return version && this.#rows.get(`${pageUuid}:${version}`)?.wrapped_dek ? version : 0;
   }
 
   #remember(row: PageKeyRow): void {
@@ -91,6 +108,7 @@ export class PageKeys {
     if (known && !known.wrapped_dek) return;
     if (!row.wrapped_dek) this.#keys.delete(id);
     this.#rows.set(id, row);
+    if (row.version > (this.#latest.get(row.page_uuid) ?? 0)) this.#latest.set(row.page_uuid, row.version);
   }
 
   async #unwrap(row: PageKeyRow): Promise<CryptoKey> {

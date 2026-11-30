@@ -28,6 +28,7 @@ import { withSensitiveCacheHeaders, withSecurityHeaders } from './core/security/
 import { accessLog, auditUnavailable, ReadAuditUnavailableError } from './core/compliance/audit/access-log';
 import { assertRegulatedReady } from './core/compliance/regulated/profile';
 import { assertRegulatedWritesAllowed, isPluginApprovalRevocation, regulatedRequestWriteBlocked, RegulatedWritesUnavailableError } from './core/compliance/regulated/writes';
+import { FieldCryptoError } from './core/compliance/field-crypto/keyring';
 import { featureInstalled } from './features';
 import { generateCspNonce, requestContext } from './core/http/request-context';
 import { viewRevision } from './core/http/view-revision';
@@ -239,6 +240,11 @@ app.onError(async (err, c) => {
   if (err instanceof AuthDenialEvidenceUnavailableError) return c.json({ error: 'authentication_denial_evidence_unavailable' }, 503, { 'Cache-Control': 'no-store' });
   if (err instanceof SessionEvidenceUnavailableError) return c.json({ error: 'session_lifecycle_unavailable' }, 503, { 'Cache-Control': 'no-store' });
   if (err instanceof RegulatedWritesUnavailableError) return c.json({ error: 'regulated_writes_unavailable' }, 503, { 'Cache-Control': 'no-store' });
+  if (err instanceof FieldCryptoError) {
+    return err.code === 'sealed_literal'
+      ? c.json({ error: 'sealed_literal' }, 422, { 'Cache-Control': 'no-store' })
+      : c.json({ error: 'field_encryption_unavailable' }, 503, { 'Cache-Control': 'no-store' });
+  }
   if (String(err).includes('sensitivity_reduction_requires_review')) {
     return c.json({ error: 'Changing this record to a lower classification requires a reviewed declassification process' }, 409, { 'Cache-Control': 'no-store' });
   }

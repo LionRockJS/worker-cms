@@ -35,6 +35,7 @@ import {
   requestedSearchPageTypes,
   serializePage,
   serializePartialPage,
+  openPluginPages,
   stringList,
   versionAction,
 } from './serialize';
@@ -296,7 +297,8 @@ pagesApiRoutes.get('/pages', async (c) => {
   // paginating with offset only need the total once, on the first page.
   const skipCount = c.req.query('count') === '0';
 
-  const select = fields ? [...new Set(['id', 'uuid', ...fields])].join(', ') : '*';
+  // Opening a sealed lect needs the page's type as well as its UUID.
+  const select = fields ? [...new Set(['id', 'uuid', ...(fields.includes('lect') ? ['page_type'] : []), ...fields])].join(', ') : '*';
   const [rows, totalRow] = await Promise.all([
     c.env.DB.prepare(`SELECT ${select} FROM pages p ${where} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`)
       .bind(...params, limit, offset)
@@ -316,10 +318,11 @@ pagesApiRoutes.get('/pages', async (c) => {
     : null;
   if (tagsMap) recordTagReads('tag.plugin-list', [...tagsMap.values()].flat(), apiActor(c, auth.pluginId));
   announceTypeRead(c, auth.pluginId, pageType, rows.results);
+  const listed = await openPluginPages(c.env, rows.results);
   return c.json({
     pages: fields
-      ? rows.results.map((row) => serializePartialPage(row, fields))
-      : rows.results.map((row) => ({
+      ? listed.map((row) => serializePartialPage(row, fields))
+      : listed.map((row) => ({
           ...serializePage(row),
           ...(liveMap ? { isPublished: liveMap.has(row.uuid) } : {}),
           ...(tagsMap ? { tags: tagsMap.get(row.id) ?? [] } : {}),
@@ -489,10 +492,11 @@ pagesApiRoutes.post('/pages/list-batch', async (c) => {
       ? [{ id: row.resource_tag_id, taxonomy_slug: row.resource_tag_taxonomy_slug ?? query.groupBy!.tagTaxonomy }] : []), apiActor(c, auth.pluginId));
   });
   queries.forEach((query, index) => announceTypeRead(c, auth.pluginId, query.pageType, results[index].results));
+  const opened = await Promise.all(results.map((result) => openPluginPages(c.env, result.results)));
   return c.json({
     pages_by_type: Object.fromEntries(queries.map((query, index) => [
       query.key,
-      pageResourceCollection(results[index].results, query),
+      pageResourceCollection(opened[index], query),
     ])),
   });
 });
@@ -599,7 +603,7 @@ pagesApiRoutes.post('/pages/search', async (c) => {
 
   if (tagsMap) recordTagReads('tag.plugin-search', [...tagsMap.values()].flat(), apiActor(c, auth.pluginId));
   return c.json({
-    pages: result.results.map((row) => ({
+    pages: (await openPluginPages(c.env, result.results)).map((row) => ({
       ...serializePage(row),
       ...(tagsMap ? { tags: tagsMap.get(row.id) ?? [] } : {}),
     })),
@@ -632,9 +636,10 @@ pagesApiRoutes.get('/pages/:id', async (c) => {
   const liveRefusal = liveSourceRefusal(c, auth, liveMap);
   if (liveRefusal) return liveRefusal;
 
+  const [opened] = await openPluginPages(c.env, [page]);
   return c.json({
     page: {
-      ...serializePage(page),
+      ...serializePage(opened),
       tags: tags.results.map((t) => t.tag_id),
       ...(liveMap ? { isPublished: liveMap.has(page.uuid) } : {}),
     },
@@ -753,7 +758,7 @@ pagesApiRoutes.patch('/pages/batch', async (c) => {
   emitPluginHooks(c, 'update', saved.map(page => ({ id: page.id, uuid: page.uuid, page_type: page.page_type, name: page.name, slug: page.slug })), auth.pluginId, { evidenceCommitted: true, actor: authority.actor });
   recordPageReads('page.update-result', saved, { actor: authority.actor });
   errors.sort((a,b) => a.index-b.index);
-  return c.json({ updated: saved.map(serializePage), errors, count: saved.length });
+  return c.json({ updated: (await openPluginPages(c.env, saved)).map(serializePage), errors, count: saved.length });
 });
 
 // Update a page (PUT/PATCH are equivalent here — both partial-merge).
@@ -805,7 +810,7 @@ async function updatePage(c: AppContext): Promise<Response> {
   await notifyPageSaved(c.env, id);
   emitPluginHooks(c, 'update', [{ id, uuid: page.uuid, page_type: pageType, name, slug }], auth.pluginId, { evidenceCommitted: true, actor: authority.actor });
   recordPageReads('page.update-result', [saved], { actor: authority.actor });
-  return c.json({ page: serializePage(saved) });
+  return c.json({ page: serializePage((await openPluginPages(c.env, [saved]))[0]) });
 }
 
 // Static deletion routes must precede the single-ID catch-all.

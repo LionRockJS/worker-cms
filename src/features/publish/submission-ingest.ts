@@ -12,6 +12,7 @@ import { NEXT_SNAPSHOT_ID_SQL } from '../../core/db/snapshot-id';
 import { readD1PageSource } from './d1';
 import { liveSourceReads } from './read-audit';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
+import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
 // ============================================================
 // Generic submission ingest — published DB → draft pages.
 //
@@ -161,6 +162,11 @@ export async function ingestSubmissions(
       plans.push({ ...row, page_id: row.page_id !== null && parentIds.has(row.page_id) ? row.page_id : null, versionUuid: crypto.randomUUID() });
     }
   }
+  // The draft mirror stores declared fields sealed. The published source row
+  // keeps what the public Worker wrote until a later phase replaces it.
+  const fields = await LectFieldCrypto.forEnv(env);
+  const sealed = await fields.sealMany(plans.map(plan => ({ pageType: plan.page_type, pageUuid: plan.uuid, lect: plan.lect })));
+  plans.forEach((plan, index) => { plan.lect = sealed[index]; });
   if (sourceRows.length) {
     const last = sourceRows[result.scanned - 1];
     result.more = result.scanned < sourceRows.length || sourceRows.length === SCAN_LIMIT;

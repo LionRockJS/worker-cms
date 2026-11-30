@@ -15,7 +15,8 @@
 // and an empty field stays visibly empty.
 //
 // The `enc:` prefix is reserved in sensitive fields. Input that starts with it
-// is refused unless it is the stored value passed back unchanged.
+// is refused unless it opens for this page and field: a value passed back
+// unchanged, or one restored from the page's own history.
 // ============================================================
 
 import { base64urlDecode, base64urlEncode } from './encoding';
@@ -59,7 +60,14 @@ function associatedData(context: FieldContext): Uint8Array {
 export async function sealValue(keys: PageKeys, context: FieldContext, value: LectScalar, previous?: LectScalar): Promise<LectScalar> {
   if (value === null || value === '') return value;
   if (typeof value === 'string' && value.startsWith(RESERVED_PREFIX)) {
-    if (value === previous && isSealed(value)) return value;
+    if (isSealed(value)) {
+      try {
+        await openValue(keys, context, value);
+        return value;
+      } catch (error) {
+        if (!(error instanceof FieldCryptoError)) throw error;
+      }
+    }
     throw new FieldCryptoError('sealed_literal', 'A sensitive field cannot start with "enc:"');
   }
   if (isSealed(previous)) {

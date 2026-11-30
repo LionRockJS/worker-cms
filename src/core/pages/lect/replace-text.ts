@@ -1,4 +1,5 @@
 import type { Lect } from './model';
+import { sealedKeyVersion } from '../../compliance/field-crypto/seal';
 
 export interface LectTextReplacementPreview {
   path: string;
@@ -8,7 +9,7 @@ export interface LectTextReplacementPreview {
 
 /**
  * Literal, case-sensitive replacement in user-authored Lect values. Structural
- * metadata and pointer values are left intact, while blocks/items are walked
+ * metadata, pointer values and sealed (encrypted) values are left intact, while blocks/items are walked
  * recursively. JSON keys are never modified.
  */
 export function replaceLectText(lect: Lect, searchText: string, replacementText: string): { lect: Lect; changed: boolean } {
@@ -42,7 +43,9 @@ function transformLectText(
 
   const visit = (value: unknown, path: string[], key = ''): unknown => {
     if (typeof value === 'string') {
-      if (key.startsWith('_') || !value.includes(searchText)) return value;
+      // A sealed value is ciphertext: a match inside it is noise, and editing it
+      // would destroy the value.
+      if (key.startsWith('_') || sealedKeyVersion(value) !== null || !value.includes(searchText)) return value;
       const futureValue = replaceLiteralText(value, searchText, replacementText);
       changes.push({ path: path.join('.'), currentValue: value, futureValue });
       return futureValue;
