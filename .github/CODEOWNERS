@@ -2,41 +2,43 @@
 # rather than a bug (A.8.4 source-code access, A.5.3 separation of duties,
 # A.8.32 change control).
 #
-# ACTION REQUIRED: the rules below are commented out because they need a real
-# GitHub login or team. GitHub silently IGNORES an unknown owner, so an
-# invented one would look like review protection while enforcing nothing.
-# Replace OWNER with your login (e.g. @colin) or a team (@LionRockJS/security)
-# and uncomment. CODEOWNERS only has force when branch protection on main
-# requires review from code owners.
+# Owner: @digi3colin. Reviewer: @kohanajs. Both are listed on every rule
+# because GitHub never lets a PR author approve their own change: with
+# @digi3colin alone, the code-owner review the "main protection" ruleset
+# requires could not be given on @digi3colin's own PRs. Either listed owner
+# other than the author satisfies it.
 
 # Audit, classification and the read/disclosure pipeline — the evidence path.
-# /src/core/compliance/           OWNER
-# /src/core/security/             OWNER
-# /src/core/http/                 OWNER
-# /src/features/audit/             OWNER
+/src/core/compliance/                 @digi3colin @kohanajs
+/src/core/security/                   @digi3colin @kohanajs
+/src/core/http/                       @digi3colin @kohanajs
+/src/features/audit/                  @digi3colin @kohanajs
 
 # Anything that moves content or personal data out of the host.
-# /src/contracts/publish.ts        OWNER
-# /src/features/publish/           OWNER
-# /src/core/render/privacy.ts      OWNER
-# /src/features/plugins/           OWNER
+/src/contracts/publish.ts             @digi3colin @kohanajs
+/src/features/publish/                @digi3colin @kohanajs
+/src/core/render/privacy.ts           @digi3colin @kohanajs
+/src/features/plugins/                @digi3colin @kohanajs
 
 # Authentication, authorization and the session model.
-# /src/core/auth/                  OWNER
+/src/core/auth/                       @digi3colin @kohanajs
 
 # Schema: a migration is the one change that cannot be rolled back cleanly.
-# /migrations/                     OWNER
-# /src/core/schema.sql             OWNER
+/migrations/                          @digi3colin @kohanajs
+/src/core/schema.sql                  @digi3colin @kohanajs
 
 # Deployment configuration and the CI and release gates themselves (W14).
-# /.github/                        OWNER
-# /wrangler.example.toml           OWNER
-# /tools/deploy.mjs                OWNER
-# /tools/check-requirements.mjs    OWNER
-# /package.json                    OWNER
+/.github/                             @digi3colin @kohanajs
+/wrangler.example.toml                @digi3colin @kohanajs
+/tools/deploy.mjs                     @digi3colin @kohanajs
+/tools/verified-release.mjs           @digi3colin @kohanajs
+/tools/check-release-drill.mjs        @digi3colin @kohanajs
+/tools/check-requirements.mjs         @digi3colin @kohanajs
+/tools/check-application-security.mjs @digi3colin @kohanajs
+/package.json                         @digi3colin @kohanajs
 
 # The compliance record.
-# /docs/audit/                     OWNER
+/docs/audit/                          @digi3colin @kohanajs
 # Asset inventory and control register: owners, reviewers and statuses (W8).
-# /docs/compliance/                OWNER
-# /tools/check-inventory.mjs       OWNER
+/docs/compliance/                     @digi3colin @kohanajs
+/tools/check-inventory.mjs            @digi3colin @kohanajs
