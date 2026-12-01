@@ -10,6 +10,7 @@ import { classificationPolicyFailureSql } from '../../core/compliance/classifica
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { requirePublicationApproval } from './approvals';
+import { recordOperationOutcome, recordOperationSent, type ExternalOperation } from '../../core/compliance/operations/external-operations';
 
 /** Await disclosure intent before a publish destination receives content.
  * This is the existing read evidence pipeline, with destination attribution. */
@@ -80,6 +81,7 @@ export async function auditPublishTransfer(
   }
   for (const group of groups) await writeBackgroundAuditRows(env, group.rows, group.actor, true);
   const delivery = { actor, destination: adapter.id, operation, id: detail.delivery_id, targetCount, policy, approvalVersion,
+    targets: operation === 'page' ? pages.map(page => page.uuid) : tags.map(tag => String(tag.id)),
     dataClass: strongestClass(groups.flatMap(group => group.rows.map(row => row.dataClass))) };
   await writeBackgroundAuditRows(env, [deliveryEvent(delivery, 'intent', 'success')], actor, true);
   // Audit preparation/persistence awaits I/O. Do not hand bytes to an adapter
@@ -133,7 +135,7 @@ export async function auditWithdrawal(env: Env, adapter: PublishAdapter, operati
   reads: () => Promise<PendingRead[]>, actor: AuditActor = { userId: null, roles: null, sessionSid: null, via: 'system:withdrawal' },
 ) {
   const delivery = { actor, destination: adapter.id, operation, id: crypto.randomUUID(), targetCount: ids.length,
-    dataClass: 'none' as const, containment: true };
+    targets: ids, dataClass: 'none' as const, containment: true };
   const audited = await auditOutboundIntent(env, { action: 'publish.withdrawal-intent', destination: adapter.id, operation,
     targetType: operation === 'unpublish' ? 'withdrawal_page' : 'withdrawal_tag', ids, actor, containment: true, deliveryId: delivery.id,
     reads: async () => [...await reads(), ...(adapter.contributorId ? [{ action: 'plugin.withdrawal', kind: 'plugin' as const,
@@ -148,6 +150,8 @@ interface PublicationDelivery {
   operation: string;
   id: string;
   targetCount: number;
+  /** Page UUIDs or tag ids, recorded on the W4b R5 operation row. */
+  targets: string[];
   dataClass: AuditRow['dataClass'];
   policy?: DataClassMap;
   approvalVersion?: number;
@@ -173,8 +177,14 @@ export class PublicationDispatchRefusedError extends Error {
 
 export async function sendPublicationDelivery(env: Env, delivery: PublicationDelivery, send: () => Promise<void>,
   authorize?: () => Promise<void>): Promise<boolean> {
-  const record = (outcome: AuditRow['outcome'], result: 'returned' | 'uncertain' | 'withheld') =>
-    writeBackgroundAuditRows(env, [deliveryEvent(delivery, 'outcome', outcome, result)], delivery.actor, true);
+  const operation: ExternalOperation = { id: delivery.id, kind: `publish.${delivery.operation}`, destination: delivery.destination,
+    targets: delivery.targets, actor: { userId: delivery.actor.userId, via: delivery.actor.via }, dataClass: delivery.dataClass };
+  // The operation row (W4b R5) follows the audit outcome. A failed update leaves
+  // the row `sent`, which the sweep marks uncertain once its lease expires.
+  const record = async (outcome: AuditRow['outcome'], result: 'returned' | 'uncertain' | 'withheld') => {
+    await recordOperationOutcome(env, operation, result === 'returned' ? 'done' : result).catch(() => {});
+    await writeBackgroundAuditRows(env, [deliveryEvent(delivery, 'outcome', outcome, result)], delivery.actor, true);
+  };
   try {
     await authorize?.();
   } catch (error) {
@@ -199,6 +209,13 @@ export async function sendPublicationDelivery(env: Env, delivery: PublicationDel
       await record('denied', 'withheld').catch(() => {});
       throw error;
     }
+  }
+  // Do not send an effect that cannot be accounted for, except an emergency
+  // withdrawal, which proceeds as it does during an audit outage.
+  try {
+    await recordOperationSent(env, operation);
+  } catch (error) {
+    if (!delivery.containment) throw error;
   }
   try {
     await send();

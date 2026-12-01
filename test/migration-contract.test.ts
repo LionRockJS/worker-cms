@@ -18,6 +18,11 @@ describe('flattened migration contract', () => {
     // construction — every statement is CREATE ... IF NOT EXISTS — so they are
     // no-ops on a fresh install that got the same objects from the baseline.
     //
+    // A column *addition* is the one exception: SQLite cannot add a column
+    // idempotently, so the column stays out of the baseline and lives only in
+    // its numbered ALTER (0016 here, 0004 published), which a fresh install
+    // runs too.
+    //
     // A column *removal* cannot join them: DROP COLUMN aborts on the fresh
     // install whose baseline never had the column, and the rebuild that would
     // be safe on both cascades through DB.pages' foreign keys (D1 runs with
@@ -28,6 +33,7 @@ describe('flattened migration contract', () => {
     expect(names).toContain('0012_enable_publish.sql');
     expect(names.filter((name) => !/^\d{4}_enable_/.test(name))).toEqual([
       '0001_initial_schema.sql', '0008_page_access.sql', '0013_user_sign_ins.sql', '0014_page_keys.sql', '0015_page_blind_tokens.sql',
+      '0016_external_operations.sql',
     ]);
     expect(names[0]).toBe('0001_initial_schema.sql');
     // The published database has no feature switches, so an additive file there
@@ -37,13 +43,13 @@ describe('flattened migration contract', () => {
     // src/features/publish/published.sql) is what fresh installs get. A published
     // database that has not applied that table needs it created by hand.
     expect(env.TEST_PUBLISHED_MIGRATIONS.map((migration) => migration.name))
-      .toEqual(['0001_published_schema.sql', '0003_published_page_keys.sql']);
+      .toEqual(['0001_published_schema.sql', '0003_published_page_keys.sql', '0004_operation_markers.sql']);
   });
 
   it('creates the complete private schema without transitional tables', async () => {
     expect(await objectNames(env.DB, 'table')).toEqual([
       'admin_jobs', 'audit_archive_intents', 'audit_archive_orphans', 'audit_archive_state', 'audit_events', 'audit_log', 'audit_mutation_outbox', 'audit_seals', 'block_types', 'classification_policy_version', 'credit_ledger', 'credit_subscriptions', 'credit_wallets',
-      'data_class_floors', 'data_classes', 'locale_messages', 'locales', 'media_files', 'page_access_policies', 'page_blind_tokens', 'page_edit_grants', 'page_keys', 'page_sensitivity_floors', 'page_tags', 'page_types',
+      'data_class_floors', 'data_classes', 'external_operations', 'locale_messages', 'locales', 'media_files', 'page_access_policies', 'page_blind_tokens', 'page_edit_grants', 'page_keys', 'page_sensitivity_floors', 'page_tags', 'page_types',
       'page_versions', 'pages', 'plugin_asset_approvals', 'plugin_capability_approvals', 'plugin_charge_receipts', 'plugin_credit_ledger', 'plugin_credits',
       'plugin_file_prefix_approvals', 'plugin_identity_approvals', 'plugin_page_type_approvals',
       'plugin_sequences', 'plugin_state', 'plugins', 'publication_approvals', 'record_holds', 'role_permissions', 'roles', 'sessions', 'settings',

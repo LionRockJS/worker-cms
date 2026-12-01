@@ -93,8 +93,10 @@ async function buildSnapshots(env: Env, pages: Page[], fields: SealedFields = se
   const tagsByPage = await readSnapshotTags(env, pages.map((page) => page.id));
   const publishedAt = new Date().toISOString();
 
-  return pages.map((page) => ({
-    page: { ...page, lect: project(page) },
+  // The W4b R5 marker is bookkeeping for this database, not content: it never
+  // travels, so approved snapshot shapes stay as they are.
+  return pages.map(({ last_operation_id: _marker, ...page }) => ({
+    page: { ...page, lect: project(page as Page) },
     ...(tagsByPage.get(page.id) ?? { tags: [], tagCatalogue: [] }),
     publishedAt,
   }));

@@ -35,6 +35,7 @@ import { generateCspNonce, requestContext } from './core/http/request-context';
 import { viewRevision } from './core/http/view-revision';
 import type { Env, Variables, WorkerEnv } from './types';
 import { drainAuditMutationOutbox } from './core/compliance/audit/audit-mutation-outbox';
+import { markInterruptedOperations } from './core/compliance/operations/external-operations';
 import { pruneWithoutArchive } from './core/compliance/audit/audit-retention';
 import { SessionEvidenceUnavailableError } from './core/compliance/audit/session-evidence';
 import { AuthDenialEvidenceUnavailableError } from './core/compliance/audit/denials';
@@ -291,6 +292,13 @@ export default {
     const sessionEnv = withD1Sessions(env, featureInstalled('publish'));
     await maintainSessionHygiene(sessionEnv);
     await drainAuditMutationOutbox(sessionEnv, undefined, 10);
+    // W4b R5: a send whose lease expired without an outcome is uncertain.
+    try {
+      const interrupted = await markInterruptedOperations(sessionEnv);
+      if (interrupted) console.log(`external operations: ${interrupted} interrupted send(s) marked uncertain`);
+    } catch (error) {
+      console.error('external operation sweep failed', error);
+    }
     const pruned = await pruneWithoutArchive(sessionEnv, featureInstalled('audit'));
     if (pruned) console.log(`audit retention: pruned ${pruned} unarchived events`);
     await runFeatureMonitoringWork(sessionEnv);

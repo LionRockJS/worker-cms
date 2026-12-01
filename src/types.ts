@@ -126,6 +126,8 @@ export interface Page {
   source_page_id?: number | null;
   creator: number | null;
   editors: string | null;
+  /** W4b R5: external operation that last wrote this row from outside its database. */
+  last_operation_id?: string | null;
 }
 
 export interface PageVersion {
@@ -159,6 +161,8 @@ export interface Tag {
   taxonomy_slug: string | null;
   parent_tag: number | null;
   lect: string | null;
+  /** W4b R5: see Page.last_operation_id. */
+  last_operation_id?: string | null;
 }
 
 export interface Taxonomy {
