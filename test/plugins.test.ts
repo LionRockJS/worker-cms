@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resolveCmsConfig, clearConfigCache } from '../src/core/content-types/content-config';
 import { clearManifestCache, getPlugins, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
 import { __injectPluginFetcher as injectUnapprovedPluginFetcher } from '../src/features/plugins/registry';
-import { deliverHook } from '../src/features/plugins/hooks';
+import { deliverHook, deliverHooks } from '../src/features/plugins/hooks';
+import { approvePageTypeAccess } from '../src/features/plugins/page-types';
 import { viewsFor } from '../src/features/plugins/views';
 import { cmsConfig } from '../src/cms-config';
 import { signJWT } from './auth-fixtures';
@@ -280,6 +281,52 @@ describe('deliverHook', () => {
     const plugin = makePlugin(EVENTS_MANIFEST);
     await deliverHook(await envWith(plugin), undefined, 'delete', { id: 1 });
     expect(plugin.hookCalls).toHaveLength(0);
+  });
+
+  describe('pages with a per-page access policy', () => {
+    const OWNED = { id: 41, uuid: 'hook-policy-owned', page_type: 'event', slug: 'owned' };
+    const OTHER = { id: 42, uuid: 'hook-policy-other', page_type: 'article', slug: 'other' };
+
+    beforeEach(async () => {
+      await env.DB.prepare('DELETE FROM page_access_policies WHERE page_uuid LIKE ?').bind('hook-policy-%').run();
+      for (const page of [OWNED, OTHER]) {
+        // What every admin-created page gets: owner-only, mode 600.
+        await env.DB.prepare('INSERT INTO page_access_policies (page_uuid, owner_id, mode) VALUES (?, 7, 600)').bind(page.uuid).run();
+      }
+    });
+
+    it('delivers a policy page whose type the plugin declares and an admin approved', async () => {
+      const plugin = makePlugin(EVENTS_MANIFEST);
+      const hookEnv = await envWith(plugin, { PLUGIN_SECRET: 's' });
+      await approvePageTypeAccess(env.DB, 'events', 'event', 'write', 'admin');
+      await deliverHooks(hookEnv, USER, 'publish', [OWNED, OTHER]);
+      expect(plugin.hookCalls).toHaveLength(1);
+      expect((plugin.hookCalls[0].body?.pages as Array<{ uuid: string }>).map(page => page.uuid)).toEqual([OWNED.uuid]);
+    });
+
+    it('withholds a policy page outside the approved scope, and sends nothing when none qualifies', async () => {
+      const plugin = makePlugin(EVENTS_MANIFEST);
+      const hookEnv = await envWith(plugin, { PLUGIN_SECRET: 's' });
+      // Declared in the manifest, but no admin approval. The fixture approves
+      // declared types when it first serves the manifest, so resolve the
+      // plugin once (the manifest is then cached) and take the approval away.
+      await getPlugins(hookEnv);
+      await env.DB.prepare("DELETE FROM plugin_page_type_approvals WHERE plugin_id = 'events'").run();
+      await deliverHooks(hookEnv, USER, 'publish', [OWNED, OTHER]);
+      expect(plugin.hookCalls).toHaveLength(0);
+      // An approval for a type the manifest never declared does not count either.
+      await approvePageTypeAccess(env.DB, 'events', 'article', 'read', 'admin');
+      await deliverHooks(hookEnv, USER, 'publish', [OTHER]);
+      expect(plugin.hookCalls).toHaveLength(0);
+    });
+
+    it('still delivers pages without a policy to every subscriber', async () => {
+      const plugin = makePlugin(EVENTS_MANIFEST);
+      await deliverHooks(await envWith(plugin, { PLUGIN_SECRET: 's' }), USER, 'publish',
+        [{ id: 43, uuid: 'hook-no-policy', page_type: 'article' }, OTHER]);
+      expect(plugin.hookCalls).toHaveLength(1);
+      expect((plugin.hookCalls[0].body?.pages as Array<{ uuid: string }>).map(page => page.uuid)).toEqual(['hook-no-policy']);
+    });
   });
 });
 

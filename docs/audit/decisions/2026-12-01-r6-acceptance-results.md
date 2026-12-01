@@ -120,6 +120,18 @@ A 100-page row holds about 4 kB of target uuids, and a single-page row about 0.4
 | 3 | A resubmitted job (F7) leaves the original job `queued` indefinitely, and it counts in the `jobsQueued` backlog metric. There is no operator action to close it; it was closed here by SQL | Code follow-up: let the job resolve endpoint or the jobs cron mark a `resubmitted` job abandoned |
 | 4 | `GET /admin/settings/publication-operations` lists all uncertain operations, including `plugin.hook`, `plugin.dispatch` and `queue.send`, not only publication ones. The name undersells it | Documentation, or rename with the admin screen |
 
+### Fixes, 2 December 2026
+
+The owner chose option A (bulk close) for finding 2. All three fixes pass the full `npm test` (132 files, 4,252 tests, all register and policy checks). They are not yet deployed.
+
+| # | Fix | Where | Tests |
+|---|---|---|---|
+| 1 | **A regression from `a1e8d7e` (18 Nov).** Hook delivery now filters by plugin, not by the user-facing page policy. A page with no policy goes to every subscriber, as before. A page with an enabled policy, which includes every admin-created page, goes only to a plugin whose manifest declares its type and that an admin approved for read or write (`approvedReadablePageTypes`, `pageTypeScopeAllows`). Withheld pages are logged with the plugin and the event. Documented in `docs/plugin-api.md` | `src/features/plugins/hooks.ts`, `src/features/plugins/page-types.ts` | `test/plugins.test.ts`, three cases: an approved owned type is delivered; an unapproved or undeclared type is withheld; a page with no policy is still delivered |
+| 2 | `POST /admin/settings/publication-operations/resolve-bulk` (`menu:manage`) closes up to 100 uncertain operations as `manual` under one reason. They are selected by `ids`, or by a filter of `kind`, `destination` and `createdBefore`. The batch is atomic: a count guard means that if any selected operation changed first, nothing commits and the caller gets 409. One `publish.operation-resolve-bulk` audit event lists every id. Documented in the R5 operation contract and the R6 runbook | `src/features/publish/routes.ts` | `test/publication-operations.test.ts`: invalid selections are refused, filter and id selection work, non-uncertain rows are skipped, the audit detail is correct, and an empty selection returns 404 |
+| 3 | Once a resubmitted duplicate has finished, the jobs cron closes the earlier job in one audited batch: the job becomes `failed` ("Superseded by job …"), its operation is resolved `superseded`, and a `job.outcome` event records `superseded_by`. The compare-and-swap only touches a job still queued and never claimed. While the duplicate is still running, both are left alone | `src/features/jobs/queue.ts` (`supersedeQueuedJob`), `src/features/jobs/signals.ts` | `test/job-signals.test.ts`: a finished duplicate closes the original; a claimed original is never closed; the existing still-queued case is unchanged |
+
+Finding 4 (the endpoint name) is unchanged; the bulk route keeps the existing prefix.
+
 ## Synthetic data left on staging
 
 - Pages "R6 F5 plugin publish test" (`23240324013655`, published), "R6 F8 hook test" (`23240354114832`, published) and "R6 load page 001–100" (published).

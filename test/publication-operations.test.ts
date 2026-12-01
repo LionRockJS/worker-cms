@@ -169,3 +169,59 @@ it('lets an administrator list and resolve uncertain operations, with the reason
     .toEqual({ reason: 'Plugin confirmed the page by its own log.' });
   expect((await call(`/${id}/resolve`, 'POST', { reason: 'Plugin confirmed the page by its own log.' })).status).toBe(409);
 });
+
+it('lets an administrator close many uncertain operations at once, by filter or by id, under one audited reason', async () => {
+  await env.DB.prepare("INSERT INTO users (id, oauth_id, name, email, role) VALUES (5803, 'test:5803', 'Operator', 'bulk@example.com', 'admin')").run();
+  const token = await signJWT({ sub: '5803', name: 'Operator', email: 'bulk@example.com', role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET);
+  const bulk = (body: unknown) => worker.fetch(new Request('http://localhost/admin/settings/publication-operations/resolve-bulk', {
+    method: 'POST', body: JSON.stringify(body), redirect: 'manual',
+    headers: { Cookie: `access_token=${token}`, 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' },
+  }));
+  const add = (id: string, kind: string, destination: string, state = 'uncertain', createdAt = '2026-12-01 10:00:00') => env.DB.prepare(
+    `INSERT INTO external_operations (id, kind, destination, targets, actor, data_class, state, lease_until, created_at)
+     VALUES (?, ?, ?, '["t"]', '{}', 'none', ?, 0, ?)`).bind(id, kind, destination, state, createdAt).run();
+  await add('hook-a', 'plugin.hook', 'plugin:events');
+  await add('hook-b', 'plugin.hook', 'plugin:events', 'uncertain', '2026-12-01 12:00:00');
+  await add('hook-other', 'plugin.hook', 'plugin:contacts');
+  await add('hook-done', 'plugin.hook', 'plugin:events', 'done');
+  await add('pub-a', 'publish.page', 'plugin:events');
+  const reason = 'Events plugin was down 10:00-12:30; its hooks are replayed by the plugin.';
+
+  // Malformed selections and short reasons are refused before anything changes.
+  for (const body of [
+    { reason: 'short', filter: { destination: 'plugin:events' } },
+    { reason },
+    { reason, ids: ['hook-a'], filter: { destination: 'plugin:events' } },
+    { reason, filter: {} },
+    { reason, filter: { state: 'uncertain' } },
+    { reason, filter: { createdBefore: 'not a date' } },
+    { reason, ids: [] },
+  ]) expect((await bulk(body)).status).toBe(400);
+
+  // Filter: one destination, one kind, before a cut-off. Only uncertain rows match.
+  const byFilter = await bulk({ reason, filter: { kind: 'plugin.hook', destination: 'plugin:events', createdBefore: '2026-12-01T11:00:00Z' } });
+  expect(byFilter.status).toBe(200);
+  expect(await byFilter.json()).toEqual({ resolved: 1, ids: ['hook-a'], more: false });
+
+  // By id: an id that is not uncertain is simply not selected.
+  const byIds = await bulk({ reason, ids: ['hook-b', 'pub-a', 'hook-done'] });
+  expect(await byIds.json()).toEqual({ resolved: 2, ids: ['hook-b', 'pub-a'], more: false });
+  expect((await env.DB.prepare("SELECT id, state, resolution FROM external_operations ORDER BY id").all()).results).toEqual([
+    { id: 'hook-a', state: 'resolved', resolution: 'manual' },
+    { id: 'hook-b', state: 'resolved', resolution: 'manual' },
+    { id: 'hook-done', state: 'done', resolution: null },
+    { id: 'hook-other', state: 'uncertain', resolution: null },
+    { id: 'pub-a', state: 'resolved', resolution: 'manual' },
+  ]);
+
+  // One audit event per call, carrying the reason and every id it closed.
+  const events = (await env.DB.prepare(`SELECT json_extract(detail, '$.reason') AS reason, json_extract(detail, '$.count') AS count,
+    json_extract(detail, '$.ids') AS ids FROM audit_events WHERE action = 'publish.operation-resolve-bulk' ORDER BY seq`).all()).results;
+  expect(events).toEqual([
+    { reason, count: 1, ids: '["hook-a"]' },
+    { reason, count: 2, ids: '["hook-b","pub-a"]' },
+  ]);
+
+  // Nothing left to close for that selection.
+  expect((await bulk({ reason, filter: { destination: 'plugin:events' } })).status).toBe(404);
+});

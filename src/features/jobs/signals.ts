@@ -10,8 +10,10 @@
 // the runner claims a job by compare-and-swap. The hazard the continuation
 // comment names is a different one: a user whose request failed may have
 // submitted the same job again. When a later job with the same type, user and
-// payload exists, the operation is left to an operator instead. "Later" is
-// insertion order, not created_at, so clock skew between Workers cannot hide one.
+// payload exists, the signal is not resent. Once that later job has finished,
+// the earlier one is closed as superseded (job failed, operation resolved) in
+// one audited batch; until then both wait. "Later" is insertion order, not
+// created_at, so clock skew between Workers cannot hide one.
 // ============================================================
 
 import type { Env } from '../../types';
@@ -19,7 +21,7 @@ import {
   recordOperationOutcome, recordOperationSent, resolveOperation, uncertainOperations,
   type ExternalOperation, type OperationRecord,
 } from '../../core/compliance/operations/external-operations';
-import { cmsAdminJobMessage } from './queue';
+import { cmsAdminJobMessage, supersedeQueuedJob } from './queue';
 
 export const JOB_QUEUE_DESTINATION = 'queue:admin-jobs';
 /** Same cap as publication reconciliation and the audit outbox. */
@@ -42,7 +44,7 @@ export async function sendJobSignal(env: Env, queue: Queue<unknown>, jobId: stri
   await recordOperationOutcome(env, operation, 'done').catch(() => {});
 }
 
-export type SignalOutcome = 'confirmed' | 'reapplied' | 'abandoned' | 'resubmitted' | 'capped' | 'retry';
+export type SignalOutcome = 'confirmed' | 'reapplied' | 'abandoned' | 'resubmitted' | 'superseded' | 'capped' | 'retry';
 
 interface JobState { status: string; attempts: number }
 
@@ -60,12 +62,19 @@ export async function reconcileJobSignal(env: Env, operation: OperationRecord): 
     await resolveOperation(env, operation.id, resolution);
     return resolution;
   }
-  const resubmitted = await env.DB.prepare(`SELECT 1 FROM admin_jobs later, admin_jobs job
+  // A finished resubmission wins: the earlier copy is closed as superseded.
+  // One still queued or running leaves both alone until a later tick.
+  const resubmitted = await env.DB.prepare(`SELECT later.id, later.status IN ('done', 'failed') AS finished
+    FROM admin_jobs later, admin_jobs job
     WHERE job.id = ? AND later.id <> job.id AND later.rowid > job.rowid AND later.type = job.type
       AND json_extract(later.user_json, '$.sub') IS json_extract(job.user_json, '$.sub')
       AND later.plugin_id IS job.plugin_id AND later.method IS job.method AND later.path IS job.path
-      AND later.content_type IS job.content_type AND later.body IS job.body LIMIT 1`).bind(jobId).first();
-  if (resubmitted) return 'resubmitted';
+      AND later.content_type IS job.content_type AND later.body IS job.body
+    ORDER BY finished DESC, later.rowid LIMIT 1`).bind(jobId).first<{ id: string; finished: number }>();
+  if (resubmitted) {
+    if (resubmitted.finished && await supersedeQueuedJob(env, jobId, resubmitted.id, operation.id)) return 'superseded';
+    return 'resubmitted';
+  }
   if (operation.attempts >= MAX_SIGNAL_ATTEMPTS || !env.ADMIN_JOBS_QUEUE) return 'capped';
   await recordOperationSent(env, operation);
   try {

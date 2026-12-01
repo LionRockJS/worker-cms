@@ -106,7 +106,7 @@ FROM external_operations WHERE state IN ('sent', 'uncertain') ORDER BY rowid;
 
 ## Known follow-ups
 
-- The operator queue is a JSON API; there is no admin screen yet.
+- The operator queue is a JSON API; there is no admin screen yet. Since 2 December 2026, `POST …/resolve-bulk` closes up to 100 operations per call, for example after a plugin outage.
 - The `…/check` endpoint reconciles publication operations only. Job signals are reconciled by the jobs cron.
 - Plugin hooks and dispatch have no destination lookup. An optional plugin `GET /__plugin/operations/:id` (contract D3) would let them resolve automatically.
 - Four writing functions have no callers and are candidates for removal:

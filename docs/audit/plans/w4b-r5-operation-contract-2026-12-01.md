@@ -71,6 +71,7 @@ Unresolved operations past their cap, or with an `unknown` lookup, wait in an op
 - **re-check:** run the lookup again;
 - **reconcile:** run the same reconciliation as the sweep;
 - **resolve:** close it as `manual` with a reason.
+- **resolve in bulk** (added 2 December 2026, after R6): close up to 100 uncertain operations as `manual` under one reason, selected by `ids` or by a `filter` of `kind`, `destination` and `createdBefore`. Example: every hook a plugin missed during an outage. It is all or nothing: if any selected operation stops being uncertain first, nothing commits and the caller gets 409. One `publish.operation-resolve-bulk` audit event lists every id.
 
 Each action is audited. Nothing is deleted.
 
@@ -116,7 +117,7 @@ Each slice is one reviewable commit with its tests.
      - targets touched by a later operation resolve as `superseded`;
      - `absent` re-sends the target's current state through the ordinary publish or withdrawal path, scoped to that destination and reusing the operation id, then checks the result at the destination.
    - Authority is rechecked first: a user must still exist and hold `content:publish`. A withdrawal only needs the target to still exist. Plugin-asserted actors go to the operator. Regulated and submission-mirror refusals become `withheld`.
-   - The operator queue is a JSON API beside the publication approvals, admin-only (`menu:manage`). `GET /admin/settings/publication-operations` lists uncertain operations; `POST …/:id/check` runs one now; `POST …/:id/resolve` closes one as `manual`, with a required reason in the same audited batch. A screen for it is not built yet.
+   - The operator queue is a JSON API beside the publication approvals, admin-only (`menu:manage`). `GET /admin/settings/publication-operations` lists uncertain operations; `POST …/:id/check` runs one now; `POST …/:id/resolve` closes one as `manual`, with a required reason in the same audited batch. `POST …/resolve-bulk` closes up to 100 at once under one reason. A screen for it is not built yet.
    - Tests: `test/publication-operations.test.ts`.
 4. **R4 (done in source, 1 December 2026):**
    - **First job signals:** recorded as `queue.send`. The jobs cron resends a lost one to an unclaimed job; a later identical job from the same user leaves it to an operator.

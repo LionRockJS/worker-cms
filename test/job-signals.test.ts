@@ -73,6 +73,34 @@ it('leaves a lost signal to an operator when the user submitted the same job aga
   expect(await reconcileJobSignal(withQueue(), operation)).toBe('reapplied');
 });
 
+it('closes the earlier job as superseded once the resubmitted one has finished, with evidence', async () => {
+  await env.DB.prepare("DELETE FROM audit_events WHERE action = 'job.outcome'").run();
+  await job('job-s', { created: '2026-12-01T00:00:00.000Z' });
+  const operation = await lostSignal('job-s');
+  await job('job-t', { created: '2026-12-01T00:00:05.000Z', status: 'done', attempts: 1 });
+
+  expect(await reconcileJobSignal(withQueue(), operation)).toBe('superseded');
+  expect(sent).toEqual([]);
+  expect(await env.DB.prepare('SELECT status, error, completed_at IS NOT NULL AS closed, attempts FROM admin_jobs WHERE id = ?').bind('job-s').first())
+    .toEqual({ status: 'failed', error: 'Superseded by job job-t', closed: 1, attempts: 0 });
+  expect(await env.DB.prepare('SELECT state, resolution FROM external_operations WHERE id = ?').bind(operation.id).first())
+    .toEqual({ state: 'resolved', resolution: 'superseded' });
+  expect(await env.DB.prepare(`SELECT json_extract(detail, '$.status') AS status, json_extract(detail, '$.superseded_by') AS later
+    FROM audit_events WHERE action = 'job.outcome' AND target_id = 'job-s'`).first())
+    .toEqual({ status: 'failed', later: 'job-t' });
+  // It no longer counts as queued work.
+  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM admin_jobs WHERE status = 'queued'").first()).toEqual({ n: 0 });
+});
+
+it('never closes an earlier job that a runner claimed meanwhile', async () => {
+  await job('job-u', { created: '2026-12-01T00:00:00.000Z' });
+  const operation = await lostSignal('job-u');
+  await job('job-v', { created: '2026-12-01T00:00:05.000Z', status: 'failed', attempts: 1 });
+  await env.DB.prepare("UPDATE admin_jobs SET status = 'running', attempts = 1 WHERE id = 'job-u'").run();
+  expect(await reconcileJobSignal(withQueue(), operation)).toBe('confirmed');
+  expect(await env.DB.prepare('SELECT status FROM admin_jobs WHERE id = ?').bind('job-u').first()).toEqual({ status: 'running' });
+});
+
 it('stops resending after the attempt cap', async () => {
   await job('job-h');
   await lostSignal('job-h');

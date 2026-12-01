@@ -299,6 +299,50 @@ async function recordJobOutcome(env: Env, claim: AdminJobRecord, outcome: JobOut
   }
 }
 
+/**
+ * Close a job that never ran because its user submitted the same request again
+ * and that later job has finished. The job is marked failed ("superseded by
+ * …") and its uncertain first-signal operation resolved `superseded`, in one
+ * audited batch. The compare-and-swap only matches a job still queued and
+ * never claimed, so a job that started meanwhile is left alone.
+ */
+export async function supersedeQueuedJob(env: Env, jobId: string, laterJobId: string, operationId: string): Promise<boolean> {
+  assertRegulatedWritesAllowed(env);
+  const before = await env.DB.prepare("SELECT * FROM admin_jobs WHERE id = ? AND status = 'queued' AND attempts = 0")
+    .bind(jobId).first<AdminJobRow>();
+  if (!before) return false;
+  const now = jobTimestamp();
+  const row: AdminJobRow = { ...before, status: 'failed', error: `Superseded by job ${laterJobId}`, updated_at: now, completed_at: now };
+  const mutation = await beginJobMutation(env);
+  try {
+    await mutation.commit((_rows, tools) => ({
+      groups: [{
+        writes: [
+          {
+            sql: `UPDATE admin_jobs SET status = ?, error = ?, updated_at = ?, completed_at = ? WHERE ${exactJob}`,
+            args: [row.status, row.error, row.updated_at, row.completed_at, ...jobValues(before)],
+          },
+          {
+            sql: `UPDATE external_operations SET state = 'resolved', resolution = 'superseded', resolved_at = CURRENT_TIMESTAMP,
+              updated_at = CURRENT_TIMESTAMP WHERE id = ? AND kind = 'queue.send' AND state = 'uncertain'`,
+            args: [operationId],
+          },
+        ],
+        evidence: { dataClass: tools.dataClass(), entry: {
+          action: 'job.outcome', entityType: 'admin_job', entityId: jobId,
+          detail: { transition_id: crypto.randomUUID(), job_type: before.type, job_attempt: 0, status: 'failed',
+            superseded_by: laterJobId, operation_id: operationId },
+        } },
+      }],
+      expect: [jobStateGuard(env, row)],
+    }));
+    return true;
+  } catch {
+    // Lost a race with a claim or another reconciliation: nothing committed.
+    return false;
+  }
+}
+
 export async function getAdminJob(db: D1DatabaseClient, id: string): Promise<AdminJobRecord | null> {
   const row = await db.prepare('SELECT * FROM admin_jobs WHERE id = ?').bind(id).first<AdminJobRow>();
   return row ? rowToRecord(row) : null;
