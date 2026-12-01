@@ -16,10 +16,11 @@ import { auditPluginManagement } from './disclosure-audit';
 import { inspectPluginManifest,PLUGIN_ORIGIN } from './registry';
 import { REGISTRY,IDENTITY } from './evidence-common';
 import { capturePluginMutationContext,APPROVAL_TABLES,STATE_TABLE,invalidate } from './registration-evidence';
+import { GRANT_ACTIONS,independentApprovalRequired,proposeGrant } from './approval-proposals';
 
 type Action='plugin.capability.approve'|'plugin.capability.revoke'|'plugin.identity.approve'|'plugin.asset.approve'|'plugin.asset.approve_all'|'plugin.asset.revoke'|'plugin.file_prefix.approve'|'plugin.file_prefix.revoke'|'plugin.page_type.approve'|'plugin.page_type.revoke'|'plugin.page_type.approve_all';
 export interface PluginApprovalChange {id:number;action:Action;key?:string;access?:string}
-type Result='missing'|'unreachable'|'identity-ok'|'identity-claimed'|'identity-approved'|'invalid'|'fetch-failed'|'conflict'|'approved'|'revoked'|'approved-all';
+type Result='proposed'|'missing'|'unreachable'|'identity-ok'|'identity-claimed'|'identity-approved'|'invalid'|'fetch-failed'|'conflict'|'approved'|'revoked'|'approved-all';
 interface Plan {table:string;fields:string[];keys:string[];before:Row[];after:Row[];where:string;args:string[]}
 export class PluginApprovalUnavailableError extends Error {constructor(){super('Plugin approval change unavailable');}}
 class PolicyRefusal extends Error {constructor(readonly result:Result,readonly reason:PermissionDenialReason){super(reason);}}
@@ -28,7 +29,12 @@ const sameKey=(a:Row,b:Row,keys:string[])=>keys.every(k=>a[k]===b[k]);
 
 /** Explicit host approvals only. Inspection never takes automatic TOFU claims;
  * remote declarations/bytes are observations, not a cross-service transaction. */
-export async function mutatePluginApproval(c:AppContext,change:PluginApprovalChange):Promise<Result>{
+export async function mutatePluginApproval(c:AppContext,change:PluginApprovalChange,options:{approvedProposal?:boolean}={}):Promise<Result>{
+  // G4 (A.5.3): a grant waits for a second administrator when independent approval is required.
+  if(GRANT_ACTIONS.has(change.action)&&independentApprovalRequired(c.env)&&!options.approvedProposal){
+    assertRegulatedWritesAllowed(c.env);
+    try {return await proposeGrant(c,change);}catch{throw new PluginApprovalUnavailableError();}
+  }
   const containment=['plugin.capability.revoke','plugin.asset.revoke','plugin.file_prefix.revoke','plugin.page_type.revoke'].includes(change.action);
   if(!containment)assertRegulatedWritesAllowed(c.env);
   try {const result=await mutate(c,change);invalidate();return result;}catch(error){

@@ -691,6 +691,19 @@ managed under **Admin → Plugins** without redeploying the CMS.
 See [Plugin API features and limits](docs/plugin-api.md) for the endpoint
 catalogue, approval requirements, batch sizes, storage caps and quotas.
 
+**Two-person approval (ISO 27001 A.5.3).** With `REGULATED_MODE=true`, or
+`INDEPENDENT_APPROVAL_REQUIRED=true` on an ordinary site, a plugin trust grant
+is recorded as a proposal instead of being applied. Trust grants are:
+identity, scripts and assets, file prefixes, page-type access and
+capabilities. Another administrator must approve the proposal:
+
+- list proposals with `GET /admin/plugins-manage/proposals`;
+- approve with `POST …/proposals/<id>/approve`, or reject with `…/reject`.
+
+The proposer cannot approve their own proposal, and a proposal goes stale if
+the plugin's registration changes first. Revocations apply at once. Leave the
+setting off on a site with a single administrator.
+
 Every new manifest should declare one browser trust level with `trustLevel`
 (or `trust_level` in static JSON):
 
@@ -1905,6 +1918,24 @@ The only real declared dependency anywhere is in schema: the
 that enables it without the plugin platform fails the build. (The credits
 fragment's `-- requires: core` is a no-op — `core` is implicit and ignored by
 the assembler.)
+
+### Capacity checks
+
+The cron tick logs one `cms.backlog` line with the queues the CMS drains itself:
+the audit outbox, open external operations, queued jobs and pending submission
+erasures. It warns with `cms.backlog-over-budget` when one passes its budget in
+[docs/compliance/capacity-budgets.json](docs/compliance/capacity-budgets.json)
+(proposed values, pending approval). Route that warning to an alert.
+
+To measure latency, run a read-only load test against a staging Worker:
+
+```bash
+npm run load-test -- -c wrangler.staging.toml --requests 200 --concurrency 10
+```
+
+It sends only GET requests to the public paths listed in the budgets file. It
+refuses production configs and any site address without a test-environment
+label (staging, test, dev, qa, preview, sandbox), and records the run in `.audit/`.
 
 ## Regulated deployments
 

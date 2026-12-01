@@ -195,14 +195,17 @@
       "entries": ["fetch src/features/plugins/registry.ts"],
       "guards": [
         { "file": "src/features/plugins/registry.ts", "contains": "redirect: 'manual'" },
-        { "file": "src/features/plugins/registration-form.ts", "contains": "if (isPrivateHost(parsed.hostname))" }
+        { "file": "src/features/plugins/registration-form.ts", "contains": "if (isPrivateHost(parsed.hostname))" },
+        { "file": "src/features/plugins/registry.ts", "contains": "Plugin URL is not an allowed destination" },
+        { "file": "server-workerd.mjs", "contains": "network: { allow: [\"public\"]" }
       ],
       "tests": [
         { "file": "test/routes.test.ts", "title": "allows HTTPS plugin URLs and only localhost for HTTP plugin URLs" },
         { "file": "test/plugins.test.ts", "title": "passes plugin redirects back to the browser instead of following them internally" },
         { "file": "test/security-hardening.test.ts", "title": "cancels oversized responses without trusting Content-Length" },
         { "file": "test/plugins.test.ts", "title": "strips scripts and scriptable attributes from chrome-wrapped plugin fragments" },
-        { "file": "test/plugin-enroll.test.ts", "title": "does not hand a secret to a plugin that redeems at a different origin" }
+        { "file": "test/plugin-enroll.test.ts", "title": "does not hand a secret to a plugin that redeems at a different origin" },
+        { "file": "test/egress.test.ts", "title": "refuses at call time a plugin URL stored without passing registration" }
       ]
     },
     {

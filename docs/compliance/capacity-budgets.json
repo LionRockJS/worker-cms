@@ -1,0 +1,21 @@
+{
+  "description": "Capacity budgets (G6; A.8.6). PROPOSED values from local measurement and current limits, pending the operations owner's approval in a capacity review. backlog: the cron tick logs cms.backlog and warns with cms.backlog-over-budget when a queue exceeds its budget (src/core/compliance/operations/backlog.ts holds the same numbers; test/capacity.test.ts keeps them equal). roundTrips: D1 calls per operation, enforced by the named tests. latency: p95 targets in milliseconds for tools/load-test.mjs against a staging Worker.",
+  "approvedBy": null,
+  "approvedOn": null,
+  "backlog": {
+    "auditOutboxPending": 50,
+    "externalOperationsOpen": 100,
+    "jobsQueued": 100,
+    "submissionErasuresPending": 500
+  },
+  "roundTrips": [
+    { "operation": "bulk publish of a full slice (100 pages, one destination)", "max": 31, "test": { "file": "test/bulk-publish-round-trips.test.ts", "title": "publishes a full slice in a constant number of round trips" } },
+    { "operation": "bulk publish cost independent of slice size", "max": null, "test": { "file": "test/bulk-publish-round-trips.test.ts", "title": "does not grow per page: 10 and 100 cost about the same" } }
+  ],
+  "latency": {
+    "/auth/login": 400,
+    "/views/layout/default.liquid": 250,
+    "/favicon.ico": 150
+  },
+  "errorRateMax": 0.01
+}

@@ -153,6 +153,12 @@ function visit(name) {
   references(service.worker);
 }
 visit("cms:http"); visit("cms:cron");
+// A.8.20: outbound traffic reaches public addresses only. This is workerd's
+// built-in default, spelled out so it is reviewed and cannot drift: LAN,
+// loopback and cloud-metadata addresses stay unreachable from the CMS whatever
+// a plugin or provider hostname resolves to (DNS rebinding included). Local
+// services (resizer, plugin views) are bound explicitly, not through it.
+selected.set("internet", { name: "internet", network: { allow: ["public"], tlsOptions: { trustBrowserCas: true } } });
 function capnp(value) {
   if (value === null) return "void";
   if (Array.isArray(value)) return `[${value.map(capnp).join(",\n")}]`;

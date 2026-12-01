@@ -36,6 +36,7 @@ import { viewRevision } from './core/http/view-revision';
 import type { Env, Variables, WorkerEnv } from './types';
 import { drainAuditMutationOutbox } from './core/compliance/audit/audit-mutation-outbox';
 import { markInterruptedOperations } from './core/compliance/operations/external-operations';
+import { backlogMetrics, overBudget } from './core/compliance/operations/backlog';
 import { pruneWithoutArchive } from './core/compliance/audit/audit-retention';
 import { SessionEvidenceUnavailableError } from './core/compliance/audit/session-evidence';
 import { AuthDenialEvidenceUnavailableError } from './core/compliance/audit/denials';
@@ -100,7 +101,7 @@ app.use('*', async (c, next) => {
   const cspNonce = generateCspNonce();
   await requestContext.run({ cspNonce, auditRequest:auditRequestFrom(c) }, () => next());
   c.res = withSensitiveCacheHeaders(
-    withSecurityHeaders(c.res, cspNonce),
+    withSecurityHeaders(c.res, cspNonce, { adminDocument: path === '/admin' || path.startsWith('/admin/') }),
     c.req.raw
   );
   return undefined;
@@ -312,6 +313,15 @@ export default {
     }
     for (const featureWork of await runFeatureScheduledWork(sessionEnv)) {
       console.log(featureWork);
+    }
+    // G6 (A.8.6): one structured backlog line per tick, and a warning to alert on.
+    try {
+      const backlog = await backlogMetrics(sessionEnv);
+      console.log(JSON.stringify({ event: 'cms.backlog', ...backlog }));
+      const over = overBudget(backlog);
+      if (over.length) console.warn(JSON.stringify({ event: 'cms.backlog-over-budget', queues: over }));
+    } catch (error) {
+      console.error('backlog metrics unavailable', error);
     }
   },
 };

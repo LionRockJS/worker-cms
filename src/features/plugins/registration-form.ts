@@ -15,25 +15,48 @@ import { str, num } from '../../core/http/forms';
  * defend against DNS rebinding or a public hostname that resolves to a private
  * IP — it only blocks the obvious literals.
  */
-function isPrivateHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal')) return true;
-  if (host === '::1' || host === '0.0.0.0') return true;
-  // WHATWG URL canonicalizes IPv4-mapped IPv6 addresses to hexadecimal, e.g.
-  // [::ffff:127.0.0.1] becomes [::ffff:7f00:1]. Block the mapped loopback and
-  // private IPv4 ranges as well as their dotted spelling.
-  if (/^::ffff:(?:7f[0-9a-f]{2}|a[0-9a-f]{2}|a9fe|c0a8|ac1[0-9a-f]|64[4-7][0-9a-f]):[0-9a-f]{1,4}$/i.test(host)) return true;
-  if (/^f[cd][0-9a-f]{2}:/.test(host) || /^fe80:/.test(host)) return true; // IPv6 ULA / link-local
-  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (m) {
-    const a = Number(m[1]);
-    const b = Number(m[2]);
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;        // link-local + cloud metadata
-    if (a === 192 && b === 168) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+/** IPv4 ranges a plugin may not live in: this host, private, shared, link-local and metadata, benchmarking, multicast, reserved. */
+function privateIpv4(bytes: number[]): boolean {
+  const [a, b] = bytes;
+  return a === 0 || a === 10 || a === 127 || a >= 224
+    || (a === 169 && b === 254) || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31)
+    || (a === 100 && b >= 64 && b <= 127) || (a === 192 && b === 0 && bytes[2] === 0) || (a === 198 && (b === 18 || b === 19));
+}
+
+/** The 16 bytes of an IPv6 literal, or null. WHATWG URL has already canonicalized it. */
+function ipv6Bytes(host: string): number[] | null {
+  if (!host.includes(':')) return null;
+  let text = host;
+  const dotted = text.match(/^(.*:)(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (dotted) {
+    const v4 = dotted[2].split('.').map(Number);
+    text = `${dotted[1]}${((v4[0] << 8) | v4[1]).toString(16)}:${((v4[2] << 8) | v4[3]).toString(16)}`;
   }
+  const [head, tail = ''] = text.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const missing = 8 - left.length - right.length;
+  if ((!text.includes('::') && missing !== 0) || missing < 0) return null;
+  const groups = [...left, ...Array(text.includes('::') ? missing : 0).fill('0'), ...right];
+  if (groups.length !== 8 || groups.some(group => !/^[0-9a-f]{1,4}$/.test(group))) return null;
+  return groups.flatMap(group => [parseInt(group, 16) >> 8, parseInt(group, 16) & 0xff]);
+}
+
+/** Whether a URL hostname is loopback, private, link-local, reserved or otherwise not a public plugin host (A.8.20). */
+export function isPrivateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal')) return true;
+  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) return privateIpv4(v4.slice(1).map(Number));
+  const v6 = ipv6Bytes(host);
+  if (!v6) return false;
+  const zeros = (from: number, to: number) => v6.slice(from, to).every(byte => byte === 0);
+  if (zeros(0, 16) || (zeros(0, 15) && v6[15] === 1)) return true;           // :: and ::1
+  if ((v6[0] & 0xfe) === 0xfc || (v6[0] === 0xfe && (v6[1] & 0xc0) === 0x80) || v6[0] === 0xff) return true; // ULA, link-local, multicast
+  // IPv4 carried inside IPv6: mapped ::ffff:0:0/96, compatible ::/96, NAT64 64:ff9b::/96, 6to4 2002::/16.
+  if (zeros(0, 10) && ((v6[10] === 0xff && v6[11] === 0xff) || (v6[10] === 0 && v6[11] === 0))) return privateIpv4(v6.slice(12));
+  if (v6[0] === 0x00 && v6[1] === 0x64 && v6[2] === 0xff && v6[3] === 0x9b && zeros(4, 12)) return privateIpv4(v6.slice(12));
+  if (v6[0] === 0x20 && v6[1] === 0x02) return privateIpv4(v6.slice(2, 6));
   return false;
 }
 

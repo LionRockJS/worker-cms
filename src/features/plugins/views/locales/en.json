@@ -39,6 +39,9 @@
       "local_views_help": "Set PLUGIN_VIEWS_DIR in the self-hosted server .env and restart. The CMS can serve these files directly. Set PLUGIN_VIEWS_NGINX=true only when Nginx is configured below; the CMS then checks access and file existence before Nginx delivers the file. Missing files fall back to the plugin.",
       "local_views_layout": "Copy each plugin’s static views into the layout below. Replace events with the manifest ID and REVISION with its Worker revision (or manifest version). Keep the Nginx alias and PLUGIN_VIEWS_DIR pointed at the same directory."
     },
+    "proposals": {
+      "proposed_flash": "Proposed. Another administrator must approve this grant before it takes effect."
+    },
     "identity": {
       "already_ok": "This plugin's identity already matches.",
       "approve": "Approve new identity",

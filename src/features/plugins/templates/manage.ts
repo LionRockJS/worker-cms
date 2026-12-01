@@ -110,6 +110,7 @@ function pluginFormFlashKey(flash: string | undefined): string {
     'identity-claimed': 'plugins.identity.claimed_flash',
     'identity-unreachable': 'plugins.identity.unreachable_flash',
     'identity-ok': 'plugins.identity.already_ok',
+    proposed: 'plugins.proposals.proposed_flash',
   };
   // Every rotate-then-connect failure carries the same advice: the secret DID
   // rotate, the plugin just did not take it.
@@ -235,7 +236,9 @@ export async function pluginAssetsPage(views: Fetcher, opts: BaseTemplateProps &
   flash?: string;
 }): Promise<string> {
   const { pluginLabel, unreachable, assets, flash } = opts;
-  const flashMessageKey = flash === 'approved-all'
+  const flashMessageKey = flash === 'proposed'
+    ? 'plugins.proposals.proposed_flash'
+    : flash === 'approved-all'
     ? 'view_strings.sections_plugin_assets.flash_approved_all'
     : flash === 'approved'
     ? 'view_strings.sections_plugin_assets.flash_approved'
@@ -286,7 +289,9 @@ export async function pluginFilePrefixesPage(views: Fetcher, opts: BaseTemplateP
   flash?: string;
 }): Promise<string> {
   const { pluginLabel, unreachable, prefixes, flash } = opts;
-  const flashMessageKey = flash === 'approved'
+  const flashMessageKey = flash === 'proposed'
+    ? 'plugins.proposals.proposed_flash'
+    : flash === 'approved'
     ? 'view_strings.sections_plugin_file_prefixes.flash_approved'
     : flash === 'revoked'
       ? 'view_strings.sections_plugin_file_prefixes.flash_revoked'
@@ -463,7 +468,9 @@ export async function pluginPageTypesPage(views: Fetcher, opts: BaseTemplateProp
   flash?: string;
 }): Promise<string> {
   const { pluginLabel, unreachable, definedPageTypes, definedTaxonomies, pageTypes, flash } = opts;
-  const flashMessageKey = flash === 'approved-all'
+  const flashMessageKey = flash === 'proposed'
+    ? 'plugins.proposals.proposed_flash'
+    : flash === 'approved-all'
     ? 'view_strings.sections_plugin_page_types.flash_approved_all'
     : flash === 'approved'
       ? 'view_strings.sections_plugin_page_types.flash_approved'

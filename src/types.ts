@@ -288,6 +288,8 @@ export interface CmsAdminJobMessage {
 export interface Env {
   /** Opt-in strict deployment readiness. Only true/false are accepted. */
   REGULATED_MODE?: string;
+  /** G4 (A.5.3): 'true' requires a second administrator to approve plugin trust grants (always on with REGULATED_MODE). */
+  INDEPENDENT_APPROVAL_REQUIRED?: string;
   /** JSON array of {kind,key,class: public|pii|phi}; must match live classification. */
   REGULATED_INVENTORY?: string;
   DB: D1DatabaseClient;

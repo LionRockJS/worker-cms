@@ -234,6 +234,64 @@
       "tests": [
         { "file": "test/test-isolation.test.ts", "title": "refuses an unstubbed outbound request from the test runtime" }
       ]
+    },
+    {
+      "id": "SR-23",
+      "requirement": "With REGULATED_MODE or INDEPENDENT_APPROVAL_REQUIRED on, a plugin trust grant is a proposal until a different administrator approves it; self-approval is refused and recorded, a proposal whose plugin registration changed is stale, and revocations apply directly.",
+      "controls": ["A.5.3"],
+      "source": "G4",
+      "tests": [
+        { "file": "test/plugin-approval-proposals.test.ts", "title": "records a grant as a proposal, refuses self-approval and applies it for a second administrator" },
+        { "file": "test/plugin-approval-proposals.test.ts", "title": "refuses a proposal whose plugin registration changed after it was made" },
+        { "file": "test/plugin-approval-proposals.test.ts", "title": "lets either administrator reject a proposal, and applies revocations directly" }
+      ]
+    },
+    {
+      "id": "SR-24",
+      "requirement": "Plugin destinations must be public hosts however the address is spelled (IPv4 forms, IPv6 with embedded IPv4, trailing dots), checked at registration and again at every call.",
+      "controls": ["A.8.20"],
+      "source": "G4",
+      "tests": [
+        { "file": "test/egress.test.ts", "title": "refuses %s" },
+        { "file": "test/egress.test.ts", "title": "refuses at call time a plugin URL stored without passing registration" }
+      ]
+    },
+    {
+      "id": "SR-25",
+      "requirement": "Ordering of jobs and external operations uses insertion order, never wall-clock time, and identity-provider tokens are accepted only within a bounded clock skew.",
+      "controls": ["A.8.17"],
+      "source": "G6",
+      "tests": [
+        { "file": "test/clock-ordering.test.ts", "title": "accepts an identity token from a provider clock within the allowed skew, and refuses one beyond it" },
+        { "file": "test/clock-ordering.test.ts", "title": "finds a resubmitted job by insertion order even when its timestamp is equal or earlier" },
+        { "file": "test/clock-ordering.test.ts", "title": "orders operations on the same target by insertion, not by their timestamps" },
+        { "file": "test/session-idle.test.ts", "title": "never moves the deadline backwards for an older report" }
+      ]
+    },
+    {
+      "id": "SR-26",
+      "requirement": "When a dependency fails the CMS refuses or degrades safely, leaves no half-written state and keeps what it needs to recover: published database, media storage, image resizer, scanner, plugins, audit archive, and each scheduled maintenance step.",
+      "controls": ["A.8.14"],
+      "source": "G6",
+      "tests": [
+        { "file": "test/dependency-failures.test.ts", "title": "keeps the draft and records an uncertain operation when the published database is down" },
+        { "file": "test/dependency-failures.test.ts", "title": "registers no media file when storage is down" },
+        { "file": "test/dependency-failures.test.ts", "title": "finishes the scheduled tick when one maintenance step fails" },
+        { "file": "test/routes.test.ts", "title": "serves the original when IMAGE_RESIZER is unreachable" },
+        { "file": "test/media.test.ts", "title": "handles a %s scanner verdict before storage" },
+        { "file": "test/audit-archive-protection.test.ts", "title": "archives, seals and prunes nothing during an R2 outage, alerts once, then recovers" }
+      ]
+    },
+    {
+      "id": "SR-27",
+      "requirement": "Backlogs the CMS drains itself are measured every cron tick against budgets kept equal to docs/compliance/capacity-budgets.json, and bulk publication stays within its round-trip budget.",
+      "controls": ["A.8.6"],
+      "source": "G6",
+      "tests": [
+        { "file": "test/capacity.test.ts", "title": "keeps the code budgets equal to the reviewed budgets file" },
+        { "file": "test/capacity.test.ts", "title": "counts each backlog and names the queues over budget" },
+        { "file": "test/bulk-publish-round-trips.test.ts", "title": "publishes a full slice in a constant number of round trips" }
+      ]
     }
   ]
 }

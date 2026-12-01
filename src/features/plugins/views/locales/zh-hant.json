@@ -39,6 +39,9 @@
       "local_views_help": "在自架伺服器的 .env 中設定 PLUGIN_VIEWS_DIR 並重新啟動。CMS 可直接提供這些檔案。僅在設定下方 Nginx 後設定 PLUGIN_VIEWS_NGINX=true；CMS 會先檢查存取權限和檔案是否存在，再交由 Nginx 傳送檔案。檔案缺少時回退至外掛。",
       "local_views_layout": "依下方目錄結構複製外掛的靜態檢視。將 events 替換為資訊清單 ID，將 REVISION 替換為 Worker 修訂版本（或資訊清單版本）。Nginx alias 與 PLUGIN_VIEWS_DIR 必須指向同一目錄。"
     },
+    "proposals": {
+      "proposed_flash": "已提出。此授權須由另一位管理員批准後才會生效。"
+    },
     "identity": {
       "already_ok": "此外掛的識別碼已相符。",
       "approve": "核准新識別碼",
