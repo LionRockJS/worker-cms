@@ -1,3 +1,4 @@
+import { adminCssIntegrity } from '../../generated/admin-css-integrity';
 import { assetRevisionQuery } from './layout';
 import { escHtml } from './html';
 
@@ -20,7 +21,7 @@ export async function errorPage(views: Fetcher, opts: {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${opts.status} - ${escHtml(opts.title)} - ${escHtml(opts.siteTitle)}</title>
-  <link rel="stylesheet" href="/assets/admin.css${escHtml(revisionQuery)}">
+  <link rel="stylesheet" href="/assets/admin.css${escHtml(revisionQuery)}" integrity="${adminCssIntegrity}">
 </head>
 <body class="min-h-screen flex items-center justify-center bg-gray-50">
   <div class="text-center">

@@ -47,6 +47,7 @@ try {
     for (const script of ['build-features', 'build-migrations', 'build-views']) {
       run(`tools/${script}.mjs`);
     }
+    execFileSync('npm', ['run', 'build:css'], { cwd: fixture, stdio: 'inherit' });
     if (label === 'all-with-retained-schema') {
       const fullProfile = Object.fromEntries(ids.map((id) => [id, true]));
       writeFileSync(path.join(fixture, 'migrations/0001_initial_schema.sql'), buildCms(fullProfile));

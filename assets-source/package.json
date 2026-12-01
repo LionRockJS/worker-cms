@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build:css": "tailwindcss -i admin.css -o ../dist/views/assets/admin.css --minify",
+    "postbuild:css": "node ../tools/build-css-integrity.mjs",
     "build:js": "esbuild richtext-md.js yjs.js --bundle --minify --format=iife --outdir=../dist/views/assets"
   },
   "dependencies": {
