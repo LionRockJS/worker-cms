@@ -27,7 +27,7 @@ Decided 1 December 2026; see the [section 3 decision record](audit/decisions/202
 - **Settings:** set `ALLOWED_EMAIL_DOMAINS` on each deployment, and `INDEPENDENT_APPROVAL_REQUIRED` on eventuai.
 - **Production review:** export the effective role matrix of each production deployment, and review the Cloudflare administrators.
 - **Evidence:** collect MFA evidence for each provider, and run a bypass test.
-- **Keys:** rehearse field-key (`kek`) rotation and the credential-compromise procedure.
+- **Keys:** `PII_KEYRING` rotation was rehearsed on Pi staging on 1 December (mechanics only: no deployment encrypts fields yet). Still to rehearse: OAuth client secret and per-plugin secret rotation.
 
 - [ ] **Sign off on one access matrix per deployment.** Map job duties to roles and permissions, list conflicting duties and high-risk changes requiring independent approval, and enable the approval rule where two administrators exist. Confirm users have individual accounts. Keep a deployed example of both an allowed and a denied action. *(A.5.3, A.5.15 · HIPAA §§164.308(a)(4), 164.312(a)(2)(i))*
 - [ ] **Run one workforce access review.** Set `ALLOWED_EMAIL_DOMAINS`. Exercise onboarding, a job change, and offboarding. Record who approved access, what changed, and how long revocation took. Review last-sign-in data and the actual Cloudflare and GitHub administrator lists. *(A.5.16, A.5.18, A.8.2 · HIPAA §164.308(a)(3))*
@@ -88,7 +88,7 @@ Progress 1 December 2026; see the [section 8 record](audit/decisions/2026-12-01-
 - **Approvals:** the owner approves the notice templates.
 - **Restore drill:** the R2 and NAS parts, and the cowise restore.
 - **Findings to fix:** the export restore needs a split step for oversized rows, and eventuai's schema is behind the current code.
-- **Capacity:** the load test (after the R6 session) and the over-budget alert routing.
+- **Capacity:** the load test ran on 1 December and **failed every budget**. The causes are the test location (traffic routed through Seattle) and about 300–400 ms of I/O wait per request in the Worker. Fix and re-test; route the over-budget alert.
 
 - [ ] **Run one incident and breach-notification tabletop.** Approve the response plan, objectives, incident lead, contacts, severity criteria, notification roles, deadlines, and notice templates. In the exercise, record the human severity decision, authorized containment action, audit trail, recovery decision, and notification decision. *(A.5.24–A.5.26 · HIPAA §§164.308(a)(6), 164.400–414)*
 - [ ] **Run a timed restore and provider-exit exercise.** Approve the recovery and emergency-operation procedures. Restore a production copy into staging, verify integrity during transfer and after restore, record the recovery point and elapsed time against RPO/RTO, and demonstrate that a production export supports the provider-exit procedure. Include the R6 staging fault and failover scenarios. *(A.5.23, A.5.29, A.8.14 · HIPAA §§164.308(a)(7)(ii)(B–E), 164.312(c)(1–2))*

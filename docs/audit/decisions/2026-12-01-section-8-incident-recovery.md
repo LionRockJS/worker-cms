@@ -150,7 +150,34 @@ No other copy was made. Only digests and row counts are kept in this record.
 
 The budgets were approved on 1 December (section 1).
 
+### Load test, 1 December 2026, 18:51 UTC: **fail**
+
+Run with `node tools/load-test.mjs -c wrangler.staging.toml --requests 500 --concurrency 10` against `https://worker-cms-staging.form.workers.dev` (regulated mode, version from `eb89df6`), from the owner's Mac. The run is in the privileged-utility log.
+
+| Path | Requests | Error rate | p50 | p95 | p99 | Budget (p95; errors ≤ 1%) |
+|---|---|---|---|---|---|---|
+| `/auth/login` | 500 | 0 | 674 ms | **1280 ms** | 1499 ms | 400 ms |
+| `/views/layout/default.liquid` | 500 | **2.6%** | 210 ms | **900 ms** | 7819 ms | 250 ms |
+| `/favicon.ico` | 500 | 0 | 532 ms | **659 ms** | 921 ms | 150 ms |
+
+**Diagnosis:**
+
+1. **The test location adds about 400 ms per new connection.** The Mac reaches Cloudflare through **Seattle** (`cf-ray …-SEA`): about 180 ms to connect and about 390 ms until TLS completes. The budgets did not say where to measure from. Users in Hong Kong would normally reach a nearby location.
+2. **The Worker spends 260–420 ms per request waiting, with almost no CPU.** Measured with `wrangler tail`:
+   - `/favicon.ico`: 259–332 ms wall time, 6–15 ms CPU;
+   - `/auth/login`: 371–417 ms wall, 8–18 ms CPU;
+   - the layout view: 9–20 ms.
+
+   So the dynamic paths wait on I/O before routing, most likely the regulated-mode admission and audit reads in D1, which is primary in WNAM.
+3. **The 2.6% errors on the layout view did not reproduce.** A follow-up of 60 requests at concurrency 10 returned 60 × 200. The tool does not record status codes, so the cause is unknown.
+
+**Decisions needed:**
+
+- Fix the server-side wait, for example by caching regulated admission per isolate or serving static paths such as the favicon before admission. Then re-test.
+- Decide whether the budgets are measured from a Hong Kong client, or adjust them.
+- Make the tool record status codes for errors.
+
 **Still open:**
 
-- **Load test:** owner decision to run it on Cloudflare staging **after the R6 session finishes**, so the two do not disturb each other.
+- **Re-test** after those changes.
 - **Alert routing:** route `cms.backlog-over-budget` to `security@cowise.co` (code follow-up), then keep evidence that the alert arrived.

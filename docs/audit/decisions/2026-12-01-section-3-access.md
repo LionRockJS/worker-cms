@@ -201,3 +201,32 @@ The CMS audit log cannot show who made the grant. **Gap:** a reviewer can only d
 
 @kohanajs reviews this record.
 
+### `PII_KEYRING` rotation on self-hosted staging, 1 December 2026 (UTC)
+
+Target: `cms-local-staging.cowise.com.hk`, on the Pi, with staging-only roots. This follows the W9 procedure for both the `kek` and the `idx` sets. Every root was generated on the Pi with `os.urandom(32)` and never displayed.
+
+| Step | Time (UTC) | Result |
+|---|---|---|
+| Back up `cms.env` | 18:55:46 | `~/cms.env.staging.bak-20261202-025546-kek` (mode 600). It holds the retired roots: delete it after review |
+| Add version 2 to `kek` and `idx` and make it `current`; recreate the container | 18:55:46 | `kek` versions [1, 2], current 2; `idx` versions [1, 2], current 2. `/auth/login` served 200 at 18:56:10 |
+| Check the keyring against the rules in `keyring.ts` | about 18:56 | Valid: every root is 32 bytes of base64url, the current version exists, and the roots are distinct |
+| Sweep (cron tick) | 18:59–19:00 | `[cron] scheduled jobs ok`. No `page_keys` row needed re-wrapping (count on `kek` version 1: 0) |
+| Remove version 1 from both sets; recreate | 19:00:49 | `kek` [2], `idx` [2]. Served 200 at 19:01:13 |
+| Next cron tick | 19:05–19:06 | `[cron] scheduled jobs ok` |
+
+**Result: the procedure works end to end, with no data at risk.**
+
+**Limitation:** **no deployment encrypts any field yet.** Neither `cmsConfig.sensitiveFields` nor any registered plugin declares one; Pi staging has 0 `page_keys`; and eventuai production has no `page_keys` table at all. So this rehearsal could not show re-wrapping of real page keys. That behaviour is covered by `test/field-crypto-sweep.test.ts`. Repeat the rehearsal on data the first time a page type declares sensitive fields.
+
+**Finding:** the Cloudflare staging Worker's `PII_KEYRING` cannot be rotated in place. Its roots were generated for staging and kept nowhere, and Worker secrets cannot be read back, so a new version cannot be added beside the old one. That is harmless while no data is sealed. In production, the section 3 rule (roots kept offline) is what makes rotation possible.
+
+**Credential-compromise coverage so far:**
+
+| Credential | Status |
+|---|---|
+| `JWT_SECRET` (signs everyone out) | Rehearsed |
+| `PII_KEYRING` | Rehearsed |
+| Session revocation through role change and removal | Rehearsed |
+| OAuth client secret rotation | **Not rehearsed**: needs the owner in Entra (new client secret, then `wrangler secret put MICROSOFT_CLIENT_SECRET`) |
+| Per-plugin secret rotation | **Not rehearsed**: no plugin is registered on a staging instance today |
+
