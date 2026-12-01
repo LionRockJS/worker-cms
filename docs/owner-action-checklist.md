@@ -61,13 +61,24 @@ Decided 1 December 2026; see the [section 5 decision record](audit/decisions/202
 
 ## 6. Collect one acceptance record per release
 
+Decided 1 December 2026; see the [section 6 record](audit/decisions/2026-12-01-section-6-release-acceptance.md). The standards are adopted, and the test-data rule and test-target allowlist are approved. The first acceptance record, for Cloudflare staging at `6810259`, passed all four ISO 27034 checks. Still open:
+
+- @kohanajs reviews the trust-boundary register.
+- Each production release needs its own acceptance record.
+
 - [ ] **Approve engineering standards and sample real changes.** Have a named reviewer approve the trust-boundary register. Adopt the secure-coding standard and retain representative change reviews showing that threats and coding requirements were considered. *(A.8.25, A.8.27, A.8.28)*
-- [ ] **Approve test data and audit-test scope.** Document the approved test-data lifecycle. Authorize the audit-test scope and give any deployed target its own explicit allowlist. *(A.8.33, A.8.34)*
-- [ ] **Keep release-specific security results and defect decisions.** Tie evidence to the release and its approved requirements. Include the four ISO 27034 checks marked for release acceptance. Confirm that invalid or revoked admin credentials are rejected, browser script execution is restricted, regulated mode refuses service when prerequisites fail, and the security baseline stays consistent across builds. *(A.8.26, A.8.29 · ISO 27034 ASCs)*
+- [x] **Approve test data and audit-test scope.** Document the approved test-data lifecycle. Authorize the audit-test scope and give any deployed target its own explicit allowlist. *(A.8.33, A.8.34)*
+- [x] **Keep release-specific security results and defect decisions.** Tie evidence to the release and its approved requirements. Include the four ISO 27034 checks marked for release acceptance. Confirm that invalid or revoked admin credentials are rejected, browser script execution is restricted, regulated mode refuses service when prerequisites fail, and the security baseline stays consistent across builds. *(A.8.26, A.8.29 · ISO 27034 ASCs)*
 
 ## 7. Approve privacy, retention, and audit procedures
 
-- [ ] **Approve data use, retention, and individual-request handling.** Record permitted purposes and retention periods, including retention for operation records. Write the procedure and timelines for individual access and amendment requests. Exercise deletion in staging and retain evidence covering copies and backup expiry. *(A.5.34, A.8.10, A.8.15 · HIPAA §§164.524, 164.526)*
+Decided 1 December 2026; see the [section 7 record](audit/decisions/2026-12-01-section-7-privacy-audit.md). The purposes, retention schedule and PDPO request procedure are approved, and the staging deletion exercise passed. For R6 on Cloudflare staging, the audit bucket lock is set and F1–F4 pass. Still open:
+
+- **R6:** F5–F9, the concurrency and growth checks, and the rollback rehearsal.
+- **Activity reviews:** no dated review record exists yet.
+- **Production settings:** the retention and review values are not yet set in production.
+
+- [x] **Approve data use, retention, and individual-request handling.** Record permitted purposes and retention periods, including retention for operation records. Write the procedure and timelines for individual access and amendment requests. Exercise deletion in staging and retain evidence covering copies and backup expiry. *(A.5.34, A.8.10, A.8.15 · HIPAA §§164.524, 164.526)*
 - [ ] **Run the R6 audit acceptance once for the staging release candidate.** Deploy the audit archive binding and bucket lock, retain acceptance and retention evidence, and set a schedule for reviewing system activity. Keep dated review records. This provides shared evidence for logging, audit controls, and activity review. *(A.8.15 · HIPAA §§164.308(a)(1)(ii)(D), 164.312(b))*
 
 ## 8. Run the incident and recovery exercises
