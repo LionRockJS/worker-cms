@@ -45,8 +45,10 @@ Sign-up domains (`ALLOWED_EMAIL_DOMAINS`):
 
 | Deployment | Allowed domains |
 |---|---|
-| eventuai | `cowise.co`, `cowise.com.hk` |
-| cowise | `cowise.co`, `cowise.com.hk`, `crystal.com.hk` |
+| eventuai | `cowise.co`, `cowise.com.hk`, `office.cowise.com.hk` |
+| cowise | `cowise.co`, `cowise.com.hk`, `office.cowise.com.hk`, `crystal.com.hk` |
+
+Domains are matched exactly, with no subdomain wildcard. `office.cowise.com.hk` was added on 1 December 2026 for the owner's own account.
 
 *Interpretation to confirm:* the owner chose "cowise.co plus named others" and then listed `cowise.com.hk` for both deployments and `crystal.com.hk` for cowise.
 

@@ -101,3 +101,61 @@ Operator records: `tools/deploy.mjs`, `migrate-remote` and `check-config --deplo
 
 - Reconcile the eventuai drift. Either update `wrangler.production.toml` to match what is deployed (if the live values are the intended ones), or redeploy from the config.
 - Run the check at each release and in each quarterly evaluation (section 2 schedule).
+
+## Cloudflare staging deployment, 1 December 2026
+
+The owner approved the push and deploy in this session. The operator records are in `.audit/privileged-utilities.jsonl` (`deploy` at 14:22:45 UTC; `check-config` at 14:23).
+
+| Step | Result |
+|---|---|
+| Push `development` | `9d581e6..6810259` |
+| Remote migrations (`npm run db:migrate:remote -- -c wrangler.staging.toml`) | `DB` and `PUBLISHED_DB` fully migrated; "No migrations to apply" afterwards |
+| First deploy | Version `2c1af54e-9871-49b3-a69d-6bd98583b289`, commit `6810259` |
+| Secrets | `JWT_SECRET`, `PII_KEYRING` (`kek` and `idx` version 1) and `PII_PUBLISH_KEK`. All were generated locally and are staging-only; values were never displayed; the temporary file was deleted. **Not held offline:** these roots protect synthetic data only |
+| First probe | `/auth/login` returned 503 "Audit log unavailable": a read from a container not listed in `REGULATED_INVENTORY` was refused (fail-closed, as designed) |
+| Classification policy | Direct SQL on staging `DB`: `INSERT INTO data_classes (container_kind, container_key, class, note) VALUES ('table','users','pii', …)` returned id 1. This setup step is not audited by the CMS and is recorded here |
+| Inventory | 16 entries: `table:users` as `pii`; `page_type:default` and the runbook's metadata tables (settings, locales, roles, page and block types, plugin registry and approvals, pages, trash pages) as `public` |
+| Redeploy | Version `79ee3fd4-0e5f-4f87-85ed-960a878e29c1`. `/auth/login` returns 200 ("Sign In - 0xCMS staging"); `/admin` redirects to sign-in |
+| Drift (`--deployed`) | Baseline ok. **1 error:** `MICROSOFT_CLIENT_SECRET` is not set (owner action) |
+
+**Owner actions, done 1 December 2026:**
+
+- Added the staging callback URI in Entra. The first attempt failed with AADSTS50011 at 14:57:35 UTC; the URI was then corrected.
+- Set `MICROSOFT_CLIENT_SECRET`. `check:config --deployed` is now clean.
+
+**Further setup:**
+
+| Step | Result |
+|---|---|
+| Allowed domains | Added `office.cowise.com.hk`, because matching is exact and the owner's account is on that subdomain. Version `95b10e81-9b69-44ba-a870-3278d1dc29f5` |
+| First sign-in | Staging user 1 created as `viewer` at 14:57:59 UTC. `/admin` then returned 503: another container was missing from the inventory |
+| Classification policy | The code announces reads from more tables than the runbook's metadata list. Staging policy now classes five tables as `pii`: `users`, `user_sign_ins`, `user_oauth_identities`, `audit_events` and `security_reports` (ids 3 to 6 plus 1) |
+| Setup error | A shell word-splitting mistake inserted id 2 with one key that joins those four table names. It was **not deleted**: deleting a policy row does not clear its retained floor, and clearing floors is a governed transition. The bogus key is declared `pii` in the inventory so the inventory still matches policy. It names no real container |
+| Inventory | 41 entries: `page_type:default`, 35 tables as `public`, and the five personal-data tables plus the bogus key as `pii`. **This is a staging approximation, not the approved production classification** (G3 and W1 still need that) |
+| Redeploy | Version `d2e0a5db-3f37-4285-92d6-df27892ed805`. `/admin` serves the dashboard to the signed-in viewer |
+
+**Finding for the regulated runbook:** its metadata-source list is incomplete. Reads are also announced for:
+
+- `user_sign_ins`, `user_oauth_identities`, `audit_events` and `security_reports`;
+- `credit_*` and `plugin_credit*`;
+- `admin_jobs`, `external_operations` and `record_holds`;
+- `publication_approvals` and `page_sensitivity_floors`;
+- `plugin_state`, `plugin_sequences`, `plugin_capability_approvals` and `plugin_approval_proposals`;
+- `submission_erasures`, `taxonomies` and `data_classes`.
+
+A fresh regulated install fails closed until all of them are declared. Generate the required inventory from the code, or list it in full in the runbook.
+
+**Finding:** `npm run deploy` rewrites the tracked file `src/generated/build-info.ts` with the deployed commit. The tree is therefore dirty after every deploy, and the next deploy refuses until the file is restored with `git restore src/generated/build-info.ts`. Fix this in the deploy tooling: stop tracking the file, or restore it after the build.
+
+**First administrator (emergency path, change record).** The owner approved this in this session.
+
+| Field | Value |
+|---|---|
+| Who | Claude Code, acting for the Cloudflare account owner (Colin Leung), using the owner's wrangler login on the Mac |
+| Why | A fresh staging database has no administrator. The section 3 direct-SQL path was chosen over a new sign-in with `INITIAL_USER_ROLES` |
+| Statement | `UPDATE users SET role='admin' WHERE id=1 AND role='viewer' RETURNING id, role, updated_at` |
+| How it was run | `npx wrangler d1 execute DB --remote -c wrangler.staging.toml` |
+| Granted | 15:03:33 UTC. The statement returned `role = admin`. `updated_at` did not change, so the database holds no timestamp for this grant |
+| Verified | The Users screen shows user 1 as Administrator |
+| Revocation | Not planned: this is the standing staging administrator |
+| Cross-check | Match to Cloudflare's audit log for D1 activity on `cms-staging` around 15:03 UTC |

@@ -50,9 +50,14 @@ Checked 1 December 2026; see the [section 4 record](audit/decisions/2026-12-01-s
 
 ## 5. Review suppliers, dependencies, and vulnerabilities
 
+Decided 1 December 2026; see the [section 5 decision record](audit/decisions/2026-12-01-section-5-suppliers.md). Supplier risks are rated, review dates and agreements are recorded, the licence policy is approved by the owner, and the weekly triage is scheduled. Still open:
+
+- **Suppliers:** the third-party plugin list and their agreements, the Alibaba Cloud agreement, and the cloud-service assurances.
+- **Provenance:** eventuai is untagged, so neither its provenance nor its vulnerabilities can be verified.
+
 - [ ] **Complete a supplier and cloud-service review.** Assess supplier risks, set review dates, approve cloud-service configuration, and collect network-service, redundancy, and clock-synchronization assurances. Confirm whether development is outsourced and obtain applicable vendor terms. Execute security agreements, including business associate agreements where suppliers handle PHI. *(A.5.19, A.5.20, A.5.23, A.8.14, A.8.17, A.8.21, A.8.30)*
 - [ ] **Approve software intake, licences, and provenance.** Review dependency and plugin intake, have Legal confirm the licence policy and third-party notices, and verify attestations for releases actually deployed. *(A.5.21, A.5.32)*
-- [ ] **Establish one vulnerability triage routine.** Name the triage owner, approve fix windows, run the dependency audit against the deployed version **weekly**, and record the decision for every finding, including any exception. *(A.5.7, A.8.8 · ISO 27034 ASC for vulnerable changes and dependencies)*
+- [x] **Establish one vulnerability triage routine.** Name the triage owner, approve fix windows, run the dependency audit against the deployed version **weekly**, and record the decision for every finding, including any exception. *(A.5.7, A.8.8 · ISO 27034 ASC for vulnerable changes and dependencies)*
 
 ## 6. Collect one acceptance record per release
 
