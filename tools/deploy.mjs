@@ -13,7 +13,8 @@
 // Worker and databases are printed first, and each run is recorded in
 // .audit/privileged-utilities.jsonl (tools/privileged-utility.mjs).
 //
-// The last gate reads the target databases' schema (tools/check-schema.mjs,
+// The first gate checks the config against the baseline (tools/check-config.mjs);
+// the last reads the target databases' schema (tools/check-schema.mjs,
 // read-only) and refuses a deploy onto one that lacks what the code needs.
 //
 // The protected production workflow uses --verified-release. Other targets
@@ -84,6 +85,7 @@ function gatedDeploy() {
   // npm test runs the build (pretest), then the profile, boundary, generated,
   // inventory and requirements checks, then the whole suite. The build stamps
   // src/generated/build-info.ts with this commit; that is the one file it may change.
+  run('node', ['--no-warnings', 'tools/check-config.mjs', ...configArgs(passthrough), '--quiet']);
   run('npm', ['run', 'type-check']);
   run('npm', ['test']);
   run('node', ['--no-warnings', 'tools/check-schema.mjs', ...configArgs(passthrough)]);

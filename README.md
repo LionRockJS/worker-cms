@@ -659,7 +659,19 @@ in `cms.env` to the path inside the container.
 npm run deploy -- -c wrangler.production.toml
 ```
 
-This deploys only a committed revision that has been pushed to its upstream branch. It runs the type check and the full test suite first, and tags the Worker version with the commit. The Wrangler config is required: there is no default target, so a clone that deploys from its own `wrangler.toml` passes `-c wrangler.toml`. The resolved Worker and databases are printed first and the run is recorded in `.audit/privileged-utilities.jsonl`. Pass further Wrangler options after the config. See [docs/audit/workstreams/w14-secure-development.md](docs/audit/workstreams/w14-secure-development.md) for rollback.
+This deploys only a committed revision that has been pushed to its upstream branch. It runs the type check and the full test suite first, and tags the Worker version with the commit. The Wrangler config is required: there is no default target, so a clone that deploys from its own `wrangler.toml` passes `-c wrangler.toml`. The resolved Worker and databases are printed first and the run is recorded in `.audit/privileged-utilities.jsonl`. Pass further Wrangler options after the config.
+
+The first gate is `npm run check:config -- -c <config>`, which checks the config against the configuration baseline (rules CB-01 to CB-15 in [tools/check-config.mjs](tools/check-config.mjs)): an https `CANONICAL_ORIGIN` and matching callback, `global_fetch_strictly_public`, Worker-first assets, both rate limiters, real D1 ids, no `keep_vars` and no secret-like names in `[vars]`. Run it yourself with more options:
+
+```bash
+npm run check:config -- -c wrangler.production.toml --deployed
+```
+
+```bash
+npm run check:config -- -c wrangler.production.toml -c wrangler.staging.toml
+```
+
+`--deployed` reads the live Worker's settings (read-only, recorded like the other privileged tools) and reports drift by name: compatibility settings, variables, storage bindings, missing required secrets and workers.dev state. Naming several configs also checks that the environments share no Worker, D1 database, R2 bucket, queue or origin, and that each pins `account_id`. See [docs/audit/workstreams/w14-secure-development.md](docs/audit/workstreams/w14-secure-development.md) for rollback.
 
 ---
 
