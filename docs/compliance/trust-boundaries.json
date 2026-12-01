@@ -110,7 +110,7 @@
       "counterpart": "Anonymous browsers",
       "trust": "None. Views are served only from an allowlist (the login page's files); icon sprites are sanitized and sandboxed; the rest are redirects or static assets.",
       "data": ["compiled assets", "login view files", "icon sprite"],
-      "entries": ["get /views/*", "get /assets/*", "get CUSTOM_ICON_SPRITE_PATH", "get /favicon.ico", "get /", "binding VIEWS"],
+      "entries": ["get /views/*", "get /assets/image-preview", "get /assets/*", "get CUSTOM_ICON_SPRITE_PATH", "get /favicon.ico", "get /", "binding VIEWS"],
       "guards": [
         { "file": "src/index.ts", "contains": "if (!PUBLIC_VIEW_PATHS.has(path)) return c.notFound();" },
         { "file": "src/index.ts", "contains": "'Content-Security-Policy': \"default-src 'none'; sandbox\"" }
