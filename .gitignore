@@ -8,6 +8,7 @@ dist/
 .dev.vars
 /config.capnp
 wrangler.production.toml
+wrangler.staging.toml
 # Each clone's own deployment config, created by `npm run setup` from
 # wrangler.example.toml. The one exception is wrangler.eventuai.toml, which
 # Cloudflare Workers Builds deploys cms.eventuai.com from.

@@ -15,7 +15,7 @@
       "agreement": { "status": "not-evidenced", "reference": null },
       "assessment": { "status": "not-evidenced", "date": null },
       "exit": "D1: wrangler d1 export, checked with tools/check-export.mjs. R2: copy objects through the S3-compatible API, including the audit archive. Durable Objects: PageSync holds only unsaved edits and FormOnce single-use tokens, both disposable. Queues: drain before cut-over; durable state is in DB.admin_jobs. Secrets: re-created by their owners, never exported.",
-      "owner": null,
+      "owner": "Colin Leung",
       "nextReview": null
     },
     {
@@ -28,7 +28,7 @@
       "agreement": { "status": "not-evidenced", "reference": null },
       "assessment": { "status": "not-evidenced", "date": null },
       "exit": "Remove from ENABLED_PROVIDERS. Users keep access only through another linked provider.",
-      "owner": null,
+      "owner": "Colin Leung",
       "nextReview": null
     },
     {
@@ -41,7 +41,7 @@
       "agreement": { "status": "not-evidenced", "reference": null },
       "assessment": { "status": "not-evidenced", "date": null },
       "exit": "Remove from ENABLED_PROVIDERS. Users keep access only through another linked provider.",
-      "owner": null,
+      "owner": "Colin Leung",
       "nextReview": null
     },
     {
@@ -54,7 +54,7 @@
       "agreement": { "status": "not-evidenced", "reference": null },
       "assessment": { "status": "not-evidenced", "date": null },
       "exit": "Remove from ENABLED_PROVIDERS. Users keep access only through another linked provider.",
-      "owner": null,
+      "owner": "Colin Leung",
       "nextReview": null
     },
     {
@@ -67,7 +67,7 @@
       "agreement": { "status": "not-evidenced", "reference": null },
       "assessment": { "status": "not-evidenced", "date": null },
       "exit": "Remove from ENABLED_PROVIDERS. Users keep access only through another linked provider.",
-      "owner": null,
+      "owner": "Colin Leung",
       "nextReview": null
     },
     {
@@ -80,7 +80,7 @@
       "agreement": { "status": "not-required", "reference": "Operated by the same organisation; govern it as an internal system, not a supplier" },
       "assessment": { "status": "not-evidenced", "date": null },
       "exit": "Remove from ENABLED_PROVIDERS once users have another linked provider.",
-      "owner": null,
+      "owner": "Colin Leung",
       "nextReview": null
     },
     {
@@ -93,7 +93,7 @@
       "agreement": { "status": "not-evidenced", "reference": null },
       "assessment": { "status": "not-evidenced", "date": null },
       "exit": "Clone with full history; CI is a single workflow file.",
-      "owner": null,
+      "owner": "Colin Leung",
       "nextReview": null
     },
     {
@@ -106,7 +106,7 @@
       "agreement": { "status": "not-required", "reference": "Public registry; managed as a supply-chain risk (A.5.21) through package-lock.json, Dependabot and npm audit" },
       "assessment": { "status": "not-evidenced", "date": null },
       "exit": "package-lock.json pins every version; a mirror or vendored copy can replace the registry.",
-      "owner": null,
+      "owner": "Colin Leung",
       "nextReview": null
     },
     {
@@ -119,7 +119,7 @@
       "agreement": { "status": "not-evidenced", "reference": "Per plugin; list each deployment's plugins from DB.plugins" },
       "assessment": { "status": "not-evidenced", "date": null },
       "exit": "Disable the plugin. Its host-side records stay in DB.plugin_state.",
-      "owner": null,
+      "owner": "Colin Leung",
       "nextReview": null
     }
   ]

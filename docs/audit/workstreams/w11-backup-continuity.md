@@ -1,6 +1,6 @@
 # W11 — backup and continuity
 
-Record for W11 in [the compliance plan](../plans/compliance-implementation-plan-2026-10-30.md): agree business impact, RPO/RTO and emergency-operation needs. Verify current backup and recovery first, then implement missing independent copies or automation. Cover the private and published D1 databases, private media, any necessary Durable Object state, policy and configuration, plugin dependencies and safe credential recovery. Started 3 November 2026 at `88a1a0c`. **The repository side, one local restore drill and the disruption tests are done. No objective is approved and no copy exists outside Cloudflare, so A.5.30 and A.8.13 stay open.**
+Record for W11 in [the compliance plan](../plans/compliance-implementation-plan-2026-10-30.md): agree business impact, RPO/RTO and emergency-operation needs. Verify current backup and recovery first, then implement missing independent copies or automation. Cover the private and published D1 databases, private media, any necessary Durable Object state, policy and configuration, plugin dependencies and safe credential recovery. Started 3 November 2026 at `88a1a0c`. **The repository side, one local restore drill and the disruption tests are done. The objectives and the backup destination were approved on 1 December 2026, but no copy exists outside Cloudflare yet, so A.5.30 and A.8.13 stay open.**
 
 Controls: A.5.29, A.5.30, A.8.13, plus parts of A.8.14.
 
@@ -20,14 +20,14 @@ Controls: A.5.29, A.5.30, A.8.13, plus parts of A.8.14.
 
 Same-database page versions and trash are history, not backup. Time Travel is inside the same Cloudflare account as the database it protects. It doesn't cover R2, and it doesn't help if the account is lost or the database is deleted. Confirm with Cloudflare what happens to Time Travel history when a database is deleted. **Finding:** nothing in source or CI makes a copy outside Cloudflare, so A.8.13 has no independent backup.
 
-## Proposed objectives (for the business owner to approve)
+## Objectives (approved 1 December 2026)
 
-These are starting points, not approved values.
+The owner approved these targets as proposed. The owner also chose a dedicated on-premises NAS for the independent copies, taken daily and kept as 30 daily plus 12 month-end copies, and required an emergency read-only mode. See [the decision record](../decisions/2026-12-01-blocking-decisions.md).
 
-| Scenario | Recovery route | Proposed RPO | Proposed RTO |
+| Scenario | Recovery route | RPO | RTO |
 |---|---|---|---|
 | Bad change, bad import or mistaken deletion in D1 | Time Travel restore to just before the change | 1 minute | 2 hours |
-| Media or snapshot object deleted or corrupted | Restore from the independent R2 copy | 24 hours | 4 hours |
+| Media or snapshot object deleted or corrupted | Restore from the NAS copy | 24 hours | 4 hours |
 | Cloudflare account lost or database deleted | New account and resources, from independent copies | 24 hours | 2 working days |
 | Cloudflare regional or global outage | Wait; no second provider is planned | n/a | Cloudflare's own restoration |
 
@@ -95,8 +95,8 @@ Audit-store outages were already covered by W4 (fail-closed reads and mutation e
 
 ## What W11 still needs from people
 
-1. **The business owner approves the objectives** above, or replaces them.
-2. **The operations owner chooses where independent copies live:** another account or provider, with separate credentials and encryption. Also choose how often copies are taken and how long they are kept, coordinated with W12 retention. An export holds every row, PHI included, so the destination needs the same agreements as the source (W10).
-3. **Automate the copy** once the destination is chosen: scheduled D1 exports plus an R2 copy that keeps metadata, run with a token limited to read.
+1. ~~The business owner approves the objectives~~ Approved 1 December 2026.
+2. ~~The operations owner chooses where independent copies live~~ A dedicated on-premises NAS, daily, 30 daily plus 12 month-end copies. Record the NAS encryption and key custody.
+3. **Automate the copy:** scheduled D1 exports plus an R2 copy that keeps metadata, run with a token limited to read.
 4. **Run a staged restore** from a production copy into isolated resources. Run the drill tool on it, time each step against the RTO, and record the result and owner.
-5. **Decide whether an emergency read-only mode is needed.** Without one, a restore means taking the CMS offline.
+5. **Build the emergency read-only mode** (decided 1 December 2026). Until it exists, a restore means taking the CMS offline.

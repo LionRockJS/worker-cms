@@ -1,7 +1,7 @@
 {
-  "description": "Capacity budgets (G6; A.8.6). PROPOSED values from local measurement and current limits, pending the operations owner's approval in a capacity review. backlog: the cron tick logs cms.backlog and warns with cms.backlog-over-budget when a queue exceeds its budget (src/core/compliance/operations/backlog.ts holds the same numbers; test/capacity.test.ts keeps them equal). roundTrips: D1 calls per operation, enforced by the named tests. latency: p95 targets in milliseconds for tools/load-test.mjs against a staging Worker.",
-  "approvedBy": null,
-  "approvedOn": null,
+  "description": "Capacity budgets (G6; A.8.6). Values from local measurement and current limits, approved by the owner on 2026-12-01 (docs/audit/decisions/2026-12-01-blocking-decisions.md). backlog: the cron tick logs cms.backlog and warns with cms.backlog-over-budget when a queue exceeds its budget (src/core/compliance/operations/backlog.ts holds the same numbers; test/capacity.test.ts keeps them equal). roundTrips: D1 calls per operation, enforced by the named tests. latency: p95 targets in milliseconds for tools/load-test.mjs against a staging Worker.",
+  "approvedBy": "Colin Leung",
+  "approvedOn": "2026-12-01",
   "backlog": {
     "auditOutboxPending": 50,
     "externalOperationsOpen": 100,

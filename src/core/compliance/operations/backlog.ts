@@ -3,8 +3,8 @@ import type { Env } from '../../../types';
 /**
  * G6 (A.8.6): backlog metrics for the queues the CMS drains itself. Each is a
  * count of work waiting; a growing one means the drain is not keeping up or
- * a dependency is down. Budgets are PROPOSED (docs/compliance/capacity-budgets.json,
- * kept equal by test/capacity.test.ts) until the capacity review approves them.
+ * a dependency is down. Budgets were approved on 2026-12-01
+ * (docs/compliance/capacity-budgets.json, kept equal by test/capacity.test.ts).
  */
 export const BACKLOG_BUDGETS = {
   auditOutboxPending: 50,

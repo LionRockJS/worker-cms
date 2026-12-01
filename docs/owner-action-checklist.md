@@ -4,27 +4,44 @@ Start with the four decisions flagged as blockers on the [compliance status page
 
 ## 1. Make the decisions that unblock other work
 
-- [ ] **Choose the backup destination.** Specify where independent copies of the D1 databases and R2 objects will be stored. *(W11 · A.5.30, A.8.13)*
-- [ ] **Approve field-level disclosure rules.** Decide which fields each audience may see, which must be masked, and which need classification labels. *(G3 · A.8.11, A.5.13)*
-- [ ] **Choose the remote-access gateway.** Decide which identity and device checks the gateway must enforce. Verify the deployed rules in section 4. *(G4 · A.6.7, A.8.20)*
-- [ ] **Set recovery and capacity targets.** Record which services and data are critical, how much data loss is acceptable (RPO), how quickly service must return (RTO), and the capacity budgets. Decide whether emergency operation requires a read-only mode. These decisions give the drills in section 8 their pass criteria. *(G6, W11 · A.5.29, A.8.6 · HIPAA §164.308(a)(7))*
+Decided 1 December 2026; see the [decision record](audit/decisions/2026-12-01-blocking-decisions.md). Independent review by @kohanajs is pending.
+
+- [x] **Choose the backup destination.** Specify where independent copies of the D1 databases and R2 objects will be stored. *(W11 · A.5.30, A.8.13)*
+- [x] **Approve field-level disclosure rules.** Decide which fields each audience may see, which must be masked, and which need classification labels. *(G3 · A.8.11, A.5.13)*
+- [x] **Choose the remote-access gateway.** Decide which identity and device checks the gateway must enforce. Verify the deployed rules in section 4. *(G4 · A.6.7, A.8.20)*
+- [x] **Set recovery and capacity targets.** Record which services and data are critical, how much data loss is acceptable (RPO), how quickly service must return (RTO), and the capacity budgets. Decide whether emergency operation requires a read-only mode. These decisions give the drills in section 8 their pass criteria. *(G6, W11 · A.5.29, A.8.6 · HIPAA §164.308(a)(7))*
 
 ## 2. Assign owners and approve the security baseline
 
+Recorded 1 December 2026 in the [section 2 decision record](audit/decisions/2026-12-01-section-2-owners-and-baseline.md). Owners are assigned and the regulated target for cowise is approved. Still open: an asset-retirement example, the @kohanajs library approval and the `CMS_RELEASE_REVIEWS_JSON` secret. ePHI analysis is not applicable until the first ePHI is processed.
+
 - [ ] **Assign asset owners and demonstrate inventory upkeep.** Give each asset a named owner. Keep one example each of adding, changing, and retiring an asset. *(A.5.9)*
 - [ ] **Approve the application security baseline for each deployment.** Record the deployment scope, applicable controls, requirements, control owners and reviewers, risk owners, residual-risk decisions, and target level of trust for each in-scope release. Approve the W15 control library and link requirements to release acceptance evidence. Verify repository review settings. *(A.8.26 · ISO 27034 Part 2 and Part 3 §§6.1–6.3)*
-- [ ] **Complete the enterprise ePHI risk analysis where applicable.** Cover the organization’s handling of electronic protected health information beyond the CMS. Record treatment decisions and who owns each one. *(HIPAA §164.308(a)(1)(ii)(A–B))*
-- [ ] **Schedule periodic compliance evaluations.** Assign a reviewer and retain dated results covering both technical controls and operating procedures. *(A.5.36 · HIPAA §164.308(a)(8))*
+- [x] **Complete the enterprise ePHI risk analysis where applicable.** Cover the organization’s handling of electronic protected health information beyond the CMS. Record treatment decisions and who owns each one. *(HIPAA §164.308(a)(1)(ii)(A–B))*
+- [x] **Schedule periodic compliance evaluations.** Assign a reviewer and retain dated results covering both technical controls and operating procedures. *(A.5.36 · HIPAA §164.308(a)(8))*
 
 ## 3. Approve access and exercise the account lifecycle
+
+Decided 1 December 2026; see the [section 3 decision record](audit/decisions/2026-12-01-section-3-access.md). Staging rehearsals passed for `JWT_SECRET` rotation, the account lifecycle and emergency access. Still open:
+
+- **Settings:** set `ALLOWED_EMAIL_DOMAINS` on each deployment, and `INDEPENDENT_APPROVAL_REQUIRED` on eventuai.
+- **Production review:** export the effective role matrix of each production deployment, and review the Cloudflare administrators.
+- **Evidence:** collect MFA evidence for each provider, and run a bypass test.
+- **Keys:** rehearse field-key (`kek`) rotation and the credential-compromise procedure.
 
 - [ ] **Sign off on one access matrix per deployment.** Map job duties to roles and permissions, list conflicting duties and high-risk changes requiring independent approval, and enable the approval rule where two administrators exist. Confirm users have individual accounts. Keep a deployed example of both an allowed and a denied action. *(A.5.3, A.5.15 · HIPAA §§164.308(a)(4), 164.312(a)(2)(i))*
 - [ ] **Run one workforce access review.** Set `ALLOWED_EMAIL_DOMAINS`. Exercise onboarding, a job change, and offboarding. Record who approved access, what changed, and how long revocation took. Review last-sign-in data and the actual Cloudflare and GitHub administrator lists. *(A.5.16, A.5.18, A.8.2 · HIPAA §164.308(a)(3))*
 - [ ] **Approve authentication and workstation rules.** Decide where MFA is required and enforced, approve the idle timeout and clear-desk/workstation rules, and retain identity-provider MFA evidence and bypass-test results. If you choose MFA inside the Eventuai provider, the page identifies a separate `oauth/` implementation dependency. *(A.7.7, A.8.5 · HIPAA §164.312(d))*
 - [ ] **Approve the key policy and rehearse rotation.** Verify platform TLS and encryption at rest, give each plugin its own secret, and provision field-encryption keys per deployment. Rotate `JWT_SECRET` in staging, rehearse field-key rotation, and exercise the credential-compromise recovery procedure. *(A.5.17, A.8.24)*
-- [ ] **Rehearse emergency access.** Approve the recovery path, grant narrowly scoped emergency access, revoke it, and review the resulting audit trail. *(HIPAA §164.312(a)(2)(ii))*
+- [x] **Rehearse emergency access.** Approve the recovery path, grant narrowly scoped emergency access, revoke it, and review the resulting audit trail. *(HIPAA §164.312(a)(2)(ii))*
 
 ## 4. Verify production and release permissions
+
+Checked 1 December 2026; see the [section 4 record](audit/decisions/2026-12-01-section-4-production.md). `account_id` is pinned and the separation check passes. A Cloudflare staging Worker was created. The approved release path is a recorded deploy from the owner's Mac. Still open:
+
+- **Drift:** eventuai has drifted from its config in three variables. The self-hosted cowise configuration has not been read.
+- **Access:** a Cloudflare administrator has no 2FA. The scoped deploy token and the trial pull request are still to do.
+- **Pi:** the host firewall egress rules are unverified.
 
 - [ ] **Verify environment and network isolation.** Pin `account_id` per environment. Check actual Cloudflare resources and credentials for development, test, and production separation. Verify deployed gateway and outbound network rules, including Docker egress if self-hosted. *(A.8.20, A.8.22, A.8.31)*
 - [ ] **Prove that only authorized changes can reach production.** Set real `CODEOWNERS`, review GitHub membership and ruleset bypasses, and confirm code-owner review on a trial pull request. Configure protected GitHub environments, verify branch and deployment permissions in GitHub and Cloudflare, and restrict production credentials to the verified release path. *(A.8.4, A.8.19, A.8.25)*
