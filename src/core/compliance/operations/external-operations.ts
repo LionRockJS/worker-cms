@@ -75,3 +75,62 @@ export async function externalOperationHealth(env: Env): Promise<{ sent: number;
   ).first<{ sent: number; uncertain: number }>();
   return { sent: row?.sent ?? 0, uncertain: row?.uncertain ?? 0 };
 }
+
+export type OperationResolution = 'confirmed' | 'reapplied' | 'superseded' | 'abandoned' | 'manual';
+
+/** A stored operation, as the sweep and the operator queue read it. */
+export interface OperationRecord extends ExternalOperation {
+  /** Insertion order; later operations on the same target supersede earlier ones. */
+  seq: number;
+  state: 'sent' | 'done' | 'uncertain' | 'withheld' | 'resolved';
+  attempts: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface OperationRow {
+  seq: number; id: string; kind: string; destination: string; targets: string; actor: string;
+  data_class: string; state: OperationRecord['state']; attempts: number; created_at: string; updated_at: string;
+}
+
+const toRecord = (row: OperationRow): OperationRecord => ({
+  seq: row.seq, id: row.id, kind: row.kind, destination: row.destination, targets: JSON.parse(row.targets),
+  actor: JSON.parse(row.actor), dataClass: row.data_class, state: row.state, attempts: row.attempts,
+  createdAt: row.created_at, updatedAt: row.updated_at,
+});
+
+const SELECT_RECORD = 'SELECT rowid AS seq, id, kind, destination, targets, actor, data_class, state, attempts, created_at, updated_at FROM external_operations';
+
+export async function operationRecord(env: Env, id: string): Promise<OperationRecord | null> {
+  const row = await env.DB.prepare(`${SELECT_RECORD} WHERE id = ?`).bind(id).first<OperationRow>();
+  return row ? toRecord(row) : null;
+}
+
+/** Uncertain operations, oldest first. */
+export async function uncertainOperations(env: Env, limit = 20): Promise<OperationRecord[]> {
+  const { results } = await env.DB.prepare(`${SELECT_RECORD} WHERE state = 'uncertain' ORDER BY rowid LIMIT ?`)
+    .bind(limit).all<OperationRow>();
+  return results.map(toRecord);
+}
+
+/** The targets of `operation` that a later, non-withheld operation at the same destination has also touched. */
+export async function supersededTargets(env: Env, operation: OperationRecord): Promise<Set<string>> {
+  const { results } = await env.DB.prepare(
+    `SELECT DISTINCT target.value AS item FROM external_operations later, json_each(later.targets) target
+     WHERE later.destination = ? AND later.rowid > ? AND later.state <> 'withheld'
+       AND target.value IN (SELECT value FROM json_each(?))`,
+  ).bind(operation.destination, operation.seq, JSON.stringify(operation.targets)).all<{ item: string }>();
+  return new Set(results.map(({ item }) => item));
+}
+
+/** Close an open operation. Only `uncertain` (or a re-applied `done`/`sent`) can be resolved; resolved rows never reopen. */
+export function resolveOperationStatement(env: Env, id: string, resolution: OperationResolution): D1PreparedStatement {
+  return env.DB.prepare(
+    `UPDATE external_operations SET state = 'resolved', resolution = ?, resolved_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ? AND state IN ('uncertain', 'sent', 'done') RETURNING id`,
+  ).bind(resolution, id);
+}
+
+export async function resolveOperation(env: Env, id: string, resolution: OperationResolution): Promise<boolean> {
+  return (await resolveOperationStatement(env, id, resolution).first<{ id: string }>())?.id === id;
+}

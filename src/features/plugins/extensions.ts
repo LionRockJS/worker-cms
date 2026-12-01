@@ -54,7 +54,7 @@ registerCoreExtensions({
       targets.push({
         id,
         approvalKey: `plugin:${id}:${suffix}`,
-        async send(path, body) {
+        async send(path, body, operationId) {
           const current = await pluginById(env, id);
           if (!current?.secret || !current.manifest.publishTarget ||
               current.registration?.uuid !== registration.uuid || current.binding !== plugin.binding) {
@@ -62,6 +62,8 @@ registerCoreExtensions({
           }
           const headers = new Headers({ 'content-type': 'application/json' });
           setPluginAuthHeaders(headers, current.secret, pluginTenantId(env));
+          // W4b R5 (D3): lets a plugin recognise a retry of the same operation.
+          if (operationId) headers.set('x-cms-operation-id', operationId);
           return current.fetcher.fetch(`${PLUGIN_ORIGIN}${PLUGIN_PREFIX}${path}`, {
             method: 'POST',
             headers,

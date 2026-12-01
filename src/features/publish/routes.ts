@@ -19,6 +19,8 @@ import { classFor } from '../../core/compliance/classification/model';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { latestPublicationApproval, parsePublicationApprovals } from './approvals';
 import { abortIf } from '../../core/db/transaction-guard';
+import { operationRecord, resolveOperationStatement, uncertainOperations } from '../../core/compliance/operations/external-operations';
+import { MAX_RECONCILE_ATTEMPTS, reconcileOperation } from './operations';
 
 export const publishRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
@@ -78,6 +80,75 @@ publishRoutes.post('/settings/publication-approvals', requirePermission('menu:ma
     return c.json({ version }, 200, approvalHeaders);
   } catch {
     return c.json({ error: 'publication_approvals_unavailable' }, 503, approvalHeaders);
+  }
+});
+
+// ── Uncertain publication operations (W4b R5c operator queue) ─────────────────
+// Operations the sweep could not settle: no lookup at the destination (plugin
+// targets), a plugin actor, or the attempt cap. Metadata only, never content.
+
+publishRoutes.get('/settings/publication-operations', requirePermission('menu:manage'), async c => {
+  try {
+    const authority = await captureAccessAuthorization(c.env, c.get('user'), 'menu:manage');
+    if (!authority.allowed || !authority.admin) return c.notFound();
+    const operations = await uncertainOperations(c.env, 100);
+    recordTableReads('publish.operations-read', 'external_operations', operations.map(({ id }) => id));
+    const refused = await flushReadAudit(c);
+    if (refused) return refused;
+    return c.json({ operations: operations.map(operation => ({
+      id: operation.id, kind: operation.kind, destination: operation.destination, targets: operation.targets,
+      actorUserId: operation.actor.userId, attempts: operation.attempts, capped: operation.attempts >= MAX_RECONCILE_ATTEMPTS,
+      createdAt: operation.createdAt, updatedAt: operation.updatedAt,
+    })) }, 200, approvalHeaders);
+  } catch {
+    return c.json({ error: 'publication_operations_unavailable' }, 503, approvalHeaders);
+  }
+});
+
+/** Run the lookup, and reconciliation if the target is missing, for one operation now. */
+publishRoutes.post('/settings/publication-operations/:id/check', requirePermission('menu:manage'), async c => {
+  assertRegulatedWritesAllowed(c.env);
+  try {
+    const authority = await captureAccessAuthorization(c.env, c.get('user'), 'menu:manage');
+    if (!authority.allowed || !authority.admin) return c.notFound();
+    const operation = await operationRecord(c.env, c.req.param('id'));
+    if (!operation) return c.json({ error: 'operation_not_found' }, 404, approvalHeaders);
+    if (operation.state !== 'uncertain') return c.json({ error: 'operation_not_uncertain', state: operation.state }, 409, approvalHeaders);
+    const outcome = await reconcileOperation(c.env, operation);
+    logAudit(c, 'publish.operation-check', 'external_operation', operation.id, { outcome, attempts: operation.attempts });
+    return c.json({ outcome, state: (await operationRecord(c.env, operation.id))?.state ?? null }, 200, approvalHeaders);
+  } catch {
+    return c.json({ error: 'publication_operations_unavailable' }, 503, approvalHeaders);
+  }
+});
+
+/** Close an uncertain operation by hand, with the operator's reason in the audit record. */
+publishRoutes.post('/settings/publication-operations/:id/resolve', requirePermission('menu:manage'), async c => {
+  assertRegulatedWritesAllowed(c.env);
+  const input = await c.req.json<{ reason?: unknown }>().catch(() => null);
+  const reason = typeof input?.reason === 'string' ? input.reason.trim() : '';
+  if (reason.length < 10 || reason.length > 500) return c.json({ error: 'reason_required' }, 400, approvalHeaders);
+  try {
+    const authority = await captureAccessAuthorization(c.env, c.get('user'), 'menu:manage');
+    if (!authority.allowed || !authority.admin) return c.notFound();
+    const operation = await operationRecord(c.env, c.req.param('id'));
+    if (!operation) return c.json({ error: 'operation_not_found' }, 404, approvalHeaders);
+    if (operation.state !== 'uncertain') return c.json({ error: 'operation_not_uncertain', state: operation.state }, 409, approvalHeaders);
+    const evidence = mutationAuditEvidence(c, {
+      action: 'publish.operation-resolve', entityType: 'external_operation', entityId: operation.id,
+      detail: { resolution: 'manual', reason, kind: operation.kind, destination: operation.destination, attempts: operation.attempts },
+    }, classFor(authority.policy, 'table', 'external_operations') ?? 'none',
+    { requirePreviousChange: true, policy: authority.policy });
+    await c.env.DB.batch([
+      authority.guard(),
+      resolveOperationStatement(c.env, operation.id, 'manual'),
+      evidence.write,
+      evidence.guard,
+      abortIf(c.env, "NOT EXISTS (SELECT 1 FROM external_operations WHERE id = ? AND state = 'resolved' AND resolution = 'manual')", [operation.id]),
+    ]);
+    return c.json({ id: operation.id, resolution: 'manual' }, 200, approvalHeaders);
+  } catch {
+    return c.json({ error: 'publication_operations_unavailable' }, 503, approvalHeaders);
   }
 });
 

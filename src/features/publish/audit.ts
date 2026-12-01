@@ -19,12 +19,14 @@ export async function auditPublishTransfer(
   pages: Page[], tags: PublishedTag[],
   actor: AuditActor = { userId: null, roles: null, sessionSid: null, via: 'system:publish' },
   snapshots?: PublishSnapshot[],
+  /** W4b R5c: a reconciliation re-applies under the original operation id. */
+  deliveryId: string = crypto.randomUUID(),
 ) {
   assertRegulatedWritesAllowed(env);
   const policy = await resolveDataClasses(env, true);
   if (!policy.ok) throw new Error('Publication classification unavailable');
   const approvalVersion = await requirePublicationApproval(env, adapter.approvalKey, operation === 'page' ? 'page' : 'taxonomy', tags, snapshots);
-  const detail = { destination: adapter.id, operation, delivery_id: crypto.randomUUID(), phase: 'intent',
+  const detail = { destination: adapter.id, operation, delivery_id: deliveryId, phase: 'intent',
     classification_policy_version: policy.version,
     ...(approvalVersion === undefined ? {} : { approval_version: approvalVersion }) };
   const targetCount = operation === 'page' ? pages.length : tags.length;
@@ -133,8 +135,9 @@ export async function withdrawalReads(env: Env, operation: 'unpublish' | 'remove
 
 export async function auditWithdrawal(env: Env, adapter: PublishAdapter, operation: 'unpublish' | 'remove-tag', ids: string[],
   reads: () => Promise<PendingRead[]>, actor: AuditActor = { userId: null, roles: null, sessionSid: null, via: 'system:withdrawal' },
+  deliveryId: string = crypto.randomUUID(),
 ) {
-  const delivery = { actor, destination: adapter.id, operation, id: crypto.randomUUID(), targetCount: ids.length,
+  const delivery = { actor, destination: adapter.id, operation, id: deliveryId, targetCount: ids.length,
     targets: ids, dataClass: 'none' as const, containment: true };
   const audited = await auditOutboundIntent(env, { action: 'publish.withdrawal-intent', destination: adapter.id, operation,
     targetType: operation === 'unpublish' ? 'withdrawal_page' : 'withdrawal_tag', ids, actor, containment: true, deliveryId: delivery.id,

@@ -66,7 +66,7 @@ Automatic re-apply runs only for destinations whose writes are idempotent replac
 
 ### 5. Manual review
 
-Unresolved operations past their cap, or with an `unknown` lookup, appear in the audit area as an operator queue showing operation metadata only. An authorized operator can:
+Unresolved operations past their cap, or with an `unknown` lookup, wait in an operator queue showing operation metadata only. As built, the queue is a JSON API under `/admin/settings/publication-operations`. An authorized operator can:
 
 - **re-check:** run the lookup again;
 - **reconcile:** run the same reconciliation as the sweep;
@@ -104,8 +104,20 @@ A later local edit does not invalidate an earlier operation's lookup: the questi
 Each slice is one reviewable commit with its tests.
 
 1. **R5a (done in source, 1 December 2026):** the `external_operations` table and the marker columns (migrations `0016` and published `0004`), record writes in `sendPublicationDelivery` for publication, withdrawal and tags, and the cron sweep marking expired leases `uncertain`. Tests: `test/external-operations.test.ts`. No lookup or retry yet.
-2. **R5b:** markers and lookups for the published D1 and R2. The sweep resolves `confirmed` and `absent`.
-3. **R5c:** reconciliation for publication under D4, plus the operator queue.
+2. **R5b (done in source, 1 December 2026):**
+   - Adapters take an optional `PublishContext { operationId }`.
+   - The published D1 writes `last_operation_id` in the same statement as each page and tag.
+   - R2 stores `customMetadata.operationId` on each page object.
+   - Plugin targets receive `x-cms-operation-id` (D3).
+   - `operationMarkers()` answers the lookup. R2 counts a page as published only when its object and its index entry both exist, and as removed only when neither does.
+3. **R5c (done in source, 1 December 2026):**
+   - `src/features/publish/operations.ts` runs from the publish feature's cron hook and handles up to 20 uncertain operations per tick:
+     - `applied` resolves as `confirmed` (or `reapplied` after a retry);
+     - targets touched by a later operation resolve as `superseded`;
+     - `absent` re-sends the target's current state through the ordinary publish or withdrawal path, scoped to that destination and reusing the operation id, then checks the result at the destination.
+   - Authority is rechecked first: a user must still exist and hold `content:publish`. A withdrawal only needs the target to still exist. Plugin-asserted actors go to the operator. Regulated and submission-mirror refusals become `withheld`.
+   - The operator queue is a JSON API beside the publication approvals, admin-only (`menu:manage`). `GET /admin/settings/publication-operations` lists uncertain operations; `POST …/:id/check` runs one now; `POST …/:id/resolve` closes one as `manual`, with a required reason in the same audited batch. A screen for it is not built yet.
+   - Tests: `test/publication-operations.test.ts`.
 4. **R4a–c:** the same record and lookup for queue sends, trash withdrawal, plugin hooks and dispatch (with D3).
 5. **R3:** remaining local writers from the inventory.
 6. **R6:** the fault, concurrency, capacity and migration acceptance on the release candidate.

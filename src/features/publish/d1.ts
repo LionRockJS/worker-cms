@@ -4,7 +4,7 @@
 // page_tags / tags and serves the admin UI's live-state reads.
 // ============================================================
 
-import type { LivePageSnapshot, PublishAdapter, PublishSnapshot, PublishedTag } from '../../contracts/publish';
+import type { LivePageSnapshot, PublishAdapter, PublishContext, PublishSnapshot, PublishedTag } from '../../contracts/publish';
 import { nextIdSql } from '../../core/db/snapshot-id';
 
 /** Internal projections only: capture taxonomy provenance with the source row,
@@ -54,7 +54,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
 
   /** The pair of statements that makes one catalogue row match `DB.tags`,
    *  ids included — a published link is only resolvable if the id agrees. */
-  const catalogueStatements = (tag: PublishedTag): D1PreparedStatement[] => [
+  const catalogueStatements = (tag: PublishedTag, operationId: string | null): D1PreparedStatement[] => [
     // The whole tag catalogue is CMS-owned — nothing else writes it — so a row
     // holding this tag's id or slug under a different uuid is a stale mirror,
     // not someone else's data. Clearing it first keeps the upsert from tripping
@@ -62,8 +62,8 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
     publishedDb.prepare('DELETE FROM tags WHERE (id = ? OR slug = ?) AND uuid <> ?')
       .bind(tag.id, tag.slug, tag.uuid),
     publishedDb.prepare(
-      `INSERT INTO tags (id, uuid, name, slug, weight, taxonomy_slug, parent_tag, lect)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO tags (id, uuid, name, slug, weight, taxonomy_slug, parent_tag, lect, last_operation_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(uuid) DO UPDATE SET
          id = excluded.id,
          name = excluded.name,
@@ -71,7 +71,8 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
          weight = excluded.weight,
          taxonomy_slug = excluded.taxonomy_slug,
          parent_tag = excluded.parent_tag,
-         lect = excluded.lect`,
+         lect = excluded.lect,
+         last_operation_id = excluded.last_operation_id`,
     ).bind(
       tag.id,
       tag.uuid,
@@ -81,6 +82,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
       tag.taxonomy_slug,
       tag.parent_tag,
       tag.lect,
+      operationId,
     ),
   ];
 
@@ -93,9 +95,11 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
 
   /** Upserts the live page row, ids included, so a republish under the same
    *  uuid lands on the same row whatever its previous id was. */
-  const pageStatement = (page: PublishSnapshot['page']): D1PreparedStatement => publishedDb.prepare(
-    `INSERT INTO pages (id, uuid, name, slug, weight, start, end, timezone, page_type, lect, page_id, creator, editors)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  // The W4b R5 marker is written in the same statement as the content, so a
+  // lookup that finds it knows that operation's content landed.
+  const pageStatement = (page: PublishSnapshot['page'], operationId: string | null): D1PreparedStatement => publishedDb.prepare(
+    `INSERT INTO pages (id, uuid, name, slug, weight, start, end, timezone, page_type, lect, page_id, creator, editors, last_operation_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(uuid) DO UPDATE SET
        id = excluded.id,
        name = excluded.name,
@@ -108,7 +112,8 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
        lect = excluded.lect,
        page_id = excluded.page_id,
        creator = excluded.creator,
-       editors = excluded.editors`,
+       editors = excluded.editors,
+       last_operation_id = excluded.last_operation_id`,
   ).bind(
     page.id,
     page.uuid,
@@ -123,6 +128,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
     page.page_id,
     page.creator,
     page.editors,
+    operationId,
   );
 
   const keyStatements = (uuid: string, rows: Array<{ version: number; wrapped_dek: string }>): D1PreparedStatement[] => [
@@ -175,7 +181,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
    * by page means a slice that fails part way is a prefix of published pages,
    * not a page in a half-written state.
    */
-  const writeSlice = async (snapshots: PublishSnapshot[]): Promise<void> => {
+  const writeSlice = async (snapshots: PublishSnapshot[], operationId: string | null): Promise<void> => {
     if (!snapshots.length) return;
 
     // One read for the whole slice: a live row under this uuid may carry an id
@@ -196,7 +202,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
     for (const { tagCatalogue } of snapshots) {
       for (const tag of tagCatalogue) if (!catalogue.has(tag.uuid)) catalogue.set(tag.uuid, tag);
     }
-    await runGrouped([...catalogue.values()].map(catalogueStatements));
+    await runGrouped([...catalogue.values()].map((tag) => catalogueStatements(tag, operationId)));
 
     // Keys travel with their page, so a page is never live without the keys
     // its sealed values need, nor left with keys it no longer carries values for.
@@ -208,7 +214,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
           ? [publishedDb.prepare('DELETE FROM page_tags WHERE page_id = ?').bind(staleId)]
           : []),
         publishedDb.prepare('DELETE FROM page_tags WHERE page_id = ?').bind(page.id),
-        pageStatement(page),
+        pageStatement(page, operationId),
         ...tags.map((tag) => linkStatement(page.id, tag)),
         ...(keys ? keyStatements(page.uuid, keys.get(page.uuid) ?? []) : []),
       ];
@@ -219,12 +225,12 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
     id: 'd1',
     approvalKey: 'd1',
 
-    async publish(snapshot: PublishSnapshot): Promise<void> {
-      await writeSlice([snapshot]);
+    async publish(snapshot: PublishSnapshot, context?: PublishContext): Promise<void> {
+      await writeSlice([snapshot], context?.operationId ?? null);
     },
 
-    async publishMany(snapshots: PublishSnapshot[]): Promise<void> {
-      await writeSlice(snapshots);
+    async publishMany(snapshots: PublishSnapshot[], context?: PublishContext): Promise<void> {
+      await writeSlice(snapshots, context?.operationId ?? null);
     },
 
     async unpublish(uuid: string): Promise<void> {
@@ -262,8 +268,8 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
       }
     },
 
-    async publishTags(tags: PublishedTag[]): Promise<void> {
-      await runBatched(tags.flatMap(catalogueStatements));
+    async publishTags(tags: PublishedTag[], context?: PublishContext): Promise<void> {
+      await runBatched(tags.flatMap((tag) => catalogueStatements(tag, context?.operationId ?? null)));
     },
 
     async removeTag(tagId: number): Promise<void> {
@@ -274,6 +280,20 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
         // DB.tags clears the same column under its ON DELETE SET NULL.
         publishedDb.prepare('UPDATE tags SET parent_tag = NULL WHERE parent_tag = ?').bind(tagId),
       ]);
+    },
+
+    async operationMarkers(kind: 'page' | 'tag', ids: string[]): Promise<Map<string, string | null>> {
+      const markers = new Map<string, string | null>();
+      const key = kind === 'page' ? 'uuid' : 'id';
+      for (let index = 0; index < ids.length; index += ID_LOOKUP_CHUNK) {
+        const chunk = ids.slice(index, index + ID_LOOKUP_CHUNK);
+        const { results } = await publishedDb.prepare(
+          `SELECT CAST(${key} AS TEXT) AS item, last_operation_id FROM ${kind === 'page' ? 'pages' : 'tags'}
+           WHERE CAST(${key} AS TEXT) IN (${chunk.map(() => '?').join(',')})`,
+        ).bind(...chunk).all<{ item: string; last_operation_id: string | null }>();
+        for (const row of results) markers.set(row.item, row.last_operation_id);
+      }
+      return markers;
     },
 
     async getLiveLect(uuid: string): Promise<string | null> {
