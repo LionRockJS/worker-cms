@@ -36,6 +36,7 @@ const ADMIN_KEEPALIVE_ASSET = '/assets/session-keepalive.js';
 
 /** The bootstrap starts the renderer once. It loads engines on demand. */
 const BOOTSTRAP_CLIENT_ASSETS: readonly string[] = [
+  '/assets/image-preview.js',
   '/assets/client-render.js',
 ];
 

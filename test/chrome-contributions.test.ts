@@ -199,10 +199,10 @@ describe('sidebar menu items by profile', () => {
     const expected = [...CORE_CLIENT_ASSETS, ...features.flatMap((feature) => feature.clientAssets ?? [])];
 
     expect(layoutData(html).clientAssets).toEqual(expected);
-    // The renderer loads first and only here: client-render.js
+    // The image helper loads before the renderer, which
     // replaces the document with what default.liquid renders. The keepalive
     // is admin-only and both shells load it (it binds once per page).
-    expect(bootstrap).toEqual(['/assets/client-render.js', '/assets/session-keepalive.js', ...expected]);
+    expect(bootstrap).toEqual(['/assets/image-preview.js', '/assets/client-render.js', '/assets/session-keepalive.js', ...expected]);
   });
 
   it('ships every declared client asset', async () => {

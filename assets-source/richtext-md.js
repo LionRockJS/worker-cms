@@ -91,7 +91,9 @@ import TurndownService from 'turndown';
     // The preview shows stored or collaborator-supplied HTML in the admin page,
     // so sanitize it first. The source textarea keeps the HTML as authored.
     function setPreviewHtml(html) {
-      preview.innerHTML = DOMPurify.sanitize(html);
+      const fragment = DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
+      window.WorkerCmsImages.scan(fragment);
+      preview.replaceChildren(fragment);
     }
 
     function setSourceHtml(html) {
@@ -128,7 +130,8 @@ import TurndownService from 'turndown';
     }
 
     function syncFromPreview(emit = false) {
-      const markdownValue = htmlToMarkdown(preview.innerHTML);
+      window.WorkerCmsImages.scan(preview);
+      const markdownValue = htmlToMarkdown(window.WorkerCmsImages.authoredHtml(preview));
       markdown.value = markdownValue;
       setSourceHtml(markdownToHtml(markdownValue));
       updateCounts();

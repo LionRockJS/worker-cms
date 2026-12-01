@@ -31,7 +31,7 @@ import { assertRegulatedWritesAllowed, isPluginApprovalRevocation, regulatedRequ
 import { FieldCryptoError } from './core/compliance/field-crypto/keyring';
 import { runSealedFieldSweep } from './core/pages/sealed-field-sweep';
 import { featureInstalled } from './features';
-import { generateCspNonce, requestContext } from './core/http/request-context';
+import { currentCspNonce, generateCspNonce, requestContext } from './core/http/request-context';
 import { viewRevision } from './core/http/view-revision';
 import type { Env, Variables, WorkerEnv } from './types';
 import { drainAuditMutationOutbox } from './core/compliance/audit/audit-mutation-outbox';
@@ -44,6 +44,7 @@ import { maintainSessionHygiene } from './core/auth/sessions/sessions';
 import { coreExtensions } from './core/extensions';
 import { withD1Sessions } from './core/db/d1-sessions';
 import { loadCustomIconSprite } from './core/settings/icons';
+import { imagePreviewDocument } from './core/render/image-preview';
 import { CUSTOM_ICON_SPRITE_PATH } from './core/render/icon-sprite';
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -194,6 +195,8 @@ app.get(CUSTOM_ICON_SPRITE_PATH, async (c) => {
   } });
 });
 
+app.get('/assets/image-preview', () => imagePreviewDocument(currentCspNonce()));
+
 app.get('/assets/*', async (c) => {
   const assetPath = new URL(c.req.url).pathname;
   const response = await c.env.VIEWS.fetch(`https://views.local${assetPath}`);
@@ -207,6 +210,7 @@ app.get('/assets/*', async (c) => {
 });
 
 // ── Login shortcut ────────────────────────────────────────────────────────────
+
 app.get('/login', (c) => c.redirect('/auth/login'));
 
 // ── Favicon ───────────────────────────────────────────────────────────────────

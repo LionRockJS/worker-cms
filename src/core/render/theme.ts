@@ -13,7 +13,7 @@
 // picks, and the dark/light blends stay next to the canvas they blend into.
 // ============================================================
 
-import { appFontStack, DEFAULT_PRIMARY_COLOR, normalizeHexColor } from '../settings/branding';
+import { APP_FONT_OPTIONS, appFontStack, DEFAULT_PRIMARY_COLOR, normalizeHexColor } from '../settings/branding';
 
 /** Canvas colours the faint accent tints blend into (see assets-source/admin.css).
  *  White doubles as the lightening end of the ramp for the `400` step. */
@@ -72,7 +72,9 @@ export function appearanceStyleSheet(primaryColor: unknown, appFont: unknown): s
   const primary = normalizeHexColor(primaryColor) ?? DEFAULT_PRIMARY_COLOR;
   const ink = accentInk(primary);
   const stack = appFontStack(appFont);
-  return `:root {
+  const fontOptions = APP_FONT_OPTIONS.map(({ value, stack }) => `.cms-font-${value} { font-family: ${stack}; }`).join('\n');
+  return `${fontOptions}
+:root {
   --cms-primary: ${primary};
   --cms-primary-ink: ${ink};
   --font-sans: ${stack};

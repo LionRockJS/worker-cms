@@ -22,9 +22,9 @@ export function buildContentSecurityPolicy(nonce: string, opts: CspOptions = {})
   return [
     "default-src 'self'",
     `script-src ${scriptSrc}`,
-    opts.adminDocument ? "style-src 'self' 'unsafe-inline'" : (nonce ? `style-src 'self' 'nonce-${nonce}'` : "style-src 'self'"),
-    // Authenticated editors display external images and rich-text previews.
-    opts.adminDocument ? "img-src 'self' data: https:" : "img-src 'self'",
+    nonce ? `style-src 'self' 'nonce-${nonce}'` : "style-src 'self'",
+    // Uploaded avatars and unsaved local files use data and blob URLs.
+    opts.adminDocument ? "img-src 'self' data: blob:" : "img-src 'self'",
     "connect-src 'self'",
     "form-action 'self'",
     "base-uri 'none'",

@@ -38,6 +38,22 @@ describe('content security policy', () => {
     }
   });
 
+  it('isolates external image loads in a script-sandboxed image document', async () => {
+    const response = await worker.fetch(new Request('http://localhost/assets/image-preview'));
+    expect(response.status).toBe(200);
+    const directives = response.headers.get('Content-Security-Policy')?.split('; ');
+    expect(directives).toContain("default-src 'none'");
+    expect(directives).toContain('img-src https:');
+    expect(directives).toContain("frame-ancestors 'self'");
+    expect(directives).toContain('sandbox allow-scripts');
+    expect(response.headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
+    const html = await response.text();
+    const nonce = html.match(/<script nonce="([^"]+)"/)?.[1];
+    expect(nonce).toBeTruthy();
+    expect(directives).toContain(`script-src 'nonce-${nonce}'`);
+    expect(directives).toContain(`style-src 'nonce-${nonce}'`);
+  });
+
   it('uses a fresh nonce per request', async () => {
     const [first, second] = await Promise.all([
       worker.fetch(new Request('http://localhost/auth/login')),

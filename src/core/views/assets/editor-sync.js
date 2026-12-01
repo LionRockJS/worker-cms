@@ -48,9 +48,9 @@
         var node;
         if (avatar) {
           node = document.createElement('img');
-          node.src = avatar;
           node.alt = userName;
           node.style.objectFit = 'cover';
+          node = window.WorkerCmsImages.display(node, avatar, 'cover');
         } else {
           node = document.createElement('div');
           node.textContent = initials(userName);
@@ -241,18 +241,18 @@
     function setSyncStatus(status) {
       if (!indicator) return;
       if (status === 'idle') {
-        indicator.style.display = 'none';
+        indicator.hidden = true;
         indicator.title = '';
       } else if (status === 'connected') {
-        indicator.style.display = '';
+        indicator.hidden = false;
         indicator.style.background = '#10b981';
         indicator.title = 'Live sync active';
       } else if (status === 'connecting') {
-        indicator.style.display = '';
+        indicator.hidden = false;
         indicator.style.background = '#f59e0b';
         indicator.title = 'Connecting...';
       } else {
-        indicator.style.display = '';
+        indicator.hidden = false;
         indicator.style.background = '#9ca3af';
         indicator.title = 'Sync disconnected - changes still save normally';
       }
@@ -338,9 +338,9 @@
         var node;
         if (info.avatar) {
           node = document.createElement('img');
-          node.src = info.avatar;
           node.alt = '';
           node.style.objectFit = 'cover';
+          node = window.WorkerCmsImages.display(node, info.avatar, 'cover');
         } else {
           node = document.createElement('div');
           node.textContent = initials(info.name);

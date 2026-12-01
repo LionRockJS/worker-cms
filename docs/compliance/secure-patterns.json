@@ -49,7 +49,7 @@
     { "rule": "SC-02", "file": "src/core/views/layout/default.liquid", "count": 3, "reason": "Navigation spinner markup; the only input is the clicked element's own class attribute." },
     { "rule": "SC-02", "file": "src/core/views/sections/tag-form.liquid", "count": 1, "reason": "Static option markup with empty spans; result text is then set with textContent." },
     { "rule": "SC-02", "file": "src/features/search/views/sections/advanced-search.liquid", "count": 1, "reason": "Clones the server-rendered criterion <template> with a numeric index substituted." },
-    { "rule": "SC-02", "file": "assets-source/richtext-md.js", "count": 2, "reason": "One decodes entities through a detached textarea (never inserted); the preview is passed through DOMPurify.sanitize first." },
+    { "rule": "SC-02", "file": "assets-source/richtext-md.js", "count": 1, "reason": "Decodes entities through a detached textarea that is never inserted." },
     { "rule": "SC-03", "file": "src/core/views/layout/default.liquid", "count": 1, "reason": "The layout body is the already-rendered, auto-escaped section output." },
     { "rule": "SC-03", "file": "src/core/views/sections/editor.liquid", "count": 2, "reason": "Structured block markup and the version diff, both built server-side with escHtml around every value." },
     { "rule": "SC-03", "file": "src/core/views/sections/login.liquid", "count": 1, "reason": "Provider icons are static SVG constants in code." },

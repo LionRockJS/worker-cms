@@ -688,7 +688,14 @@
     for (const attr of Array.from(parsed.body.attributes)) {
       document.body.setAttribute(attr.name, attr.value);
     }
-    document.body.innerHTML = parsed.body.innerHTML;
+    const body = document.createElement('template');
+    body.innerHTML = parsed.body.innerHTML;
+    // Replay only the nonce-checked scripts below, after the new body is live.
+    body.content.querySelectorAll('script').forEach((script) => {
+      if (script.type !== 'application/json') script.remove();
+    });
+    window.WorkerCmsImages.scan(body.content);
+    document.body.replaceChildren(body.content);
     executeScripts(parsed);
   }
 

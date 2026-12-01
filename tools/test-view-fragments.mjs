@@ -73,7 +73,8 @@ test('dashboard and editor controls follow the search and media switches indepen
         structuredBlock: fields.join(''),
       });
       assert.match(editor, /action="\/admin\/pages\/1" data-editor-form/);
-      assert.match(editor, /data-picture-preview src="https:\/\/example.com\/picture"/);
+      assert.match(editor, /<img data-picture-preview alt=""/);
+      assert.match(editor, /value="https:\/\/example.com\/picture"/);
       assert.match(editor, /href="https:\/\/example.com\/file"/);
       assert.equal((editor.match(/data-picture-url/g) ?? []).length, 2);
       assert.equal((editor.match(/data-picture-file/g) ?? []).length, media ? 2 : 0);
@@ -89,7 +90,7 @@ test('media owns the /media-preview rewrite of picture previews', () => {
     const views = assembleViews({ media });
     const core = views.get('assets/picture-field.js').toString();
     assert.doesNotMatch(core, /media-preview/);
-    const preview = { dataset: {}, classList: { add() {}, remove() {} }, addEventListener() {}, removeAttribute() {} };
+    const preview = { getAttribute(name) { return this[name]; }, setAttribute(name, value) { this[name] = value; }, dataset: {}, classList: { add() {}, remove() {} }, addEventListener() {}, removeAttribute() {} };
     const root = {
       dataset: {},
       querySelector: (selector) => ({
@@ -99,10 +100,12 @@ test('media owns the /media-preview rewrite of picture previews', () => {
     };
     const browser = {
       URL,
-      location: { origin: 'https://cms.test' },
+      addEventListener() {},
+      location: { origin: 'https://cms.test', href: 'https://cms.test/admin' },
       document: { querySelectorAll: () => [root] },
     };
     browser.window = browser;
+    runInNewContext(views.get('assets/image-preview.js').toString(), browser);
     runInNewContext(core, browser);
     assert.equal(preview.src, 'https://cms.test/media/pictures/a.png?v=1');
     if (media) {

@@ -3,9 +3,9 @@
   <div class="flex min-w-0 items-center gap-3">
     <div class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50 text-gray-400">
       {% if field.value != blank %}
-        <img data-picture-preview src="{{ field.value }}" alt="" class="h-full w-full object-cover">
+        <img data-picture-preview alt="" class="h-full w-full object-cover">
       {% else %}
-        <img data-picture-preview src="" alt="" class="hidden h-full w-full object-cover">
+        <img data-picture-preview alt="" class="hidden h-full w-full object-cover">
         <span data-picture-empty class="text-xs">{{ "view_strings.snippets_pagefield_picture_basic.image" | t }}</span>
       {% endif %}
     </div>
