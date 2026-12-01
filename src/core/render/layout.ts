@@ -150,7 +150,8 @@ export function assetRevisionQuery(revision?: string): string {
   return value ? `?r=${encodeURIComponent(value)}` : '';
 }
 
-function jsonScript(value: unknown): string {
+/** JSON safe to place inside a <script> element: no </script>, <!-- or line separators. */
+export function jsonScript(value: unknown): string {
   return JSON.stringify(value)
     .replace(/</g, '\\u003c')
     .replace(/>/g, '\\u003e')

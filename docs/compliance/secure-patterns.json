@@ -1,0 +1,62 @@
+{
+  "description": "Secure-coding pattern ratchet (G5; A.8.28). docs/secure-coding.md states the patterns; tools/check-secure-patterns.mjs counts the matchable ones in src/ and assets-source/ and fails when a file has more occurrences than its reviewed allowance below, or fewer (lower the allowance). Each rule names negative tests that must exist. Adding an allowance is a review decision: say why the occurrence is safe.",
+  "rules": {
+    "SC-01": {
+      "name": "SQL values are bound; ORDER BY, LIMIT and OFFSET take only allowlisted columns or code constants",
+      "tests": [
+        { "file": "test/cms-api.test.ts", "title": "refuses a batched list sort or order outside its allowlist" },
+        { "file": "test/secure-patterns.test.ts", "title": "maps an unknown advanced-search sort or order to a fixed default" },
+        { "file": "test/admin-utils.test.ts", "title": "normalizes operator, sort, and order with safe defaults" }
+      ]
+    },
+    "SC-02": {
+      "name": "Client code builds DOM with textContent and attributes; HTML strings only from static markup, server-escaped views or a sanitizer",
+      "tests": [
+        { "file": "test/secure-patterns.test.ts", "title": "delivers a stored page name with markup to the admin list without a live tag" },
+        { "file": "test/plugins.test.ts", "title": "strips scripts and scriptable attributes from chrome-wrapped plugin fragments" }
+      ]
+    },
+    "SC-03": {
+      "name": "Views auto-escape; | raw only for HTML the server built from escaped parts, and JSON in script elements uses jsonScript",
+      "tests": [
+        { "file": "test/secure-patterns.test.ts", "title": "encodes script JSON so a value cannot close the script element" },
+        { "file": "test/secure-patterns.test.ts", "title": "delivers a stored page name with markup to the admin list without a live tag" }
+      ]
+    },
+    "SC-04": {
+      "name": "No eval, new Function or string timers",
+      "tests": [
+        { "file": "test/plugins.test.ts", "title": "strips scripts and scriptable attributes from chrome-wrapped plugin fragments" }
+      ]
+    },
+    "SC-05": {
+      "name": "Tokens, ids and nonces come from crypto, never Math.random",
+      "tests": [
+        { "file": "test/identity-assurance.test.ts", "title": "refuses tokens signed with the previous secret" }
+      ]
+    }
+  },
+  "allowances": [
+    { "rule": "SC-01", "file": "src/core/db/bounded-mutation.ts", "count": 1, "reason": "ORDER BY takes the snapshot's order column, which callers pass as a code constant (default: the first listed field)." },
+    { "rule": "SC-01", "file": "src/core/pages/sealed-erasure.ts", "count": 1, "reason": "LIMIT is the MATCH_LIMIT constant." },
+    { "rule": "SC-01", "file": "src/core/pages/sealed-field-sweep.ts", "count": 1, "reason": "ORDER BY uses a fixed table alias chosen in code; the cursor and slice size are bound." },
+    { "rule": "SC-01", "file": "src/core/search/database/search.ts", "count": 1, "reason": "Sort and order come only through advancedSearchSort and advancedSearchOrder, which map anything else to updated_at DESC." },
+    { "rule": "SC-01", "file": "src/features/plugins/api/pages.ts", "count": 3, "reason": "Sort comes from LIST_BATCH_SORTS / LIST_BATCH_OUTER_SORTS and order is ASC or DESC; anything else is refused with invalid_query." },
+    { "rule": "SC-01", "file": "src/features/plugins/page-duplicate-evidence.ts", "count": 2, "reason": "LIMIT is MAX_COPIES + 1, a code constant." },
+    { "rule": "SC-02", "file": "src/core/views/assets/client-render.js", "count": 2, "reason": "Swaps in a page the CMS rendered from auto-escaped views, and writes a static error message." },
+    { "rule": "SC-02", "file": "src/core/views/assets/editor.js", "count": 2, "reason": "Static option markup with empty spans; result text is then set with textContent." },
+    { "rule": "SC-02", "file": "src/core/views/assets/privacy-table.js", "count": 1, "reason": "Static SVG icon markup with no data." },
+    { "rule": "SC-02", "file": "src/core/views/layout/default.liquid", "count": 3, "reason": "Navigation spinner markup; the only input is the clicked element's own class attribute." },
+    { "rule": "SC-02", "file": "src/core/views/sections/tag-form.liquid", "count": 1, "reason": "Static option markup with empty spans; result text is then set with textContent." },
+    { "rule": "SC-02", "file": "src/features/search/views/sections/advanced-search.liquid", "count": 1, "reason": "Clones the server-rendered criterion <template> with a numeric index substituted." },
+    { "rule": "SC-02", "file": "assets-source/richtext-md.js", "count": 2, "reason": "One decodes entities through a detached textarea (never inserted); the preview is passed through DOMPurify.sanitize first." },
+    { "rule": "SC-03", "file": "src/core/views/layout/default.liquid", "count": 1, "reason": "The layout body is the already-rendered, auto-escaped section output." },
+    { "rule": "SC-03", "file": "src/core/views/sections/editor.liquid", "count": 2, "reason": "Structured block markup and the version diff, both built server-side with escHtml around every value." },
+    { "rule": "SC-03", "file": "src/core/views/sections/login.liquid", "count": 1, "reason": "Provider icons are static SVG constants in code." },
+    { "rule": "SC-03", "file": "src/core/views/sections/read.liquid", "count": 1, "reason": "The live-version badge is built by the publish feature from escaped parts." },
+    { "rule": "SC-03", "file": "src/core/views/snippets/structured-editor.liquid", "count": 4, "reason": "Settings and content fragments rendered server-side from escaped parts by the structured editor." },
+    { "rule": "SC-03", "file": "src/core/views/snippets/structured-item-group.liquid", "count": 1, "reason": "Row markup rendered server-side from escaped parts by the structured editor." },
+    { "rule": "SC-03", "file": "src/core/views/snippets/structured-item.liquid", "count": 2, "reason": "Settings and content fragments rendered server-side from escaped parts by the structured editor." },
+    { "rule": "SC-03", "file": "src/features/search/views/sections/advanced-search.liquid", "count": 1, "reason": "Path options JSON inside a script element, encoded with jsonScript so it cannot close the element." }
+  ]
+}

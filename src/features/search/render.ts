@@ -32,6 +32,7 @@ import { resolveCmsConfig } from '../../core/content-types/content-config';
 import { draftPagesByIds, editorTaxonomy } from '../../core/pages/database/page-queries';
 import { publication } from '../services';
 import { renderPage } from '../../core/render/chrome';
+import { jsonScript } from '../../core/render/layout';
 import { coreExtensions } from '../../core/extensions';
 import { resolveBulkTargetIds } from '../../core/pages/bulk-action';
 import { previewLectTextReplacement, replaceLiteralText } from '../../core/pages/lect/replace-text';
@@ -140,7 +141,7 @@ export async function renderAdvancedSearch(c: AppContext, defaultPageType = 'all
       criteria: advancedSearchFormCriteria(criteria, taxonomy.taxonomies, taxonomy.tags),
       tagGroups: advancedSearchTagGroups(taxonomy.taxonomies, taxonomy.tags),
       pathOptions: pathOptionsByPageType[selectedPageType] ?? pathOptionsByPageType.all,
-      pathOptionsByPageTypeJson: JSON.stringify(pathOptionsByPageType),
+      pathOptionsByPageTypeJson: jsonScript(pathOptionsByPageType),
       nextCriterionIndex: Math.max(2, maxCriterionIndex + 1),
       operator,
       pageSize,

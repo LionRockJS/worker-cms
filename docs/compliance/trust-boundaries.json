@@ -1,0 +1,306 @@
+{
+  "description": "Trust boundaries of the CMS Worker (G5; A.8.27). Each boundary is a place where data or control crosses between the Worker and a party it trusts differently: browsers, signed-in staff, plugin Workers, identity providers, platform services and the public published copy. For each: what crosses, who is on the other side, how the Worker decides to trust it, the guards that enforce that (a file and a fragment that must stay in it), and negative tests that prove a refusal. tools/check-trust-boundaries.mjs discovers every inbound entry point (routes and handlers in src/index.ts, root-mounted feature routers, Durable Objects), every server-side global fetch and every Fetcher binding in Env, and fails when one is not registered here, when a guard fragment is gone or when a named test no longer exists. Owners and review are organisational and stay null until assigned.",
+  "reviewedBy": null,
+  "reviewedOn": null,
+  "boundaries": [
+    {
+      "id": "TB-01",
+      "name": "Front door: every HTTP request",
+      "direction": "inbound",
+      "counterpart": "Any internet client",
+      "trust": "None. Applies to every request before routing: canonical host, cross-origin mutation guard, body limits, scanner-bait bans, security and cache headers, refusal to serve with a weak JWT secret.",
+      "data": ["request metadata", "request bodies"],
+      "entries": ["handler fetch"],
+      "guards": [
+        { "file": "src/index.ts", "contains": "canonicalHostResponse(" },
+        { "file": "src/index.ts", "contains": "rejectCrossOriginMutation(" },
+        { "file": "src/index.ts", "contains": "MIN_JWT_SECRET_LENGTH" },
+        { "file": "src/core/http/request-body-limit.ts", "contains": "body_too_large" },
+        { "file": "src/core/security/request/bait-paths.ts", "contains": "export const baitPathBan" },
+        { "file": "src/core/security/request/response-headers.ts", "contains": "export function withSecurityHeaders" }
+      ],
+      "tests": [
+        { "file": "test/routes.test.ts", "title": "redirects non-canonical hosts before route handling" },
+        { "file": "test/routes.test.ts", "title": "rejects cross-origin mutations before protected routes run" },
+        { "file": "test/trust-boundaries.test.ts", "title": "refuses a request body over the route limit before the handler runs" },
+        { "file": "test/bait-paths.test.ts", "title": "serves the normal 404 for bait, then refuses /auth/* from that IP" },
+        { "file": "test/features.test.ts", "title": "refuses to serve outside localhost when JWT_SECRET is missing or short" }
+      ]
+    },
+    {
+      "id": "TB-02",
+      "name": "Sign-in and session refresh",
+      "direction": "inbound",
+      "counterpart": "Browsers returning from an OAuth identity provider",
+      "trust": "A callback is accepted only with the state and PKCE verifier from the signed oauth_state cookie; identities link by provider subject, not email; attempts are rate limited.",
+      "data": ["OAuth codes and tokens", "identity claims", "session cookies"],
+      "entries": ["route /auth", "get /login"],
+      "guards": [
+        { "file": "src/routes/auth.ts", "contains": "error=state_mismatch" },
+        { "file": "src/routes/auth.ts", "contains": "async function handleOAuthCallback" },
+        { "file": "src/routes/auth.ts", "contains": "function isEmailAllowed" }
+      ],
+      "tests": [
+        { "file": "test/trust-boundaries.test.ts", "title": "refuses an OAuth callback whose state does not match its cookie, before calling the provider" },
+        { "file": "test/features.test.ts", "title": "redirects with an S256 code challenge derived from the verifier in the state cookie" },
+        { "file": "test/routes.test.ts", "title": "does not sign in an unlinked OAuth identity just because its email matches" },
+        { "file": "test/rate-limit.test.ts", "title": "returns 429 with Retry-After when the limiter rejects" }
+      ]
+    },
+    {
+      "id": "TB-03",
+      "name": "Admin interface",
+      "direction": "inbound",
+      "counterpart": "Signed-in staff browsers, and feature routers mounted under /admin",
+      "trust": "A valid, unrevoked access token whose account and role are re-read on every request, then a capability check per route.",
+      "data": ["all CMS content, including PII/PHI", "configuration"],
+      "entries": ["route /admin"],
+      "guards": [
+        { "file": "src/routes/admin/index.ts", "contains": "adminRoutes.use('*', authMiddleware)" },
+        { "file": "src/core/auth/sessions/authenticate.ts", "contains": "export const authMiddleware" },
+        { "file": "src/core/auth/access/guards.ts", "contains": "export function requirePermission" }
+      ],
+      "tests": [
+        { "file": "test/routes.test.ts", "title": "redirects anonymous admin requests to login" },
+        { "file": "test/security-hardening.test.ts", "title": "denies a demoted account using its old administrator token" },
+        { "file": "test/security-hardening.test.ts", "title": "denies a replayed access token after its refresh session is revoked" },
+        { "file": "test/identity-assurance.test.ts", "title": "refuses a refresh token presented as the access token" }
+      ]
+    },
+    {
+      "id": "TB-04",
+      "name": "Plugin API (/__cms)",
+      "direction": "inbound",
+      "counterpart": "Registered plugin Workers",
+      "trust": "The registered plugin id with its current shared secret, then only the page types, scopes and file prefixes the host approved.",
+      "data": ["pages of approved types", "plugin files", "credits", "tenant configuration"],
+      "entries": ["public creditApiRoutes", "public pluginApiRoutes", "public pluginTenantRoutes", "public pluginPublishRoutes"],
+      "guards": [
+        { "file": "src/features/plugins/api/auth.ts", "contains": "export async function authenticatePlugin" },
+        { "file": "src/features/plugins/api/auth.ts", "contains": "export function forbiddenPageType" }
+      ],
+      "tests": [
+        { "file": "test/cms-api.test.ts", "title": "rejects a wrong shared secret" },
+        { "file": "test/cms-api.test.ts", "title": "rejects an unknown plugin id" },
+        { "file": "test/security-hardening.test.ts", "title": "rejects manifest access expansion without host approval" },
+        { "file": "test/canary-plugin-secret.test.ts", "title": "answers like a wrong secret, records the canary, and bans the IP from /auth" }
+      ]
+    },
+    {
+      "id": "TB-05",
+      "name": "Public media",
+      "direction": "inbound",
+      "counterpart": "Anonymous browsers and public sites",
+      "trust": "None. Only media marked public is served; private and plugin files are withheld before any cache lookup.",
+      "data": ["public media files and thumbnails"],
+      "entries": ["public mediaPublicRoutes"],
+      "guards": [
+        { "file": "src/features/media/routes/public.ts", "contains": "async function isPublicMedia" },
+        { "file": "src/features/media/routes/public.ts", "contains": "async function withhold" }
+      ],
+      "tests": [
+        { "file": "test/security-hardening.test.ts", "title": "denies anonymous access to plugin files on both public routes" },
+        { "file": "test/security-hardening.test.ts", "title": "blocks private files before looking up a warmed public preview cache" }
+      ]
+    },
+    {
+      "id": "TB-06",
+      "name": "Public static files and redirects",
+      "direction": "inbound",
+      "counterpart": "Anonymous browsers",
+      "trust": "None. Views are served only from an allowlist (the login page's files); icon sprites are sanitized and sandboxed; the rest are redirects or static assets.",
+      "data": ["compiled assets", "login view files", "icon sprite"],
+      "entries": ["get /views/*", "get /assets/*", "get CUSTOM_ICON_SPRITE_PATH", "get /favicon.ico", "get /", "binding VIEWS"],
+      "guards": [
+        { "file": "src/index.ts", "contains": "if (!PUBLIC_VIEW_PATHS.has(path)) return c.notFound();" },
+        { "file": "src/index.ts", "contains": "'Content-Security-Policy': \"default-src 'none'; sandbox\"" }
+      ],
+      "tests": [
+        { "file": "test/trust-boundaries.test.ts", "title": "serves only the allowlisted public view files on /views/*" },
+        { "file": "test/routes.test.ts", "title": "publishes sanitized icon sprites, exposes their previews, and falls back when an icon is replaced" }
+      ]
+    },
+    {
+      "id": "TB-07",
+      "name": "Live editing sync",
+      "direction": "inbound",
+      "counterpart": "Signed-in editors' WebSocket connections, relayed to the PageSyncDO Durable Object",
+      "trust": "content:write on the page, a same-origin handshake, and the session re-checked inside the Durable Object; regulated pages are refused.",
+      "data": ["draft page edits", "presence"],
+      "entries": ["durable-object PageSyncDO"],
+      "guards": [
+        { "file": "src/routes/admin/api.ts", "contains": "return c.text('Forbidden origin', 403)" },
+        { "file": "src/routes/admin/api.ts", "contains": "Regulated live sync unavailable" }
+      ],
+      "tests": [
+        { "file": "test/security-hardening.test.ts", "title": "rejects a WebSocket handshake from a sibling origin" }
+      ]
+    },
+    {
+      "id": "TB-08",
+      "name": "One-time form tokens",
+      "direction": "inbound",
+      "counterpart": "Public form submissions relayed to the FormOnceDO Durable Object",
+      "trust": "Only tokens signed with the CMS secret, within their lifetime, are claimed, and each only once.",
+      "data": ["token hashes"],
+      "entries": ["durable-object FormOnceDO"],
+      "guards": [
+        { "file": "src/core/durable-objects/form-once.ts", "contains": "invalid_token_hash" }
+      ],
+      "tests": [
+        { "file": "test/form-once.test.ts", "title": "rejects tokens signed with a different secret without storing them" },
+        { "file": "test/form-once.test.ts", "title": "rejects a tampered signature and a malformed suffix" },
+        { "file": "test/form-once.test.ts", "title": "rejects tokens minted longer than the TTL ago" }
+      ]
+    },
+    {
+      "id": "TB-09",
+      "name": "Background job queue",
+      "direction": "inbound",
+      "counterpart": "Messages this Worker enqueued earlier",
+      "trust": "A message is not trusted as authority: the account, role and claim are re-checked before each job runs, and regulated holds apply.",
+      "data": ["job ids and cursors"],
+      "entries": ["handler queue"],
+      "guards": [
+        { "file": "src/index.ts", "contains": "async queue(batch: MessageBatch<unknown>, env: WorkerEnv)" }
+      ],
+      "tests": [
+        { "file": "test/background-read-audit.test.ts", "title": "does not replay a queued plugin request after the user is demoted" },
+        { "file": "test/background-read-audit.test.ts", "title": "does not run a queued bulk job after its account is deleted" },
+        { "file": "test/regulated-write-containment.test.ts", "title": "rejects queue batches before dispatch even when no job handler is installed" }
+      ]
+    },
+    {
+      "id": "TB-10",
+      "name": "Scheduled maintenance",
+      "direction": "inbound",
+      "counterpart": "The platform cron trigger",
+      "trust": "No external input. Work still respects regulated holds and audit availability.",
+      "data": ["none from outside"],
+      "entries": ["handler scheduled"],
+      "guards": [
+        { "file": "src/index.ts", "contains": "async scheduled(" }
+      ],
+      "tests": [
+        { "file": "test/regulated-write-containment.test.ts", "title": "keeps audit archival running while cron ingestion and billing are held" }
+      ]
+    },
+    {
+      "id": "TB-20",
+      "name": "Calls to plugin Workers",
+      "direction": "outbound",
+      "counterpart": "Registered plugin Workers",
+      "trust": "Plugins are separately trusted code. URLs must be HTTPS and public (http only for localhost); calls do not follow redirects, have deadlines and bounded response sizes; returned HTML is sanitized before it reaches the admin chrome; secrets are issued only through the enrollment claim.",
+      "data": ["requests for approved content", "tenant secret during enrollment"],
+      "entries": ["fetch src/features/plugins/registry.ts"],
+      "guards": [
+        { "file": "src/features/plugins/registry.ts", "contains": "redirect: 'manual'" },
+        { "file": "src/features/plugins/registration-form.ts", "contains": "if (isPrivateHost(parsed.hostname))" }
+      ],
+      "tests": [
+        { "file": "test/routes.test.ts", "title": "allows HTTPS plugin URLs and only localhost for HTTP plugin URLs" },
+        { "file": "test/plugins.test.ts", "title": "passes plugin redirects back to the browser instead of following them internally" },
+        { "file": "test/security-hardening.test.ts", "title": "cancels oversized responses without trusting Content-Length" },
+        { "file": "test/plugins.test.ts", "title": "strips scripts and scriptable attributes from chrome-wrapped plugin fragments" },
+        { "file": "test/plugin-enroll.test.ts", "title": "does not hand a secret to a plugin that redeems at a different origin" }
+      ]
+    },
+    {
+      "id": "TB-21",
+      "name": "Calls to identity providers",
+      "direction": "outbound",
+      "counterpart": "GitHub, Google, Microsoft, Apple and Eventuai OAuth endpoints",
+      "trust": "Fixed provider URLs only. Provider errors are normalized and not copied into evidence or redirects; Apple ID tokens are signature-checked.",
+      "data": ["authorization codes", "client secrets", "provider access tokens"],
+      "entries": ["fetch src/routes/auth.ts"],
+      "guards": [
+        { "file": "src/routes/auth.ts", "contains": "async function verifiedAppleIdToken" },
+        { "file": "src/routes/auth.ts", "contains": "function getProviderConfig" }
+      ],
+      "tests": [
+        { "file": "test/auth-denial-evidence.test.ts", "title": "normalizes provider error text without copying it into evidence or redirect URLs" },
+        { "file": "test/auth-denial-evidence.test.ts", "title": "does not record OAuth codes, state, query terms or attempted addresses" }
+      ]
+    },
+    {
+      "id": "TB-22",
+      "name": "Media scanner",
+      "direction": "outbound",
+      "counterpart": "The MEDIA_SCANNER service",
+      "trust": "Only a bodyless 204 for this scan id and the exact upload digest counts as clean; anything else is rejected or unavailable, never clean.",
+      "data": ["upload bytes"],
+      "entries": ["binding MEDIA_SCANNER"],
+      "guards": [
+        { "file": "src/core/security/upload-scan.ts", "contains": "=== await uploadDigest(bytes) ? 'clean' : 'unavailable'" }
+      ],
+      "tests": [
+        { "file": "test/media.test.ts", "title": "handles a %s scanner verdict before storage" },
+        { "file": "test/cms-files.test.ts", "title": "leaves previously stored bytes intact when screening rejects a replacement" }
+      ]
+    },
+    {
+      "id": "TB-23",
+      "name": "Audit outage monitor",
+      "direction": "outbound",
+      "counterpart": "The AUDIT_MONITOR service",
+      "trust": "Receives counts and incident ids, not personal data; retries are idempotent.",
+      "data": ["outage and signal counts"],
+      "entries": ["binding AUDIT_MONITOR"],
+      "guards": [
+        { "file": "src/core/compliance/audit/audit-outages.ts", "contains": "env.AUDIT_MONITOR.fetch(" }
+      ],
+      "tests": [
+        { "file": "test/audit-outages.test.ts", "title": "persists alert retry state and retries with the same receiver idempotency key" },
+        { "file": "test/incident-exercise.test.ts", "title": "sends a flagged signal once a day, with counts and no personal data" }
+      ]
+    },
+    {
+      "id": "TB-24",
+      "name": "Image resizer",
+      "direction": "outbound",
+      "counterpart": "The IMAGE_RESIZER service, where there is no Images binding",
+      "trust": "Its output is optional: a refusal or outage falls back to the original public image.",
+      "data": ["public image bytes"],
+      "entries": ["binding IMAGE_RESIZER"],
+      "guards": [
+        { "file": "src/features/media/routes/public.ts", "contains": "async function thumbnailResponse" }
+      ],
+      "tests": [
+        { "file": "test/routes.test.ts", "title": "serves the original when IMAGE_RESIZER refuses the image" },
+        { "file": "test/routes.test.ts", "title": "serves the original when IMAGE_RESIZER is unreachable" }
+      ]
+    },
+    {
+      "id": "TB-25",
+      "name": "Self-hosted plugin views",
+      "direction": "outbound",
+      "counterpart": "The PLUGIN_LOCAL_VIEWS file server on a self-hosted install",
+      "trust": "The host authorizes each file and creates only its own redirects.",
+      "data": ["plugin view files"],
+      "entries": ["binding PLUGIN_LOCAL_VIEWS"],
+      "guards": [
+        { "file": "src/features/plugins/local-views.ts", "contains": "env.PLUGIN_LOCAL_VIEWS.fetch(" }
+      ],
+      "tests": [
+        { "file": "test/plugins.test.ts", "title": "authorizes local file delivery and creates only host-controlled Nginx redirects" }
+      ]
+    },
+    {
+      "id": "TB-30",
+      "name": "Publication to the public copy",
+      "direction": "data-flow",
+      "counterpart": "Public sites reading PUBLISHED_DB and publish targets",
+      "trust": "Only the publication projection leaves: declared and PHI fields are stripped unless a type publishes ciphertext, and approvals apply where required.",
+      "data": ["published page content"],
+      "entries": [],
+      "guards": [
+        { "file": "src/features/publish/projection.ts", "contains": "export function projectLect" }
+      ],
+      "tests": [
+        { "file": "test/field-crypto-publish.test.ts", "title": "strips declared fields, keeps ciphertext only for PII of a ciphertext type, and leaves other types untouched" },
+        { "file": "test/field-crypto-publish.test.ts", "title": "refuses to publish ciphertext without the publish root" },
+        { "file": "test/publish.test.ts", "title": "drop-mode strips secrets from event pages; unowned rules are ignored" }
+      ]
+    }
+  ]
+}
