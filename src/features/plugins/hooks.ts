@@ -1,3 +1,4 @@
+import { recordOperationOutcome, recordOperationSent, type ExternalOperation } from '../../core/compliance/operations/external-operations';
 import { legacyPageFilter } from '../../core/auth/access/page-access';
 // ============================================================
 // Lifecycle hook dispatch — fans a CMS event out to every plugin
@@ -106,15 +107,28 @@ export async function deliverHooks(
       // Re-read host-owned enablement/secret immediately before each chunk.
       const plugin = await pluginById(env, candidate.manifest.id);
       if (!plugin || !plugin.secret || !(plugin.manifest.hooks ?? []).includes(event)) continue;
-      await auditHookDelivery(env, plugin, user, event, chunk, actor);
+      const deliveryId = await auditHookDelivery(env, plugin, user, event, chunk, actor);
+      // W4b R4: the hook's audit delivery id is its operation id. Hooks stay
+      // best-effort for the caller; an uncertain one waits for an operator.
+      const operation: ExternalOperation = { id: deliveryId, kind: 'plugin.hook', destination: `plugin:${plugin.manifest.id}`,
+        targets: chunk.map(page => page.uuid ?? String(page.id)), actor: { userId: actor.userId, via: actor.via }, dataClass: 'none' };
+      try {
+        await recordOperationSent(env, operation);
+      } catch (error) {
+        console.error(`Plugin hook ${event} not sent: its operation could not be recorded`, error);
+        continue;
+      }
+      let outcome: 'done' | 'uncertain' = 'uncertain';
       try {
         const response = await plugin.fetcher.fetch(`${PLUGIN_ORIGIN}${PLUGIN_PREFIX}/hooks/${event}`, {
           method: 'POST', headers: { 'content-type': 'application/json', 'x-plugin-secret': plugin.secret,
-            ...(tenantId ? { 'x-cms-tenant': tenantId } : {}) }, body,
+            'x-cms-operation-id': operation.id, ...(tenantId ? { 'x-cms-tenant': tenantId } : {}) }, body,
         });
         if (!response.ok) console.error(`Plugin hook ${event} returned ${response.status}`);
+        else outcome = 'done';
         await response.body?.cancel();
       } catch (error) { console.error(`Plugin hook ${event} failed:`, error); }
+      await recordOperationOutcome(env, operation, outcome).catch(() => {});
     }
   }
 }

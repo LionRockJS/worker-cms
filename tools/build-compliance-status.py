@@ -57,7 +57,7 @@ iso_in = {
  'A.8.12': ('Public/private boundary, PHI publication refusal and destination approvals (551d117).', 'Negative disclosure tests in deployment.'),
  'A.8.13': ('Cloudflare D1 Time Travel only. No independent copy of D1 or R2 media.', 'Independent backups and a measured restore.'),
  'A.8.14': ('Platform-provided; no failover architecture in source.', 'Provider redundancy evidence and failover test.'),
- 'A.8.15': ('W4b commits most writers with their audit receipt in one transaction; jobs, ingestion and billing too. External effects and recovery (R3–R6) remain.', 'Finish R3–R6; retention evidence.'),
+ 'A.8.15': ('W4b commits most writers with their audit receipt in one transaction; jobs, ingestion and billing too. <b>Since the register:</b> <code>tools/check-writers.mjs</code> requires every D1 writer to carry its own evidence or be classified in <code>docs/compliance/writer-register.json</code> (R3). Publication, plugin hooks, queued plugin dispatch and first job signals leave <code>external_operations</code> records; uncertain ones are looked up and reconciled or queued for an operator (R4, R5).', 'Staging acceptance (R6 runbook); retention rule for operation records; retention evidence.'),
  'A.8.16': ('Audit outage monitor, archive incidents, alert delivery, bait-path events. A restricted release drill sends a synthetic alert and checks the receiver acknowledgement.', 'Alert reaches an owner; acknowledgements retained.'),
  'A.8.17': ('Server timestamps and event sequences; host clocks are provider-managed.', 'Provider clock assurance; skew tests.'),
  'A.8.18': ('<b>Since the register:</b> deploy, remote migration (<code>npm run db:migrate:remote</code>) and the remote schema check refuse to run without an explicit <code>-c</code> config and print the resolved Worker and databases. They, setup\'s remote steps and the OAuth upgrade append started/finished entries to <code>.audit/privileged-utilities.jsonl</code> (<code>tools/privileged-utility.mjs</code>), with operator, commit, target, config digest and option names but no values.', 'Restricted cloud/DB/CI credentials; records kept with releases and checked against the Cloudflare audit log.'),
@@ -201,7 +201,7 @@ iso_plan = {
  'A.8.12': ('deploy', 'Negative disclosure tests against the deployed approvals.'),
  'A.8.13': ('code', 'Scheduled D1 exports plus an R2 copy with a read-only token. Waits on the destination choice.'),
  'A.8.14': ('code', 'Dependency-failure tests and idempotent recovery; provider evidence.'),
- 'A.8.15': ('code', 'Writer packages R3–R6: local coverage, external-effect receipts, retry, reconciliation.'),
+ 'A.8.15': ('owner', 'Run the <a href="audit/runbooks/w4b-r6-acceptance.md">R6 acceptance</a> on a staging release candidate; decide operation-record retention.'),
  'A.8.16': ('deploy', 'A test incident reaches an owner and is acknowledged.'),
  'A.8.17': ('code', 'UTC/ordering/skew tests.'),
  'A.8.18': ('owner', 'Restrict utility credentials; retain the operator records and reconcile them with the provider audit log.'),
@@ -286,8 +286,8 @@ hipaa = [
   'Asset inventory (126 assets) reconciled in CI; the W15 risk register links application threats and treatments to those assets.',
   'Enterprise ePHI risk analysis and treatment decisions with owners.'),
  ('§164.308(a)(1)(ii)(D)', 'Information system activity review', 'partial',
-  'Audit viewer, signal review screen, bait-path events, outage monitoring; most writers durable (W4b).',
-  'Review schedule and records; finish W4b R3–R6.'),
+  'Audit viewer, signal review screen, bait-path events, outage monitoring; writers durable or classified, external effects recorded and reconciled (W4b R3–R5).',
+  'Review schedule and records; W4b R6 staging acceptance.'),
  ('§164.308(a)(3)', 'Workforce security', 'implemented',
   'Roles, account disable, session revocation on removal or demotion; last sign-in tracking (551d117).',
   'Termination timing and clearance evidence.'),
@@ -326,7 +326,7 @@ hipaa = [
   'Declare fields and provision keys per deployment; confirm the sweep completes; addressable-spec decision.'),
  ('§164.312(b)', 'Audit controls', 'partial',
   'Classification fails closed, transactional audit receipts, archive with external checkpoints.',
-  'W4b R3–R6 external effects; archive binding deployed.'),
+  'W4b R6 staging acceptance; archive binding deployed.'),
  ('§164.312(c)(1–2)', 'Integrity of ePHI', 'supporting',
   'Page versions; hash chain protects audit evidence, not content.',
   'Integrity checks on transfer and restore.'),
@@ -363,7 +363,7 @@ hipaa_out = [
 # HIPAA / 27034 plan: (kind, text, packages)
 hipaa_plan = {
  '§164.308(a)(1)(ii)(A–B)': ('owner', 'Enterprise ePHI risk analysis. W15 covers the application risk records.', ['W8', 'W15']),
- '§164.308(a)(1)(ii)(D)': ('code', 'Finish writer packages R3–R6; set a review schedule.', ['W4', 'R3–R6', 'W13']),
+ '§164.308(a)(1)(ii)(D)': ('owner', 'Run the R6 acceptance; set a review schedule.', ['W4', 'R3–R6', 'W13']),
  '§164.308(a)(3)': ('owner', 'Exercise the account lifecycle in a deployment.', ['W9']),
  '§164.308(a)(4)': ('owner', 'Approve the job-duty access matrix.', ['W9']),
  '§164.308(a)(6)': ('owner', 'Approve the response plan; run a tabletop.', ['W13']),
@@ -376,7 +376,7 @@ hipaa_plan = {
  '§164.312(a)(2)(ii)': ('owner', 'Approve the recovery path and rehearse scoped access, revocation and audit review.', ['W17']),
  '§164.312(a)(2)(iii)': ('deploy', 'Approve the idle interval; verify on the release candidate.', ['W6']),
  '§164.312(a)(2)(iv)': ('deploy', 'Declare fields and provision keys in each deployment, let the sweep finish and rehearse a key rotation. The field-encryption design is not yet written into <code>docs/audit</code>.', ['W9']),
- '§164.312(b)': ('code', 'Finish R3–R6; deploy the archive binding and bucket lock.', ['W4', 'R3–R6', 'W5']),
+ '§164.312(b)': ('owner', 'Run the R6 acceptance; deploy the archive binding and bucket lock.', ['W4', 'R3–R6', 'W5']),
  '§164.312(c)(1–2)': ('owner', 'Integrity checks are part of the staged restore drill.', ['W11']),
  '§164.312(d)': ('owner', 'Decide MFA policy (W9 finding 1); MFA in the Eventuai provider would be code in <code>oauth/</code>.', ['W9']),
  '§164.312(e)(1–2)': ('deploy', 'Verify TLS and <code>CANONICAL_ORIGIN</code> on every deployed path.', ['W9']),
@@ -478,7 +478,7 @@ ORDER_HTML = '''  <div class="section-head" id="order">
   <div class="fix" id="t-order"><table class="matrix"><thead><tr><th>Step</th><th>Package</th><th>Rows</th><th>Code to write</th><th>State</th></tr></thead><tbody>
     <tr><td class="id">1</td><td class="name">G2 + G5 · safe delivery guards<small>Environment, privileged-tool and test boundaries</small></td><td><code>A.8.31</code> <code>A.8.34</code> <code>A.8.33</code> <code>A.8.18</code>; groundwork for <code>A.8.9</code> <code>A.8.22</code> <code>A.8.27</code> <code>A.8.28</code></td><td><b>Done in source:</b> the test runtime refuses deployment configs and remote bindings and blocks outbound network, which also confines the probes (A.8.31, A.8.34). <code>npm test</code> scans fixtures for secrets and PHI (A.8.33). Deploy, remote migration and the remote schema check need an explicit target and leave an operator record (A.8.18). A configuration baseline gates deploy, with deployed drift and cross-environment separation checks (A.8.9, A.8.22). A checked trust-boundary register and a secure-coding ratchet with negative tests (A.8.27, A.8.28). <b>Left:</b> owner review and deployment evidence only.</td><td><span class="pk" style="--c: var(--green)">Done in source</span> Owner actions remain.</td></tr>
     <tr><td class="id">2</td><td class="name">G1 · supply chain and vulnerability policy<small>One CI policy check</small></td><td><code>A.5.7</code> <code>A.5.21</code> <code>A.5.32</code> <code>A.8.8</code> <code>A.5.36</code> ASC</td><td><b>Done in source:</b> <code>tools/check-dependencies.mjs</code> applies <code>docs/compliance/dependency-policy.json</code>: severity thresholds by scope with owned, expiring exceptions (required <code>audit</code> check); licence policy and generated <code>THIRD_PARTY_NOTICES.md</code> in <code>npm test</code>; CycloneDX SBOM and build provenance in the verified release; <code>--deployed</code> audits the commit the live Worker runs. <b>Left:</b> owner approvals and triage records.</td><td><span class="pk" style="--c: var(--green)">Done in source</span> Owner actions remain.</td></tr>
-    <tr><td class="id">3</td><td class="name">W4b R3–R6 · durable writer evidence<small>Longest package; design in parallel with steps 1–2</small></td><td><code>A.8.15</code> §164.308(a)(1)(ii)(D) §164.312(b)</td><td>The <a href="audit/plans/w4b-r5-operation-contract-2026-12-01.md">R5 operation contract</a> is decided. <b>R5a–R5c done in source for publication:</b> every publication, withdrawal and tag send leaves an <code>external_operations</code> record. The published D1 and R2 record which operation wrote each item, and the cron sweep looks up uncertain sends. It confirms them, leaves targets a later operation owns, or re-sends the current state after rechecking authority. An admin JSON API lists and resolves what remains. <b>Next:</b> R4 for hooks, dispatch and queue sends, then R3 remaining local writers, then R6 acceptance. See the <a href="audit/plans/w4b-remaining-scope-2026-11-02.md">writer register</a>.</td><td><span class="pk" style="--c: var(--green)">In progress</span> Gates regulated writes.</td></tr>
+    <tr><td class="id">3</td><td class="name">W4b R3–R6 · durable writer evidence<small>Longest package</small></td><td><code>A.8.15</code> §164.308(a)(1)(ii)(D) §164.312(b)</td><td><b>Done in source:</b> R3 (every D1 writer has its own evidence or a checked entry in the <a href="compliance/writer-register.json">writer register</a>), R4 (plugin hooks, queued plugin dispatch and first job signals recorded as external operations) and R5 (the <a href="audit/plans/w4b-r5-operation-contract-2026-12-01.md">operation contract</a>: destination lookups, reconciliation, operator API). <b>Left:</b> R6, the <a href="audit/runbooks/w4b-r6-acceptance.md">staging acceptance runbook</a>, and an owner decision on operation-record retention.</td><td><span class="pk" style="--c: var(--green)">Done in source</span> R6 needs a staging release.</td></tr>
     <tr><td class="id">4</td><td class="name">G4 · approval separation and egress<small>Code-only parts</small></td><td><code>A.5.3</code> <code>A.8.20</code></td><td>Block self-approval and stale approval in UI, API and job paths; harden egress/SSRF beyond <code>redirect: manual</code>.</td><td><span class="pk" style="--c: var(--cyan)">Planned</span> Needs the list of high-risk changes.</td></tr>
     <tr><td class="id">5</td><td class="name">G6 · time, failure and capacity tests</td><td><code>A.8.17</code> <code>A.8.14</code> <code>A.8.6</code></td><td>Clock-skew and ordering tests; dependency-failure and idempotent recovery tests; load tests against step 1’s target guards.</td><td><span class="pk" style="--c: var(--cyan)">Planned</span> Load budgets need approval.</td></tr>
     <tr><td class="id">6</td><td class="name">G7 · workforce reporting</td><td><code>A.6.8</code></td><td>Reporting link with acknowledgement and routing.</td><td><span class="pk" style="--c: var(--cyan)">Planned</span> Small.</td></tr>

@@ -321,6 +321,8 @@ export interface PluginActionJob {
   body: string | null;
   beforeDispatch(permissions: string[], destinationChecks: D1PreparedStatement[]): Promise<void>;
   user: { sub: string | number; email: string; name: string; role: string };
+  /** W4b R4: the job's operation id, the same on every retry of the job. */
+  operationId?: string;
 }
 
 let registered: CoreExtensions = {};

@@ -236,6 +236,21 @@ describe('deliverHook', () => {
     expect(plugin.hookCalls[0].headers.get('x-plugin-secret')).toBe('s');
     expect(plugin.hookCalls[0].body?.page).toMatchObject({ id: 5, slug: 'x' });
     expect(plugin.hookCalls[0].body?.user).toMatchObject({ id: '7', role: 'admin' });
+    // W4b R4: the hook is an external operation, identified to the plugin.
+    const operationId = plugin.hookCalls[0].headers.get('x-cms-operation-id');
+    expect(await env.DB.prepare('SELECT kind, destination, state FROM external_operations WHERE id = ?').bind(operationId).first())
+      .toEqual({ kind: 'plugin.hook', destination: 'plugin:events', state: 'done' });
+  });
+
+  it('records a hook the plugin did not accept as uncertain, without failing the caller', async () => {
+    const plugin = makePlugin(EVENTS_MANIFEST);
+    const failing = { fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).pathname;
+      return path.startsWith('/__plugin/hooks/') ? new Response('down', { status: 503 }) : plugin.fetcher.fetch(input, init);
+    } } as unknown as Fetcher;
+    await deliverHook(await envWith({ ...plugin, fetcher: failing }, { PLUGIN_SECRET: 's' }), USER, 'publish', { id: 5, slug: 'x' });
+    expect(await env.DB.prepare("SELECT state FROM external_operations WHERE kind = 'plugin.hook' ORDER BY rowid DESC LIMIT 1").first())
+      .toEqual({ state: 'uncertain' });
   });
 
   it('sends x-cms-tenant (the canonical origin) alongside the secret', async () => {
@@ -728,6 +743,11 @@ describe('plugin admin proxy', () => {
       result_status: 302,
       result_location: '/admin/plugins/events/events/999',
     });
+    // W4b R4: the dispatch and the job's first queue signal are external operations.
+    expect(captured[0].headers.get('x-cms-operation-id')).toBe(`job:${sent[0].jobId}`);
+    expect(await env.DB.prepare('SELECT kind, state FROM external_operations WHERE id IN (?, ?) ORDER BY kind')
+      .bind(`job:${sent[0].jobId}`, `queue:${sent[0].jobId}`).all().then(r => r.results))
+      .toEqual([{ kind: 'plugin.dispatch', state: 'done' }, { kind: 'queue.send', state: 'done' }]);
   });
 
   it('fails closed when a plugin has no secret and no PLUGIN_SECRET fallback', async () => {

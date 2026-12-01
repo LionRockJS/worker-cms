@@ -139,7 +139,7 @@ export async function reconcileOperation(env: Env, operation: OperationRecord, a
 
 /** Cron step: reconcile up to `limit` uncertain publication operations. */
 export async function reconcileOperations(env: Env, limit = 20): Promise<Partial<Record<ReconcileOutcome, number>>> {
-  const operations = (await uncertainOperations(env, limit)).filter(({ kind }) => kind in KINDS);
+  const operations = (await uncertainOperations(env, limit, 'publish.%')).filter(({ kind }) => kind in KINDS);
   const counts: Partial<Record<ReconcileOutcome, number>> = {};
   if (!operations.length) return counts;
   const adapters = await getPublishAdapters(env);

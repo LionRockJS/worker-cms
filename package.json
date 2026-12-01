@@ -23,7 +23,7 @@
     "apple:client-secret": "node tools/generate-apple-client-secret.mjs",
     "type-check": "tsc --noEmit",
     "pretest": "npm run build",
-    "test": "node --test tools/test-section-engines.mjs tools/test-view-fragments.mjs tools/test-session-keepalive.mjs tools/test-local-plugin-views.mjs tools/test-install-config.mjs tools/test-check-schema.mjs tools/test-application-security.mjs tools/test-verified-release.mjs tools/test-disclosure-accounting.mjs tools/test-test-safety.mjs tools/test-privileged-utility.mjs tools/test-check-config.mjs tools/test-architecture-registers.mjs tools/test-check-dependencies.mjs && npm run check:test-data && npm run check:profiles && npm run check:boundaries && npm run check:generated && npm run check:inventory && npm run check:requirements && npm run check:trust-boundaries && npm run check:secure-patterns && npm run check:dependencies && vitest run",
+    "test": "node --test tools/test-section-engines.mjs tools/test-view-fragments.mjs tools/test-session-keepalive.mjs tools/test-local-plugin-views.mjs tools/test-install-config.mjs tools/test-check-schema.mjs tools/test-application-security.mjs tools/test-verified-release.mjs tools/test-disclosure-accounting.mjs tools/test-test-safety.mjs tools/test-privileged-utility.mjs tools/test-check-config.mjs tools/test-architecture-registers.mjs tools/test-check-dependencies.mjs tools/test-check-writers.mjs && npm run check:test-data && npm run check:profiles && npm run check:boundaries && npm run check:generated && npm run check:inventory && npm run check:requirements && npm run check:trust-boundaries && npm run check:secure-patterns && npm run check:dependencies && npm run check:writers && vitest run",
     "check:dms-profile": "node tools/check-dms-profile.mjs",
     "check:feature-off": "node tools/check-feature-off.mjs",
     "check:profiles": "node tools/check-profiles.mjs --quiet",
@@ -42,6 +42,7 @@
     "check:vulnerabilities": "node tools/check-dependencies.mjs --audit",
     "build:notices": "node tools/check-dependencies.mjs --notices",
     "sbom": "node tools/check-dependencies.mjs --sbom",
+    "check:writers": "node tools/check-writers.mjs --quiet",
     "check:config": "node --no-warnings tools/check-config.mjs",
     "check:export": "node --no-warnings tools/check-export.mjs"
   },

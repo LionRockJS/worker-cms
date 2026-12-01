@@ -106,10 +106,10 @@ export async function operationRecord(env: Env, id: string): Promise<OperationRe
   return row ? toRecord(row) : null;
 }
 
-/** Uncertain operations, oldest first. */
-export async function uncertainOperations(env: Env, limit = 20): Promise<OperationRecord[]> {
-  const { results } = await env.DB.prepare(`${SELECT_RECORD} WHERE state = 'uncertain' ORDER BY rowid LIMIT ?`)
-    .bind(limit).all<OperationRow>();
+/** Uncertain operations, oldest first; `kind` narrows to one family, such as `publish.%`. */
+export async function uncertainOperations(env: Env, limit = 20, kind = '%'): Promise<OperationRecord[]> {
+  const { results } = await env.DB.prepare(`${SELECT_RECORD} WHERE state = 'uncertain' AND kind LIKE ? ORDER BY rowid LIMIT ?`)
+    .bind(kind, limit).all<OperationRow>();
   return results.map(toRecord);
 }
 

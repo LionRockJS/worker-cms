@@ -118,8 +118,13 @@ Each slice is one reviewable commit with its tests.
    - Authority is rechecked first: a user must still exist and hold `content:publish`. A withdrawal only needs the target to still exist. Plugin-asserted actors go to the operator. Regulated and submission-mirror refusals become `withheld`.
    - The operator queue is a JSON API beside the publication approvals, admin-only (`menu:manage`). `GET /admin/settings/publication-operations` lists uncertain operations; `POST …/:id/check` runs one now; `POST …/:id/resolve` closes one as `manual`, with a required reason in the same audited batch. A screen for it is not built yet.
    - Tests: `test/publication-operations.test.ts`.
-4. **R4a–c:** the same record and lookup for queue sends, trash withdrawal, plugin hooks and dispatch (with D3).
-5. **R3:** remaining local writers from the inventory.
-6. **R6:** the fault, concurrency, capacity and migration acceptance on the release candidate.
+4. **R4 (done in source, 1 December 2026):**
+   - **First job signals:** recorded as `queue.send`. The jobs cron resends a lost one to an unclaimed job; a later identical job from the same user leaves it to an operator.
+   - **Plugin hooks:** recorded as `plugin.hook`.
+   - **Queued plugin dispatch:** recorded as `plugin.dispatch`, one id per job.
+   - Plugin calls carry `x-cms-operation-id`.
+   - Trash withdrawal was already covered as publication withdrawal.
+5. **R3 (done in source):** the [writer register](../../compliance/writer-register.json) and its check.
+6. **R6:** the [acceptance runbook](../runbooks/w4b-r6-acceptance.md) for a staging release candidate.
 
 Existing databases receive the table and columns from the numbered migrations: private `0016_external_operations.sql` and published `0004_operation_markers.sql`, applied with `npm run db:migrate:remote -- -c <config>`. The marker columns live only in those migrations, because SQLite cannot add a column idempotently and a fresh install applies them too. Apply them before deploying R5a: publication fails closed without the table, and the deploy gate's schema check refuses a database that lacks it. No production migration is run as part of implementation.
