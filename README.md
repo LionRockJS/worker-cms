@@ -673,6 +673,12 @@ npm run check:config -- -c wrangler.production.toml -c wrangler.staging.toml
 
 `--deployed` reads the live Worker's settings (read-only, recorded like the other privileged tools) and reports drift by name: compatibility settings, variables, storage bindings, missing required secrets and workers.dev state. Naming several configs also checks that the environments share no Worker, D1 database, R2 bucket, queue or origin, and that each pins `account_id`. See [docs/audit/workstreams/w14-secure-development.md](docs/audit/workstreams/w14-secure-development.md) for rollback.
 
+Dependencies follow [docs/compliance/dependency-policy.json](docs/compliance/dependency-policy.json). `npm test` checks licences and that `THIRD_PARTY_NOTICES.md` is current (`npm run build:notices` regenerates it after a dependency change). `npm run check:vulnerabilities` runs `npm audit` under the policy's severity thresholds and time-bounded exceptions; CI requires it. To see what the live Worker actually runs, audit its deployed commit:
+
+```bash
+npm run check:dependencies -- --deployed -c wrangler.production.toml
+```
+
 ---
 
 ## Plugins

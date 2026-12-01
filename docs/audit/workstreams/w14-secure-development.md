@@ -55,7 +55,14 @@ The same checker fails on any action used by tag. Dependabot moves the pins.
 
 ### Blocking dependency audit
 
-The full audit reported **0 vulnerabilities** when the gate became blocking on 4 November 2026. Since 18 November 2026, CI runs `npm audit --omit=dev --audit-level=high` and blocks on high or critical findings in the production dependency tree. Findings in scope that cannot be fixed at once follow the exception procedure below.
+The full audit reported **0 vulnerabilities** when the gate became blocking on 4 November 2026. From 18 November 2026, CI ran `npm audit --omit=dev --audit-level=high`.
+
+Since 1 December 2026 (G1), the `audit` job and the verified release run `npm run check:vulnerabilities` ([tools/check-dependencies.mjs](../../../tools/check-dependencies.mjs)) against [dependency-policy.json](../../compliance/dependency-policy.json):
+- critical and high findings in shipped packages, and critical findings in tooling, block;
+- lower severities are listed with their fix window;
+- an exception in the policy file unblocks a finding only while it has an owner, a reason and an expiry within 90 days. Expired or stale exceptions fail the check.
+
+The same tool checks licences and `THIRD_PARTY_NOTICES.md` in `npm test`, writes the release SBOM, and with `--deployed -c <config>` audits the commit the live Worker runs. The full audit reported 0 vulnerabilities again on 1 December 2026.
 
 ### Gated deploy
 
@@ -78,7 +85,7 @@ Checked here: with uncommitted changes and no upstream, the gate refused with bo
 3. **Test acceptance.** CI's `verify`, `upgrade-path` and `audit` jobs and CodeQL all pass on the final commit. A security fix adds a regression test, plus its register entry where it's a requirement.
 4. **Vulnerability handling.**
    - Proposed fix windows: Dependabot and CodeQL findings fixed within 7 days for critical, 30 for high and 90 for medium.
-   - An exception needs a dated, owned entry in the restricted evidence system with:
+   - An exception needs a dated, owned entry in `docs/compliance/dependency-policy.json` (CI reads it; evidence detail stays in the restricted system) with:
      - advisory or alert id;
      - affected path, and why it isn't reachable or how it's mitigated;
      - owner;

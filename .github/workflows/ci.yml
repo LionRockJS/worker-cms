@@ -60,8 +60,10 @@ jobs:
           node-version: '22'
       - run: npm run check:upgrade -- --from acc57d7
 
-  # High and critical findings in production dependencies block CI.
-  # Record findings that require an exception under the W14 procedure.
+  # Dependency policy (docs/compliance/dependency-policy.json): critical and
+  # high findings in shipped packages, and critical ones in tooling, block CI
+  # unless an unexpired, owned exception covers them; a stale exception fails.
+  # Lower severities are listed with their fix window.
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -75,4 +77,4 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run check:vulnerabilities
