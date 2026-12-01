@@ -6,8 +6,12 @@
 // tags the Worker version with that commit so the deployed revision can be
 // read back (`wrangler versions list`) and rolled back to by id.
 //
-// Usage: npm run deploy -- [wrangler deploy options, e.g. -c wrangler.production.toml]
-//        npm run deploy -- --dry-run      (all gates, then wrangler's own dry run)
+// Usage: npm run deploy -- -c <wrangler config> [wrangler deploy options]
+//        npm run deploy -- -c <wrangler config> --dry-run   (all gates, then wrangler's own dry run)
+//
+// The config is required (A.8.18): there is no default target. The resolved
+// Worker and databases are printed first, and each run is recorded in
+// .audit/privileged-utilities.jsonl (tools/privileged-utility.mjs).
 //
 // The last gate reads the target databases' schema (tools/check-schema.mjs,
 // read-only) and refuses a deploy onto one that lacks what the code needs.
@@ -20,6 +24,7 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { describeTarget, requireExplicitConfig, resolveTarget, withUtilityRecord } from './privileged-utility.mjs';
 
 const rootDir = fileURLToPath(new URL('..', import.meta.url));
 const passthrough = process.argv.slice(2);
@@ -49,12 +54,19 @@ export function releaseRefusals(status, upstream, pushed) {
   return refusals;
 }
 
-function main() {
+async function main() {
   if (passthrough[0] === '--verified-release') {
     run(process.execPath, ['tools/verified-release.mjs', 'deploy', ...passthrough.slice(1)]);
     return;
   }
 
+  const target = await resolveTarget(requireExplicitConfig(passthrough, 'npm run deploy -- -c <wrangler config>'));
+  console.log(describeTarget(target));
+  const action = passthrough.includes('--dry-run') ? 'deploy dry run' : 'deploy';
+  await withUtilityRecord({ tool: 'deploy', action, target, args: passthrough }, () => gatedDeploy());
+}
+
+function gatedDeploy() {
   const status = git('status', '--porcelain');
   let upstream = null;
   try { upstream = git('rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'); } catch { /* No upstream. */ }
@@ -81,5 +93,5 @@ function main() {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  try { main(); } catch (error) { console.error(`\n${error.message}`); process.exitCode = 1; }
+  main().catch((error) => { console.error(`\n${error.message}`); process.exitCode = 1; });
 }

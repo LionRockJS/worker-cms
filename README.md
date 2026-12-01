@@ -114,7 +114,20 @@ For local development, the checked-in script applies both local databases:
 npm run db:migrate
 ```
 
-For production, add `--remote` to each `wrangler d1 migrations apply` command.
+For a deployed site, name its Wrangler config explicitly:
+
+```bash
+npm run db:migrate:remote -- -c wrangler.production.toml
+```
+
+This prints the target Worker and databases, applies `DB` (and `PUBLISHED_DB`
+with the publish feature) after Wrangler's confirmation, and records the run in
+`.audit/privileged-utilities.jsonl`. Deploy, remote migration and the remote
+schema check have no default target (ISO 27001 A.8.18); each use appends a
+started and a finished entry with the operator, commit, target, config digest
+and option names, never option values. Setup's remote steps are recorded the
+same way. Keep the file with the release record; the Cloudflare account audit
+log is the provider-side record.
 
 The `cms` migrations create auth tables plus draft, trash, taxonomy,
 versioning, media tables, and (with the `jobs` feature installed) the
@@ -140,7 +153,8 @@ missing table or column.
 
 `npm run check:schema -- -c <wrangler config>` reads each database's schema
 (one read-only query, no rows) and lists what is missing compared with this
-clone's baseline; add `--local` for the local databases. `npm run deploy` runs
+clone's baseline; add `--local` for the local databases, where `-c` defaults
+to `wrangler.toml`. A remote check needs `-c`. `npm run deploy` runs
 it last and refuses to deploy onto a database that is missing something.
 
 #### Existing-installation release check
@@ -642,10 +656,10 @@ in `cms.env` to the path inside the container.
 ### 9. Deploy
 
 ```bash
-npm run deploy
+npm run deploy -- -c wrangler.production.toml
 ```
 
-This deploys only a committed revision that has been pushed to its upstream branch. It runs the type check and the full test suite first, and tags the Worker version with the commit. Pass Wrangler options after `--`, for example `npm run deploy -- -c wrangler.production.toml`. See [docs/audit/workstreams/w14-secure-development.md](docs/audit/workstreams/w14-secure-development.md) for rollback.
+This deploys only a committed revision that has been pushed to its upstream branch. It runs the type check and the full test suite first, and tags the Worker version with the commit. The Wrangler config is required: there is no default target, so a clone that deploys from its own `wrangler.toml` passes `-c wrangler.toml`. The resolved Worker and databases are printed first and the run is recorded in `.audit/privileged-utilities.jsonl`. Pass further Wrangler options after the config. See [docs/audit/workstreams/w14-secure-development.md](docs/audit/workstreams/w14-secure-development.md) for rollback.
 
 ---
 

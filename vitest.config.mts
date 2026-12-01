@@ -5,6 +5,7 @@ import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import { defineConfig } from 'vitest/config';
 import { availableFeatures, baselinePaths, buildCms, readManifest } from './tools/build-migrations.mjs';
 import { assembleViews, availableViewFeatures } from './tools/build-views.mjs';
+import { assertIsolatedTestConfig, denyOutbound } from './tools/isolate-tests.mjs';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 const profile = process.env.CMS_TEST_PROFILE;
@@ -30,8 +31,11 @@ export default defineConfig({
     cloudflareTest(async () => ({
       // Allow an isolated local-only fixture when deployment configuration or
       // developer secrets should not be loaded into the test runtime.
-      wrangler: { configPath: process.env.CMS_TEST_WRANGLER_CONFIG || './wrangler.example.toml' },
+      // tools/isolate-tests.mjs refuses deployment configs and remote bindings.
+      wrangler: { configPath: await assertIsolatedTestConfig(process.env.CMS_TEST_WRANGLER_CONFIG || './wrangler.example.toml') },
       miniflare: {
+        // Deny all outbound network; tests stub fetch for the hosts they cover.
+        outboundService: denyOutbound,
         // Provide isolated buckets for audit archives and outage journals.
         // Tests cover missing bindings separately by passing them as undefined.
         r2Buckets: ['AUDIT_BUCKET', 'AUDIT_OUTAGE_BUCKET', 'PLUGIN_VIEWS_BUCKET'],

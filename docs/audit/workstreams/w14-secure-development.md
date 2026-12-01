@@ -60,13 +60,14 @@ The full audit reported **0 vulnerabilities** when the gate became blocking on 4
 ### Gated deploy
 
 `npm run deploy` now runs [tools/deploy.mjs](../../../tools/deploy.mjs). It refuses when:
+- no Wrangler config is named with `-c` (A.8.18, 1 December 2026: there is no default target);
 - the working tree has uncommitted changes;
 - the branch has no upstream;
 - HEAD isn't on its upstream, i.e. it hasn't been pushed for CI to see.
 
 It then runs `type-check` and `npm test`. It deploys with `wrangler deploy --tag <commit> --message "<commit> <subject>"`, so `wrangler versions list` shows which commit each version is.
 
-Wrangler options pass through, for example `npm run deploy -- -c wrangler.production.toml`. There's no skip flag. A bypass means running `npx wrangler deploy` by hand, recorded as an exception.
+The config is required, for example `npm run deploy -- -c wrangler.production.toml`; other Wrangler options pass through. The resolved target is printed and each run is recorded in `.audit/privileged-utilities.jsonl` ([tools/privileged-utility.mjs](../../../tools/privileged-utility.mjs)). There's no skip flag. A bypass means running `npx wrangler deploy` by hand, recorded as an exception.
 
 Checked here: with uncommitted changes and no upstream, the gate refused with both reasons and deployed nothing. The success path wasn't run, because it uploads.
 

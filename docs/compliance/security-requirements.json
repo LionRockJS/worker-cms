@@ -225,6 +225,15 @@
         { "file": "test/field-crypto-sweep.test.ts", "title": "re-wraps page keys after the kek rotates, so the old version can be retired" },
         { "file": "test/field-crypto-sweep.test.ts", "title": "re-indexes pages after the idx root rotates" }
       ]
+    },
+    {
+      "id": "SR-22",
+      "requirement": "The Worker test runtime, and the assessment probes run in it, use only wrangler.example.toml or a config under test/, refuse remote bindings, and cannot send requests outside the runtime; tools/isolate-tests.mjs and tools/test-test-safety.mjs cover the config refusals.",
+      "controls": ["A.8.31", "A.8.34"],
+      "source": "G2",
+      "tests": [
+        { "file": "test/test-isolation.test.ts", "title": "refuses an unstubbed outbound request from the test runtime" }
+      ]
     }
   ]
 }

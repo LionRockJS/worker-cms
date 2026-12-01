@@ -60,7 +60,7 @@ iso_in = {
  'A.8.15': ('W4b commits most writers with their audit receipt in one transaction; jobs, ingestion and billing too. External effects and recovery (R3–R6) remain.', 'Finish R3–R6; retention evidence.'),
  'A.8.16': ('Audit outage monitor, archive incidents, alert delivery, bait-path events. A restricted release drill sends a synthetic alert and checks the receiver acknowledgement.', 'Alert reaches an owner; acknowledgements retained.'),
  'A.8.17': ('Server timestamps and event sequences; host clocks are provider-managed.', 'Provider clock assurance; skew tests.'),
- 'A.8.18': ('Install, migrate and deploy tools take explicit targets. Utility use is not audited.', 'Restricted cloud/DB/CI utility access with audit.'),
+ 'A.8.18': ('<b>Since the register:</b> deploy, remote migration (<code>npm run db:migrate:remote</code>) and the remote schema check refuse to run without an explicit <code>-c</code> config and print the resolved Worker and databases. They, setup\'s remote steps and the OAuth upgrade append started/finished entries to <code>.audit/privileged-utilities.jsonl</code> (<code>tools/privileged-utility.mjs</code>), with operator, commit, target, config digest and option names but no values.', 'Restricted cloud/DB/CI credentials; records kept with releases and checked against the Cloudflare audit log.'),
  'A.8.19': ('<code>tools/deploy.mjs</code> refuses a dirty tree or unpushed commit, runs type-check, tests and schema check, and tags the version with the commit. The verified release workflow (<code>release.yml</code>) deploys a digest-checked bundle from <code>main</code> only after scans, tests and the approved target pass. <code>wrangler deploy</code> can still be run directly until credentials are restricted.', 'Deployment permissions restricted to the verified path.'),
  'A.8.20': ('Origin checks, HTTPS-only plugin URLs, fetch deadlines, <code>redirect: manual</code>.', 'Deployed gateway/egress policy.'),
  'A.8.21': ('Authenticated plugin transport with per-registration shared secrets.', 'Provider assurance and service review.'),
@@ -72,13 +72,13 @@ iso_in = {
  'A.8.28': ('Bound SQL parameters, CSP nonces, origin guards, sanitization, size limits; CodeQL.', 'Adopted patterns and review of representative changes.'),
  'A.8.29': ('Vitest suites for identity, CSP, regulated profile, publication, audit outages and more; required in CI and in the deploy gate. The verified release records each required control\'s test result.', 'Release-specific results and defect disposition.'),
  'A.8.30': ('Applies only if development is outsourced; plugin contributions go through review.', 'Vendor terms where applicable.'),
- 'A.8.31': ('Tests run in the local Workers runtime; <code>wrangler.toml</code> is a template, real config in separate files.', 'Isolated resources and credentials verified.'),
+ 'A.8.31': ('Tests run in the local Workers runtime. <b>Since the register:</b> <code>tools/isolate-tests.mjs</code> refuses any test config other than <code>wrangler.example.toml</code> or one under <code>test/</code>, refuses remote bindings, and blocks all outbound network from the test runtime (SR-22).', 'Isolated resources and credentials verified in the deployment.'),
  'A.8.32': ('Gated deploy, upgrade-path check, schema check and rollback-hazard listing. The verified release ties the deployed artifact to its commit, tests and scans.', 'Staging rehearsal and exercised rollback.'),
- 'A.8.33': ('Synthetic fixtures. No secret/PHI detection in fixtures.', 'Fixture scanning and test-data lifecycle.'),
- 'A.8.34': ('A security probe script exists; no target allowlist or read-only mode.', 'Authorized audit-test scope and safeguards.'),
+ 'A.8.33': ('Synthetic fixtures. <b>Since the register:</b> <code>npm test</code> runs <code>tools/check-test-data.mjs</code>, which fails on private keys, provider tokens, emails outside reserved test domains and issuable SSNs in tests and probes.', 'Approved test-data lifecycle; detection is a backstop, not proof.'),
+ 'A.8.34': ('The security probes run only inside the Worker test runtime. <b>Since the register:</b> that runtime is confined to local bindings with outbound network blocked (SR-22), and probes clean up their synthetic rows.', 'Authorized audit-test scope; safeguards for any test against a deployed target.'),
 }
-status_override = {'A.8.7': 'partial'}
-working_tree = {'A.5.14', 'A.5.16', 'A.5.34', 'A.8.7', 'A.8.12'}
+status_override = {'A.8.7': 'partial', 'A.8.18': 'partial', 'A.8.31': 'partial', 'A.8.33': 'partial', 'A.8.34': 'partial'}
+working_tree = {'A.5.14', 'A.5.16', 'A.5.34', 'A.8.7', 'A.8.12', 'A.8.18', 'A.8.31', 'A.8.33', 'A.8.34'}
 
 DOC = 'Documentation / process'
 EXT = 'External control'
@@ -204,7 +204,7 @@ iso_plan = {
  'A.8.15': ('code', 'Writer packages R3–R6: local coverage, external-effect receipts, retry, reconciliation.'),
  'A.8.16': ('deploy', 'A test incident reaches an owner and is acknowledged.'),
  'A.8.17': ('code', 'UTC/ordering/skew tests.'),
- 'A.8.18': ('code', 'Explicit targets and audit evidence for privileged utilities.'),
+ 'A.8.18': ('owner', 'Restrict utility credentials; retain the operator records and reconcile them with the provider audit log.'),
  'A.8.19': ('owner', 'Configure the protected GitHub environments; restrict production credentials to the verified release.'),
  'A.8.20': ('code', 'Harden egress/SSRF boundaries; verify gateway rules.'),
  'A.8.21': ('owner', 'Provider assurance and service review.'),
@@ -216,10 +216,10 @@ iso_plan = {
  'A.8.28': ('code', 'Codified patterns plus focused static and negative tests.'),
  'A.8.29': ('owner', 'Retain release-specific results and defect disposition.'),
  'A.8.30': ('owner', 'Confirm whether development is outsourced.'),
- 'A.8.31': ('code', 'Make test scripts reject production targets.'),
+ 'A.8.31': ('owner', 'Verify separate resources and credentials per environment in the deployment.'),
  'A.8.32': ('deploy', 'Staging rollback rehearsal (W7 checklist).'),
- 'A.8.33': ('code', 'Detect secrets and PHI in fixtures.'),
- 'A.8.34': ('code', 'Target allowlist, read-only mode and cleanup for probes.'),
+ 'A.8.33': ('owner', 'Approve the test-data lifecycle.'),
+ 'A.8.34': ('owner', 'Authorize the audit-test scope; any test against a deployed target needs its own allowlist.'),
 }
 assert set(iso_plan) == set(iso_in)
 for r in iso_rows:
@@ -470,6 +470,23 @@ i34_out_render = [(a.split(' · ')[0], a.split(' · ')[1], why) for (a, _, why) 
 in_iso = [r for r in iso_rows if r['status'] != 'out']
 impl = sum(1 for r in in_iso if r['status'] == 'implemented')
 
+# Agreed delivery order for the "Code planned" rows. Hand-maintained; update the State column as packages land.
+ORDER_HTML = '''  <div class="section-head" id="order">
+    <h2>Delivery order for “Code planned” rows</h2>
+    <p>About 30 rows marked Code planned reduce to nine packages. The order follows the <a href="audit/plans/compliance-implementation-plan-2026-10-30.md">implementation plan</a>: guard environments and test tooling before running probes, load tests or remediation automation. Agreed 1 Dec 2026.</p>
+  </div>
+  <div class="fix" id="t-order"><table class="matrix"><thead><tr><th>Step</th><th>Package</th><th>Rows</th><th>Code to write</th><th>State</th></tr></thead><tbody>
+    <tr><td class="id">1</td><td class="name">G2 + G5 · safe delivery guards<small>Environment, privileged-tool and test boundaries</small></td><td><code>A.8.31</code> <code>A.8.34</code> <code>A.8.33</code> <code>A.8.18</code>; groundwork for <code>A.8.9</code> <code>A.8.22</code> <code>A.8.27</code> <code>A.8.28</code></td><td><b>Done in source:</b> the test runtime refuses deployment configs and remote bindings and blocks outbound network, which also confines the probes (A.8.31, A.8.34). <code>npm test</code> scans fixtures for secrets and PHI (A.8.33). Deploy, remote migration and the remote schema check need an explicit target and leave an operator record (A.8.18). <b>Left:</b> configuration baseline and drift (A.8.9); per-environment resource check (A.8.22); codified patterns and trust boundaries (A.8.27, A.8.28).</td><td><span class="pk" style="--c: var(--green)">In progress</span> No external decision needed.</td></tr>
+    <tr><td class="id">2</td><td class="name">G1 · supply chain and vulnerability policy<small>One CI policy check</small></td><td><code>A.5.7</code> <code>A.5.21</code> <code>A.5.32</code> <code>A.8.8</code> <code>A.5.36</code> ASC</td><td>Finding and exception register with severity thresholds and expiry; SBOM; licence inventory and notices; advisories matched to deployed versions. Extends the expiry check in <code>tools/check-application-security.mjs</code>.</td><td><span class="pk" style="--c: var(--cyan)">Next</span> No external decision needed.</td></tr>
+    <tr><td class="id">3</td><td class="name">W4b R3–R6 · durable writer evidence<small>Longest package; design in parallel with steps 1–2</small></td><td><code>A.8.15</code> §164.308(a)(1)(ii)(D) §164.312(b)</td><td>Define the R5 operation identity and retry contract first, then R4 external-effect receipts, R3 remaining local writers, R6 acceptance. See the <a href="audit/plans/w4b-remaining-scope-2026-11-02.md">writer register</a>.</td><td><span class="pk" style="--c: var(--cyan)">Design now</span> Gates regulated writes.</td></tr>
+    <tr><td class="id">4</td><td class="name">G4 · approval separation and egress<small>Code-only parts</small></td><td><code>A.5.3</code> <code>A.8.20</code></td><td>Block self-approval and stale approval in UI, API and job paths; harden egress/SSRF beyond <code>redirect: manual</code>.</td><td><span class="pk" style="--c: var(--cyan)">Planned</span> Needs the list of high-risk changes.</td></tr>
+    <tr><td class="id">5</td><td class="name">G6 · time, failure and capacity tests</td><td><code>A.8.17</code> <code>A.8.14</code> <code>A.8.6</code></td><td>Clock-skew and ordering tests; dependency-failure and idempotent recovery tests; load tests against step 1’s target guards.</td><td><span class="pk" style="--c: var(--cyan)">Planned</span> Load budgets need approval.</td></tr>
+    <tr><td class="id">6</td><td class="name">G7 · workforce reporting</td><td><code>A.6.8</code></td><td>Reporting link with acknowledgement and routing.</td><td><span class="pk" style="--c: var(--cyan)">Planned</span> Small.</td></tr>
+    <tr><td class="id">—</td><td class="name">Blocked on owner decisions<small>Request now so they are not late</small></td><td><code>A.5.30</code> <code>A.8.13</code> <code>A.8.11</code> <code>A.5.13</code> <code>A.6.7</code> §164.308(a)(7) §164.502</td><td>W11 backups need the destination for independent D1/R2 copies. G3 masking and labels need a field-level disclosure policy. G4 remote access needs the identity/device gateway choice. G6 needs RPO/RTO and capacity objectives.</td><td><span class="pk" style="--c: var(--orange)">Waiting</span> Owner action.</td></tr>
+  </tbody></table></div>
+
+'''
+
 legend = ''.join(f'<span>{badge(s)} {d}</span>' for s, d in [
     ('implemented', 'the cited code path does it; deployment evidence still needed'),
     ('partial', 'implemented with a named gap'),
@@ -617,7 +634,7 @@ footer a {{ color: var(--muted); }}
 
   <div class="legend">{legend}</div>
 
-  <div class="section-head" id="iso27001">
+{ORDER_HTML}  <div class="section-head" id="iso27001">
     <h2>ISO/IEC 27001:2022 Annex A · 93 controls</h2>
     <p>59 in the repository plan: 27 originally assessed, 13 repo-led, 19 hybrid. The other 34 are 17 documentation or process controls and 17 external controls (<a href="audit/reviews/iso-27001-remaining-controls-evaluation-2026-10-30.md">feasibility evaluation</a>).</p>
   </div>

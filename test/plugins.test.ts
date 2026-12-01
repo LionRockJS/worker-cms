@@ -89,7 +89,7 @@ async function envWith(plugin: FakePlugin, extra: Record<string, unknown> = {}):
 }
 
 const USER: JWTPayload = {
-  sub: '7', email: 'a@b.co', name: 'Ada', role: 'admin', type: 'access', exp: 0, iat: 0,
+  sub: '7', email: 'a@example.com', name: 'Ada', role: 'admin', type: 'access', exp: 0, iat: 0,
 };
 
 beforeEach(async () => {
