@@ -78,7 +78,8 @@
     "taxonomies": "分類法",
     "trash": "垃圾桶",
     "users": "使用者與點數",
-    "users_without_credits": "使用者"
+    "users_without_credits": "使用者",
+    "securityReport": "回報問題"
   },
   "pages": {
     "count": {
@@ -282,7 +283,8 @@
       "users_description": "供獲授權角色使用的使用者及點數管理連結。",
       "labels": "各語言標籤",
       "labels_help": "依所選介面語言顯示。留空即可使用預設標籤。",
-      "default_label": "預設標籤"
+      "default_label": "預設標籤",
+      "securityReport_description": "讓任何已登入的使用者回報可疑的安全事件。"
     },
     "regional": {
       "timezone": "系統時區",

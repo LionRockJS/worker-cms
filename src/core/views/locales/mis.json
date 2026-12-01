@@ -78,7 +78,8 @@
     "taxonomies": "Taxonomies",
     "trash": "Trash",
     "users": "Users & Credits",
-    "users_without_credits": "Users"
+    "users_without_credits": "Users",
+    "securityReport": "Report a concern"
   },
   "pages": {
     "count": {
@@ -282,7 +283,8 @@
       "users_description": "User and credit management link for permitted roles.",
       "labels": "Labels by language",
       "labels_help": "Shown in the selected interface language. Leave blank to use the default label.",
-      "default_label": "Default label"
+      "default_label": "Default label",
+      "securityReport_description": "Lets anyone signed in report a suspected security event."
     },
     "regional": {
       "timezone": "System timezone",

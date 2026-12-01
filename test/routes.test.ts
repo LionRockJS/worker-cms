@@ -3561,6 +3561,7 @@ describe('permission-aware admin UI', () => {
       'weight_tags',
       'settings_group_weight',
       'weight_pages',
+      'weight_securityReport',
     ]);
   });
 

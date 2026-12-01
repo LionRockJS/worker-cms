@@ -42,7 +42,7 @@ iso_in = {
  'A.5.34': ('Classification, PHI publish gate, server-side masking, a deletion map (W12) and publication approvals (551d117).', 'Approved purposes, retention and request procedures.'),
  'A.5.36': ('Machine-checkable gates in <code>npm test</code> and CI: profiles, boundaries, generated output, inventory, requirements, the application-security baseline. <b>Since the register:</b> dependency exceptions need an owner and reason, expire within 90 days, fail once expired and fail when stale (<code>tools/check-dependencies.mjs</code>).', 'Periodic human compliance review.'),
  'A.6.7': ('HSTS, CSP and per-account IP restrictions. No identity-aware gateway or device posture check.', 'Gateway/device controls and remote-work procedure.'),
- 'A.6.8': ('Signals cover machine events only; there is no workforce reporting channel.', 'Reporting channel and demonstrated response.'),
+ 'A.6.8': ('Signals cover machine events. <b>Since the register:</b> anyone signed in, viewers included, can report a security concern from the sidebar (<code>/admin/profile/security-report</code>) and gets a reference at once. The report reaches the incident receiver as reference and category only (the description stays behind <code>audit:read</code>), is retried until routed, and escalates once if unacknowledged after 24 hours. Audit readers acknowledge it with a severity and assignee and close it with an outcome and case reference, each audited (SR-28).', 'Named responders; a demonstrated report-to-resolution exercise.'),
  'A.7.7': ('Inactivity logout (W6) and client-side table concealment.', 'Clear-desk and workstation rules.'),
  'A.8.2': ('<code>admin</code> holds every capability; privileged role changes are audited and revoke sessions.', 'Reviewed privileged membership.'),
  'A.8.3': ('Private media is authorized before delivery (W2, finding F3 closed); page ownership and edit grants.', 'Deployed verification of private delivery.'),
@@ -77,8 +77,8 @@ iso_in = {
  'A.8.33': ('Synthetic fixtures. <b>Since the register:</b> <code>npm test</code> runs <code>tools/check-test-data.mjs</code>, which fails on private keys, provider tokens, emails outside reserved test domains and issuable SSNs in tests and probes.', 'Approved test-data lifecycle; detection is a backstop, not proof.'),
  'A.8.34': ('The security probes run only inside the Worker test runtime. <b>Since the register:</b> that runtime is confined to local bindings with outbound network blocked (SR-22), and probes clean up their synthetic rows.', 'Authorized audit-test scope; safeguards for any test against a deployed target.'),
 }
-status_override = {'A.5.3': 'partial', 'A.5.7': 'partial', 'A.8.6': 'partial', 'A.8.14': 'partial', 'A.8.17': 'partial', 'A.8.20': 'partial', 'A.5.21': 'partial', 'A.5.32': 'partial', 'A.5.36': 'partial', 'A.8.7': 'partial', 'A.8.9': 'partial', 'A.8.18': 'partial', 'A.8.22': 'partial', 'A.8.27': 'partial', 'A.8.28': 'partial', 'A.8.31': 'partial', 'A.8.33': 'partial', 'A.8.34': 'partial'}
-working_tree = {'A.5.3', 'A.5.7', 'A.8.6', 'A.8.14', 'A.8.17', 'A.8.20', 'A.5.14', 'A.5.16', 'A.5.21', 'A.5.32', 'A.5.34', 'A.5.36', 'A.8.8', 'A.8.7', 'A.8.9', 'A.8.12', 'A.8.18', 'A.8.22', 'A.8.27', 'A.8.28', 'A.8.31', 'A.8.33', 'A.8.34'}
+status_override = {'A.5.3': 'partial', 'A.6.8': 'partial', 'A.5.7': 'partial', 'A.8.6': 'partial', 'A.8.14': 'partial', 'A.8.17': 'partial', 'A.8.20': 'partial', 'A.5.21': 'partial', 'A.5.32': 'partial', 'A.5.36': 'partial', 'A.8.7': 'partial', 'A.8.9': 'partial', 'A.8.18': 'partial', 'A.8.22': 'partial', 'A.8.27': 'partial', 'A.8.28': 'partial', 'A.8.31': 'partial', 'A.8.33': 'partial', 'A.8.34': 'partial'}
+working_tree = {'A.5.3', 'A.6.8', 'A.5.7', 'A.8.6', 'A.8.14', 'A.8.17', 'A.8.20', 'A.5.14', 'A.5.16', 'A.5.21', 'A.5.32', 'A.5.34', 'A.5.36', 'A.8.8', 'A.8.7', 'A.8.9', 'A.8.12', 'A.8.18', 'A.8.22', 'A.8.27', 'A.8.28', 'A.8.31', 'A.8.33', 'A.8.34'}
 
 DOC = 'Documentation / process'
 EXT = 'External control'
@@ -186,7 +186,7 @@ iso_plan = {
  'A.5.34': ('owner', 'Approve purposes, retention and the individual-request procedure.'),
  'A.5.36': ('owner', 'Schedule periodic compliance reviews.'),
  'A.6.7': ('code', 'Integrate an approved identity/device gateway; test alternate-origin bypass.'),
- 'A.6.8': ('code', 'Reporting link with acknowledgement and routing.'),
+ 'A.6.8': ('owner', 'Name responders, configure the incident receiver, and run a report-to-resolution exercise.'),
  'A.7.7': ('owner', 'Clear-desk and workstation rules; approve the idle interval.'),
  'A.8.2': ('owner', 'List Cloudflare and GitHub admins; review privileged membership.'),
  'A.8.3': ('deploy', 'Verify private delivery and <code>CANONICAL_ORIGIN</code> in each deployment.'),
@@ -481,7 +481,7 @@ ORDER_HTML = '''  <div class="section-head" id="order">
     <tr><td class="id">3</td><td class="name">W4b R3–R6 · durable writer evidence<small>Longest package</small></td><td><code>A.8.15</code> §164.308(a)(1)(ii)(D) §164.312(b)</td><td><b>Done in source:</b> R3 (every D1 writer has its own evidence or a checked entry in the <a href="compliance/writer-register.json">writer register</a>), R4 (plugin hooks, queued plugin dispatch and first job signals recorded as external operations) and R5 (the <a href="audit/plans/w4b-r5-operation-contract-2026-12-01.md">operation contract</a>: destination lookups, reconciliation, operator API). <b>Left:</b> R6, the <a href="audit/runbooks/w4b-r6-acceptance.md">staging acceptance runbook</a>, and an owner decision on operation-record retention.</td><td><span class="pk" style="--c: var(--green)">Done in source</span> R6 needs a staging release.</td></tr>
     <tr><td class="id">4</td><td class="name">G4 · approval separation and egress<small>Code-only parts</small></td><td><code>A.5.3</code> <code>A.8.20</code></td><td><b>Done in source:</b> independent approval of plugin trust grants under <code>REGULATED_MODE</code> or <code>INDEPENDENT_APPROVAL_REQUIRED</code>, with self-approval and stale proposals refused. Classification lowering stays refused for everyone (a governed declassification path is a separate decision). Plugin hosts parsed and rechecked at every call; public-only outbound network for self-hosted workerd. <b>Left:</b> A.6.7 gateway (owner choice).</td><td><span class="pk" style="--c: var(--green)">Done in source</span> Owner actions remain.</td></tr>
     <tr><td class="id">5</td><td class="name">G6 · time, failure and capacity tests</td><td><code>A.8.17</code> <code>A.8.14</code> <code>A.8.6</code></td><td><b>Done in source:</b> insertion-order and token-skew tests; dependency-failure tests; backlog metrics on every cron tick with proposed budgets; a guarded staging load test. <b>Left:</b> approve the budgets and run the load test on staging.</td><td><span class="pk" style="--c: var(--green)">Done in source</span> Budgets need approval.</td></tr>
-    <tr><td class="id">6</td><td class="name">G7 · workforce reporting</td><td><code>A.6.8</code></td><td>Reporting link with acknowledgement and routing.</td><td><span class="pk" style="--c: var(--cyan)">Planned</span> Small.</td></tr>
+    <tr><td class="id">6</td><td class="name">G7 · workforce reporting</td><td><code>A.6.8</code></td><td><b>Done in source:</b> a report form for everyone signed in, with an immediate reference; routing to the incident receiver without report text, retry and one-time escalation; acknowledgement and closure by audit readers, each audited. <b>Left:</b> named responders and a report-to-resolution exercise.</td><td><span class="pk" style="--c: var(--green)">Done in source</span> Owner actions remain.</td></tr>
     <tr><td class="id">—</td><td class="name">Blocked on owner decisions<small>Request now so they are not late</small></td><td><code>A.5.30</code> <code>A.8.13</code> <code>A.8.11</code> <code>A.5.13</code> <code>A.6.7</code> §164.308(a)(7) §164.502</td><td>W11 backups need the destination for independent D1/R2 copies. G3 masking and labels need a field-level disclosure policy. G4 remote access needs the identity/device gateway choice. G6 needs RPO/RTO and capacity objectives.</td><td><span class="pk" style="--c: var(--orange)">Waiting</span> Owner action.</td></tr>
   </tbody></table></div>
 
@@ -633,6 +633,7 @@ footer a {{ color: var(--muted); }}
   </div>
 
   <div class="legend">{legend}</div>
+  <p><a href="owner-action-checklist.md">Owner action checklist</a> · Decisions, approvals and evidence grouped by task.</p>
 
 {ORDER_HTML}  <div class="section-head" id="iso27001">
     <h2>ISO/IEC 27001:2022 Annex A · 93 controls</h2>

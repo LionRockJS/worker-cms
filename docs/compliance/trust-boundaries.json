@@ -246,15 +246,16 @@
       "name": "Audit outage monitor",
       "direction": "outbound",
       "counterpart": "The AUDIT_MONITOR service",
-      "trust": "Receives counts and incident ids, not personal data; retries are idempotent.",
-      "data": ["outage and signal counts"],
+      "trust": "Receives counts, incident ids and workforce report references and categories, never personal data or report text; retries are idempotent.",
+      "data": ["outage and signal counts", "security report references and categories"],
       "entries": ["binding AUDIT_MONITOR"],
       "guards": [
         { "file": "src/core/compliance/audit/audit-outages.ts", "contains": "env.AUDIT_MONITOR.fetch(" }
       ],
       "tests": [
         { "file": "test/audit-outages.test.ts", "title": "persists alert retry state and retries with the same receiver idempotency key" },
-        { "file": "test/incident-exercise.test.ts", "title": "sends a flagged signal once a day, with counts and no personal data" }
+        { "file": "test/incident-exercise.test.ts", "title": "sends a flagged signal once a day, with counts and no personal data" },
+        { "file": "test/security-reports.test.ts", "title": "lets a viewer report a concern and get a reference, routed without its description" }
       ]
     },
     {

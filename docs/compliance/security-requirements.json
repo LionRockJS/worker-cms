@@ -293,5 +293,17 @@
         { "file": "test/bulk-publish-round-trips.test.ts", "title": "publishes a full slice in a constant number of round trips" }
       ]
     }
-  ]
+,
+    {
+      "id": "SR-28",
+      "requirement": "Anyone signed in can report a security concern and gets a reference at once; the report reaches the incident receiver as reference and category only, is retried until routed, escalates once if unacknowledged after a day, and is acknowledged and closed by an audit reader, each step audited.",
+      "controls": ["A.6.8"],
+      "source": "G7",
+      "tests": [
+        { "file": "test/security-reports.test.ts", "title": "lets a viewer report a concern and get a reference, routed without its description" },
+        { "file": "test/security-reports.test.ts", "title": "keeps an unrouted report and routes it once the receiver answers" },
+        { "file": "test/security-reports.test.ts", "title": "escalates a report nobody acknowledged within a day, once" },
+        { "file": "test/security-reports.test.ts", "title": "lets a responder acknowledge with a severity and close with an outcome, each audited" }
+      ]
+    }  ]
 }

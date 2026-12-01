@@ -1,0 +1,18 @@
+{
+  "sections": {
+    "header": {
+      "type": "page-header",
+      "settings": {
+        "title": "{{ 'view_strings.sections_security_report.title' | t }}",
+        "description": "{{ 'view_strings.sections_security_report.description' | t }}"
+      }
+    },
+    "content": {
+      "type": "security-report"
+    }
+  },
+  "order": [
+    "header",
+    "content"
+  ]
+}

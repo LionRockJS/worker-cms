@@ -10,6 +10,14 @@ Started 4 November 2026 at `50aa0b4`. **The repository side and the technical ex
 
 Controls: A.5.24, A.5.25, A.5.26, A.5.28, A.8.16, plus A.6.8 (event reporting) for the parts the CMS can carry.
 
+**Workforce reporting (G7, A.6.8), 1 December 2026.** [`src/features/audit/security-reports.ts`](../../../src/features/audit/security-reports.ts) adds the human reporting channel:
+- **Reporting:** anyone signed in reports a concern from the sidebar entry "Report a concern" and gets a reference such as `SR-7F3A9C21` at once.
+- **Routing:**
+  - The report goes to the same incident receiver as audit outages (`AUDIT_MONITOR`, `kind: workforce-report`) with only its reference and category. The description stays in the CMS behind `audit:read`.
+  - Cron retries an unrouted report with backoff (8 attempts at most), and sends one `workforce-report-escalation` for a report still unacknowledged after 24 hours.
+- **Triage:** audit readers use `GET /admin/audit/reports`, `POST …/<reference>/acknowledge` (`severity`, optional `assignee`) and `POST …/<reference>/close` (`outcome`; `caseReference` required when an incident is opened). Each step is an audit event in the same batch as its change. Tests: `test/security-reports.test.ts`.
+- **For the exercise:** name the responders who hold `audit:read`, configure the receiver, then file a test report and carry it through acknowledgement and closure, keeping the receiver's record and the audit events.
+
 ## What already existed
 
 | Piece | Where | What it does |
