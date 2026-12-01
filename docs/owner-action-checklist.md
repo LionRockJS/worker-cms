@@ -83,6 +83,13 @@ Decided 1 December 2026; see the [section 7 record](audit/decisions/2026-12-01-s
 
 ## 8. Run the incident and recovery exercises
 
+Progress 1 December 2026; see the [section 8 record](audit/decisions/2026-12-01-section-8-incident-recovery.md). The response plan, roles, severity scale and notification deadlines are approved. The tabletop was run, and the D1 restore and provider-exit drill passed: 76,788 rows verified. Still open:
+
+- **Approvals:** the owner approves the notice templates.
+- **Restore drill:** the R2 and NAS parts, and the cowise restore.
+- **Findings to fix:** the export restore needs a split step for oversized rows, and eventuai's schema is behind the current code.
+- **Capacity:** the load test (after the R6 session) and the over-budget alert routing.
+
 - [ ] **Run one incident and breach-notification tabletop.** Approve the response plan, objectives, incident lead, contacts, severity criteria, notification roles, deadlines, and notice templates. In the exercise, record the human severity decision, authorized containment action, audit trail, recovery decision, and notification decision. *(A.5.24–A.5.26 · HIPAA §§164.308(a)(6), 164.400–414)*
 - [ ] **Run a timed restore and provider-exit exercise.** Approve the recovery and emergency-operation procedures. Restore a production copy into staging, verify integrity during transfer and after restore, record the recovery point and elapsed time against RPO/RTO, and demonstrate that a production export supports the provider-exit procedure. Include the R6 staging fault and failover scenarios. *(A.5.23, A.5.29, A.8.14 · HIPAA §§164.308(a)(7)(ii)(B–E), 164.312(c)(1–2))*
 - [ ] **Validate capacity and alerting.** Run the staging load test against the approved budgets, route the over-budget warning to an alert, and retain the test result and evidence that the alert reached its destination. *(A.8.6)*

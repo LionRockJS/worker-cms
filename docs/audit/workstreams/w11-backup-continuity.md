@@ -95,6 +95,15 @@ Audit-store outages were already covered by W4 (fail-closed reads and mutation e
 
 ## What W11 still needs from people
 
+*Update, 1 December 2026* ([section 8 record](../decisions/2026-12-01-section-8-incident-recovery.md)).
+
+A timed D1 restore of eventuai production into throwaway databases passed: 76,788 rows verified, done in 110 s. Two findings:
+
+- Rows over 100 kB need a split step before a D1 import (`admin_jobs` bodies).
+- eventuai's schema is many releases behind the current code.
+
+The drill copies were deleted the same day.
+
 1. ~~The business owner approves the objectives~~ Approved 1 December 2026.
 2. ~~The operations owner chooses where independent copies live~~ A dedicated on-premises NAS, daily, 30 daily plus 12 month-end copies. Record the NAS encryption and key custody.
 3. **Automate the copy:** scheduled D1 exports plus an R2 copy that keeps metadata, run with a token limited to read.

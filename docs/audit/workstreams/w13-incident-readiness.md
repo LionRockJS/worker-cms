@@ -6,7 +6,7 @@ Record for W13 in [the compliance plan](../plans/compliance-implementation-plan-
 - realistic review cadence and response objectives;
 - a tabletop and a technical alert-to-investigation exercise.
 
-Started 4 November 2026 at `50aa0b4`. **The repository side and the technical exercise are done. The plan below is a draft: no owner, contact list or objective is approved and no tabletop has been run, so A.5.24–A.5.26 stay open.**
+Started 4 November 2026 at `50aa0b4`. **The repository side and the technical exercise are done.** *Update, 1 December 2026:* the plan below was approved with named roles (Colin Leung; deputy @kohanajs), severity objectives and notification deadlines, and a tabletop was run ([section 8 record](../decisions/2026-12-01-section-8-incident-recovery.md)). The notice templates still need approval.
 
 Controls: A.5.24, A.5.25, A.5.26, A.5.28, A.8.16, plus A.6.8 (event reporting) for the parts the CMS can carry.
 

@@ -102,6 +102,25 @@ None of these are automated. Each needs an owner and a record of when it was las
 
 ## What W9 still needs from people
 
+*Update, 1 December 2026* ([section 3 decisions](../decisions/2026-12-01-section-3-access.md)).
+
+**Decided and rehearsed:**
+
+- The default matrix is approved.
+- MFA is required at the identity provider.
+- Idle timeout: 30 minutes on cowise, 8 hours on eventuai.
+- Key policy: roots kept offline, yearly rotation.
+- Sign-up domains are set per deployment.
+- On staging, the joiner, mover and leaver lifecycle, the `JWT_SECRET` rotation and emergency access were all rehearsed.
+- The Cloudflare and GitHub admin lists were reviewed: one Cloudflare administrator has no 2FA.
+
+**Still open:**
+
+- MFA evidence for each provider.
+- The production effective matrices.
+- A `kek` rotation rehearsal.
+- A scoped deploy token.
+
 1. **The access owner approves** each deployment's effective role matrix (defaults plus overrides and custom roles).
 2. **The identity owner evidences MFA** at every enabled provider, or records the decision on finding 1.
 3. **Exercise the lifecycle in a deployment:** provision a test account, change its role, remove it, and keep the audit events.

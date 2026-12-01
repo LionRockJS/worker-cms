@@ -119,6 +119,20 @@ What the walk shows: requirements, tests and rollback safety are now traceable i
 
 ## What W14 still needs from people
 
+*Update, 1 December 2026* ([section 4](../decisions/2026-12-01-section-4-production.md) and [section 6](../decisions/2026-12-01-section-6-release-acceptance.md)).
+
+**Checked or adopted:**
+
+- The live `main protection` ruleset matches `.github/rulesets/main.json`: code-owner review, no bypass actors.
+- The secure-coding standard is adopted.
+- The first release acceptance record passed.
+
+**Still open:**
+
+- A trial pull request.
+- Protected deploy credentials.
+- @kohanajs's review of the trust-boundary register.
+
 1. **The repository administrator turns on branch protection for `main`:**
    - pull request required, with 1 approval from someone other than the author, and stale approvals dismissed;
    - code-owner review required once CODEOWNERS rules are uncommented with real owners;
