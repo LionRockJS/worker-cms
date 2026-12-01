@@ -111,8 +111,8 @@ Every fault was staged with direct SQL on staging only, recorded below. Each was
 | F2 | 16:06:16: fresh operation `04df46c4…` (1 attempt) set to `sent`, row left in place | `resolved`/`confirmed`; no second intent | 16:10: `resolved`/`confirmed`, attempts 1; still one intent | **Pass** |
 | F3 | Page unpublished at 16:11:39 (operation `3ee04573…`), then at 16:11:52 the publish operation `04df46c4…` set to `uncertain` | `resolved`/`superseded`; page stays unpublished | 16:15: `resolved`/`superseded`; 0 published rows | **Pass** |
 | F4 | 16:16:14: actor (user 1) demoted to `viewer`; operation `1eda5a02…` set to `sent`; published row deleted | `withheld`; not republished | 16:20: `withheld`; 0 published rows. User 1 restored to `admin` at 16:20:33 by SQL | **Pass** |
-| F5, F8, F9 | Not run | | These need a test plugin whose publish target, hook or dispatch returns 500 or 503 | **Open** |
-| F6, F7 | Not run | | These need a bulk action queued to a job | **Open** |
+| F5, F8, F9 | Run 17:00–17:06 with a throwaway failing plugin | | See the [R6 results record](2026-12-01-r6-acceptance-results.md) | **Pass** |
+| F6, F7 | Run 17:07–17:11 with queue delivery paused and purged | | See the [R6 results record](2026-12-01-r6-acceptance-results.md) | **Pass** |
 
 **Test-procedure note:** the first F2 attempt reused F1's operation, which already had 2 attempts. It reported `reapplied`, because the resolution reflects the attempt count (`src/features/publish/operations.ts:86`). That was an artefact of the test, not a defect. The clean F2 above used a fresh operation.
 
