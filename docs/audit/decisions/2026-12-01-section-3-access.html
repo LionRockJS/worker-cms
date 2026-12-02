@@ -152,7 +152,11 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <tr><td>14:56:28 and 14:56:44</td><td>Sign-in that "landed on <code>/admin</code>", first reported as a no-MFA account</td><td><strong>Not a bypass.</strong> Both sign-ins were user 1, the existing admin <code>adm***@office.cowise.com.hk</code> (sessions 6 and 7, with a logout between). The browser reused that account&#39;s Microsoft session, which had already satisfied MFA, so Microsoft did not prompt again</td></tr>
 <tr><td>14:57:23</td><td>Personal Microsoft account <code>cow***@outlook.com</code> (no MFA; outside the tenant)</td><td><strong>Refused.</strong> The sign-up was blocked by <code>ALLOWED_EMAIL_DOMAINS</code> and audited as <code>auth.login</code> denied (<code>email_not_allowed</code>). No account was created; staging still has 1 user</td></tr>
 </tbody></table></div>
-<p><strong>Still to test:</strong> a <code>office.cowise.com.hk</code> tenant account with <strong>no MFA method registered</strong>, signing in from a private window so no existing session is reused. Expected result: Entra demands MFA, or MFA registration, before the CMS is reached. Pi staging has no <code>ALLOWED_EMAIL_DOMAINS</code> yet, so outside accounts can still become viewers there. The role-elevation procedure above is what stops them going further.</p>
+<div class="table"><table><thead><tr><th>Time (UTC)</th><th>Attempt</th><th>Result</th></tr></thead><tbody>
+<tr><td>before 15:12</td><td>An <code>office.cowise.com.hk</code> tenant account with <strong>no MFA method registered</strong>, from a private window</td><td><strong>Blocked by Microsoft.</strong> The account could not complete sign-in without an MFA method (Conditional Access "Require MFA – 0xCMS"). Staging recorded no sign-in attempt: from 14:57:30 to 15:12:38 the only auth events are background session refreshes of user 1, and it still has 1 user</td></tr>
+</tbody></table></div>
+<p><strong>Bypass test result: pass.</strong> A tenant account without MFA cannot reach the CMS, and an outside account is refused at sign-up. Pi staging has no <code>ALLOWED_EMAIL_DOMAINS</code> yet, so outside accounts can still become viewers there; the role-elevation procedure stops them going further.</p>
+
 <p>Optional: restrict Google 2-Step Verification methods to exclude SMS and phone calls.</p>
 <p><strong>Idle timeout (<code>SESSION_IDLE_TTL</code>):</strong></p>
 <ul>
