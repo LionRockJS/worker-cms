@@ -94,7 +94,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <p>The digest covers the baseline file, <code>cms.features.json</code>, the referenced assets, and the referenced Annex A titles. A change to any of them needs a new approval. <strong>The cowise clone is at <code>0837bd7</code> (2 November), and its <code>cms.features.json</code> differs from this checkout (it has no <code>publish</code> key).</strong> After the clone is updated, run <code>npm run check:application-security</code> there and re-issue both approvals against the digest it prints.</p>
 <p><strong>Still open:</strong></p>
 <ol>
-<li>Set the approvals file as the <code>CMS_RELEASE_REVIEWS_JSON</code> repository secret. The release workflow needs it, and it does not exist yet.</li>
+<li><s>Set the approvals file as the <code>CMS_RELEASE_REVIEWS_JSON</code> repository secret.</s> Done 2 December 2026, 07:00:19 UTC, with <code>gh secret set</code>. The file holds both approvals at <code>5b5c5d0c…</code> and is kept outside the repository by the owner.</li>
 <li>When cowise is upgraded, run <code>npm run check:application-security</code> in its checkout. If the digest differs from <code>5b5c5d0c…</code>, both approvals are re-issued at the new digest.</li>
 <li>Link requirements to release acceptance evidence at the first verified release (section 6).</li>
 </ol>
