@@ -119,7 +119,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li><code>sudo iptables -S DOCKER-USER</code> lists the expected chain: replies (<code>RELATED,ESTABLISHED</code>) returned first, then drops to the five private ranges for <code>docker0</code> and <code>br-+</code>.</li>
 <li>From the CMS container, <code>https://example.com</code> answered <strong>200</strong>, and <code>http://192.168.1.1</code> <strong>timed out</strong> (<code>TimeoutError</code>).</li>
 <li><strong>Example exception removed:</strong> the first applied list also allowed <code>192.168.1.20/32</code>, the guide&#39;s example address, set by a manual run; no settings file existed. <code>sudo systemctl restart cms-docker-egress</code> rebuilt the chain through the systemd unit with <strong>no exceptions</strong>: replies returned, then drops for all five private ranges on <code>docker0</code> and <code>br-+</code>. That also shows the unit applies the rules by itself.</li>
-<li><strong>Still to confirm:</strong> the self-hosted production and staging sites still load through the tunnel.</li>
+<li><strong>Tunnel:</strong> both self-hosted sites, <code>cms-local.cowise.com.hk</code> and <code>cms-local-staging.cowise.com.hk</code>, still load through the tunnel with the rules in place (owner, 2 December).</li>
 </ul> IPv6 is not covered, because Docker IPv6 is not enabled.</li>
 </ul>
 <h2 id="authorized-changes-to-production-a84-a819-a825">Authorized changes to production (A.8.4, A.8.19, A.8.25)</h2>
