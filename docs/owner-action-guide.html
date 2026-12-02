@@ -198,7 +198,8 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li><p>After the next build, the weekly task reports the version&#39;s commit. That is the evidence.</p>
 </li>
 </ol>
-<h3 id="o2-enforce-mfa-and-keep-the-evidence">O2. Enforce MFA and keep the evidence</h3>
+<h3 id="o2-enforce-mfa-and-keep-the-evidence">O2. Enforce MFA and keep the evidence ✓ Done</h3>
+<p><strong>Done on 2 December 2026.</strong><ul><li><strong>Microsoft:</strong> Conditional Access "Require MFA – 0xCMS".</li><li><strong>Google:</strong> 2-Step Verification enforced for cowise.co.</li><li><strong>GitHub:</strong> the organisation requires 2FA, secure methods only.</li><li><strong>Bypass test:</strong> passed.</li><li><strong>Eventuai provider:</strong> removed from eventuai, effective at the next release.</li></ul>The evidence is in the section 3 record. A follow-up outside O2: keep a 2FA screenshot for the Apple admin account (user 123). The notes below are kept for reference.</p>
 <p><strong>Progress, 2 December 2026:</strong> Google sign-in for <code>adm***@cowise.co</code> is shown demanding 2-Step Verification with a passkey. Google Workspace enforcement is On for cowise.co (done 2 December). Consider setting Methods to exclude SMS and phone codes. Microsoft: done 2 December. Conditional Access "Require MFA – 0xCMS" is on for all users and all resources, with no exclusions; its client-app condition is Browser. GitHub: done 2 December. The organisation requires 2FA with secure methods only, confirmed by the API. Bypass test: <strong>passed</strong> 2 December. A tenant account without MFA could not sign in, and staging saw no attempt; an outside account was refused at sign-up. MFA evidence is complete. Eventuai sign-in is removed from eventuai (decided 2 December; effective at the next release). For this item, what remains is the device-encryption evidence (O3), and a 2FA screenshot for the Apple admin account (user 123).</p>
 <ol>
 <li><strong>Microsoft Entra:</strong> require MFA for every user who signs in to the CMS (security defaults, or a Conditional Access policy). Take a screenshot.</li>
@@ -207,6 +208,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li><strong>Eventuai provider:</strong> it has no MFA. Decide whether to remove <code>eventuai</code> from <code>ENABLED_PROVIDERS</code> for administrators, or keep it for viewers only.</li>
 </ol>
 <h3 id="o3-smaller-approvals">O3. Smaller approvals</h3>
+<p><strong>Progress, 2 December 2026: 2 of 4 done</strong> (the mailbox and the notice templates). Still to do: the Pi firewall output and the device-encryption screenshots.</p>
 <ul>
 <li><p><strong>Mailbox:</strong> done 2 December. <code>security@cowise.co</code> receives mail, with phone and wearable notifications for both of you.</p>
 </li>
@@ -216,7 +218,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <pre><code class="language-bash">sudo iptables -S DOCKER-USER
 </code></pre>
 </li>
-<li><p><strong>Device encryption:</strong> for you and @kohanajs, keep a screenshot showing FileVault or BitLocker is on.</p>
+<li><p><strong>Device encryption:</strong> for you and @kohanajs, keep a screenshot showing FileVault (Mac: <strong>System Settings → Privacy &amp; Security → FileVault</strong>, "FileVault is turned on") or BitLocker (Windows: <strong>Settings → Privacy &amp; security → Device encryption</strong>, or <code>manage-bde -status</code>) is on, for each device used for admin work. Keep them in the evidence store; Claude records the device and date.</p>
 </li>
 </ul>
 <h3 id="o4-credentials">O4. Credentials</h3>
