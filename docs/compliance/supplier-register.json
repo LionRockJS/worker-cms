@@ -13,7 +13,7 @@
       "dataShared": ["personal", "content", "credential", "evidence", "financial"],
       "phi": "If a deployment holds PHI, a BAA covering every service in this list is a release prerequisite. Confirm with Cloudflare which services the BAA covers; do not assume all of them are.",
       "agreement": { "status": "in-place", "reference": "Cloudflare Self-Serve Subscription Agreement and Data Processing Addendum (online terms, accepted with the account). No BAA: no PHI processed" },
-      "assessment": { "status": "done", "date": "2026-12-01", "risk": "high", "notes": "Holds all eventuai and staging data; account loss is the main exposure. Mitigations: independent NAS copies (W11), member 2FA, pinned account_id.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.md" },
+      "assessment": { "status": "done", "date": "2026-12-01", "risk": "high", "notes": "Holds all eventuai and staging data; account loss is the main exposure. Mitigations: independent NAS copies (W11), member 2FA, pinned account_id.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
       "exit": "D1: wrangler d1 export, checked with tools/check-export.mjs. R2: copy objects through the S3-compatible API, including the audit archive. Durable Objects: PageSync holds only unsaved edits and FormOnce single-use tokens, both disposable. Queues: drain before cut-over; durable state is in DB.admin_jobs. Secrets: re-created by their owners, never exported.",
       "owner": "Colin Leung",
       "nextReview": "2027-12-01"
@@ -26,7 +26,7 @@
       "dataShared": ["personal"],
       "phi": "Receives no PHI. Learns that a user signs in to this CMS.",
       "agreement": { "status": "not-required", "reference": "Standard provider sign-in terms; receives only the fact of sign-in and profile claims (owner decision 2026-12-01)" },
-      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Sign-in dependency; MFA must be enforced at the provider (section 3).", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.md" },
+      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Sign-in dependency; MFA must be enforced at the provider (section 3).", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
       "exit": "Remove from ENABLED_PROVIDERS. Users keep access only through another linked provider.",
       "owner": "Colin Leung",
       "nextReview": "2027-12-01"
@@ -39,7 +39,7 @@
       "dataShared": ["personal"],
       "phi": "Receives no PHI. Learns that a user signs in to this CMS.",
       "agreement": { "status": "not-required", "reference": "Standard provider sign-in terms; receives only the fact of sign-in and profile claims (owner decision 2026-12-01)" },
-      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Sign-in dependency; MFA must be enforced at the provider (section 3).", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.md" },
+      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Sign-in dependency; MFA must be enforced at the provider (section 3).", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
       "exit": "Remove from ENABLED_PROVIDERS. Users keep access only through another linked provider.",
       "owner": "Colin Leung",
       "nextReview": "2027-12-01"
@@ -52,7 +52,7 @@
       "dataShared": ["personal"],
       "phi": "Receives no PHI. Learns that a user signs in to this CMS.",
       "agreement": { "status": "not-required", "reference": "Standard provider sign-in terms; receives only the fact of sign-in and profile claims (owner decision 2026-12-01)" },
-      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Sign-in dependency; MFA must be enforced at the provider (section 3).", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.md" },
+      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Sign-in dependency; MFA must be enforced at the provider (section 3).", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
       "exit": "Remove from ENABLED_PROVIDERS. Users keep access only through another linked provider.",
       "owner": "Colin Leung",
       "nextReview": "2027-12-01"
@@ -65,7 +65,7 @@
       "dataShared": ["personal"],
       "phi": "Receives no PHI. Learns that a user signs in to this CMS.",
       "agreement": { "status": "not-required", "reference": "Standard provider sign-in terms; receives only the fact of sign-in and profile claims (owner decision 2026-12-01)" },
-      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Sign-in dependency; MFA must be enforced at the provider (section 3).", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.md" },
+      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Sign-in dependency; MFA must be enforced at the provider (section 3).", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
       "exit": "Remove from ENABLED_PROVIDERS. Users keep access only through another linked provider.",
       "owner": "Colin Leung",
       "nextReview": "2027-12-01"
@@ -78,7 +78,7 @@
       "dataShared": ["personal", "credential"],
       "phi": "Receives no PHI. Holds its own users' password hashes.",
       "agreement": { "status": "not-required", "reference": "Operated by the same organisation; govern it as an internal system, not a supplier" },
-      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "In-house provider with no MFA; not to be used above viewer (section 3).", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.md" },
+      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "In-house provider with no MFA; not to be used above viewer (section 3).", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
       "exit": "Remove from ENABLED_PROVIDERS once users have another linked provider.",
       "owner": "Colin Leung",
       "nextReview": "2027-12-01"
@@ -91,7 +91,7 @@
       "dataShared": ["internal"],
       "phi": "Receives no PHI as long as tests use synthetic data and no export is committed.",
       "agreement": { "status": "in-place", "reference": "GitHub Customer Agreement and Data Protection Agreement (online terms)" },
-      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Source, CI and container image integrity. Mitigations: main ruleset with code-owner review, Dependabot, CodeQL.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.md" },
+      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Source, CI and container image integrity. Mitigations: main ruleset with code-owner review, Dependabot, CodeQL.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
       "exit": "Clone with full history; CI is a single workflow file.",
       "owner": "Colin Leung",
       "nextReview": "2027-12-01"
@@ -104,7 +104,7 @@
       "dataShared": [],
       "phi": "Receives no data from deployments.",
       "agreement": { "status": "not-required", "reference": "Public registry; managed as a supply-chain risk (A.5.21) through package-lock.json, Dependabot and npm audit" },
-      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Supply chain. Mitigations: lockfile, licence policy, weekly deployed audit.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.md" },
+      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Supply chain. Mitigations: lockfile, licence policy, weekly deployed audit.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
       "exit": "package-lock.json pins every version; a mirror or vendored copy can replace the registry.",
       "owner": "Colin Leung",
       "nextReview": "2027-12-01"
@@ -117,7 +117,7 @@
       "dataShared": ["content", "personal"],
       "phi": "A plugin receives what its approvals allow, plus the signed-in user's name, email and role on proxied requests. Each plugin operator handling PHI needs its own agreement.",
       "agreement": { "status": "not-evidenced", "reference": "Per plugin; list each deployment's plugins from DB.plugins" },
-      "assessment": { "status": "done", "date": "2026-12-01", "risk": "high", "notes": "Third-party plugins (any plugin Worker hosted outside the Cowise Idea Lab account) receive personal data within their grants; each needs its own agreement before registration.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.md" },
+      "assessment": { "status": "done", "date": "2026-12-01", "risk": "high", "notes": "Third-party plugins (any plugin Worker hosted outside the Cowise Idea Lab account) receive personal data within their grants; each needs its own agreement before registration.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
       "exit": "Disable the plugin. Its host-side records stay in DB.plugin_state.",
       "owner": "Colin Leung",
       "nextReview": "2027-12-01"
@@ -130,7 +130,7 @@
       "dataShared": ["personal", "content", "credential", "evidence"],
       "phi": "No PHI today. A PHI deployment here needs an agreement covering it first.",
       "agreement": { "status": "not-evidenced", "reference": null },
-      "assessment": { "status": "done", "date": "2026-12-01", "risk": "high", "notes": "Runs cowise production on an older 0xCMS version; its configuration has not been checked against the baseline.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.md" },
+      "assessment": { "status": "done", "date": "2026-12-01", "risk": "high", "notes": "Runs cowise production on an older 0xCMS version; its configuration has not been checked against the baseline.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
       "exit": "Export the self-hosted database and media, verify with tools/check-export.mjs, and restore onto Cloudflare or another host.",
       "owner": "Colin Leung",
       "nextReview": "2027-12-01"
@@ -143,7 +143,7 @@
       "dataShared": ["personal", "content", "credential", "evidence"],
       "phi": "No PHI today.",
       "agreement": { "status": "not-required", "reference": "Owned hardware; ISP is a connectivity service carrying TLS traffic only (owner decision 2026-12-01)" },
-      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Single physical site for self-hosted instances and backups.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.md" },
+      "assessment": { "status": "done", "date": "2026-12-01", "risk": "medium", "notes": "Single physical site for self-hosted instances and backups.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
       "exit": "Self-hosted: export as above. Backups: rotate to another destination.",
       "owner": "Colin Leung",
       "nextReview": "2027-12-01"

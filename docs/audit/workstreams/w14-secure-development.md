@@ -119,7 +119,7 @@ What the walk shows: requirements, tests and rollback safety are now traceable i
 
 ## What W14 still needs from people
 
-*Update, 1 December 2026* ([section 4](../decisions/2026-12-01-section-4-production.md) and [section 6](../decisions/2026-12-01-section-6-release-acceptance.md)).
+*Update, 1 December 2026* ([section 4](../decisions/2026-12-01-section-4-production.html) and [section 6](../decisions/2026-12-01-section-6-release-acceptance.html)).
 
 **Checked or adopted:**
 

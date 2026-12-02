@@ -67,7 +67,7 @@ This shows the export format is portable and complete for schema. It doesn't sho
 
 ## What W10 still needs from people
 
-*Update, 1 December 2026* ([section 5 decisions](../decisions/2026-12-01-section-5-suppliers.md)).
+*Update, 1 December 2026* ([section 5 decisions](../decisions/2026-12-01-section-5-suppliers.html)).
 
 **Done:**
 

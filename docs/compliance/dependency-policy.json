@@ -12,6 +12,6 @@
     "shipped": ["MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "0BSD", "CC0-1.0", "BlueOak-1.0.0", "Unlicense"],
     "toolingDenied": ["AGPL-1.0", "AGPL-3.0", "GPL-1.0", "GPL-2.0", "GPL-3.0", "SSPL-1.0"]
   },
-  "approval": {"by": "Colin Leung", "on": "2026-12-01", "triageOwner": "Colin Leung", "legalReview": "Not obtained; licence policy approved by the owner", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.md", "auditSchedule": "Weekly, Mondays: tools/check-dependencies.mjs --deployed for each deployed Worker"},
+  "approval": {"by": "Colin Leung", "on": "2026-12-01", "triageOwner": "Colin Leung", "legalReview": "Not obtained; licence policy approved by the owner", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html", "auditSchedule": "Weekly, Mondays: tools/check-dependencies.mjs --deployed for each deployed Worker"},
   "exceptions": []
 }

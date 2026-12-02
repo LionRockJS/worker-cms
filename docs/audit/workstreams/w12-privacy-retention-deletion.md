@@ -6,7 +6,7 @@ Record for W12 in [the compliance plan](../plans/compliance-implementation-plan-
 
 It asks for deletion to be mapped across current data, versions, trash, files, published copies, exports, plugins and backup expiry. Only verified lifecycle omissions are to be implemented, and restoration must respect deletion and holds.
 
-Started 4 November 2026 at `883df7c`. **The deletion map, three fixes, holds, opt-in retention and a synthetic lifecycle test are done.** *Update, 1 December 2026:* purposes, the retention schedule and the request procedure (PDPO timelines) were approved, and deletion was exercised on staging ([section 7 decisions](../decisions/2026-12-01-section-7-privacy-audit.md)). The periods still have to be set in production.
+Started 4 November 2026 at `883df7c`. **The deletion map, three fixes, holds, opt-in retention and a synthetic lifecycle test are done.** *Update, 1 December 2026:* purposes, the retention schedule and the request procedure (PDPO timelines) were approved, and deletion was exercised on staging ([section 7 decisions](../decisions/2026-12-01-section-7-privacy-audit.html)). The periods still have to be set in production.
 
 Controls: A.5.33, A.5.34, A.8.10, plus parts of A.5.12, A.5.14, A.8.11, A.8.12.
 

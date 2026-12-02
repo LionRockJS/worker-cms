@@ -102,7 +102,7 @@ None of these are automated. Each needs an owner and a record of when it was las
 
 ## What W9 still needs from people
 
-*Update, 1 December 2026* ([section 3 decisions](../decisions/2026-12-01-section-3-access.md)).
+*Update, 1 December 2026* ([section 3 decisions](../decisions/2026-12-01-section-3-access.html)).
 
 **Decided and rehearsed:**
 

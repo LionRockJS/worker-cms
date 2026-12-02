@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner decisions and drills: privacy, retention and audit, 1 December 2026 · 0xCMS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500;600&display=swap">
+<style>
+:root {
+  --page: #000; --panel: #17171c; --text: #fff; --soft: #c9c9d1; --muted: #8f8f9b; --hair: rgba(255,255,255,.1);
+  --cyan: #7ce7f9; --green: #7cf9bf; --gold: #ffc93c; --pink: #ff0062;
+  --font: "Barlow Semi Condensed", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; padding: 32px 16px 80px; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+header .tag { display: flex; align-items: center; gap: 12px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
+header .tag .rule { width: 44px; height: 2px; background: var(--cyan); }
+header nav { margin-top: 14px; font-size: 15px; color: var(--muted); }
+header nav a { margin-right: 18px; }
+h1 { margin: 14px 0 0; font-size: clamp(34px, 5vw, 52px); font-weight: 300; line-height: 1.05; letter-spacing: -.015em; }
+h2 { margin: 48px 0 12px; padding-top: 18px; border-top: 1px solid var(--hair); font-size: 28px; font-weight: 400; }
+h3 { margin: 28px 0 8px; font-size: 20px; font-weight: 500; color: var(--cyan); }
+p, li { font-size: 17px; font-weight: 300; line-height: 1.55; color: var(--soft); }
+p { max-width: 880px; }
+strong, b { color: var(--text); font-weight: 500; }
+a { color: var(--cyan); text-decoration: none; } a:hover { text-decoration: underline; }
+code { font: 14px var(--mono); color: var(--text); background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--panel); border-radius: 12px; padding: 14px 16px; overflow-x: auto; box-shadow: inset 0 0 0 1.5px var(--hair); }
+pre code { background: none; padding: 0; font-size: 13.5px; line-height: 1.5; }
+ul, ol { padding-left: 22px; } li { margin: 4px 0; } li > p { margin: 4px 0; }
+.table { overflow-x: auto; margin: 12px 0 18px; background: var(--panel); border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--hair); }
+thead th { font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border-top: 0; }
+td { font-weight: 300; color: var(--soft); line-height: 1.45; }
+li.task { list-style: none; display: flex; gap: 12px; margin: 10px 0 10px -22px; padding: 12px 14px; background: var(--panel); border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+li.task .box { flex: 0 0 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 15px; font-weight: 600; margin-top: 2px; box-shadow: inset 0 0 0 2px var(--muted); }
+li.task.done .box { background: var(--green); color: #000; box-shadow: none; }
+li.task.done { opacity: .78; }
+li.task > div > p { margin: 0; }
+.progress { margin-top: 18px; max-width: 520px; }
+.progress .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.progress .bar span { display: block; height: 100%; background: var(--green); }
+.progress p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.toc { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.toc a { font-size: 14px; padding: 5px 10px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--hair); color: var(--soft); }
+blockquote { margin: 14px 0; padding: 12px 16px; border-left: 3px solid var(--gold); background: var(--panel); border-radius: 0 12px 12px 0; } blockquote p { margin: 6px 0; }
+footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
+@media print { body { background: #fff; color: #000; } :root { --soft: #222; --muted: #555; --text: #000; --panel: #f4f4f6; --cyan: #0a5f8a; --hair: rgba(0,0,0,.15); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="tag"><span class="rule"></span>0xCMS · Decision record</div>
+  <h1>Owner decisions and drills: privacy, retention and audit, 1 December 2026</h1>
+  <nav><a href="../../compliance-status.html">Compliance status</a><a href="../../owner-action-checklist.html">Owner action checklist</a><a href="../../owner-action-guide.html">Owner action guide</a><a href="../../audit/decisions/index.html">Decision records</a></nav>
+  
+  <div class="toc"><a href="#permitted-purposes-a534">Permitted purposes (A.5.34)</a><a href="#retention-schedule-a533-a810">Retention schedule (A.5.33, A.8.10)</a><a href="#individual-requests-a534-hong-kong-pdpo-hipaa-164524-164526-if-phi-ever-applies">Individual requests (A.5.34 · Hong Kong PDPO; HIPAA §§164.524, 164.526 if PHI ever applies)</a><a href="#deletion-exercise-on-cloudflare-staging-a810">Deletion exercise on Cloudflare staging (A.8.10)</a><a href="#r6-audit-acceptance-on-cloudflare-staging-a815-164308a1iid-164312b">R6 audit acceptance on Cloudflare staging (A.8.15 · §§164.308(a)(1)(ii)(D), 164.312(b))</a><a href="#findings-from-this-section">Findings from this section</a></div>
+</header>
+<main>
+<p>Decisions for section 7 of the <a href="../../owner-action-checklist.html">owner action checklist</a>, with the staging deletion exercise and the R6 acceptance results.</p>
+<ul>
+<li><strong>Decided by:</strong> Colin Leung (owner, @digi3colin), 1 December 2026.</li>
+<li><strong>Independent reviewer:</strong> @kohanajs. <strong>Review pending.</strong></li>
+</ul>
+<h2 id="permitted-purposes-a534">Permitted purposes (A.5.34)</h2>
+<p>Personal data in the CMS deployments may be used only for these purposes:</p>
+<ol>
+<li><strong>Publishing and content:</strong> staff accounts and the content needed to edit and publish websites for cowise and its clients.</li>
+<li><strong>Event management:</strong> guest lists, RSVPs, invitations and check-in for events run through eventuai (the events plugin).</li>
+<li><strong>Forms and submissions:</strong> what people submit through public forms, used only for the purpose stated on that form.</li>
+<li><strong>Security and audit:</strong> sign-in records, IP addresses and audit events, kept to secure the service and investigate incidents.</li>
+</ol>
+<h2 id="retention-schedule-a533-a810">Retention schedule (A.5.33, A.8.10)</h2>
+<div class="table"><table><thead><tr><th>Data</th><th>Period</th><th>Mechanism</th></tr></thead><tbody>
+<tr><td>Trash</td><td>90 days</td><td><code>TRASH_RETENTION_DAYS = &quot;90&quot;</code>; an administrator runs <strong>Purge expired</strong></td></tr>
+<tr><td>Admin job request bodies and user snapshots</td><td>30 days after the job finishes</td><td><code>JOB_RETENTION_DAYS = &quot;30&quot;</code>; cron clears them</td></tr>
+<tr><td>Audit hot copy</td><td>90 days for access and sign-in events, 365 for changes and configuration</td><td>As coded in <code>src/features/audit/sweep.ts</code></td></tr>
+<tr><td>Sealed audit archive</td><td><strong>7 years</strong></td><td>R2 bucket lock on each deployment&#39;s audit bucket</td></tr>
+<tr><td>Finished operation records (<code>external_operations</code> rows that are <code>done</code> or <code>resolved</code>)</td><td><strong>365 days</strong></td><td>No automatic pruning exists yet; this is a code follow-up. Until then, rows are kept</td></tr>
+<tr><td>Form submissions</td><td>2 years after the form or event closes</td><td>Manual: purge per form</td></tr>
+<tr><td>Backups (NAS)</td><td>30 daily plus 12 month-end copies</td><td>Section 1 decision</td></tr>
+<tr><td>D1 Time Travel</td><td>The plan&#39;s window</td><td>Platform</td></tr>
+</tbody></table></div>
+<p><strong>Still open:</strong></p>
+<ul>
+<li><strong>Settings:</strong> set these values in each production deployment. Cloudflare staging already has them.</li>
+<li><strong>Purge expired:</strong> decide who runs it and how often. It could be done during the monthly activity review.</li>
+</ul>
+<h2 id="individual-requests-a534-hong-kong-pdpo-hipaa-164524-164526-if-phi-ever-applies">Individual requests (A.5.34 · Hong Kong PDPO; HIPAA §§164.524, 164.526 if PHI ever applies)</h2>
+<div class="table"><table><thead><tr><th>Request</th><th>Deadline</th><th>Handled by</th></tr></thead><tbody>
+<tr><td>Access (a copy of the requester&#39;s data)</td><td><strong>40 days</strong></td><td>Colin Leung</td></tr>
+<tr><td>Correction</td><td><strong>30 days</strong></td><td>Colin Leung</td></tr>
+<tr><td>Erasure</td><td>Confirm within <strong>30 days</strong></td><td>Colin Leung, the only holder of <code>pii:erase</code></td></tr>
+</tbody></table></div>
+<p><strong>Procedure:</strong></p>
+<ol>
+<li><strong>Verify the requester&#39;s identity.</strong> Use their sign-in identity, or the contact details already on file. Never send data to a new address without verification.</li>
+<li><strong>Find their records.</strong> Check:<ul>
+<li>the user account and access-review export;</li>
+<li>pages and form submissions found by search (encrypted fields use the blind index);</li>
+<li>the events plugin&#39;s guest lists.</li>
+</ul>
+</li>
+<li><strong>Act on the request:</strong><ul>
+<li><strong>Access:</strong> export the matching records.</li>
+<li><strong>Correction:</strong> edit the record; the change is audited.</li>
+<li><strong>Erasure:</strong> delete and then purge pages and submissions. For encrypted fields, use <strong>Data Erasure</strong> (key destruction). Remove the user account. Ask each plugin operator to delete from their own store.</li>
+</ul>
+</li>
+<li><strong>Tell the requester what expires later.</strong> D1 Time Travel history lasts until the window passes. NAS backups last up to 12 months, and a restore re-applies erasures. Exports already taken and plugin-held data follow their own rules. Audit events keep actor IDs, not content.</li>
+<li><strong>Record the request.</strong> Note the date, the deadline, the action taken and the date answered.</li>
+</ol>
+<h2 id="deletion-exercise-on-cloudflare-staging-a810">Deletion exercise on Cloudflare staging (A.8.10)</h2>
+<p>The page held synthetic data only: the name &quot;Drill Person&quot; and the address <code>drill-erasure@example.com</code>, on a reserved domain. Staging was in ordinary mode for the drill (below).</p>
+<div class="table"><table><thead><tr><th>Step</th><th>Time (UTC)</th><th>Audit event</th><th>Result</th></tr></thead><tbody>
+<tr><td>Create page <code>2d15365b…</code> (id 23239937000650)</td><td>15:53:50</td><td><code>page.create</code></td><td>Draft holds the synthetic data</td></tr>
+<tr><td>Publish (also republished during R6)</td><td>15:54:26 onwards</td><td><code>page.publish</code></td><td>Published row exists</td></tr>
+<tr><td>Delete</td><td>16:20:52</td><td><code>page.delete</code></td><td>Draft and versions moved to trash; no published row remained</td></tr>
+<tr><td>Purge</td><td>16:21:21</td><td><code>page.purge</code></td><td>All of the copies below are removed</td></tr>
+</tbody></table></div>
+<p>Counts after the purge:</p>
+<div class="table"><table><thead><tr><th>Copy</th><th>Rows left</th></tr></thead><tbody>
+<tr><td><code>pages</code></td><td>0</td></tr>
+<tr><td><code>page_versions</code></td><td>0</td></tr>
+<tr><td><code>trash_pages</code></td><td>0</td></tr>
+<tr><td><code>trash_page_versions</code></td><td>0</td></tr>
+<tr><td><code>PUBLISHED_DB.pages</code></td><td>0</td></tr>
+<tr><td>Any <code>lect</code> containing the address</td><td>0</td></tr>
+<tr><td><code>audit_events</code> containing the name or address</td><td>0</td></tr>
+<tr><td><code>external_operations</code> containing the name or address</td><td>0</td></tr>
+</tbody></table></div>
+<p><strong>Copies that remain, as the procedure discloses:</strong></p>
+<ul>
+<li><strong>D1 Time Travel can still restore the pre-deletion state.</strong> The bookmark for 15:55 UTC is <code>00000019-00000008-00005134-…</code>. It expires with the Time Travel window: confirm the plan&#39;s window, which is 30 days on Workers Paid.</li>
+<li><strong>No NAS backup exists yet</strong>, so there is no backup copy to expire.</li>
+</ul>
+<p><strong>Result: pass</strong> for the CMS-held copies.</p>
+<p><strong>Still open:</strong> an encrypted-field erasure (Data Erasure) exercise. It needs a page type that declares sealed fields.</p>
+<h2 id="r6-audit-acceptance-on-cloudflare-staging-a815-164308a1iid-164312b">R6 audit acceptance on Cloudflare staging (A.8.15 · §§164.308(a)(1)(ii)(D), 164.312(b))</h2>
+<h3 id="setup">Setup</h3>
+<ul>
+<li><p><strong>Audit archive:</strong> the <code>AUDIT_BUCKET</code> binding points to <code>worker-cms-staging-audit</code>.</p>
+</li>
+<li><p><strong>Bucket lock:</strong> rule <code>audit-retention</code> covers all prefixes with <strong>7-day retention</strong>, enabled 1 December 2026. Staging holds synthetic data, so the lock is short. Production uses 7 years.</p>
+</li>
+<li><p><strong>Mode switches</strong> (all deployed from pushed commit <code>206a859</code>; schema and deployed config checked clean):</p>
+<div class="table"><table><thead><tr><th>Time (UTC)</th><th>Version</th><th>Change</th></tr></thead><tbody>
+<tr><td>Around 15:30</td><td><code>b7ec3b9a…</code></td><td><code>REGULATED_MODE</code> set to <strong>off</strong> for the drills, because regulated mode refuses every content write</td></tr>
+<tr><td>Later</td><td><code>fd5056ea…</code></td><td>Microsoft client ID changed to <code>aa15c0f8…</code>, at the owner&#39;s request</td></tr>
+<tr><td>16:24</td><td><code>4ad2539a…</code></td><td><code>REGULATED_MODE</code> back <strong>on</strong></td></tr>
+</tbody></table></div>
+</li>
+</ul>
+<h3 id="fault-scenarios">Fault scenarios</h3>
+<p>Every fault was staged with direct SQL on staging only, recorded below. Each was reconciled by one cron tick.</p>
+<div class="table"><table><thead><tr><th>#</th><th>Staged</th><th>Expected</th><th>Observed</th><th>Result</th></tr></thead><tbody>
+<tr><td>F1</td><td>15:54:40: operation <code>a29e2f95…</code> set to <code>sent</code> and the published row deleted</td><td><code>resolved</code>/<code>reapplied</code>, attempts 2; row back; two intents</td><td>15:55: <code>resolved</code>/<code>reapplied</code>, attempts 2. Row back with <code>last_operation_id = a29e2f95…</code>. Two <code>publish.delivery-intent</code> events with <code>delivery_id = a29e2f95…</code> (15:54:26 and 15:55:24)</td><td><strong>Pass</strong></td></tr>
+<tr><td>F2</td><td>16:06:16: fresh operation <code>04df46c4…</code> (1 attempt) set to <code>sent</code>, row left in place</td><td><code>resolved</code>/<code>confirmed</code>; no second intent</td><td>16:10: <code>resolved</code>/<code>confirmed</code>, attempts 1; still one intent</td><td><strong>Pass</strong></td></tr>
+<tr><td>F3</td><td>Page unpublished at 16:11:39 (operation <code>3ee04573…</code>), then at 16:11:52 the publish operation <code>04df46c4…</code> set to <code>uncertain</code></td><td><code>resolved</code>/<code>superseded</code>; page stays unpublished</td><td>16:15: <code>resolved</code>/<code>superseded</code>; 0 published rows</td><td><strong>Pass</strong></td></tr>
+<tr><td>F4</td><td>16:16:14: actor (user 1) demoted to <code>viewer</code>; operation <code>1eda5a02…</code> set to <code>sent</code>; published row deleted</td><td><code>withheld</code>; not republished</td><td>16:20: <code>withheld</code>; 0 published rows. User 1 restored to <code>admin</code> at 16:20:33 by SQL</td><td><strong>Pass</strong></td></tr>
+<tr><td>F5, F8, F9</td><td>Run 17:00–17:06 with a throwaway failing plugin</td><td></td><td>See the <a href="2026-12-01-r6-acceptance-results.html">R6 results record</a></td><td><strong>Pass</strong></td></tr>
+<tr><td>F6, F7</td><td>Run 17:07–17:11 with queue delivery paused and purged</td><td></td><td>See the <a href="2026-12-01-r6-acceptance-results.html">R6 results record</a></td><td><strong>Pass</strong></td></tr>
+</tbody></table></div>
+<p><strong>Test-procedure note:</strong> the first F2 attempt reused F1&#39;s operation, which already had 2 attempts. It reported <code>reapplied</code>, because the resolution reflects the attempt count (<code>src/features/publish/operations.ts:86</code>). That was an artefact of the test, not a defect. The clean F2 above used a fresh operation.</p>
+<p><strong>Every SQL statement used</strong> (staging <code>DB</code> and <code>PUBLISHED_DB</code>). These are not captured by the privileged-utility log:</p>
+<ul>
+<li><code>UPDATE external_operations SET state = &#39;sent&#39; | &#39;uncertain&#39;, [resolution = NULL,] lease_until = 0 WHERE id = &#39;&lt;op&gt;&#39; …</code>, for the operations <code>a29e2f95…</code>, <code>04df46c4…</code> and <code>1eda5a02…</code>;</li>
+<li><code>DELETE FROM pages WHERE uuid = &#39;2d15365b…&#39;</code> on <code>PUBLISHED_DB</code>, at 15:54:40 and 16:16:14;</li>
+<li><code>UPDATE users SET role = &#39;viewer&#39; WHERE id = 1 AND role = &#39;admin&#39;</code> at 16:16:14, and its reversal at 16:20:33.</li>
+</ul>
+<h3 id="not-yet-run">Not yet run</h3>
+<ul>
+<li>Concurrency: a 100-page bulk publish during a cron tick.</li>
+<li>A one-day growth measurement of <code>external_operations</code>.</li>
+<li>A plugin-outage volume test, and the rollback rehearsal (<code>wrangler rollback</code> to a previous version, then publish again).</li>
+</ul>
+<h3 id="activity-review">Activity review</h3>
+<ul>
+<li><code>AUDIT_REVIEW_INTERVAL_DAYS = &quot;30&quot;</code> is set on staging, and must also be set in production.</li>
+<li>Colin Leung reviews the audit review screen monthly.</li>
+<li>@kohanajs reviews Colin&#39;s own activity at the quarterly evaluation.</li>
+<li>Keep dated review records in <code>docs/audit/reviews/</code>. None exists yet.</li>
+</ul>
+<h2 id="findings-from-this-section">Findings from this section</h2>
+<div class="table"><table><thead><tr><th>#</th><th>Finding</th><th>Action</th></tr></thead><tbody>
+<tr><td>1</td><td>The page editor&#39;s confirmation prompts use native <code>confirm()</code>. Automation that blocks dialogs gets &quot;cancel&quot; silently</td><td>None needed. Noted for drill tooling</td></tr>
+<tr><td>2</td><td>The admin console logs a CSP violation for an inline style (<code>style-src</code> with nonce)</td><td>Find the inline style and move it to a nonce or class (G5)</td></tr>
+<tr><td>3</td><td><code>external_operations</code> has no pruning, against the approved 365-day period</td><td>Code follow-up</td></tr>
+<tr><td>4</td><td>R6 F5 to F9 need a failing test plugin and a queued bulk job</td><td>Run in a follow-up session</td></tr>
+</tbody></table></div>
+
+</main>
+<footer>Edit this file directly. Record a review by adding a "Reviewed by" line under the header.</footer>
+</div>
+</body>
+</html>

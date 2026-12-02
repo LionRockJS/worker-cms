@@ -48,6 +48,7 @@ li.task > div > p { margin: 0; }
 .progress p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
 .toc { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
 .toc a { font-size: 14px; padding: 5px 10px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--hair); color: var(--soft); }
+blockquote { margin: 14px 0; padding: 12px 16px; border-left: 3px solid var(--gold); background: var(--panel); border-radius: 0 12px 12px 0; } blockquote p { margin: 6px 0; }
 footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 @media print { body { background: #fff; color: #000; } :root { --soft: #222; --muted: #555; --text: #000; --panel: #f4f4f6; --cyan: #0a5f8a; --hair: rgba(0,0,0,.15); } }
 </style>
@@ -57,16 +58,16 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <header>
   <div class="tag"><span class="rule"></span>0xCMS · Compliance</div>
   <h1>Owner action checklist</h1>
-  <nav><a href="compliance-status.html">Compliance status</a><a href="owner-action-checklist.html">Owner action checklist</a><a href="owner-action-guide.html">Owner action guide</a><a href="audit/decisions/">Decision records</a></nav>
+  <nav><a href="compliance-status.html">Compliance status</a><a href="owner-action-checklist.html">Owner action checklist</a><a href="owner-action-guide.html">Owner action guide</a><a href="audit/decisions/index.html">Decision records</a></nav>
   <div class="progress"><div class="bar"><span style="width:46%"></span></div><p>13 of 28 items done</p></div>
   <div class="toc"><a href="#1-make-the-decisions-that-unblock-other-work">1. Make the decisions that unblock other work</a><a href="#2-assign-owners-and-approve-the-security-baseline">2. Assign owners and approve the security baseline</a><a href="#3-approve-access-and-exercise-the-account-lifecycle">3. Approve access and exercise the account lifecycle</a><a href="#4-verify-production-and-release-permissions">4. Verify production and release permissions</a><a href="#5-review-suppliers-dependencies-and-vulnerabilities">5. Review suppliers, dependencies, and vulnerabilities</a><a href="#6-collect-one-acceptance-record-per-release">6. Collect one acceptance record per release</a><a href="#7-approve-privacy-retention-and-audit-procedures">7. Approve privacy, retention, and audit procedures</a><a href="#8-run-the-incident-and-recovery-exercises">8. Run the incident and recovery exercises</a></div>
 </header>
 <main>
 <p>Start with the four decisions flagged as blockers on the <a href="compliance-status.html#order">compliance status page</a>. Each checkbox groups tasks that can share an approval, review record, or exercise. References identify the corresponding controls and work packages on the status page.</p>
-<p><strong>Status, 2 December 2026: 13 of 28 items done.</strong> Every decision and exercise is recorded under <a href="audit/decisions/"><code>audit/decisions/</code></a>. The step-by-step plan to finish the rest, split by who acts, is in the <a href="owner-action-guide.html">owner action guide</a>.</p>
+<p><strong>Status, 2 December 2026: 13 of 28 items done.</strong> Every decision and exercise is recorded under <a href="audit/decisions/index.html"><code>audit/decisions/</code></a>. The step-by-step plan to finish the rest, split by who acts, is in the <a href="owner-action-guide.html">owner action guide</a>.</p>
 <p>In the notes below each heading, <strong>Colin</strong> marks a step for the owner, <strong>@kohanajs</strong> a step for the independent reviewer, and <strong>Engineering</strong> code or operations work.</p>
 <h2 id="1-make-the-decisions-that-unblock-other-work">1. Make the decisions that unblock other work</h2>
-<p>Decided 1 December 2026; see the <a href="audit/decisions/2026-12-01-blocking-decisions.md">decision record</a>.</p>
+<p>Decided 1 December 2026; see the <a href="audit/decisions/2026-12-01-blocking-decisions.html">decision record</a>.</p>
 <ul>
 <li><p><strong>@kohanajs:</strong> review the record.</p>
 </li>
@@ -87,7 +88,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </div></li>
 </ul>
 <h2 id="2-assign-owners-and-approve-the-security-baseline">2. Assign owners and approve the security baseline</h2>
-<p>See the <a href="audit/decisions/2026-12-01-section-2-owners-and-baseline.md">section 2 decision record</a>. Owners and reviewers are assigned to every asset, supplier and control. The evaluation schedule is set. ePHI analysis is not applicable until the first ePHI is processed.</p>
+<p>See the <a href="audit/decisions/2026-12-01-section-2-owners-and-baseline.html">section 2 decision record</a>. Owners and reviewers are assigned to every asset, supplier and control. The evaluation schedule is set. ePHI analysis is not applicable until the first ePHI is processed.</p>
 <ul>
 <li><p><strong>Asset owners: needs a retirement example.</strong></p>
 <ul>
@@ -111,7 +112,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </div></li>
 </ul>
 <h2 id="3-approve-access-and-exercise-the-account-lifecycle">3. Approve access and exercise the account lifecycle</h2>
-<p>See the <a href="audit/decisions/2026-12-01-section-3-access.md">section 3 decision record</a>. These were rehearsed on staging: <code>JWT_SECRET</code> rotation, the account lifecycle, emergency access and <code>PII_KEYRING</code> rotation.</p>
+<p>See the <a href="audit/decisions/2026-12-01-section-3-access.html">section 3 decision record</a>. These were rehearsed on staging: <code>JWT_SECRET</code> rotation, the account lifecycle, emergency access and <code>PII_KEYRING</code> rotation.</p>
 <ul>
 <li><p><strong>Access matrix:</strong></p>
 <ul>
@@ -153,7 +154,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </div></li>
 </ul>
 <h2 id="4-verify-production-and-release-permissions">4. Verify production and release permissions</h2>
-<p>See the <a href="audit/decisions/2026-12-01-section-4-production.md">section 4 record</a>. <code>account_id</code> is pinned and the separation check passes. The configuration baseline is approved, a weekly drift check is scheduled (<a href="audit/reviews/config-drift-log.md">drift log</a>), and both Workers are clean. eventuai is released by Workers Builds from the tracked <code>wrangler.eventuai.toml</code>.</p>
+<p>See the <a href="audit/decisions/2026-12-01-section-4-production.html">section 4 record</a>. <code>account_id</code> is pinned and the separation check passes. The configuration baseline is approved, a weekly drift check is scheduled (<a href="audit/reviews/config-drift-log.md">drift log</a>), and both Workers are clean. eventuai is released by Workers Builds from the tracked <code>wrangler.eventuai.toml</code>.</p>
 <ul>
 <li><p><strong>Isolation:</strong> <strong>Colin:</strong> send the output of <code>sudo iptables -S DOCKER-USER</code> from the Pi.</p>
 </li>
@@ -182,7 +183,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </div></li>
 </ul>
 <h2 id="5-review-suppliers-dependencies-and-vulnerabilities">5. Review suppliers, dependencies, and vulnerabilities</h2>
-<p>See the <a href="audit/decisions/2026-12-01-section-5-suppliers.md">section 5 decision record</a>. Supplier risks are rated, review dates and agreements are recorded, the licence policy is approved by the owner, and the weekly triage is scheduled (<a href="audit/reviews/vulnerability-triage-log.md">triage log</a>).</p>
+<p>See the <a href="audit/decisions/2026-12-01-section-5-suppliers.html">section 5 decision record</a>. Supplier risks are rated, review dates and agreements are recorded, the licence policy is approved by the owner, and the weekly triage is scheduled (<a href="audit/reviews/vulnerability-triage-log.md">triage log</a>).</p>
 <ul>
 <li><p><strong>Supplier review:</strong></p>
 <ul>
@@ -206,7 +207,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </div></li>
 </ul>
 <h2 id="6-collect-one-acceptance-record-per-release">6. Collect one acceptance record per release</h2>
-<p>See the <a href="audit/decisions/2026-12-01-section-6-release-acceptance.md">section 6 record</a>. The standards are adopted, and the test-data rule and test-target allowlist are approved. The first acceptance record (Cloudflare staging at <code>6810259</code>) passed all four ISO 27034 checks.</p>
+<p>See the <a href="audit/decisions/2026-12-01-section-6-release-acceptance.html">section 6 record</a>. The standards are adopted, and the test-data rule and test-target allowlist are approved. The first acceptance record (Cloudflare staging at <code>6810259</code>) passed all four ISO 27034 checks.</p>
 <ul>
 <li><p><strong>Engineering standards:</strong></p>
 <ul>
@@ -224,7 +225,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </div></li>
 </ul>
 <h2 id="7-approve-privacy-retention-and-audit-procedures">7. Approve privacy, retention, and audit procedures</h2>
-<p>See the <a href="audit/decisions/2026-12-01-section-7-privacy-audit.md">section 7 record</a> and the <a href="audit/decisions/2026-12-01-r6-acceptance-results.md">R6 results record</a>. Purposes, retention and the PDPO request procedure are approved. Deletion was exercised on staging. R6 passed on staging, and its three findings are fixed in <code>f64352c</code> (hooks honour page-type grants; bulk close for operations; superseded jobs are closed).</p>
+<p>See the <a href="audit/decisions/2026-12-01-section-7-privacy-audit.html">section 7 record</a> and the <a href="audit/decisions/2026-12-01-r6-acceptance-results.html">R6 results record</a>. Purposes, retention and the PDPO request procedure are approved. Deletion was exercised on staging. R6 passed on staging, and its three findings are fixed in <code>f64352c</code> (hooks honour page-type grants; bulk close for operations; superseded jobs are closed).</p>
 <p>Both items are done. To keep them true:</p>
 <ul>
 <li><p><strong>Colin:</strong> keep a dated monthly activity review in <code>docs/audit/reviews/</code>. The first is due by 1 January 2027.</p>
@@ -237,7 +238,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </div></li>
 </ul>
 <h2 id="8-run-the-incident-and-recovery-exercises">8. Run the incident and recovery exercises</h2>
-<p>See the <a href="audit/decisions/2026-12-01-section-8-incident-recovery.md">section 8 record</a>. The response plan, roles, severity scale and notification deadlines are approved. The tabletop was run. The D1 restore and provider-exit drill passed (76,788 rows verified).</p>
+<p>See the <a href="audit/decisions/2026-12-01-section-8-incident-recovery.html">section 8 record</a>. The response plan, roles, severity scale and notification deadlines are approved. The tabletop was run. The D1 restore and provider-exit drill passed (76,788 rows verified).</p>
 <ul>
 <li><p><strong>Tabletop:</strong></p>
 <ul>

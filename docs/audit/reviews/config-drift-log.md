@@ -1,6 +1,6 @@
 # Configuration drift log
 
-Results of `npm run check:config -- -c <configs> --deployed` (A.8.9). The rules CB-01 to CB-15 in `tools/check-config.mjs` were approved as the configuration baseline on 2 December 2026; see the [section 4 decisions](../decisions/2026-12-01-section-4-production.md).
+Results of `npm run check:config -- -c <configs> --deployed` (A.8.9). The rules CB-01 to CB-15 in `tools/check-config.mjs` were approved as the configuration baseline on 2 December 2026; see the [section 4 decisions](../decisions/2026-12-01-section-4-production.html).
 
 | Item | Rule |
 |---|---|

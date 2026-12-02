@@ -48,6 +48,7 @@ li.task > div > p { margin: 0; }
 .progress p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
 .toc { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
 .toc a { font-size: 14px; padding: 5px 10px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--hair); color: var(--soft); }
+blockquote { margin: 14px 0; padding: 12px 16px; border-left: 3px solid var(--gold); background: var(--panel); border-radius: 0 12px 12px 0; } blockquote p { margin: 6px 0; }
 footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 @media print { body { background: #fff; color: #000; } :root { --soft: #222; --muted: #555; --text: #000; --panel: #f4f4f6; --cyan: #0a5f8a; --hair: rgba(0,0,0,.15); } }
 </style>
@@ -57,12 +58,12 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <header>
   <div class="tag"><span class="rule"></span>0xCMS · Compliance</div>
   <h1>Owner action guide</h1>
-  <nav><a href="compliance-status.html">Compliance status</a><a href="owner-action-checklist.html">Owner action checklist</a><a href="owner-action-guide.html">Owner action guide</a><a href="audit/decisions/">Decision records</a></nav>
+  <nav><a href="compliance-status.html">Compliance status</a><a href="owner-action-checklist.html">Owner action checklist</a><a href="owner-action-guide.html">Owner action guide</a><a href="audit/decisions/index.html">Decision records</a></nav>
   
   <div class="toc"><a href="#ground-rules">Ground rules</a><a href="#part-1-kohanajs-reviewer">Part 1. @kohanajs (reviewer)</a><a href="#part-2-colin-owner">Part 2. Colin (owner)</a><a href="#part-3-engineering-work">Part 3. Engineering work</a><a href="#part-4-item-by-item">Part 4. Item by item</a></div>
 </header>
 <main>
-<p>How to finish the <a href="owner-action-checklist.html">owner action checklist</a>. As of 2 December 2026, 13 of its 28 items are done. Every decision and exercise so far is recorded under <a href="audit/decisions/"><code>audit/decisions/</code></a>.</p>
+<p>How to finish the <a href="owner-action-checklist.html">owner action checklist</a>. As of 2 December 2026, 13 of its 28 items are done. Every decision and exercise so far is recorded under <a href="audit/decisions/index.html"><code>audit/decisions/</code></a>.</p>
 <p>This guide splits what is left by who acts:</p>
 <ul>
 <li><strong>Part 1:</strong> @kohanajs, the independent reviewer.</li>
@@ -98,15 +99,15 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li>that no record holds a secret or personal data.</li>
 </ul>
 <div class="table"><table><thead><tr><th>Record</th><th>What it covers</th></tr></thead><tbody>
-<tr><td><a href="audit/decisions/2026-12-01-blocking-decisions.md">Blocking decisions</a></td><td>Backups, disclosure rules, the no-gateway risk acceptance, RPO/RTO and capacity</td></tr>
-<tr><td><a href="audit/decisions/2026-12-01-section-2-owners-and-baseline.md">Section 2</a></td><td>Owners, the security baseline, ePHI, the evaluation schedule</td></tr>
-<tr><td><a href="audit/decisions/2026-12-01-section-3-access.md">Section 3</a></td><td>Access matrix, MFA, keys, emergency access, and the staging rehearsals</td></tr>
-<tr><td><a href="audit/decisions/2026-12-01-section-4-production.md">Section 4</a></td><td>Deployments, isolation, release path, drift, the staging Worker</td></tr>
-<tr><td><a href="audit/decisions/2026-12-01-section-5-suppliers.md">Section 5</a></td><td>Suppliers, licences, vulnerability triage</td></tr>
-<tr><td><a href="audit/decisions/2026-12-01-section-6-release-acceptance.md">Section 6</a></td><td>Standards, test data, the first release acceptance record</td></tr>
-<tr><td><a href="audit/decisions/2026-12-01-section-7-privacy-audit.md">Section 7</a></td><td>Purposes, retention, requests, the deletion exercise, R6 F1–F4</td></tr>
-<tr><td><a href="audit/decisions/2026-12-01-r6-acceptance-results.md">R6 results</a></td><td>R6 F5–F9, the rollback rehearsal, the fixes</td></tr>
-<tr><td><a href="audit/decisions/2026-12-01-section-8-incident-recovery.md">Section 8</a></td><td>Incident plan, tabletop, restore drill, load test</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-blocking-decisions.html">Blocking decisions</a></td><td>Backups, disclosure rules, the no-gateway risk acceptance, RPO/RTO and capacity</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-2-owners-and-baseline.html">Section 2</a></td><td>Owners, the security baseline, ePHI, the evaluation schedule</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-3-access.html">Section 3</a></td><td>Access matrix, MFA, keys, emergency access, and the staging rehearsals</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-4-production.html">Section 4</a></td><td>Deployments, isolation, release path, drift, the staging Worker</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-5-suppliers.html">Section 5</a></td><td>Suppliers, licences, vulnerability triage</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-6-release-acceptance.html">Section 6</a></td><td>Standards, test data, the first release acceptance record</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-7-privacy-audit.html">Section 7</a></td><td>Purposes, retention, requests, the deletion exercise, R6 F1–F4</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-r6-acceptance-results.html">R6 results</a></td><td>R6 F5–F9, the rollback rehearsal, the fixes</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-8-incident-recovery.html">Section 8</a></td><td>Incident plan, tabletop, restore drill, load test</td></tr>
 </tbody></table></div>
 <p><strong>Record your review</strong> in one pull request. Under each record&#39;s header, add a line: <code>**Reviewed by @kohanajs on YYYY-MM-DD:** approved</code> (or &quot;approved with comments&quot;, with the comments, or &quot;changes requested&quot;). Replace the existing &quot;Review pending&quot; line.</p>
 <h3 id="r3-approve-the-w15-control-library">R3. Approve the W15 control library</h3>
@@ -122,7 +123,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <p>Check each control&#39;s tests exist and fit its objective.</p>
 </li>
 <li><p>Add this entry to the approvals file Colin keeps outside the repository. Send it back through a private channel, never through the repository:</p>
-<pre><code class="language-json">{ &quot;scope&quot;: &quot;library&quot;, &quot;by&quot;: &quot;kohanajs&quot;, &quot;digest&quot;: &quot;&lt;the digest from step 1&gt;&quot;, &quot;on&quot;: &quot;YYYY-MM-DD&quot;, &quot;evidence&quot;: &quot;docs/audit/decisions/2026-12-01-section-2-owners-and-baseline.md&quot; }
+<pre><code class="language-json">{ &quot;scope&quot;: &quot;library&quot;, &quot;by&quot;: &quot;kohanajs&quot;, &quot;digest&quot;: &quot;&lt;the digest from step 1&gt;&quot;, &quot;on&quot;: &quot;YYYY-MM-DD&quot;, &quot;evidence&quot;: &quot;docs/audit/decisions/2026-12-01-section-2-owners-and-baseline.html&quot; }
 </code></pre>
 </li>
 </ol>
@@ -148,7 +149,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <h3 id="r6-take-up-the-deputy-role">R6. Take up the deputy role</h3>
 <p>You are deputy incident owner.</p>
 <ol>
-<li>Read the <a href="audit/decisions/2026-12-01-section-8-incident-recovery.md">incident plan in section 8</a>.</li>
+<li>Read the <a href="audit/decisions/2026-12-01-section-8-incident-recovery.html">incident plan in section 8</a>.</li>
 <li>Make sure you can read <code>security@cowise.co</code>.</li>
 <li>Confirm to Colin how to reach you out of hours.</li>
 </ol>

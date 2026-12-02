@@ -22,7 +22,7 @@ Same-database page versions and trash are history, not backup. Time Travel is in
 
 ## Objectives (approved 1 December 2026)
 
-The owner approved these targets as proposed. The owner also chose a dedicated on-premises NAS for the independent copies, taken daily and kept as 30 daily plus 12 month-end copies, and required an emergency read-only mode. See [the decision record](../decisions/2026-12-01-blocking-decisions.md).
+The owner approved these targets as proposed. The owner also chose a dedicated on-premises NAS for the independent copies, taken daily and kept as 30 daily plus 12 month-end copies, and required an emergency read-only mode. See [the decision record](../decisions/2026-12-01-blocking-decisions.html).
 
 | Scenario | Recovery route | RPO | RTO |
 |---|---|---|---|
@@ -95,7 +95,7 @@ Audit-store outages were already covered by W4 (fail-closed reads and mutation e
 
 ## What W11 still needs from people
 
-*Update, 1 December 2026* ([section 8 record](../decisions/2026-12-01-section-8-incident-recovery.md)).
+*Update, 1 December 2026* ([section 8 record](../decisions/2026-12-01-section-8-incident-recovery.html)).
 
 A timed D1 restore of eventuai production into throwaway databases passed: 76,788 rows verified, done in 110 s. Two findings:
 
