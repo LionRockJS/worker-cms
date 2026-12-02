@@ -188,6 +188,68 @@ This keeps any other cron jobs and can be run again safely. Don't run it under
 `set -e`: with an empty crontab, `grep` finds nothing and would stop the list
 before the two jobs are added.
 
+## 11. Container egress
+
+Stop the CMS containers from opening connections to your LAN and other private
+addresses. The CMS already refuses those for its own outbound calls; this adds
+the same limit at the host, for anything else running in a container.
+[`docker/egress-rules.sh`](../../docker/egress-rules.sh) fills Docker's
+`DOCKER-USER` chain:
+
+- it allows replies on connections that are already open, so requests
+  arriving through nginx or the tunnel keep working;
+- it drops new connections from Docker networks to 10/8, 172.16/12,
+  192.168/16, 169.254/16 and 100.64/10.
+
+DNS and outbound internet are not affected. The systemd unit beside the script
+re-applies the rules after every Docker start.
+
+```bash
+sudo install -m 755 ~/worker-cms/docker/egress-rules.sh /usr/local/sbin/cms-docker-egress.sh
+```
+
+```bash
+sudo install -m 644 ~/worker-cms/docker/cms-docker-egress.service /etc/systemd/system/
+```
+
+```bash
+sudo systemctl daemon-reload && sudo systemctl enable --now cms-docker-egress.service
+```
+
+To let containers still reach a particular LAN host, such as a NAS or a
+self-hosted plugin, list it in `/etc/default/cms-docker-egress`. Then restart
+the unit with `sudo systemctl restart cms-docker-egress`.
+
+```bash
+echo 'CMS_EGRESS_ALLOW="192.168.1.20/32"' | sudo tee /etc/default/cms-docker-egress
+```
+
+Check that it works. The rules should be listed, the first container command
+should print `internet 200`, and the second should print `LAN blocked`. Use
+your router's address in place of `192.168.1.1`.
+
+```bash
+sudo iptables -S DOCKER-USER
+```
+
+```bash
+cd ~/worker-cms && docker compose exec -T cms node -e "fetch('https://example.com').then(r=>console.log('internet', r.status)).catch(e=>console.log('internet FAIL', e.cause?.code))"
+```
+
+```bash
+cd ~/worker-cms && docker compose exec -T cms node -e "fetch('http://192.168.1.1',{signal:AbortSignal.timeout(5000)}).then(r=>console.log('LAN OPEN', r.status)).catch(e=>console.log('LAN blocked', e.name))"
+```
+
+The script owns `DOCKER-USER` and rebuilds it on every run, so don't add other
+rules to that chain by hand. IPv6 is not covered: if you enable IPv6 in Docker,
+add the same rules with `ip6tables` first.
+
+To undo it, empty the chain and disable the unit:
+
+```bash
+sudo systemctl disable --now cms-docker-egress.service && sudo iptables -F DOCKER-USER
+```
+
 ## Public address with a Cloudflare Tunnel
 
 `cms.local` exists only on your network. Anything outside it cannot reach the
