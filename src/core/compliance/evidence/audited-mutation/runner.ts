@@ -118,7 +118,7 @@ async function beginGroupedAuditedMutation<S extends Record<string, SnapshotSpec
   const mutation = await prepareAuditedMutation(env, request, spec, async () => authority, attribution);
   return {
     rows: mutation.rows,
-    async commit(decide: Decide<S, GroupedMutationPlan>): Promise<Row[]> {
+    async commit(decide: Decide<S, MutationPlan | GroupedMutationPlan>): Promise<Row[]> {
       return await mutation.commit(decide) ?? [];
     },
   };
