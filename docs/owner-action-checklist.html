@@ -59,12 +59,12 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
   <div class="tag"><span class="rule"></span>0xCMS · Compliance</div>
   <h1>Owner action checklist</h1>
   <nav><a href="compliance-status.html">Compliance status</a><a href="owner-action-checklist.html">Owner action checklist</a><a href="owner-action-guide.html">Owner action guide</a><a href="audit/decisions/index.html">Decision records</a></nav>
-  <div class="progress"><div class="bar"><span style="width:50%"></span></div><p>14 of 28 items done</p></div>
+  <div class="progress"><div class="bar"><span style="width:54%"></span></div><p>15 of 28 items done</p></div>
   <div class="toc"><a href="#1-make-the-decisions-that-unblock-other-work">1. Make the decisions that unblock other work</a><a href="#2-assign-owners-and-approve-the-security-baseline">2. Assign owners and approve the security baseline</a><a href="#3-approve-access-and-exercise-the-account-lifecycle">3. Approve access and exercise the account lifecycle</a><a href="#4-verify-production-and-release-permissions">4. Verify production and release permissions</a><a href="#5-review-suppliers-dependencies-and-vulnerabilities">5. Review suppliers, dependencies, and vulnerabilities</a><a href="#6-collect-one-acceptance-record-per-release">6. Collect one acceptance record per release</a><a href="#7-approve-privacy-retention-and-audit-procedures">7. Approve privacy, retention, and audit procedures</a><a href="#8-run-the-incident-and-recovery-exercises">8. Run the incident and recovery exercises</a></div>
 </header>
 <main>
 <p>Start with the four decisions flagged as blockers on the <a href="compliance-status.html#order">compliance status page</a>. Each checkbox groups tasks that can share an approval, review record, or exercise. References identify the corresponding controls and work packages on the status page.</p>
-<p><strong>Status, 2 December 2026: 14 of 28 items done.</strong> Every decision and exercise is recorded under <a href="audit/decisions/index.html"><code>audit/decisions/</code></a>. The step-by-step plan to finish the rest, split by who acts, is in the <a href="owner-action-guide.html">owner action guide</a>.</p>
+<p><strong>Status, 2 December 2026: 15 of 28 items done.</strong> Every decision and exercise is recorded under <a href="audit/decisions/index.html"><code>audit/decisions/</code></a>. The step-by-step plan to finish the rest, split by who acts, is in the <a href="owner-action-guide.html">owner action guide</a>.</p>
 <p>In the notes below each heading, <strong>Colin</strong> marks a step for the owner, <strong>@kohanajs</strong> a step for the independent reviewer, and <strong>Engineering</strong> code or operations work.</p>
 <h2 id="1-make-the-decisions-that-unblock-other-work">1. Make the decisions that unblock other work</h2>
 <p>Decided 1 December 2026; see the <a href="audit/decisions/2026-12-01-blocking-decisions.html">decision record</a>.</p>
@@ -97,7 +97,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </li>
 <li><p><strong>Security baseline: library approved 2 December</strong> (@kohanajs; the regulated check passes).</p>
 <ul>
-<li><strong>@kohanajs:</strong> add a one-line comment to the next pull request confirming the library approval, as the written trail.</li>
+<li>Written trail: @kohanajs&#39;s review on <a href="https://github.com/LionRockJS/worker-cms/pull/39" target="_blank" rel="noopener">LionRockJS/worker-cms#39</a> carries the library approval line.</li>
 <li><code>CMS_RELEASE_REVIEWS_JSON</code>: set 2 December.</li>
 <li><strong>Colin:</strong> re-issue both approvals against the commit that cowise is upgraded to.</li>
 </ul>
@@ -160,8 +160,8 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </li>
 <li><p><strong>Only authorized changes reach production:</strong></p>
 <ul>
-<li><strong>Colin:</strong> set the Workers Builds deploy command to tag the commit, and restrict it to <code>main</code>.</li>
-<li><strong>Colin:</strong> open a trial pull request. <strong>@kohanajs</strong> approves it; a further push must dismiss that approval.</li>
+<li>Workers Builds deploy command: set 2 December. <strong>Engineering:</strong> confirm the next eventuai build is tagged. <strong>Colin:</strong> confirm builds run from <code>main</code> only.</li>
+<li>Trial pull request: <strong>done</strong> on <a href="https://github.com/LionRockJS/worker-cms/pull/39" target="_blank" rel="noopener">LionRockJS/worker-cms#39</a> (R5). The push dismissed the approval, and the merge was blocked until re-approval.</li>
 <li><strong>Engineering:</strong> confirm the next eventuai version carries a commit tag.</li>
 </ul>
 </li>
@@ -242,8 +242,8 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <ul>
 <li><p><strong>Tabletop:</strong></p>
 <ul>
-<li><strong>Colin:</strong> approve the two notice templates in the section 8 record.</li>
-<li><strong>Colin:</strong> confirm the <code>security@cowise.co</code> mailbox exists.</li>
+<li>Notice templates: approved 2 December.</li>
+<li>Mailbox <code>security@cowise.co</code>: confirmed 2 December. It receives mail, and Colin and @kohanajs both get its notifications on phone and wearable.</li>
 </ul>
 </li>
 <li><p><strong>Restore and provider exit:</strong></p>
@@ -262,7 +262,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li><strong>Engineering:</strong> re-test, and keep evidence that the alert arrived.</li>
 </ul>
 </li>
-<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Run one incident and breach-notification tabletop.</strong> Approve the response plan, objectives, incident lead, contacts, severity criteria, notification roles, deadlines, and notice templates. In the exercise, record the human severity decision, authorized containment action, audit trail, recovery decision, and notification decision. <em>(A.5.24–A.5.26 · HIPAA §§164.308(a)(6), 164.400–414)</em></p>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Run one incident and breach-notification tabletop.</strong> Approve the response plan, objectives, incident lead, contacts, severity criteria, notification roles, deadlines, and notice templates. In the exercise, record the human severity decision, authorized containment action, audit trail, recovery decision, and notification decision. <em>(A.5.24–A.5.26 · HIPAA §§164.308(a)(6), 164.400–414)</em></p>
 </div></li>
 <li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Run a timed restore and provider-exit exercise.</strong> Approve the recovery and emergency-operation procedures. Restore a production copy into staging, verify integrity during transfer and after restore, record the recovery point and elapsed time against RPO/RTO, and demonstrate that a production export supports the provider-exit procedure. Include the R6 staging fault and failover scenarios. <em>(A.5.23, A.5.29, A.8.14 · HIPAA §§164.308(a)(7)(ii)(B–E), 164.312(c)(1–2))</em></p>
 </div></li>
