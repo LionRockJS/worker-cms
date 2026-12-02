@@ -112,7 +112,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </tbody></table></div>
 <p><strong>Record your review</strong> in one pull request. Under each record&#39;s header, add a line: <code>**Reviewed by @kohanajs on YYYY-MM-DD:** approved</code> (or &quot;approved with comments&quot;, with the comments, or &quot;changes requested&quot;). Replace the existing &quot;Review pending&quot; line.</p>
 <h3 id="r3-approve-the-w15-control-library">R3. Approve the W15 control library</h3>
-<p><strong>Done on 2 December 2026</strong> at digest <code>5b5c5d0c…</code>. The regulated approval check passes. One thing remains: leave a one-line comment on PR #37 as the written trail.</p>
+<p><strong>Done on 2 December 2026</strong> at digest <code>5b5c5d0c…</code>. The regulated approval check passes. One thing remains: leave a one-line comment on the next pull request as the written trail.</p>
 <p>The release workflow will not run without your approval of the library at the current digest.</p>
 <ol>
 <li><p>Check out <code>development</code>, run <code>npm ci</code>, then run <code>npm run check:application-security</code>. It must print digest <code>5b5c5d0cb8aa05d1a65a59bda054ca63bdae4019ed38d211c83b1df91ea12e11</code>. If the digest differs, the baseline has changed: review what changed first.</p>
@@ -130,7 +130,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </li>
 </ol>
 <h3 id="r4-review-the-trust-boundary-register">R4. Review the trust-boundary register</h3>
-<p><strong>Done on 2 December 2026.</strong> The fields were set in a commit on <code>development</code>, and your approval of <a href="https://github.com/LionRockJS/worker-cms/pull/37" target="_blank" rel="noopener">LionRockJS/worker-cms#37</a> is the record. Nothing more to do here.</p>
+<p><strong>Done on 2 December 2026.</strong> The fields were set in a commit on <code>development</code>, and your approval of <a href="https://github.com/LionRockJS/worker-cms/pull/38" target="_blank" rel="noopener">LionRockJS/worker-cms#38</a> (merged 07:20 UTC) is the record. Nothing more to do here.</p>
 <ol>
 <li>Read <a href="compliance/trust-boundaries.json"><code>docs/compliance/trust-boundaries.json</code></a>: 17 boundaries.</li>
 <li>For each one, check that the guard it names is the real control and that a negative test proves a refusal. <code>npm run check:trust-boundaries</code> already confirms the guards and tests exist.</li>
@@ -143,11 +143,27 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li>In a pull request, set <code>&quot;reviewedBy&quot;: &quot;kohanajs&quot;</code> and <code>&quot;reviewedOn&quot;: &quot;YYYY-MM-DD&quot;</code>, and list any concerns in its description.</li>
 </ol>
 <h3 id="r5-approve-the-trial-pull-request">R5. Approve the trial pull request</h3>
-<p>Colin will open a small pull request that touches a code-owned path.</p>
+<p><strong>Already shown on <a href="https://github.com/LionRockJS/worker-cms/pull/37" target="_blank" rel="noopener">LionRockJS/worker-cms#37</a>:</strong> your approval of <code>9ef57f2</code> was dismissed when Colin pushed <code>72e7082</code>, and you had to approve again. That is the first half of this step. The trial pull request adds the second half: GitHub must refuse the merge while the approval is dismissed.</p>
+<p><strong>The trial runs on the next pull request, <a href="https://github.com/LionRockJS/worker-cms/pull/39" target="_blank" rel="noopener">LionRockJS/worker-cms#39</a></strong>, from <code>development</code> to <code>main</code>. Colin authors it, so only you can approve it.</p>
 <ol>
-<li>Approve it.</li>
-<li>Colin then pushes one more commit. Confirm that GitHub <strong>dismissed</strong> your approval and that the merge is blocked until you approve again.</li>
-<li>Reply on the pull request with what you saw. That is the A.8.4 evidence.</li>
+<li><strong>Colin:</strong> open the pull request.
+<ul>
+<li>It carries commit 1, which corrects the R4 records to point at #38 and adds these steps. That commit touches <code>docs/audit/</code>, which is code-owned.</li>
+<li>In the description, write: "R5 trial: code-owner review and stale-approval dismissal. Trust boundaries and SC rules touched: none (documentation only)."</li>
+</ul>
+</li>
+<li><strong>Colin:</strong> try to approve your own pull request (<strong>Files changed → Review changes</strong>). GitHub refuses it, because authors cannot approve their own pull request.</li>
+<li><strong>@kohanajs:</strong> approve it. In the approval comment, also write the library approval line: "Approved W15 library r1 at digest 5b5c5d0c…".</li>
+<li><strong>Colin (or Claude):</strong> push commit 2 to <code>development</code>, a one-line change to a file in <code>docs/audit/</code>.</li>
+<li><strong>Check the block.</strong>
+<ul>
+<li>Your approval shows as <strong>Dismissed</strong>.</li>
+<li>The merge box says review is required, and <strong>Merge</strong> is disabled.</li>
+<li>Claude records <code>gh pr view 39 --json reviewDecision,mergeStateStatus</code>. It should read <code>REVIEW_REQUIRED</code> and <code>BLOCKED</code>.</li>
+</ul>
+</li>
+<li><strong>@kohanajs:</strong> approve again, and comment: "R5: approval was dismissed by the push and merge was blocked until re-approval."</li>
+<li><strong>Colin:</strong> merge. Claude then records the evidence (review times, the dismissed state, the merge state) in the section 4 record, and ticks the item if the other condition, a tagged Workers Builds release, is also met.</li>
 </ol>
 <h3 id="r6-take-up-the-deputy-role">R6. Take up the deputy role</h3>
 <p>You are deputy incident owner.</p>
