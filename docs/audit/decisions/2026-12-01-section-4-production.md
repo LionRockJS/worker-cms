@@ -1,6 +1,6 @@
 # Owner decisions and checks: production and release permissions, 1 December 2026
 
-Decisions and checks for section 4 of the [owner action checklist](../../owner-action-checklist.md).
+Decisions and checks for section 4 of the [owner action checklist](../../owner-action-checklist.html).
 
 - **Decided by:** Colin Leung (owner, @digi3colin), 1 December 2026.
 - **Independent reviewer:** @kohanajs. **Review pending.**

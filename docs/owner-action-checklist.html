@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner action checklist · 0xCMS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500;600&display=swap">
+<style>
+:root {
+  --page: #000; --panel: #17171c; --text: #fff; --soft: #c9c9d1; --muted: #8f8f9b; --hair: rgba(255,255,255,.1);
+  --cyan: #7ce7f9; --green: #7cf9bf; --gold: #ffc93c; --pink: #ff0062;
+  --font: "Barlow Semi Condensed", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; padding: 32px 16px 80px; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+header .tag { display: flex; align-items: center; gap: 12px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
+header .tag .rule { width: 44px; height: 2px; background: var(--cyan); }
+header nav { margin-top: 14px; font-size: 15px; color: var(--muted); }
+header nav a { margin-right: 18px; }
+h1 { margin: 14px 0 0; font-size: clamp(34px, 5vw, 52px); font-weight: 300; line-height: 1.05; letter-spacing: -.015em; }
+h2 { margin: 48px 0 12px; padding-top: 18px; border-top: 1px solid var(--hair); font-size: 28px; font-weight: 400; }
+h3 { margin: 28px 0 8px; font-size: 20px; font-weight: 500; color: var(--cyan); }
+p, li { font-size: 17px; font-weight: 300; line-height: 1.55; color: var(--soft); }
+p { max-width: 880px; }
+strong, b { color: var(--text); font-weight: 500; }
+a { color: var(--cyan); text-decoration: none; } a:hover { text-decoration: underline; }
+code { font: 14px var(--mono); color: var(--text); background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--panel); border-radius: 12px; padding: 14px 16px; overflow-x: auto; box-shadow: inset 0 0 0 1.5px var(--hair); }
+pre code { background: none; padding: 0; font-size: 13.5px; line-height: 1.5; }
+ul, ol { padding-left: 22px; } li { margin: 4px 0; } li > p { margin: 4px 0; }
+.table { overflow-x: auto; margin: 12px 0 18px; background: var(--panel); border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--hair); }
+thead th { font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border-top: 0; }
+td { font-weight: 300; color: var(--soft); line-height: 1.45; }
+li.task { list-style: none; display: flex; gap: 12px; margin: 10px 0 10px -22px; padding: 12px 14px; background: var(--panel); border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+li.task .box { flex: 0 0 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 15px; font-weight: 600; margin-top: 2px; box-shadow: inset 0 0 0 2px var(--muted); }
+li.task.done .box { background: var(--green); color: #000; box-shadow: none; }
+li.task.done { opacity: .78; }
+li.task > div > p { margin: 0; }
+.progress { margin-top: 18px; max-width: 520px; }
+.progress .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.progress .bar span { display: block; height: 100%; background: var(--green); }
+.progress p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.toc { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.toc a { font-size: 14px; padding: 5px 10px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--hair); color: var(--soft); }
+footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
+@media print { body { background: #fff; color: #000; } :root { --soft: #222; --muted: #555; --text: #000; --panel: #f4f4f6; --cyan: #0a5f8a; --hair: rgba(0,0,0,.15); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="tag"><span class="rule"></span>0xCMS · Compliance</div>
+  <h1>Owner action checklist</h1>
+  <nav><a href="compliance-status.html">Compliance status</a><a href="owner-action-checklist.html">Owner action checklist</a><a href="owner-action-guide.html">Owner action guide</a><a href="audit/decisions/">Decision records</a></nav>
+  <div class="progress"><div class="bar"><span style="width:46%"></span></div><p>13 of 28 items done</p></div>
+  <div class="toc"><a href="#1-make-the-decisions-that-unblock-other-work">1. Make the decisions that unblock other work</a><a href="#2-assign-owners-and-approve-the-security-baseline">2. Assign owners and approve the security baseline</a><a href="#3-approve-access-and-exercise-the-account-lifecycle">3. Approve access and exercise the account lifecycle</a><a href="#4-verify-production-and-release-permissions">4. Verify production and release permissions</a><a href="#5-review-suppliers-dependencies-and-vulnerabilities">5. Review suppliers, dependencies, and vulnerabilities</a><a href="#6-collect-one-acceptance-record-per-release">6. Collect one acceptance record per release</a><a href="#7-approve-privacy-retention-and-audit-procedures">7. Approve privacy, retention, and audit procedures</a><a href="#8-run-the-incident-and-recovery-exercises">8. Run the incident and recovery exercises</a></div>
+</header>
+<main>
+<p>Start with the four decisions flagged as blockers on the <a href="compliance-status.html#order">compliance status page</a>. Each checkbox groups tasks that can share an approval, review record, or exercise. References identify the corresponding controls and work packages on the status page.</p>
+<p><strong>Status, 2 December 2026: 13 of 28 items done.</strong> Every decision and exercise is recorded under <a href="audit/decisions/"><code>audit/decisions/</code></a>. The step-by-step plan to finish the rest, split by who acts, is in the <a href="owner-action-guide.html">owner action guide</a>.</p>
+<p>In the notes below each heading, <strong>Colin</strong> marks a step for the owner, <strong>@kohanajs</strong> a step for the independent reviewer, and <strong>Engineering</strong> code or operations work.</p>
+<h2 id="1-make-the-decisions-that-unblock-other-work">1. Make the decisions that unblock other work</h2>
+<p>Decided 1 December 2026; see the <a href="audit/decisions/2026-12-01-blocking-decisions.md">decision record</a>.</p>
+<ul>
+<li><p><strong>@kohanajs:</strong> review the record.</p>
+</li>
+<li><p><strong>Engineering:</strong> three things the decisions require:</p>
+<ul>
+<li>automate the NAS backups;</li>
+<li>build the emergency read-only mode;</li>
+<li>implement G3 masking and labels.</li>
+</ul>
+</li>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Choose the backup destination.</strong> Specify where independent copies of the D1 databases and R2 objects will be stored. <em>(W11 · A.5.30, A.8.13)</em></p>
+</div></li>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Approve field-level disclosure rules.</strong> Decide which fields each audience may see, which must be masked, and which need classification labels. <em>(G3 · A.8.11, A.5.13)</em></p>
+</div></li>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Choose the remote-access gateway.</strong> Decide which identity and device checks the gateway must enforce. Verify the deployed rules in section 4. <em>(G4 · A.6.7, A.8.20)</em></p>
+</div></li>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Set recovery and capacity targets.</strong> Record which services and data are critical, how much data loss is acceptable (RPO), how quickly service must return (RTO), and the capacity budgets. Decide whether emergency operation requires a read-only mode. These decisions give the drills in section 8 their pass criteria. <em>(G6, W11 · A.5.29, A.8.6 · HIPAA §164.308(a)(7))</em></p>
+</div></li>
+</ul>
+<h2 id="2-assign-owners-and-approve-the-security-baseline">2. Assign owners and approve the security baseline</h2>
+<p>See the <a href="audit/decisions/2026-12-01-section-2-owners-and-baseline.md">section 2 decision record</a>. Owners and reviewers are assigned to every asset, supplier and control. The evaluation schedule is set. ePHI analysis is not applicable until the first ePHI is processed.</p>
+<ul>
+<li><p><strong>Asset owners: needs a retirement example.</strong></p>
+<ul>
+<li><strong>Colin:</strong> retire one asset through a reviewed pull request. A real candidate is the legacy <code>audit_log</code> table, which the code no longer uses. eventuai still holds 74,707 rows in it, so decide their retention first.</li>
+</ul>
+</li>
+<li><p><strong>Security baseline: needs the library approval.</strong></p>
+<ul>
+<li><strong>@kohanajs:</strong> approve the W15 library at digest <code>5b5c5d0c…</code>.</li>
+<li><strong>Colin:</strong> set <code>CMS_RELEASE_REVIEWS_JSON</code>.</li>
+<li><strong>Colin:</strong> re-issue both approvals against the commit that cowise is upgraded to.</li>
+</ul>
+</li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Assign asset owners and demonstrate inventory upkeep.</strong> Give each asset a named owner. Keep one example each of adding, changing, and retiring an asset. <em>(A.5.9)</em></p>
+</div></li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Approve the application security baseline for each deployment.</strong> Record the deployment scope, applicable controls, requirements, control owners and reviewers, risk owners, residual-risk decisions, and target level of trust for each in-scope release. Approve the W15 control library and link requirements to release acceptance evidence. Verify repository review settings. <em>(A.8.26 · ISO 27034 Part 2 and Part 3 §§6.1–6.3)</em></p>
+</div></li>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Complete the enterprise ePHI risk analysis where applicable.</strong> Cover the organization’s handling of electronic protected health information beyond the CMS. Record treatment decisions and who owns each one. <em>(HIPAA §164.308(a)(1)(ii)(A–B))</em></p>
+</div></li>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Schedule periodic compliance evaluations.</strong> Assign a reviewer and retain dated results covering both technical controls and operating procedures. <em>(A.5.36 · HIPAA §164.308(a)(8))</em></p>
+</div></li>
+</ul>
+<h2 id="3-approve-access-and-exercise-the-account-lifecycle">3. Approve access and exercise the account lifecycle</h2>
+<p>See the <a href="audit/decisions/2026-12-01-section-3-access.md">section 3 decision record</a>. These were rehearsed on staging: <code>JWT_SECRET</code> rotation, the account lifecycle, emergency access and <code>PII_KEYRING</code> rotation.</p>
+<ul>
+<li><p><strong>Access matrix:</strong></p>
+<ul>
+<li><strong>Engineering:</strong> export each production deployment&#39;s effective role matrix, and set <code>INDEPENDENT_APPROVAL_REQUIRED = &quot;true&quot;</code> on eventuai.</li>
+<li><strong>Colin:</strong> sign the exported matrix off.</li>
+</ul>
+</li>
+<li><p><strong>Workforce access review:</strong></p>
+<ul>
+<li><strong>Engineering:</strong> set <code>ALLOWED_EMAIL_DOMAINS</code> in production.</li>
+<li><strong>Colin:</strong> review the production access-review CSV (last sign-in data).</li>
+<li><strong>@kohanajs:</strong> turn on Cloudflare two-factor authentication. The <code>ko***@cowise.co</code> administrator has none.</li>
+</ul>
+</li>
+<li><p><strong>Authentication and workstation rules:</strong></p>
+<ul>
+<li><strong>Colin:</strong> enforce MFA in the Microsoft tenant, and keep screenshots for each provider.</li>
+<li><strong>Colin:</strong> run the bypass test.</li>
+<li><strong>Colin and @kohanajs:</strong> keep evidence of full-disk encryption on each admin device.</li>
+<li><strong>Colin:</strong> decide whether the Eventuai provider stays enabled for administrators. It has no MFA.</li>
+</ul>
+</li>
+<li><p><strong>Key policy and rotation:</strong></p>
+<ul>
+<li><strong>Engineering:</strong> remove the shared <code>PLUGIN_SECRET</code> from eventuai, after confirming every plugin has its own secret.</li>
+<li><strong>Colin:</strong> rehearse rotating the Microsoft client secret on staging.</li>
+<li><strong>Colin:</strong> file Cloudflare&#39;s TLS and encryption-at-rest statement (section 5 assurance).</li>
+</ul>
+</li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Sign off on one access matrix per deployment.</strong> Map job duties to roles and permissions, list conflicting duties and high-risk changes requiring independent approval, and enable the approval rule where two administrators exist. Confirm users have individual accounts. Keep a deployed example of both an allowed and a denied action. <em>(A.5.3, A.5.15 · HIPAA §§164.308(a)(4), 164.312(a)(2)(i))</em></p>
+</div></li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Run one workforce access review.</strong> Set <code>ALLOWED_EMAIL_DOMAINS</code>. Exercise onboarding, a job change, and offboarding. Record who approved access, what changed, and how long revocation took. Review last-sign-in data and the actual Cloudflare and GitHub administrator lists. <em>(A.5.16, A.5.18, A.8.2 · HIPAA §164.308(a)(3))</em></p>
+</div></li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Approve authentication and workstation rules.</strong> Decide where MFA is required and enforced, approve the idle timeout and clear-desk/workstation rules, and retain identity-provider MFA evidence and bypass-test results. If you choose MFA inside the Eventuai provider, the page identifies a separate <code>oauth/</code> implementation dependency. <em>(A.7.7, A.8.5 · HIPAA §164.312(d))</em></p>
+</div></li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Approve the key policy and rehearse rotation.</strong> Verify platform TLS and encryption at rest, give each plugin its own secret, and provision field-encryption keys per deployment. Rotate <code>JWT_SECRET</code> in staging, rehearse field-key rotation, and exercise the credential-compromise recovery procedure. <em>(A.5.17, A.8.24)</em></p>
+</div></li>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Rehearse emergency access.</strong> Approve the recovery path, grant narrowly scoped emergency access, revoke it, and review the resulting audit trail. <em>(HIPAA §164.312(a)(2)(ii))</em></p>
+</div></li>
+</ul>
+<h2 id="4-verify-production-and-release-permissions">4. Verify production and release permissions</h2>
+<p>See the <a href="audit/decisions/2026-12-01-section-4-production.md">section 4 record</a>. <code>account_id</code> is pinned and the separation check passes. The configuration baseline is approved, a weekly drift check is scheduled (<a href="audit/reviews/config-drift-log.md">drift log</a>), and both Workers are clean. eventuai is released by Workers Builds from the tracked <code>wrangler.eventuai.toml</code>.</p>
+<ul>
+<li><p><strong>Isolation:</strong> <strong>Colin:</strong> send the output of <code>sudo iptables -S DOCKER-USER</code> from the Pi.</p>
+</li>
+<li><p><strong>Only authorized changes reach production:</strong></p>
+<ul>
+<li><strong>Colin:</strong> set the Workers Builds deploy command to tag the commit, and restrict it to <code>main</code>.</li>
+<li><strong>Colin:</strong> open a trial pull request. <strong>@kohanajs</strong> approves it; a further push must dismiss that approval.</li>
+<li><strong>Engineering:</strong> confirm the next eventuai version carries a commit tag.</li>
+</ul>
+</li>
+<li><p><strong>Privileged operations:</strong></p>
+<ul>
+<li><strong>Colin:</strong> create a scoped Cloudflare API token for laptop deploys, so the full OAuth login stops being used for them.</li>
+<li><strong>Colin:</strong> at each monthly review, match <code>.audit/privileged-utilities.jsonl</code> against the Cloudflare audit log.</li>
+</ul>
+</li>
+<li><p><strong>Drift:</strong> the self-hosted cowise configuration has not been read yet. <strong>Colin</strong> to give access.</p>
+</li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Verify environment and network isolation.</strong> Pin <code>account_id</code> per environment. Check actual Cloudflare resources and credentials for development, test, and production separation. Verify deployed gateway and outbound network rules, including Docker egress if self-hosted. <em>(A.8.20, A.8.22, A.8.31)</em></p>
+</div></li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Prove that only authorized changes can reach production.</strong> Set real <code>CODEOWNERS</code>, review GitHub membership and ruleset bypasses, and confirm code-owner review on a trial pull request. Configure protected GitHub environments, verify branch and deployment permissions in GitHub and Cloudflare, and restrict production credentials to the verified release path. <em>(A.8.4, A.8.19, A.8.25)</em></p>
+</div></li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Reconcile privileged operations.</strong> Restrict cloud, database, and CI utility credentials. Keep operator records with the release and match them to the Cloudflare audit log. <em>(A.8.18)</em></p>
+</div></li>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Approve the configuration baseline and check drift.</strong> Run the deployed configuration check with <code>--deployed</code> for each release and on a recurring schedule. Retain results for the actual deployment. <em>(A.8.9)</em></p>
+</div></li>
+</ul>
+<h2 id="5-review-suppliers-dependencies-and-vulnerabilities">5. Review suppliers, dependencies, and vulnerabilities</h2>
+<p>See the <a href="audit/decisions/2026-12-01-section-5-suppliers.md">section 5 decision record</a>. Supplier risks are rated, review dates and agreements are recorded, the licence policy is approved by the owner, and the weekly triage is scheduled (<a href="audit/reviews/vulnerability-triage-log.md">triage log</a>).</p>
+<ul>
+<li><p><strong>Supplier review:</strong></p>
+<ul>
+<li><strong>Colin:</strong> record the Alibaba Cloud agreement.</li>
+<li><strong>Colin:</strong> download Cloudflare&#39;s SOC 2 report or equivalent; it covers redundancy and clock synchronisation.</li>
+<li><strong>Engineering:</strong> list each production deployment&#39;s registered plugins and mark the third-party ones.</li>
+<li><strong>Colin:</strong> get an agreement from each third-party plugin operator.</li>
+</ul>
+</li>
+<li><p><strong>Intake and provenance:</strong></p>
+<ul>
+<li><strong>Engineering:</strong> review each registered plugin&#39;s intake (manifest, grants, secrets).</li>
+<li><strong>Colin:</strong> after the Workers Builds tag change, confirm the next eventuai release can be audited.</li>
+</ul>
+</li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Complete a supplier and cloud-service review.</strong> Assess supplier risks, set review dates, approve cloud-service configuration, and collect network-service, redundancy, and clock-synchronization assurances. Confirm whether development is outsourced and obtain applicable vendor terms. Execute security agreements, including business associate agreements where suppliers handle PHI. <em>(A.5.19, A.5.20, A.5.23, A.8.14, A.8.17, A.8.21, A.8.30)</em></p>
+</div></li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Approve software intake, licences, and provenance.</strong> Review dependency and plugin intake, have Legal confirm the licence policy and third-party notices, and verify attestations for releases actually deployed. <em>(A.5.21, A.5.32)</em></p>
+</div></li>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Establish one vulnerability triage routine.</strong> Name the triage owner, approve fix windows, run the dependency audit against the deployed version <strong>weekly</strong>, and record the decision for every finding, including any exception. <em>(A.5.7, A.8.8 · ISO 27034 ASC for vulnerable changes and dependencies)</em></p>
+</div></li>
+</ul>
+<h2 id="6-collect-one-acceptance-record-per-release">6. Collect one acceptance record per release</h2>
+<p>See the <a href="audit/decisions/2026-12-01-section-6-release-acceptance.md">section 6 record</a>. The standards are adopted, and the test-data rule and test-target allowlist are approved. The first acceptance record (Cloudflare staging at <code>6810259</code>) passed all four ISO 27034 checks.</p>
+<ul>
+<li><p><strong>Engineering standards:</strong></p>
+<ul>
+<li><strong>@kohanajs:</strong> review the trust-boundary register, then set <code>reviewedBy</code> and <code>reviewedOn</code> in <code>docs/compliance/trust-boundaries.json</code> through a pull request.</li>
+<li><strong>Colin:</strong> from now on, note &quot;trust boundaries and SC rules touched&quot; in each pull request description.</li>
+</ul>
+</li>
+<li><p><strong>Every production release:</strong> <strong>Engineering:</strong> keep an acceptance record for it.</p>
+</li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Approve engineering standards and sample real changes.</strong> Have a named reviewer approve the trust-boundary register. Adopt the secure-coding standard and retain representative change reviews showing that threats and coding requirements were considered. <em>(A.8.25, A.8.27, A.8.28)</em></p>
+</div></li>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Approve test data and audit-test scope.</strong> Document the approved test-data lifecycle. Authorize the audit-test scope and give any deployed target its own explicit allowlist. <em>(A.8.33, A.8.34)</em></p>
+</div></li>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Keep release-specific security results and defect decisions.</strong> Tie evidence to the release and its approved requirements. Include the four ISO 27034 checks marked for release acceptance. Confirm that invalid or revoked admin credentials are rejected, browser script execution is restricted, regulated mode refuses service when prerequisites fail, and the security baseline stays consistent across builds. <em>(A.8.26, A.8.29 · ISO 27034 ASCs)</em></p>
+</div></li>
+</ul>
+<h2 id="7-approve-privacy-retention-and-audit-procedures">7. Approve privacy, retention, and audit procedures</h2>
+<p>See the <a href="audit/decisions/2026-12-01-section-7-privacy-audit.md">section 7 record</a> and the <a href="audit/decisions/2026-12-01-r6-acceptance-results.md">R6 results record</a>. Purposes, retention and the PDPO request procedure are approved. Deletion was exercised on staging. R6 passed on staging, and its three findings are fixed in <code>f64352c</code> (hooks honour page-type grants; bulk close for operations; superseded jobs are closed).</p>
+<p>Both items are done. To keep them true:</p>
+<ul>
+<li><p><strong>Colin:</strong> keep a dated monthly activity review in <code>docs/audit/reviews/</code>. The first is due by 1 January 2027.</p>
+</li>
+<li><p><strong>Engineering:</strong> set the retention and review values in production. Write the pruning code for operation records.</p>
+</li>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Approve data use, retention, and individual-request handling.</strong> Record permitted purposes and retention periods, including retention for operation records. Write the procedure and timelines for individual access and amendment requests. Exercise deletion in staging and retain evidence covering copies and backup expiry. <em>(A.5.34, A.8.10, A.8.15 · HIPAA §§164.524, 164.526)</em></p>
+</div></li>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Run the R6 audit acceptance once for the staging release candidate.</strong> Deploy the audit archive binding and bucket lock, retain acceptance and retention evidence, and set a schedule for reviewing system activity. Keep dated review records. This provides shared evidence for logging, audit controls, and activity review. <em>(A.8.15 · HIPAA §§164.308(a)(1)(ii)(D), 164.312(b))</em></p>
+</div></li>
+</ul>
+<h2 id="8-run-the-incident-and-recovery-exercises">8. Run the incident and recovery exercises</h2>
+<p>See the <a href="audit/decisions/2026-12-01-section-8-incident-recovery.md">section 8 record</a>. The response plan, roles, severity scale and notification deadlines are approved. The tabletop was run. The D1 restore and provider-exit drill passed (76,788 rows verified).</p>
+<ul>
+<li><p><strong>Tabletop:</strong></p>
+<ul>
+<li><strong>Colin:</strong> approve the two notice templates in the section 8 record.</li>
+<li><strong>Colin:</strong> confirm the <code>security@cowise.co</code> mailbox exists.</li>
+</ul>
+</li>
+<li><p><strong>Restore and provider exit:</strong></p>
+<ul>
+<li><strong>Engineering:</strong> automate the NAS copies, then run the R2 restore.</li>
+<li><strong>Engineering:</strong> move the split step into <code>tools/</code>.</li>
+<li><strong>Engineering:</strong> plan eventuai&#39;s schema upgrade.</li>
+<li><strong>Colin:</strong> approve the W11 restore procedure, and the emergency read-only procedure once it is built.</li>
+<li><strong>Colin:</strong> give access for a cowise restore.</li>
+</ul>
+</li>
+<li><p><strong>Capacity and alerting:</strong> the 1 December load test <strong>failed every budget</strong>: traffic was routed through Seattle, and the Worker waits about 300–400 ms on I/O per request.</p>
+<ul>
+<li><strong>Engineering:</strong> fix the per-request wait, and route the over-budget warning to <code>security@cowise.co</code>.</li>
+<li><strong>Colin:</strong> decide where the budgets are measured from.</li>
+<li><strong>Engineering:</strong> re-test, and keep evidence that the alert arrived.</li>
+</ul>
+</li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Run one incident and breach-notification tabletop.</strong> Approve the response plan, objectives, incident lead, contacts, severity criteria, notification roles, deadlines, and notice templates. In the exercise, record the human severity decision, authorized containment action, audit trail, recovery decision, and notification decision. <em>(A.5.24–A.5.26 · HIPAA §§164.308(a)(6), 164.400–414)</em></p>
+</div></li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Run a timed restore and provider-exit exercise.</strong> Approve the recovery and emergency-operation procedures. Restore a production copy into staging, verify integrity during transfer and after restore, record the recovery point and elapsed time against RPO/RTO, and demonstrate that a production export supports the provider-exit procedure. Include the R6 staging fault and failover scenarios. <em>(A.5.23, A.5.29, A.8.14 · HIPAA §§164.308(a)(7)(ii)(B–E), 164.312(c)(1–2))</em></p>
+</div></li>
+<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Validate capacity and alerting.</strong> Run the staging load test against the approved budgets, route the over-budget warning to an alert, and retain the test result and evidence that the alert reached its destination. <em>(A.8.6)</em></p>
+</div></li>
+</ul>
+
+</main>
+<footer>Edit this file directly. Tick an item only when its condition in the owner action guide is met, in a pull request the other person approves.</footer>
+</div>
+</body>
+</html>

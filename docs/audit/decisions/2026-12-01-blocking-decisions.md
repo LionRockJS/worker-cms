@@ -1,6 +1,6 @@
 # Owner decisions: the four blockers, 1 December 2026
 
-Decisions for section 1 of the [owner action checklist](../../owner-action-checklist.md). They unblock W11 (backups), G3 (masking and labels), G4 (remote access) and G6 (recovery and capacity).
+Decisions for section 1 of the [owner action checklist](../../owner-action-checklist.html). They unblock W11 (backups), G3 (masking and labels), G4 (remote access) and G6 (recovery and capacity).
 
 - **Decided by:** Colin Leung (owner, @digi3colin), 1 December 2026.
 - **Independent reviewer:** @kohanajs. **Review pending.** Add the review date and outcome here when it is done.

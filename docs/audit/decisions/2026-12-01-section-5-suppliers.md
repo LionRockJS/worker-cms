@@ -1,6 +1,6 @@
 # Owner decisions: suppliers, dependencies and vulnerabilities, 1 December 2026
 
-Decisions for section 5 of the [owner action checklist](../../owner-action-checklist.md).
+Decisions for section 5 of the [owner action checklist](../../owner-action-checklist.html).
 
 - **Decided by:** Colin Leung (owner, @digi3colin), 1 December 2026.
 - **Independent reviewer:** @kohanajs. **Review pending.**

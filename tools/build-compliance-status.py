@@ -634,7 +634,7 @@ footer a {{ color: var(--muted); }}
   </div>
 
   <div class="legend">{legend}</div>
-  <p><a href="owner-action-checklist.md">Owner action checklist</a> · Decisions, approvals and evidence grouped by task.</p>
+  <p><a href="owner-action-checklist.html">Owner action checklist</a> · Decisions, approvals and evidence grouped by task.</p>
 
 {ORDER_HTML}  <div class="section-head" id="iso27001">
     <h2>ISO/IEC 27001:2022 Annex A · 93 controls</h2>

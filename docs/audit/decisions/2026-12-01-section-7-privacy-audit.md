@@ -1,6 +1,6 @@
 # Owner decisions and drills: privacy, retention and audit, 1 December 2026
 
-Decisions for section 7 of the [owner action checklist](../../owner-action-checklist.md), with the staging deletion exercise and the R6 acceptance results.
+Decisions for section 7 of the [owner action checklist](../../owner-action-checklist.html), with the staging deletion exercise and the R6 acceptance results.
 
 - **Decided by:** Colin Leung (owner, @digi3colin), 1 December 2026.
 - **Independent reviewer:** @kohanajs. **Review pending.**

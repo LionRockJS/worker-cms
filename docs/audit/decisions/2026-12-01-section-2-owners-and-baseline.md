@@ -1,6 +1,6 @@
 # Owner decisions: owners, baseline and evaluations, 1 December 2026
 
-Decisions for section 2 of the [owner action checklist](../../owner-action-checklist.md).
+Decisions for section 2 of the [owner action checklist](../../owner-action-checklist.html).
 
 - **Decided by:** Colin Leung (owner, @digi3colin), 1 December 2026.
 - **Independent reviewer:** @kohanajs. **Review pending.**

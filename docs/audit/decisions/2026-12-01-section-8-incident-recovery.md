@@ -1,6 +1,6 @@
 # Owner decisions and exercises: incident, recovery and capacity, 1–2 December 2026
 
-Decisions and exercises for section 8 of the [owner action checklist](../../owner-action-checklist.md).
+Decisions and exercises for section 8 of the [owner action checklist](../../owner-action-checklist.html).
 
 - **Decided by:** Colin Leung (owner, @digi3colin).
 - **Independent reviewer:** @kohanajs. **Review pending.**

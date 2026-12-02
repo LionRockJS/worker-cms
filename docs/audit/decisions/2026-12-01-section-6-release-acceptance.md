@@ -1,6 +1,6 @@
 # Owner decisions and release acceptance record, 1 December 2026
 
-Decisions for section 6 of the [owner action checklist](../../owner-action-checklist.md), and the first release acceptance record.
+Decisions for section 6 of the [owner action checklist](../../owner-action-checklist.html), and the first release acceptance record.
 
 - **Decided by:** Colin Leung (owner, @digi3colin), 1 December 2026.
 - **Independent reviewer:** @kohanajs. **Review pending.**
