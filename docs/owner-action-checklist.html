@@ -130,7 +130,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li><p><strong>Authentication and workstation rules:</strong></p>
 <ul>
 <li><strong>Colin:</strong> enforce MFA in the Microsoft tenant, and keep screenshots for each provider. Google: 2-Step Verification is enforced for cowise.co (2 December). Methods still allow SMS; consider excluding them. Microsoft: Conditional Access "Require MFA – 0xCMS" is on for all users, for browser sign-ins (2 December). GitHub: done 2 December. The organisation requires 2FA, with secure methods only (confirmed by the API).</li>
-<li>Bypass test (2 December): a no-MFA account reached <code>/admin</code> as a viewer, so the provider check failed. New procedure: an administrator raises a role above viewer only for an account in a 2FA-enforcing organisation (cowise Entra tenant, cowise.co Google Workspace, LionRockJS GitHub), or after receiving a 2FA screenshot. <strong>Colin:</strong> confirm which staging instance and account were used.</li>
+<li>Bypass test (2 December): an outside account was refused at sign-up on staging (<code>email_not_allowed</code>). The "landed on /admin" case was the existing admin&#39;s reused Microsoft session, not a bypass. <strong>Colin:</strong> test a tenant account with no MFA registered, from a private window. Role elevation now requires a 2FA-enforcing organisation or a screenshot</li>
 <li><strong>Colin and @kohanajs:</strong> keep evidence of full-disk encryption on each admin device.</li>
 <li><strong>Colin:</strong> decide whether the Eventuai provider stays enabled for administrators. It has no MFA.</li>
 </ul>
