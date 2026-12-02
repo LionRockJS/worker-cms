@@ -12,7 +12,7 @@
 // Usage: node tools/check-writers.mjs [--quiet]
 // ============================================================
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
