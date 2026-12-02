@@ -66,7 +66,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <p>Decisions for section 2 of the <a href="../../owner-action-checklist.html">owner action checklist</a>.</p>
 <ul>
 <li><strong>Decided by:</strong> Colin Leung (owner, @digi3colin), 1 December 2026.</li>
-<li><strong>Independent reviewer:</strong> @kohanajs. <strong>Review pending.</strong></li>
+<li><strong>Independent reviewer:</strong> @kohanajs. <strong>Reviewed by @kohanajs on 2026-12-02:</strong> approved. Review on <a href="https://github.com/LionRockJS/worker-cms/pull/37" target="_blank" rel="noopener">LionRockJS/worker-cms#37</a> at 04:49 UTC, against commit <code>9ef57f2</code>, whose decision records are identical to this version.</li>
 </ul>
 <h2 id="asset-control-and-risk-owners-a59">Asset, control and risk owners (A.5.9)</h2>
 <div class="table"><table><thead><tr><th>Record</th><th>Owner</th><th>Reviewer</th><th>Next review</th></tr></thead><tbody>
@@ -94,11 +94,15 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <p>The digest covers the baseline file, <code>cms.features.json</code>, the referenced assets, and the referenced Annex A titles. A change to any of them needs a new approval. <strong>The cowise clone is at <code>0837bd7</code> (2 November), and its <code>cms.features.json</code> differs from this checkout (it has no <code>publish</code> key).</strong> After the clone is updated, run <code>npm run check:application-security</code> there and re-issue both approvals against the digest it prints.</p>
 <p><strong>Still open:</strong></p>
 <ol>
-<li>@kohanajs approves the library (scope <code>library</code>) against the digest the updated cowise checkout prints.</li>
-<li>Set the approvals file as the <code>CMS_RELEASE_REVIEWS_JSON</code> repository secret. The release workflow needs it, and it does not exist yet.</li>
+<li><s>Set the approvals file as the <code>CMS_RELEASE_REVIEWS_JSON</code> repository secret.</s> Done 2 December 2026, 07:00:19 UTC, with <code>gh secret set</code>. The file holds both approvals at <code>5b5c5d0c…</code> and is kept outside the repository by the owner.</li>
+<li>When cowise is upgraded, run <code>npm run check:application-security</code> in its checkout. If the digest differs from <code>5b5c5d0c…</code>, both approvals are re-issued at the new digest.</li>
 <li>Link requirements to release acceptance evidence at the first verified release (section 6).</li>
 </ol>
 <p>The approvals file is kept outside the repository, as the plan requires.</p>
+<h3 id="library-approval-2-december-2026">Library approval, 2 December 2026</h3>
+<p>@kohanajs reviewed the W15 library and confirmed the digest their checkout printed: <code>5b5c5d0cb8aa05d1a65a59bda054ca63bdae4019ed38d211c83b1df91ea12e11</code>. That matches <code>development</code> at <code>26420c2</code>. The owner relayed their approval, and it was added to the approvals file as scope <code>library</code>, by <code>kohanajs</code>, dated 2026-12-02.</p>
+<p>With both approvals in the file, <code>npm run check:application-security -- --profile regulated --trusted-reviews &lt;file&gt;</code> prints <strong>"approved for regulated"</strong> at that digest. The <code>ordinary</code> profile reports a missing target approval, as intended: only the regulated cowise target is in scope.</p>
+<p><strong>Written evidence:</strong> the approval reached this record through the owner. For a written trail, @kohanajs should add a one-line comment to <a href="https://github.com/LionRockJS/worker-cms/pull/37" target="_blank" rel="noopener">LionRockJS/worker-cms#37</a>: "Approved W15 library r1 at digest 5b5c5d0c…".</p>
 <h3 id="repository-review-settings-checked-1-december-2026">Repository review settings, checked 1 December 2026</h3>
 <p>Read through the GitHub API as @digi3colin:</p>
 <ul>
