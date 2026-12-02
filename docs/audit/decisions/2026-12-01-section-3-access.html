@@ -123,6 +123,23 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <tr><td>Eventuai (eventuai only)</td><td><strong>No MFA exists in <code>oauth/</code>.</strong> Accounts above <code>viewer</code> must not sign in through it. Either remove it from <code>ENABLED_PROVIDERS</code> on eventuai, or keep it only for viewers</td></tr>
 </tbody></table></div>
 <p>Also keep a bypass test: an account above <code>viewer</code> without MFA cannot reach admin.</p>
+<h4 id="role-elevation-procedure">Role elevation requires proof of 2FA (owner decision, 2 December 2026)</h4>
+<p>Every new account starts as <code>viewer</code>, which reaches only its own profile.</p>
+<p><strong>No screenshot is needed when the account belongs to an organisation that enforces 2FA</strong> (evidenced in the table below):</p>
+<div class="table"><table><thead><tr><th>Sign-in with</th><th>Account must be</th><th>Enforced by</th></tr></thead><tbody>
+<tr><td>Microsoft</td><td>An account of the <code>office.cowise.com.hk</code> Entra tenant</td><td>Conditional Access "Require MFA – 0xCMS"</td></tr>
+<tr><td>Google</td><td>A <code>@cowise.co</code> Google Workspace account</td><td>Workspace 2-Step Verification enforcement</td></tr>
+<tr><td>GitHub</td><td>A member of the LionRockJS organisation</td><td>The organisation&#39;s 2FA requirement</td></tr>
+</tbody></table></div>
+<p>The administrator still checks that the account really is one of these, not only that its email looks right. Microsoft sign-in currently uses the <code>common</code> endpoint, which also admits personal and other organisations&#39; accounts. Setting <code>MICROSOFT_TENANT</code> to the cowise tenant ID would admit only tenant accounts.</p>
+<p><strong>Every other account needs the screenshot.</strong> That includes other domains (for example <code>cowise.com.hk</code> or <code>crystal.com.hk</code> unless they fall under one of the rows above), personal Microsoft, Google or Apple accounts, and anything signing in through the Eventuai provider. Before an administrator gives such an account a role above <code>viewer</code>:</p>
+<ol>
+<li><strong>The user sends a screenshot</strong> of their sign-in provider's security page showing two-factor authentication active, for the same email address they use in the CMS. That is Microsoft Security info, Google 2-Step Verification, or GitHub two-factor authentication.</li>
+<li><strong>The administrator checks it:</strong> MFA is active, and the email matches the CMS account.</li>
+<li><strong>The administrator keeps the screenshot</strong> in the evidence store, with the date and the account.</li>
+<li><strong>Only then does the administrator change the role</strong> (Users → Edit). The change is audited as <code>user.roles</code>.</li>
+</ol>
+<p>The quarterly access review re-checks that every account above <code>viewer</code> has a screenshot on file. This procedure covers sign-ins that provider enforcement does not reach, such as personal accounts or accounts from other organisations.</p>
 <h4 id="mfa-evidence-collected">MFA evidence collected</h4>
 <div class="table"><table><thead><tr><th>Date</th><th>Provider</th><th>Evidence</th><th>What it shows</th><th>Still needed</th></tr></thead><tbody>
 <tr><td>2 Dec 2026</td><td>Google</td><td>Screenshot from the owner of "Sign in with Google" for <code>adm***@cowise.co</code>, stored in the evidence store</td><td>Google interrupts sign-in with <strong>2-Step Verification</strong> and asks for the account's passkey (fingerprint, face or screen lock) before continuing. That account has a second factor, and Google demands it</td><td>The Workspace Admin console setting <strong>Security → 2-Step Verification → Enforcement</strong>, set to "On" for the cowise.co domain. That shows every account must use 2SV, not only this one</td></tr>
@@ -130,7 +147,13 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <tr><td>2 Dec 2026</td><td>GitHub</td><td>Screenshot from the owner of a personal account's two-factor settings, plus a GitHub API check at the same time</td><td><ul><li><strong>The account in the screenshot:</strong> 2FA enabled, required for it by GitHub, passkey preferred, authenticator app configured.</li><li><strong>API:</strong> no LionRockJS member or outside collaborator has 2FA disabled.</li></ul></td><td><strong>Closed on 2 December 2026.</strong> The owner turned on <strong>Require two-factor authentication for everyone in the LionRockJS organization</strong> and <strong>Only allow secure two-factor methods</strong> (authenticator apps, passkeys, security keys, GitHub Mobile; no SMS). The screenshot is in the evidence store. The API reported <code>two_factor_requirement_enabled: true</code> at 14:06 UTC</td></tr>
 <tr><td>2 Dec 2026</td><td>Google Workspace</td><td>Screenshot from the owner of Admin console → Security → Authentication → 2-step verification, for the <code>cowise.co</code> organisational unit (locally applied; the "Workspace Guests" sub-unit inherits it unless overridden), stored in the evidence store</td><td><ul><li><strong>Enforcement:</strong> On, for every user in the domain.</li><li><strong>New user enrollment period:</strong> None, so new users must enroll immediately.</li><li><strong>Methods:</strong> Any.</li><li><strong>Trusted devices:</strong> "Allow user to trust the device" is on.</li></ul></td><td><strong>Domain enforcement: done.</strong> Two settings are weaker than GitHub's:<ul><li><strong>Methods "Any"</strong> still allows SMS and phone-call codes. Choose "Any except verification codes via text, phone call" to match GitHub's secure-only rule.</li><li><strong>Trusted devices</strong> skip the second step. This is accepted as a convenience trade-off unless the owner decides otherwise.</li></ul></td></tr>
 </tbody></table></div>
-<p>Still to collect: the bypass test. Optional: restrict Google 2-Step Verification methods to exclude SMS and phone calls.</p>
+<p><strong>Bypass test, 2 December 2026: provider check failed; CMS control held.</strong> The owner signed in to staging with a Microsoft account that has no MFA method. The provider did not demand MFA, and the account landed on <code>/admin</code>. Two facts limit the impact:</p>
+<ul>
+<li>New accounts get only <code>viewer</code>, which reaches nothing beyond the account&#39;s own profile.</li>
+<li>Under the role-elevation procedure above, such an account cannot be given a higher role without proof of 2FA.</li>
+</ul>
+<p>Cloudflare staging recorded no sign-in for this test, so it most likely ran on Pi staging. That instance has no <code>ALLOWED_EMAIL_DOMAINS</code> and uses Microsoft&#39;s <code>common</code> endpoint, which admits personal and other organisations&#39; accounts that the cowise Conditional Access policy never sees. <strong>Still to confirm:</strong> which instance was used, and whether the account was a tenant account. If a <code>office.cowise.com.hk</code> tenant account got in without MFA, the Conditional Access policy itself needs fixing.</p>
+<p>Optional: restrict Google 2-Step Verification methods to exclude SMS and phone calls.</p>
 <p><strong>Idle timeout (<code>SESSION_IDLE_TTL</code>):</strong></p>
 <ul>
 <li>cowise: 30 minutes (<code>1800</code>, already set).</li>
