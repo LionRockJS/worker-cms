@@ -120,7 +120,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <tr><td>Google</td><td>Workspace 2-Step Verification enforced for the domain</td></tr>
 <tr><td>GitHub</td><td>Two-factor authentication required by the organization, or the account&#39;s 2FA status</td></tr>
 <tr><td>Apple</td><td>Apple Account two-factor authentication, which Apple enforces for new accounts</td></tr>
-<tr><td>Eventuai (eventuai only)</td><td><strong>No MFA exists in <code>oauth/</code>.</strong> Accounts above <code>viewer</code> must not sign in through it. Either remove it from <code>ENABLED_PROVIDERS</code> on eventuai, or keep it only for viewers</td></tr>
+<tr><td>Eventuai (eventuai only)</td><td><strong>No MFA exists in <code>oauth/</code>.</strong> <strong>Owner decision, 2 December 2026: removed.</strong> <code>eventuai</code> is taken out of <code>ENABLED_PROVIDERS</code> in <code>wrangler.eventuai.toml</code>. It takes effect at the next Workers Builds release</td></tr>
 </tbody></table></div>
 <p>Also keep a bypass test: an account above <code>viewer</code> without MFA cannot reach admin.</p>
 <h4 id="role-elevation-procedure">Role elevation requires proof of 2FA (owner decision, 2 December 2026)</h4>
@@ -140,6 +140,19 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li><strong>Only then does the administrator change the role</strong> (Users → Edit). The change is audited as <code>user.roles</code>.</li>
 </ol>
 <p>The quarterly access review re-checks that every account above <code>viewer</code> has a screenshot on file. This procedure covers sign-ins that provider enforcement does not reach, such as personal accounts or accounts from other organisations.</p>
+<h4 id="eventuai-provider-removed">Eventuai sign-in removed from eventuai (owner decision, 2 December 2026)</h4>
+<p>The Eventuai provider cannot do MFA, so it is removed from eventuai&#39;s <code>ENABLED_PROVIDERS</code>, which becomes <code>github,google,microsoft,apple</code>. A read-only check of eventuai production before the change found two accounts whose <strong>only</strong> sign-in is Eventuai:</p>
+<ul>
+<li>user 1, <code>admin</code>, <code>col***@cowise.com.hk</code>;</li>
+<li>user 44, <code>moderator</code>, <code>ali***@cowise.com.hk</code>.</li>
+</ul>
+<p><strong>The owner accepted that both lose access at the next release.</strong> An administrator re-grants a role to a new account (Microsoft, Google or GitHub) under the role-elevation procedure.</p>
+<p>After the release, as follow-up for the access review:</p>
+<ul>
+<li>remove the orphaned users 1 and 44 through the audited user screen, recording them as leavers;</li>
+<li>delete the now-unused <code>EVENTUAI_CLIENT_SECRET</code> Worker secret.</li>
+</ul>
+<p>Also found: user 123, <code>admin</code>, signs in with <strong>Apple</strong> (<code>hd8***@privaterelay.appleid.com</code>). Apple accounts are not on the 2FA-exempt list, so that account needs a 2FA screenshot on file to keep its admin role.</p>
 <h4 id="mfa-evidence-collected">MFA evidence collected</h4>
 <div class="table"><table><thead><tr><th>Date</th><th>Provider</th><th>Evidence</th><th>What it shows</th><th>Still needed</th></tr></thead><tbody>
 <tr><td>2 Dec 2026</td><td>Google</td><td>Screenshot from the owner of "Sign in with Google" for <code>adm***@cowise.co</code>, stored in the evidence store</td><td>Google interrupts sign-in with <strong>2-Step Verification</strong> and asks for the account's passkey (fingerprint, face or screen lock) before continuing. That account has a second factor, and Google demands it</td><td>The Workspace Admin console setting <strong>Security → 2-Step Verification → Enforcement</strong>, set to "On" for the cowise.co domain. That shows every account must use 2SV, not only this one</td></tr>

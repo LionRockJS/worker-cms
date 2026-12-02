@@ -140,7 +140,7 @@ simple = { limit = 30, period = 60 }
 # and do not need to be listed here.
 # PUBLISH_TARGETS = "d1,r2"
 # Comma-separated list of enabled OAuth providers: "github", "google", "microsoft", "apple", "eventuai"
-ENABLED_PROVIDERS = "eventuai,github,google,microsoft,apple"
+ENABLED_PROVIDERS = "github,google,microsoft,apple"
 # Per-provider OAuth client IDs – add the ones you use
 EVENTUAI_CLIENT_ID = "RnFAoAkXz1JLwaKx"
 GITHUB_CLIENT_ID = "Ov23lis6jG7x2nBmbFM1"
