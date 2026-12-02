@@ -487,6 +487,16 @@ authRoutes.get('/start', async (c) => {
   if (providerConfig.userInfoSource === 'id_token') {
     params.set('nonce', state);
   }
+  // Logout only clears CMS cookies; without this, an existing Microsoft
+  // session signs the user straight back in.
+  if (providerName === 'microsoft') {
+    params.set('prompt', 'login');
+  }
+  // Google and GitHub cannot force re-entering credentials; the account
+  // picker at least stops a silent sign-in as whoever is signed in.
+  if (providerName === 'google' || providerName === 'github') {
+    params.set('prompt', 'select_account');
+  }
 
   return c.redirect(`${providerConfig.authUrl}?${params.toString()}`);
 });
