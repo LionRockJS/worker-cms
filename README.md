@@ -628,13 +628,14 @@ Objects and queue state live in the `cms-state` volume (`/app/.wrangler/state`),
 so they survive updates and recreation; back up that volume. `server.mjs` fires
 the `*/N` cron triggers itself.
 
-**Operations.** Three scripts run on the host, from the checkout:
+**Operations.** Four scripts run on the host, from the checkout:
 
 | Script | Does |
 | --- | --- |
 | [docker/update.sh](docker/update.sh) | Pulls the checkout and the image, recreates the container only if the image changed, waits until the CMS answers, and prints the commits it moved between |
 | [docker/d1-snapshot.sh](docker/d1-snapshot.sh) | Copies the live D1 databases to standalone SQLite files in a dated folder (`VACUUM INTO`, CMS keeps running) and deletes snapshots older than 30 days; for a nightly cron job |
 | [docker/memory-check.sh](docker/memory-check.sh) | Once the container uses 720 MiB, sends `SIGUSR2`, which makes `server.mjs` replace its workerd runtime in place (serving again in seconds, container kept); at most once per 15 minutes; for a cron job every 5 minutes |
+| [docker/audit-rules.sh](docker/audit-rules.sh) | Prints auditd rules that record people opening the data volume, the snapshots or `cms.env` on the host; with [docker/audit/](docker/audit/), see [host database access logging](docs/audit/runbooks/host-database-access-logging.md) |
 
 [docs/install/raspberry-pi.md](docs/install/raspberry-pi.md) sets all of this up on a
 Raspberry Pi running Ubuntu, including the crontab, nginx and a self-signed
@@ -1873,6 +1874,8 @@ features on and off.
 │   ├── d1-snapshot.sh     # Host (cron): dated D1 snapshots, 30-day retention
 │   ├── d1-snapshot.mjs    # Writes the snapshots; run inside a throwaway container
 │   ├── memory-check.sh    # Host (cron): restart workerd in place past 720 MiB
+│   ├── audit-rules.sh     # Host: auditd rules for direct access to the data
+│   ├── audit/             # Host-wide auditd rules: command log and lock
 │   └── nginx/cms.conf     # TLS reverse proxy example for the container
 ├── .github/workflows/docker.yml  # Publishes the multi-arch image to GHCR
 ├── package.json

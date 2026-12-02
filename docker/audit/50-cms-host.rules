@@ -1,0 +1,9 @@
+# auditd rules for a host running self-hosted CMS containers: every command a
+# person runs. Install once per host, next to one docker/audit-rules.sh file per
+# CMS checkout. See docs/audit/runbooks/host-database-access-logging.md.
+#
+# auid is the login uid that SSH and cron set and that sudo keeps. Daemons and
+# container processes (including `docker exec`) have none, so this records
+# people and their cron jobs, not the CMS itself. The docker command line a
+# person types is what attributes a `docker compose exec` to them.
+-a always,exit -F arch=b64 -S execve -F auid!=unset -k cms-cmd

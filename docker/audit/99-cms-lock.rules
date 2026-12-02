@@ -1,0 +1,4 @@
+# Lock the audit rules until the next reboot, so nobody on the host, root
+# included, can remove a rule or stop recording without a reboot, which itself
+# shows in the log. augenrules always moves this line to the end.
+-e 2
