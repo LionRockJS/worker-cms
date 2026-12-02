@@ -156,7 +156,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <h2 id="4-verify-production-and-release-permissions">4. Verify production and release permissions</h2>
 <p>See the <a href="audit/decisions/2026-12-01-section-4-production.html">section 4 record</a>. <code>account_id</code> is pinned and the separation check passes. The configuration baseline is approved, a weekly drift check is scheduled (<a href="audit/reviews/config-drift-log.md">drift log</a>), and both Workers are clean. eventuai is released by Workers Builds from the tracked <code>wrangler.eventuai.toml</code>.</p>
 <ul>
-<li><p><strong>Isolation:</strong> the Pi host firewall had no container egress rules (2 December). <strong>Colin:</strong> apply the LAN-block rules from the section 4 record, then send the checks.</p>
+<li><p><strong>Isolation:</strong> Pi container egress is now limited. LAN-block rules were installed and verified on 2 December (internet 200, LAN timed out). Still open: remove the example <code>192.168.1.20</code> exception unless it is needed, and review the self-hosted cowise configuration (O7).</p>
 </li>
 <li><p><strong>Only authorized changes reach production:</strong></p>
 <ul>

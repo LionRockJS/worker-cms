@@ -208,7 +208,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li><strong>Eventuai provider:</strong> it has no MFA. Decide whether to remove <code>eventuai</code> from <code>ENABLED_PROVIDERS</code> for administrators, or keep it for viewers only.</li>
 </ol>
 <h3 id="o3-smaller-approvals">O3. Smaller approvals</h3>
-<p><strong>Progress, 2 December 2026: 2 of 4 done</strong> (the mailbox and the notice templates). <strong>Pi firewall:</strong> checked; the chain was empty. You decided to block LAN destinations; the commands are in the section 4 record, waiting to be applied and verified. Still to do: the device-encryption screenshots.</p>
+<p><strong>Progress, 2 December 2026: 2 of 4 done</strong> (the mailbox and the notice templates). <strong>Pi firewall:</strong> done 2 December. LAN-block rules are installed from <code>docker/egress-rules.sh</code>; the container reaches the internet, and the LAN times out. Remove the example <code>192.168.1.20</code> exception unless it is a real host. Still to do: the device-encryption screenshots.</p>
 <ul>
 <li><p><strong>Mailbox:</strong> done 2 December. <code>security@cowise.co</code> receives mail, with phone and wearable notifications for both of you.</p>
 </li>
