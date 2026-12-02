@@ -112,7 +112,7 @@ None of these are automated. Each needs an owner and a record of when it was las
 - Key policy: roots kept offline, yearly rotation.
 - Sign-up domains are set per deployment.
 - On staging, the joiner, mover and leaver lifecycle, the `JWT_SECRET` rotation and emergency access were all rehearsed.
-- The Cloudflare and GitHub admin lists were reviewed: one Cloudflare administrator has no 2FA.
+- The Cloudflare and GitHub admin lists were reviewed: one Cloudflare administrator had no 2FA. That member was removed on 2 December 2026; every remaining administrator has 2FA.
 
 **Still open:**
 
