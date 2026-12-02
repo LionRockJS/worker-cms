@@ -63,7 +63,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
   <div class="toc"><a href="#ground-rules">Ground rules</a><a href="#part-1-kohanajs-reviewer">Part 1. @kohanajs (reviewer)</a><a href="#part-2-colin-owner">Part 2. Colin (owner)</a><a href="#part-3-engineering-work">Part 3. Engineering work</a><a href="#part-4-item-by-item">Part 4. Item by item</a></div>
 </header>
 <main>
-<p>How to finish the <a href="owner-action-checklist.html">owner action checklist</a>. As of 2 December 2026, 13 of its 28 items are done. Every decision and exercise so far is recorded under <a href="audit/decisions/index.html"><code>audit/decisions/</code></a>.</p>
+<p>How to finish the <a href="owner-action-checklist.html">owner action checklist</a>. As of 2 December 2026, 14 of its 28 items are done. Every decision and exercise so far is recorded under <a href="audit/decisions/index.html"><code>audit/decisions/</code></a>.</p>
 <p>This guide splits what is left by who acts:</p>
 <ul>
 <li><strong>Part 1:</strong> @kohanajs, the independent reviewer.</li>
@@ -130,6 +130,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </li>
 </ol>
 <h3 id="r4-review-the-trust-boundary-register">R4. Review the trust-boundary register</h3>
+<p><strong>Done on 2 December 2026.</strong> The fields were set in a commit on <code>development</code>, and your approval of <a href="https://github.com/LionRockJS/worker-cms/pull/37" target="_blank" rel="noopener">LionRockJS/worker-cms#37</a> is the record. Nothing more to do here.</p>
 <ol>
 <li>Read <a href="compliance/trust-boundaries.json"><code>docs/compliance/trust-boundaries.json</code></a>: 17 boundaries.</li>
 <li>For each one, check that the guard it names is the real control and that a negative test proves a refusal. <code>npm run check:trust-boundaries</code> already confirms the guards and tests exist.</li>

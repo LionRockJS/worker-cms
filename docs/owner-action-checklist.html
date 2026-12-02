@@ -59,12 +59,12 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
   <div class="tag"><span class="rule"></span>0xCMS · Compliance</div>
   <h1>Owner action checklist</h1>
   <nav><a href="compliance-status.html">Compliance status</a><a href="owner-action-checklist.html">Owner action checklist</a><a href="owner-action-guide.html">Owner action guide</a><a href="audit/decisions/index.html">Decision records</a></nav>
-  <div class="progress"><div class="bar"><span style="width:46%"></span></div><p>13 of 28 items done</p></div>
+  <div class="progress"><div class="bar"><span style="width:50%"></span></div><p>14 of 28 items done</p></div>
   <div class="toc"><a href="#1-make-the-decisions-that-unblock-other-work">1. Make the decisions that unblock other work</a><a href="#2-assign-owners-and-approve-the-security-baseline">2. Assign owners and approve the security baseline</a><a href="#3-approve-access-and-exercise-the-account-lifecycle">3. Approve access and exercise the account lifecycle</a><a href="#4-verify-production-and-release-permissions">4. Verify production and release permissions</a><a href="#5-review-suppliers-dependencies-and-vulnerabilities">5. Review suppliers, dependencies, and vulnerabilities</a><a href="#6-collect-one-acceptance-record-per-release">6. Collect one acceptance record per release</a><a href="#7-approve-privacy-retention-and-audit-procedures">7. Approve privacy, retention, and audit procedures</a><a href="#8-run-the-incident-and-recovery-exercises">8. Run the incident and recovery exercises</a></div>
 </header>
 <main>
 <p>Start with the four decisions flagged as blockers on the <a href="compliance-status.html#order">compliance status page</a>. Each checkbox groups tasks that can share an approval, review record, or exercise. References identify the corresponding controls and work packages on the status page.</p>
-<p><strong>Status, 2 December 2026: 13 of 28 items done.</strong> Every decision and exercise is recorded under <a href="audit/decisions/index.html"><code>audit/decisions/</code></a>. The step-by-step plan to finish the rest, split by who acts, is in the <a href="owner-action-guide.html">owner action guide</a>.</p>
+<p><strong>Status, 2 December 2026: 14 of 28 items done.</strong> Every decision and exercise is recorded under <a href="audit/decisions/index.html"><code>audit/decisions/</code></a>. The step-by-step plan to finish the rest, split by who acts, is in the <a href="owner-action-guide.html">owner action guide</a>.</p>
 <p>In the notes below each heading, <strong>Colin</strong> marks a step for the owner, <strong>@kohanajs</strong> a step for the independent reviewer, and <strong>Engineering</strong> code or operations work.</p>
 <h2 id="1-make-the-decisions-that-unblock-other-work">1. Make the decisions that unblock other work</h2>
 <p>Decided 1 December 2026; see the <a href="audit/decisions/2026-12-01-blocking-decisions.html">decision record</a>.</p>
@@ -211,13 +211,13 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <ul>
 <li><p><strong>Engineering standards:</strong></p>
 <ul>
-<li><strong>@kohanajs:</strong> review the trust-boundary register, then set <code>reviewedBy</code> and <code>reviewedOn</code> in <code>docs/compliance/trust-boundaries.json</code> through a pull request.</li>
+<li>Trust-boundary register: reviewed and approved by @kohanajs on 2 December. <code>reviewedBy</code> and <code>reviewedOn</code> are set, and @kohanajs&#39;s approval of <a href="https://github.com/LionRockJS/worker-cms/pull/37" target="_blank" rel="noopener">LionRockJS/worker-cms#37</a> carries it to <code>main</code>.</li>
 <li><strong>Colin:</strong> from now on, note &quot;trust boundaries and SC rules touched&quot; in each pull request description.</li>
 </ul>
 </li>
 <li><p><strong>Every production release:</strong> <strong>Engineering:</strong> keep an acceptance record for it.</p>
 </li>
-<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Approve engineering standards and sample real changes.</strong> Have a named reviewer approve the trust-boundary register. Adopt the secure-coding standard and retain representative change reviews showing that threats and coding requirements were considered. <em>(A.8.25, A.8.27, A.8.28)</em></p>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Approve engineering standards and sample real changes.</strong> Have a named reviewer approve the trust-boundary register. Adopt the secure-coding standard and retain representative change reviews showing that threats and coding requirements were considered. <em>(A.8.25, A.8.27, A.8.28)</em></p>
 </div></li>
 <li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Approve test data and audit-test scope.</strong> Document the approved test-data lifecycle. Authorize the audit-test scope and give any deployed target its own explicit allowlist. <em>(A.8.33, A.8.34)</em></p>
 </div></li>
