@@ -13,7 +13,7 @@
       "dataShared": ["personal", "content", "credential", "evidence", "financial"],
       "phi": "If a deployment holds PHI, a BAA covering every service in this list is a release prerequisite. Confirm with Cloudflare which services the BAA covers; do not assume all of them are.",
       "agreement": { "status": "in-place", "reference": "Cloudflare Self-Serve Subscription Agreement and Data Processing Addendum (online terms, accepted with the account). No BAA: no PHI processed" },
-      "assessment": { "status": "done", "date": "2026-12-01", "risk": "high", "notes": "Holds all eventuai and staging data; account loss is the main exposure. Mitigations: independent NAS copies (W11), member 2FA, pinned account_id.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
+      "assessment": { "status": "done", "date": "2026-12-01", "risk": "high", "notes": "Holds all eventuai and staging data; account loss is the main exposure. Mitigations: independent NAS copies (W11), member 2FA, pinned account_id. Assurance: SOC 2 Type II 2025 (Schellman, 1 Jan-31 Dec 2025, report 24 Feb 2026; Security, Availability, Confidentiality; unqualified, no exceptions), held in the evidence store.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
       "exit": "D1: wrangler d1 export, checked with tools/check-export.mjs. R2: copy objects through the S3-compatible API, including the audit archive. Durable Objects: PageSync holds only unsaved edits and FormOnce single-use tokens, both disposable. Queues: drain before cut-over; durable state is in DB.admin_jobs. Secrets: re-created by their owners, never exported.",
       "owner": "Colin Leung",
       "nextReview": "2027-12-01"
@@ -129,7 +129,7 @@
       "services": ["Cloud VPS hosting cms.cowise.com.hk"],
       "dataShared": ["personal", "content", "credential", "evidence"],
       "phi": "No PHI today. A PHI deployment here needs an agreement covering it first.",
-      "agreement": { "status": "not-evidenced", "reference": null },
+      "agreement": { "status": "in-place", "reference": "Alibaba Cloud International Website Membership Agreement, with the Data Processing Addendum (https://www.alibabacloud.com/help/en/legal/latest/fe2cxg, last updated 2023-11-29) forming part of it; recorded by the owner 2026-12-02" },
       "assessment": { "status": "done", "date": "2026-12-01", "risk": "high", "notes": "Runs cowise production on an older 0xCMS version; its configuration has not been checked against the baseline.", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html" },
       "exit": "Export the self-hosted database and media, verify with tools/check-export.mjs, and restore onto Cloudflare or another host.",
       "owner": "Colin Leung",
