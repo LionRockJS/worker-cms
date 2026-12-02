@@ -39,14 +39,14 @@ Decided 1 December 2026; see the [section 3 decision record](audit/decisions/202
 
 Checked 1 December 2026; see the [section 4 record](audit/decisions/2026-12-01-section-4-production.md). `account_id` is pinned and the separation check passes. A Cloudflare staging Worker was created. The approved release path is a recorded deploy from the owner's Mac. Still open:
 
-- **Drift:** eventuai has drifted from its config in three variables. The self-hosted cowise configuration has not been read.
+- **Drift:** resolved 2 December. The eventuai config was stale, not the Worker. The baseline is approved, and a weekly drift check is scheduled; both Workers are clean. Still open: tag Workers Builds releases with the commit, and read the self-hosted cowise configuration.
 - **Access:** a Cloudflare administrator has no 2FA. The scoped deploy token and the trial pull request are still to do.
 - **Pi:** the host firewall egress rules are unverified.
 
 - [ ] **Verify environment and network isolation.** Pin `account_id` per environment. Check actual Cloudflare resources and credentials for development, test, and production separation. Verify deployed gateway and outbound network rules, including Docker egress if self-hosted. *(A.8.20, A.8.22, A.8.31)*
 - [ ] **Prove that only authorized changes can reach production.** Set real `CODEOWNERS`, review GitHub membership and ruleset bypasses, and confirm code-owner review on a trial pull request. Configure protected GitHub environments, verify branch and deployment permissions in GitHub and Cloudflare, and restrict production credentials to the verified release path. *(A.8.4, A.8.19, A.8.25)*
 - [ ] **Reconcile privileged operations.** Restrict cloud, database, and CI utility credentials. Keep operator records with the release and match them to the Cloudflare audit log. *(A.8.18)*
-- [ ] **Approve the configuration baseline and check drift.** Run the deployed configuration check with `--deployed` for each release and on a recurring schedule. Retain results for the actual deployment. *(A.8.9)*
+- [x] **Approve the configuration baseline and check drift.** Run the deployed configuration check with `--deployed` for each release and on a recurring schedule. Retain results for the actual deployment. *(A.8.9)*
 
 ## 5. Review suppliers, dependencies, and vulnerabilities
 

@@ -97,10 +97,33 @@ Operator records: `tools/deploy.mjs`, `migrate-remote` and `check-config --deplo
 | eventuai (`worker-cms`) | **Drift, 3 errors:** `ENABLED_PROVIDERS` and `SITE_TITLE` differ from the config, and `APPLE_CLIENT_ID` is deployed but not in the config. Names only; values were not read |
 | cowise (`cowise-cms`) | No such Worker (HTTP 404). See above: cowise production is self-hosted |
 
+### Update, 2 December 2026: no real drift; baseline approved
+
+**The eventuai "drift" was a stale local file.** eventuai is released by **Cloudflare Workers Builds**, a Git-connected build that runs `npx wrangler deploy -c wrangler.eventuai.toml`. The live Worker matches the tracked `wrangler.eventuai.toml` exactly. The three variables reported on 1 December differed only from the local, gitignored `wrangler.production.toml`. The live values are: Apple sign-in enabled, `APPLE_CLIENT_ID = com.eventuai.cms`, and `SITE_TITLE = 0xCMS.service`.
+
+**Owner decisions:**
+
+1. **The tracked `wrangler.eventuai.toml` is authoritative for eventuai.** `wrangler.production.toml` was re-synced as a copy of it plus the pinned `account_id`. A `--deployed` drift check is now clean for both eventuai and Cloudflare staging ([drift log](../reviews/config-drift-log.md)).
+2. **Configuration baseline approved as coded.**
+   - Rules CB-01 to CB-12 in `tools/check-config.mjs` are hard errors.
+   - CB-13 to CB-15 are review notes; CB-14 and CB-15 are accepted, with workers.dev kept on.
+3. **Recurring check.** The Monday scheduled task (`cms-weekly-vulnerability-audit`, now "Weekly CMS vulnerability and drift check") also runs `check:config --deployed` for both Workers and appends to the [drift log](../reviews/config-drift-log.md). The check also runs at every release.
+4. **The release path for eventuai stays Workers Builds, with commit tags.** This amends the section 4 release-path decision for eventuai.
+   - **Owner action:** in the Cloudflare dashboard (worker-cms → Settings → Build), set the deploy command to:
+
+     ```bash
+     npx wrangler deploy -c wrangler.eventuai.toml --tag "$(echo "$WORKERS_CI_COMMIT_SHA" | cut -c1-12)" --message "$(echo "$WORKERS_CI_COMMIT_SHA" | cut -c1-12) Workers Builds"
+     ```
+
+   - Restrict builds to the `main` branch.
+   - The tag is the 12-character commit ID that `npm run deploy` also uses. `tools/check-dependencies.mjs --deployed` reads it, so eventuai releases become auditable.
+   - **Gap:** Workers Builds does not run the `npm run deploy` gates. Rely on the `main` ruleset (required CI checks and code-owner review) as the gate.
+
 **Still open:**
 
-- Reconcile the eventuai drift. Either update `wrangler.production.toml` to match what is deployed (if the live values are the intended ones), or redeploy from the config.
-- Run the check at each release and in each quarterly evaluation (section 2 schedule).
+- Change the Workers Builds deploy command and branch.
+- Confirm the next eventuai version carries a commit tag.
+- `wrangler.eventuai.toml` has no `account_id` (CB-13). Workers Builds supplies the account. Pinning it would put the account ID in the public repository: decide later.
 
 ## Cloudflare staging deployment, 1 December 2026
 
