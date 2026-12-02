@@ -92,11 +92,14 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li>Record a decision either way, with the reasoning.</li>
 </ul>
 <p><strong>Alert destination:</strong> <code>security@cowise.co</code>, a shared inbox readable by Colin and @kohanajs. It receives receiver signals, overdue-review notices and <code>cms.backlog-over-budget</code> warnings.</p>
-<p><strong>Still open:</strong></p>
+<p><strong>Confirmed 2 December 2026</strong> (reported by @kohanajs):</p>
 <ul>
-<li>Confirm the mailbox exists.</li>
-<li>Route the over-budget warning to that inbox. This needs a code change; today it is a log line only.</li>
+<li>Colin and @kohanajs have both read this incident plan, and @kohanajs takes up the deputy role.</li>
+<li><code>security@cowise.co</code> exists and is receiving mail.</li>
+<li>Both receive its notifications on a smartphone and a wearable (Apple Watch or similar). That is how an out-of-hours Critical incident reaches them within the 1-hour start objective.</li>
+<li>Keep notifications for this mailbox allowed through Focus and Do Not Disturb modes. Otherwise an overnight signal waits until morning.</li>
 </ul>
+<p><strong>Still open:</strong> route the over-budget warning to that inbox. This needs a code change; today it is a log line only. Show once, with a test signal, that a notification actually reaches both devices.</p>
 <h3 id="notice-templates-drafts-for-approval">Notice templates (drafts, for approval)</h3>
 <p><strong>To a client (within 48 hours):</strong></p>
 <blockquote>
