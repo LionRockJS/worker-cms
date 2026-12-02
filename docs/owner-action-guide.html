@@ -112,7 +112,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </tbody></table></div>
 <p><strong>Record your review</strong> in one pull request. Under each record&#39;s header, add a line: <code>**Reviewed by @kohanajs on YYYY-MM-DD:** approved</code> (or &quot;approved with comments&quot;, with the comments, or &quot;changes requested&quot;). Replace the existing &quot;Review pending&quot; line.</p>
 <h3 id="r3-approve-the-w15-control-library">R3. Approve the W15 control library</h3>
-<p><strong>Done on 2 December 2026</strong> at digest <code>5b5c5d0c…</code>. The regulated approval check passes. One thing remains: leave a one-line comment on the next pull request as the written trail.</p>
+<p><strong>Done on 2 December 2026</strong> at digest <code>5b5c5d0c…</code>. The regulated approval check passes. The written trail is your review comment on <a href="https://github.com/LionRockJS/worker-cms/pull/39" target="_blank" rel="noopener">LionRockJS/worker-cms#39</a>.</p>
 <p>The release workflow will not run without your approval of the library at the current digest.</p>
 <ol>
 <li><p>Check out <code>development</code>, run <code>npm ci</code>, then run <code>npm run check:application-security</code>. It must print digest <code>5b5c5d0cb8aa05d1a65a59bda054ca63bdae4019ed38d211c83b1df91ea12e11</code>. If the digest differs, the baseline has changed: review what changed first.</p>
@@ -143,6 +143,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li>In a pull request, set <code>&quot;reviewedBy&quot;: &quot;kohanajs&quot;</code> and <code>&quot;reviewedOn&quot;: &quot;YYYY-MM-DD&quot;</code>, and list any concerns in its description.</li>
 </ol>
 <h3 id="r5-approve-the-trial-pull-request">R5. Approve the trial pull request</h3>
+<p><strong>Done on 2 December 2026</strong> on <a href="https://github.com/LionRockJS/worker-cms/pull/39" target="_blank" rel="noopener">LionRockJS/worker-cms#39</a>, merged at 07:41 UTC. Every step passed. The evidence is in the section 4 record. The steps are kept below for reference.</p>
 <p><strong>Already shown on <a href="https://github.com/LionRockJS/worker-cms/pull/37" target="_blank" rel="noopener">LionRockJS/worker-cms#37</a>:</strong> your approval of <code>9ef57f2</code> was dismissed when Colin pushed <code>72e7082</code>, and you had to approve again. That is the first half of this step. The trial pull request adds the second half: GitHub must refuse the merge while the approval is dismissed.</p>
 <p><strong>The trial runs on the next pull request, <a href="https://github.com/LionRockJS/worker-cms/pull/39" target="_blank" rel="noopener">LionRockJS/worker-cms#39</a></strong>, from <code>development</code> to <code>main</code>. Colin authors it, so only you can approve it.</p>
 <ol>
@@ -243,7 +244,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </ul>
 <h3 id="o6-repository-and-release">O6. Repository and release</h3>
 <ul>
-<li><p><strong>Trial pull request:</strong> open one that changes a code-owned file, for example a comment in <code>docs/audit/README.md</code>. @kohanajs approves it (R5). Then push again to show the approval is dismissed.</p>
+<li><p><strong>Trial pull request:</strong> done on <a href="https://github.com/LionRockJS/worker-cms/pull/39" target="_blank" rel="noopener">LionRockJS/worker-cms#39</a> (R5), merged 2 December 2026.</p>
 </li>
 <li><p><strong>Release approvals secret:</strong> when @kohanajs returns the library approval (R3), add your <code>regulated</code> approval at the same digest. Set the file as the repository secret, then keep the file outside the repository:</p>
 <pre><code class="language-bash">gh secret set CMS_RELEASE_REVIEWS_JSON &lt; reviews.json
