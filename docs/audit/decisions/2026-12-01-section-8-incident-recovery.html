@@ -100,7 +100,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li>Keep notifications for this mailbox allowed through Focus and Do Not Disturb modes. Otherwise an overnight signal waits until morning.</li>
 </ul>
 <p><strong>Still open:</strong> route the over-budget warning to that inbox. This needs a code change; today it is a log line only. Show once, with a test signal, that a notification actually reaches both devices.</p>
-<h3 id="notice-templates-drafts-for-approval">Notice templates (drafts, for approval)</h3>
+<h3 id="notice-templates-drafts-for-approval">Notice templates (approved 2 December 2026)</h3>
 <p><strong>To a client (within 48 hours):</strong></p>
 <blockquote>
 <p>Subject: Security incident affecting [event / site] data</p>
@@ -111,7 +111,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <p>Subject: Your information held for [event / organisation]</p>
 <p>We are writing to tell you that on [date] your [name, email, phone number] held for [event / organisation] was [accessed by someone who was not authorised]. We stopped this on [date] and have [actions taken]. You may receive unexpected messages that appear to come from us or from [organisation]: please do not share passwords or payment details in reply. To ask what we hold about you, or to have it corrected or erased, contact <a href="mailto:security@cowise.co">security@cowise.co</a>. You may also contact the Office of the Privacy Commissioner for Personal Data, Hong Kong.</p>
 </blockquote>
-<p><strong>Still open:</strong> the owner&#39;s approval of the two templates.</p>
+<p><strong>Approved</strong> by Colin Leung on 2 December 2026, as written. Fill in the bracketed fields when a notice is sent.</p>
 <h2 id="tabletop-exercise-1-december-2026">Tabletop exercise, 1 December 2026</h2>
 <p>The scenario was W13&#39;s suggestion. Colin Leung decided as incident owner. Claude Code facilitated and kept the record.</p>
 <blockquote>
@@ -138,11 +138,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li>An emergency read-only mode (section 1 decision) would have allowed &quot;stop all writes&quot; without an outage.</li>
 </ul>
 <p><strong>Result:</strong> tabletop complete. Every human decision is recorded.</p>
-<p><strong>Still open:</strong></p>
-<ul>
-<li>The owner approves the notice templates.</li>
-<li>@kohanajs reviewed this record on 2 December 2026.</li>
-</ul>
+<p><strong>Nothing open for the tabletop.</strong> The notice templates were approved on 2 December 2026, and @kohanajs reviewed this record the same day.</p>
 <h2 id="timed-restore-and-provider-exit-drill-1-december-2026-d1-part">Timed restore and provider-exit drill, 1 December 2026 (D1 part)</h2>
 <p>Target: eventuai production D1, exported read-only. The restore went into <strong>new, throwaway D1 databases</strong> (<code>cms-restore-drill-20261202</code> and <code>cms-published-restore-drill-20261202</code>), not into a live staging Worker. The export holds real personal data. Under the section 6 rule, it and both throwaway databases are deleted within 7 days, and the deletion is recorded here.</p>
 <div class="table"><table><thead><tr><th>Step</th><th>Time (UTC)</th><th>Duration</th><th>Result</th></tr></thead><tbody>
