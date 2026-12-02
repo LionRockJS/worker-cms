@@ -134,9 +134,18 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <p><strong>Cloudflare account members</strong> (read through the API; emails masked):</p>
 <div class="table"><table><thead><tr><th>Member</th><th>Role</th><th>2FA</th></tr></thead><tbody>
 <tr><td><code>co***@cowise.co</code></td><td>Super Administrator: All Privileges</td><td>on</td></tr>
-<tr><td><code>ko***@cowise.co</code></td><td>Administrator</td><td><strong>off</strong></td></tr>
+<tr><td><code>ko***@cowise.co</code></td><td>Administrator</td><td><strong>off</strong> on 1 December; <strong>reported on</strong> 2 December (see the update below)</td></tr>
 </tbody></table></div>
 <p><strong>Finding:</strong> a Cloudflare administrator has no two-factor authentication. Under the section 3 MFA rule, turn it on, or require it for the account through Cloudflare&#39;s member 2FA enforcement.</p>
+<p><strong>Update, 2 December 2026.</strong> The owner confirmed that @kohanajs turned on two-factor authentication for <code>ko***@cowise.co</code>, and supplied a screenshot of that login's profile showing:</p>
+<ul>
+<li>Two-Factor Authentication: <strong>Active</strong>;</li>
+<li>a TOTP mobile app configured;</li>
+<li>email authentication on;</li>
+<li>backup codes generated, with reminders on.</li>
+</ul>
+<p><strong>Not yet confirmed by Cloudflare.</strong> The account members API still reported <code>two_factor_authentication_enabled: false</code> for that member at 03:40, 03:41 and 03:42 UTC. Keep the screenshot in the evidence store, and re-check the members list. The finding closes when the API reports <code>true</code>. If it does not within a day, ask @kohanajs to sign out and back in, and check that the TOTP method finished enrolling.</p>
+
 <p>Operator records: <code>tools/deploy.mjs</code>, <code>migrate-remote</code> and <code>check-config --deployed</code> append to <code>.audit/privileged-utilities.jsonl</code>. Keep the records for each release and match them to the Cloudflare audit log.</p>
 <h2 id="configuration-baseline-and-drift-a89">Configuration baseline and drift (A.8.9)</h2>
 <p><strong><code>check:config --deployed</code>, 1 December 2026:</strong></p>
