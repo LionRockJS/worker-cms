@@ -207,8 +207,8 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li><strong>Bypass test:</strong> with a test account in the tenant that has no MFA registered, try to sign in to staging. Microsoft must demand MFA before the CMS session starts. Record the date and the result.</li>
 <li><strong>Eventuai provider:</strong> it has no MFA. Decide whether to remove <code>eventuai</code> from <code>ENABLED_PROVIDERS</code> for administrators, or keep it for viewers only.</li>
 </ol>
-<h3 id="o3-smaller-approvals">O3. Smaller approvals</h3>
-<p><strong>Progress, 2 December 2026: 2 of 4 done</strong> (the mailbox and the notice templates). <strong>Pi firewall:</strong> done 2 December. LAN-block rules are installed from <code>docker/egress-rules.sh</code>; the container reaches the internet, and the LAN times out. The example exception was removed, and the systemd unit now applies the rules with no exceptions. Still to do: the device-encryption screenshots.</p>
+<h3 id="o3-smaller-approvals">O3. Smaller approvals ✓ Done</h3>
+<p><strong>Done on 2 December 2026:</strong><ul><li><strong>Mailbox:</strong> <code>security@cowise.co</code> receives mail.</li><li><strong>Notice templates:</strong> approved.</li><li><strong>Pi firewall:</strong> LAN-block rules installed and verified.</li><li><strong>Device encryption:</strong> FileVault is on for Colin&#39;s and @kohanajs&#39;s Macs.</li></ul>The notes below are kept for reference.</p>
 <ul>
 <li><p><strong>Mailbox:</strong> done 2 December. <code>security@cowise.co</code> receives mail, with phone and wearable notifications for both of you.</p>
 </li>
