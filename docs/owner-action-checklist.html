@@ -59,12 +59,12 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
   <div class="tag"><span class="rule"></span>0xCMS · Compliance</div>
   <h1>Owner action checklist</h1>
   <nav><a href="compliance-status.html">Compliance status</a><a href="owner-action-checklist.html">Owner action checklist</a><a href="owner-action-guide.html">Owner action guide</a><a href="audit/decisions/index.html">Decision records</a></nav>
-  <div class="progress"><div class="bar"><span style="width:54%"></span></div><p>15 of 28 items done</p></div>
+  <div class="progress"><div class="bar"><span style="width:57%"></span></div><p>16 of 28 items done</p></div>
   <div class="toc"><a href="#1-make-the-decisions-that-unblock-other-work">1. Make the decisions that unblock other work</a><a href="#2-assign-owners-and-approve-the-security-baseline">2. Assign owners and approve the security baseline</a><a href="#3-approve-access-and-exercise-the-account-lifecycle">3. Approve access and exercise the account lifecycle</a><a href="#4-verify-production-and-release-permissions">4. Verify production and release permissions</a><a href="#5-review-suppliers-dependencies-and-vulnerabilities">5. Review suppliers, dependencies, and vulnerabilities</a><a href="#6-collect-one-acceptance-record-per-release">6. Collect one acceptance record per release</a><a href="#7-approve-privacy-retention-and-audit-procedures">7. Approve privacy, retention, and audit procedures</a><a href="#8-run-the-incident-and-recovery-exercises">8. Run the incident and recovery exercises</a></div>
 </header>
 <main>
 <p>Start with the four decisions flagged as blockers on the <a href="compliance-status.html#order">compliance status page</a>. Each checkbox groups tasks that can share an approval, review record, or exercise. References identify the corresponding controls and work packages on the status page.</p>
-<p><strong>Status, 2 December 2026: 15 of 28 items done.</strong> Every decision and exercise is recorded under <a href="audit/decisions/index.html"><code>audit/decisions/</code></a>. The step-by-step plan to finish the rest, split by who acts, is in the <a href="owner-action-guide.html">owner action guide</a>.</p>
+<p><strong>Status, 2 December 2026: 16 of 28 items done.</strong> Every decision and exercise is recorded under <a href="audit/decisions/index.html"><code>audit/decisions/</code></a>. The step-by-step plan to finish the rest, split by who acts, is in the <a href="owner-action-guide.html">owner action guide</a>.</p>
 <p>In the notes below each heading, <strong>Colin</strong> marks a step for the owner, <strong>@kohanajs</strong> a step for the independent reviewer, and <strong>Engineering</strong> code or operations work.</p>
 <h2 id="1-make-the-decisions-that-unblock-other-work">1. Make the decisions that unblock other work</h2>
 <p>Decided 1 December 2026; see the <a href="audit/decisions/2026-12-01-blocking-decisions.html">decision record</a>.</p>
@@ -132,7 +132,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li><strong>Colin:</strong> enforce MFA in the Microsoft tenant, and keep screenshots for each provider. Google: 2-Step Verification is enforced for cowise.co (2 December). Methods still allow SMS; consider excluding them. Microsoft: Conditional Access "Require MFA – 0xCMS" is on for all users, for browser sign-ins (2 December). GitHub: done 2 December. The organisation requires 2FA, with secure methods only (confirmed by the API).</li>
 <li>Bypass test: <strong>passed</strong> 2 December. A tenant account without MFA was blocked by Microsoft and never reached the CMS; an outside account was refused at sign-up. Role elevation requires a 2FA-enforcing organisation or a screenshot</li>
 <li><strong>Colin and @kohanajs:</strong> keep evidence of full-disk encryption on each admin device. Done 2 December: Colin&#39;s and @kohanajs&#39;s Macs both have FileVault <strong>On</strong>.</li>
-<li>Eventuai provider: <strong>removed</strong> from eventuai (2 December; effective at the next release). Users 1 (admin) and 44 (moderator) lose access by owner decision. <strong>Colin:</strong> keep a 2FA screenshot for Apple admin user 123.</li>
+<li>Eventuai provider: <strong>removed</strong> from eventuai (2 December; effective at the next release). Users 1 (admin) and 44 (moderator) lose access by owner decision. The 2FA screenshot for Apple admin user 123 (Colin&#39;s) is on file (2 December).</li>
 </ul>
 </li>
 <li><p><strong>Key policy and rotation:</strong></p>
@@ -146,7 +146,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </div></li>
 <li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Run one workforce access review.</strong> Set <code>ALLOWED_EMAIL_DOMAINS</code>. Exercise onboarding, a job change, and offboarding. Record who approved access, what changed, and how long revocation took. Review last-sign-in data and the actual Cloudflare and GitHub administrator lists. <em>(A.5.16, A.5.18, A.8.2 · HIPAA §164.308(a)(3))</em></p>
 </div></li>
-<li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Approve authentication and workstation rules.</strong> Decide where MFA is required and enforced, approve the idle timeout and clear-desk/workstation rules, and retain identity-provider MFA evidence and bypass-test results. If you choose MFA inside the Eventuai provider, the page identifies a separate <code>oauth/</code> implementation dependency. <em>(A.7.7, A.8.5 · HIPAA §164.312(d))</em></p>
+<li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Approve authentication and workstation rules.</strong> Decide where MFA is required and enforced, approve the idle timeout and clear-desk/workstation rules, and retain identity-provider MFA evidence and bypass-test results. If you choose MFA inside the Eventuai provider, the page identifies a separate <code>oauth/</code> implementation dependency. <em>(A.7.7, A.8.5 · HIPAA §164.312(d))</em></p>
 </div></li>
 <li class="task open"><span class="box" aria-label="Open"></span><div><p><strong>Approve the key policy and rehearse rotation.</strong> Verify platform TLS and encryption at rest, give each plugin its own secret, and provision field-encryption keys per deployment. Rotate <code>JWT_SECRET</code> in staging, rehearse field-key rotation, and exercise the credential-compromise recovery procedure. <em>(A.5.17, A.8.24)</em></p>
 </div></li>
