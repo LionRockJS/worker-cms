@@ -1,3 +1,4 @@
+import { reconcileJobSignals } from './signals';
 import type { FeatureServiceEntry } from '../services';
 import type { Env } from '../../types';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
@@ -66,12 +67,20 @@ export const jobsServices: FeatureServiceEntry = {
   id: 'jobs',
 
   async scheduled(env: Env): Promise<string | null> {
+    // W4b R4: first signals that were lost before any runner claimed the job.
+    let signals = '';
+    try {
+      const counts = await reconcileJobSignals(env);
+      if (Object.keys(counts).length) signals = `job signals: ${JSON.stringify(counts)}`;
+    } catch (error) {
+      console.error('job signal reconciliation failed', error);
+    }
     const resent = await resendQueuedSlices(env);
     const days = Number(env.JOB_RETENTION_DAYS);
     const cleared = Number.isSafeInteger(days) && days > 0
       ? await clearExpiredPayloads(env, new Date(Date.now() - days * 86_400_000).toISOString())
       : 0;
-    if (!cleared && !resent) return null;
-    return [cleared ? `job retention: cleared ${cleared}` : '', resent ? `job continuations: signaled ${resent}` : ''].filter(Boolean).join(', ');
+    if (!cleared && !resent && !signals) return null;
+    return [cleared ? `job retention: cleared ${cleared}` : '', resent ? `job continuations: signaled ${resent}` : '', signals].filter(Boolean).join(', ');
   },
 };

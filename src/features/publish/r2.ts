@@ -11,7 +11,7 @@
 // index.json, which self-heals on the next publish/unpublish.
 // ============================================================
 
-import type { LivePageSnapshot, PublishAdapter, PublishSnapshot } from '../../contracts/publish';
+import type { LivePageSnapshot, PublishAdapter, PublishContext, PublishSnapshot } from '../../contracts/publish';
 import { safeParseLect } from '../../core/pages/lect/storage';
 import { ReadAuditUnavailableError } from '../../core/compliance/audit/access-log';
 
@@ -117,8 +117,11 @@ export function r2Adapter(bucket: R2Bucket, prefix = ''): PublishAdapter {
     };
   }
 
-  async function publishSlice(snapshots: PublishSnapshot[]): Promise<void> {
+  async function publishSlice(snapshots: PublishSnapshot[], context?: PublishContext): Promise<void> {
     if (!snapshots.length) return;
+    // W4b R5: the operation id rides on each page object's metadata.
+    const options = context?.operationId
+      ? { ...JSON_HEADERS, customMetadata: { operationId: context.operationId } } : JSON_HEADERS;
     // The page objects are the payload — one PUT each is irreducible. The index
     // is not: read-modify-writing it per page moved the entire live listing
     // across the wire twice for every page in the slice, so a bulk publish cost
@@ -126,7 +129,7 @@ export function r2Adapter(bucket: R2Bucket, prefix = ''): PublishAdapter {
     await Promise.all(snapshots.map((snapshot) => bucket.put(
       pageKey(snapshot.page.uuid),
       JSON.stringify(pageDocument(snapshot)),
-      JSON_HEADERS,
+      options,
     )));
 
     const entries = snapshots.map(indexEntry);
@@ -139,8 +142,8 @@ export function r2Adapter(bucket: R2Bucket, prefix = ''): PublishAdapter {
     id: 'r2',
     approvalKey: 'r2',
 
-    async publish(snapshot: PublishSnapshot): Promise<void> {
-      await publishSlice([snapshot]);
+    async publish(snapshot: PublishSnapshot, context?: PublishContext): Promise<void> {
+      await publishSlice([snapshot], context);
     },
 
     publishMany: publishSlice,
@@ -161,6 +164,21 @@ export function r2Adapter(bucket: R2Bucket, prefix = ''): PublishAdapter {
       const removing = new Set(unique);
       const index = await readIndex();
       await writeIndex(index.pages.filter((existing) => !removing.has(existing.uuid)));
+    },
+
+    // A page counts as fully published only when its object and its index
+    // entry both exist, and as removed only when neither does: either write
+    // can be lost on its own, and the half-done state must not read as done.
+    async operationMarkers(kind: 'page' | 'tag', ids: string[]): Promise<Map<string, string | null>> {
+      const markers = new Map<string, string | null>();
+      if (kind !== 'page' || !ids.length) return markers;
+      const listed = new Set((await readIndex()).pages.map((entry) => entry.uuid));
+      await Promise.all(ids.map(async (uuid) => {
+        const object = await bucket.head(pageKey(uuid));
+        if (object && listed.has(uuid)) markers.set(uuid, object.customMetadata?.operationId ?? null);
+        else if (object || listed.has(uuid)) markers.set(uuid, null);
+      }));
+      return markers;
     },
 
     // removeTag is intentionally omitted: rewriting every page object on tag

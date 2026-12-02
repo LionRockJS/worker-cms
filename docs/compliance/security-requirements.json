@@ -167,6 +167,143 @@
         { "file": "test/incident-exercise.test.ts", "title": "sends a flagged signal once a day, with counts and no personal data" },
         { "file": "test/incident-exercise.test.ts", "title": "records the decision, clears the overdue flag and reports both in the heartbeat" }
       ]
+    },
+    {
+      "id": "SR-17",
+      "requirement": "Declared PII/PHI fields are stored sealed on every write path, bound to their page, field and language, and a sealed value that was altered or moved does not open.",
+      "controls": ["A.8.24", "A.8.11"],
+      "source": "W9",
+      "tests": [
+        { "file": "test/field-crypto.test.ts", "title": "binds a value to its page, field and language" },
+        { "file": "test/field-crypto.test.ts", "title": "detects tampering" },
+        { "file": "test/field-crypto-pages.test.ts", "title": "stores the value and its new version sealed" },
+        { "file": "test/field-crypto-pages.test.ts", "title": "seals what a plugin writes and gives it back in clear" },
+        { "file": "test/field-crypto-publish.test.ts", "title": "seals the mirror and replaces the plaintext the public Worker wrote" },
+        { "file": "test/field-crypto-pages.test.ts", "title": "refuses a typed enc: value, and refuses to write without keys" },
+        { "file": "test/field-crypto.test.ts", "title": "requires the keyring once a field is declared" }
+      ]
+    },
+    {
+      "id": "SR-18",
+      "requirement": "A viewer without pii:reveal is served masks for declared fields, a save of those masks keeps the stored values, and a search on a declared field matches nothing for them.",
+      "controls": ["A.8.11", "A.8.3"],
+      "source": "W9",
+      "tests": [
+        { "file": "test/field-crypto-pages.test.ts", "title": "opens the value for a viewer with pii:reveal and masks it for one without" },
+        { "file": "test/field-crypto-pages.test.ts", "title": "keeps the stored value when a writer without pii:reveal saves the mask back" },
+        { "file": "test/field-crypto-search.test.ts", "title": "matches nothing in a sealed field for a searcher without pii:reveal" }
+      ]
+    },
+    {
+      "id": "SR-19",
+      "requirement": "Publication strips declared fields unless the page type publishes ciphertext, always strips PHI, carries page keys only to the published database wrapped under the publish root, and refuses ciphertext without that root.",
+      "controls": ["A.8.12", "A.8.24"],
+      "source": "W12",
+      "tests": [
+        { "file": "test/field-crypto-publish.test.ts", "title": "strips declared fields, keeps ciphertext only for PII of a ciphertext type, and leaves other types untouched" },
+        { "file": "test/field-crypto-publish.test.ts", "title": "publishes a strip type without the fields and without keys" },
+        { "file": "test/field-crypto-publish.test.ts", "title": "refuses to publish ciphertext without the publish root" }
+      ]
+    },
+    {
+      "id": "SR-20",
+      "requirement": "Erasing a person destroys the matched pages' keys, search tokens and published key copies in an audited change that never records the searched value, refuses held pages, and needs pii:erase and pii:reveal; purge also shreds keys.",
+      "controls": ["A.8.10", "A.5.34"],
+      "source": "W12",
+      "tests": [
+        { "file": "test/field-crypto-erasure.test.ts", "title": "erases the selected pages, refuses held ones, and clears published copies" },
+        { "file": "test/field-crypto-erasure.test.ts", "title": "needs pii:erase, and pii:reveal to search" },
+        { "file": "test/field-crypto-search.test.ts", "title": "keeps the index through trash, and removes it and shreds the key on purge" }
+      ]
+    },
+    {
+      "id": "SR-21",
+      "requirement": "Rotating the kek root re-wraps every page key so the old root can be retired without rewriting sealed values, and rotating the idx root re-indexes every page.",
+      "controls": ["A.8.24"],
+      "source": "W9",
+      "tests": [
+        { "file": "test/field-crypto-sweep.test.ts", "title": "re-wraps page keys after the kek rotates, so the old version can be retired" },
+        { "file": "test/field-crypto-sweep.test.ts", "title": "re-indexes pages after the idx root rotates" }
+      ]
+    },
+    {
+      "id": "SR-22",
+      "requirement": "The Worker test runtime, and the assessment probes run in it, use only wrangler.example.toml or a config under test/, refuse remote bindings, and cannot send requests outside the runtime; tools/isolate-tests.mjs and tools/test-test-safety.mjs cover the config refusals.",
+      "controls": ["A.8.31", "A.8.34"],
+      "source": "G2",
+      "tests": [
+        { "file": "test/test-isolation.test.ts", "title": "refuses an unstubbed outbound request from the test runtime" }
+      ]
+    },
+    {
+      "id": "SR-23",
+      "requirement": "With REGULATED_MODE or INDEPENDENT_APPROVAL_REQUIRED on, a plugin trust grant is a proposal until a different administrator approves it; self-approval is refused and recorded, a proposal whose plugin registration changed is stale, and revocations apply directly.",
+      "controls": ["A.5.3"],
+      "source": "G4",
+      "tests": [
+        { "file": "test/plugin-approval-proposals.test.ts", "title": "records a grant as a proposal, refuses self-approval and applies it for a second administrator" },
+        { "file": "test/plugin-approval-proposals.test.ts", "title": "refuses a proposal whose plugin registration changed after it was made" },
+        { "file": "test/plugin-approval-proposals.test.ts", "title": "lets either administrator reject a proposal, and applies revocations directly" }
+      ]
+    },
+    {
+      "id": "SR-24",
+      "requirement": "Plugin destinations must be public hosts however the address is spelled (IPv4 forms, IPv6 with embedded IPv4, trailing dots), checked at registration and again at every call.",
+      "controls": ["A.8.20"],
+      "source": "G4",
+      "tests": [
+        { "file": "test/egress.test.ts", "title": "refuses %s" },
+        { "file": "test/egress.test.ts", "title": "refuses at call time a plugin URL stored without passing registration" }
+      ]
+    },
+    {
+      "id": "SR-25",
+      "requirement": "Ordering of jobs and external operations uses insertion order, never wall-clock time, and identity-provider tokens are accepted only within a bounded clock skew.",
+      "controls": ["A.8.17"],
+      "source": "G6",
+      "tests": [
+        { "file": "test/clock-ordering.test.ts", "title": "accepts an identity token from a provider clock within the allowed skew, and refuses one beyond it" },
+        { "file": "test/clock-ordering.test.ts", "title": "finds a resubmitted job by insertion order even when its timestamp is equal or earlier" },
+        { "file": "test/clock-ordering.test.ts", "title": "orders operations on the same target by insertion, not by their timestamps" },
+        { "file": "test/session-idle.test.ts", "title": "never moves the deadline backwards for an older report" }
+      ]
+    },
+    {
+      "id": "SR-26",
+      "requirement": "When a dependency fails the CMS refuses or degrades safely, leaves no half-written state and keeps what it needs to recover: published database, media storage, image resizer, scanner, plugins, audit archive, and each scheduled maintenance step.",
+      "controls": ["A.8.14"],
+      "source": "G6",
+      "tests": [
+        { "file": "test/dependency-failures.test.ts", "title": "keeps the draft and records an uncertain operation when the published database is down" },
+        { "file": "test/dependency-failures.test.ts", "title": "registers no media file when storage is down" },
+        { "file": "test/dependency-failures.test.ts", "title": "finishes the scheduled tick when one maintenance step fails" },
+        { "file": "test/routes.test.ts", "title": "serves the original when IMAGE_RESIZER is unreachable" },
+        { "file": "test/media.test.ts", "title": "handles a %s scanner verdict before storage" },
+        { "file": "test/audit-archive-protection.test.ts", "title": "archives, seals and prunes nothing during an R2 outage, alerts once, then recovers" }
+      ]
+    },
+    {
+      "id": "SR-27",
+      "requirement": "Backlogs the CMS drains itself are measured every cron tick against budgets kept equal to docs/compliance/capacity-budgets.json, and bulk publication stays within its round-trip budget.",
+      "controls": ["A.8.6"],
+      "source": "G6",
+      "tests": [
+        { "file": "test/capacity.test.ts", "title": "keeps the code budgets equal to the reviewed budgets file" },
+        { "file": "test/capacity.test.ts", "title": "counts each backlog and names the queues over budget" },
+        { "file": "test/bulk-publish-round-trips.test.ts", "title": "publishes a full slice in a constant number of round trips" }
+      ]
     }
-  ]
+,
+    {
+      "id": "SR-28",
+      "requirement": "Anyone signed in can report a security concern and gets a reference at once; the report reaches the incident receiver as reference and category only, is retried until routed, escalates once if unacknowledged after a day, and is acknowledged and closed by an audit reader, each step audited.",
+      "controls": ["A.6.8"],
+      "source": "G7",
+      "tests": [
+        { "file": "test/security-reports.test.ts", "title": "lets a viewer report a concern and get a reference, routed without its description" },
+        { "file": "test/security-reports.test.ts", "title": "keeps an unrouted report and routes it once the receiver answers" },
+        { "file": "test/security-reports.test.ts", "title": "escalates a report nobody acknowledged within a day, once" },
+        { "file": "test/security-reports.test.ts", "title": "lets a responder acknowledge with a severity and close with an outcome, each audited" }
+      ]
+    }  ]
 }

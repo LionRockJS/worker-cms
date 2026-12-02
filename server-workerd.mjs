@@ -1,6 +1,7 @@
 // Generate a standalone workerd config, optionally build first or serve it.
 // Node/Miniflare are used during preparation only; the final server is workerd.
 import { localPluginViewsOptions } from './tools/local-plugin-views.mjs';
+import { localAuditBucketOptions } from './tools/local-audit-bucket.mjs';
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,6 +34,7 @@ const { workerOptions } = unstable_getMiniflareWorkerOptions("wrangler.toml");
 const localViews = localPluginViewsOptions();
 workerOptions.serviceBindings = { ...workerOptions.serviceBindings, ...localViews.serviceBindings };
 workerOptions.bindings = { ...workerOptions.bindings, ...localViews.bindings };
+workerOptions.r2Buckets = { ...workerOptions.r2Buckets, ...localAuditBucketOptions().r2Buckets };
 
 const canonical = (workerOptions.bindings?.CANONICAL_ORIGIN ?? "").trim().replace(/\/$/, "");
 const loopback = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
@@ -151,6 +153,12 @@ function visit(name) {
   references(service.worker);
 }
 visit("cms:http"); visit("cms:cron");
+// A.8.20: outbound traffic reaches public addresses only. This is workerd's
+// built-in default, spelled out so it is reviewed and cannot drift: LAN,
+// loopback and cloud-metadata addresses stay unreachable from the CMS whatever
+// a plugin or provider hostname resolves to (DNS rebinding included). Local
+// services (resizer, plugin views) are bound explicitly, not through it.
+selected.set("internet", { name: "internet", network: { allow: ["public"], tlsOptions: { trustBrowserCas: true } } });
 function capnp(value) {
   if (value === null) return "void";
   if (Array.isArray(value)) return `[${value.map(capnp).join(",\n")}]`;

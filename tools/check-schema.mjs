@@ -9,17 +9,21 @@
 // compares that with a fresh install of this clone's baseline.
 //
 // Usage:
-//   npm run check:schema -- [-c wrangler.production.toml] [--local]
+//   npm run check:schema -- -c <wrangler config>      (remote; the config is required)
+//   npm run check:schema -- [-c <wrangler config>] --local
 //   node tools/check-schema.mjs --file <schema.sql> [--db private|published]
 // --file checks a schema dump instead, e.g. `wrangler d1 export --no-data`.
 // Exit 1 when a table, column, index, view or trigger the code expects is
 // missing or different. Objects only the database has are reported, not fatal.
+// A remote check names its target explicitly and is recorded in
+// .audit/privileged-utilities.jsonl (tools/privileged-utility.mjs; A.8.18).
 // ============================================================
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { describeTarget, resolveTarget, withUtilityRecord } from './privileged-utility.mjs';
 import { DATABASES, applyFile, compare, filesNow, freshDatabase, isNumbered, snapshot } from './check-upgrade-path.mjs';
 
 const rootDir = fileURLToPath(new URL('..', import.meta.url));
@@ -28,7 +32,7 @@ const SCHEMA_QUERY = `SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL
   AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name <> 'd1_migrations' ORDER BY rowid`;
 
 function parseArgs(argv) {
-  const args = { config: 'wrangler.toml', local: false, file: null, db: 'private' };
+  const args = { config: null, local: false, file: null, db: 'private' };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '-c' || argv[i] === '--config') args.config = argv[++i];
     else if (argv[i].startsWith('--config=')) args.config = argv[i].slice('--config='.length);
@@ -38,6 +42,10 @@ function parseArgs(argv) {
     else throw new Error(`Unknown argument: ${argv[i]}`);
   }
   if (!(args.db in DATABASES)) throw new Error('--db must be private or published');
+  if (!args.config && !args.file) {
+    if (!args.local) throw new Error('No target given (A.8.18). Name the Worker config explicitly: npm run check:schema -- -c <wrangler config>');
+    args.config = 'wrangler.toml';
+  }
   return args;
 }
 
@@ -83,8 +91,9 @@ function report(label, { problems, extra, warnings }) {
   return problems.length > 0;
 }
 
-function main() {
-  const args = parseArgs(process.argv.slice(2));
+async function main() {
+  const argv = process.argv.slice(2);
+  const args = parseArgs(argv);
   if (args.file) {
     process.exitCode = report(`${args.db} ${path.basename(args.file)}`, checkSchema(args.db, readFileSync(args.file, 'utf8'))) ? 1 : 0;
     return;
@@ -100,13 +109,21 @@ function main() {
   if (!databases.some((database) => database.binding === 'DB')) throw new Error(`${args.config} declares no DB database`);
   console.log(`Schema check for ${args.config} (${args.local ? 'local' : 'remote'}, read-only)`);
   let failed = false;
-  for (const database of databases) {
-    if (report(`${database.binding} ${database.name}`, checkSchema(database.kind, remoteSchema(args, database)))) failed = true;
+  const checkAll = () => {
+    for (const database of databases) {
+      if (report(`${database.binding} ${database.name}`, checkSchema(database.kind, remoteSchema(args, database)))) failed = true;
+    }
+  };
+  if (args.local) checkAll();
+  else {
+    const target = await resolveTarget(args.config);
+    console.log(describeTarget(target));
+    await withUtilityRecord({ tool: 'check-schema', action: 'read remote schema', target, args: argv }, checkAll);
   }
   if (failed) console.log('\nRecreate the database or add what is missing by hand before deploying (README "Schema changes").');
   process.exitCode = failed ? 1 : 0;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
+  main().catch((error) => { console.error(error.message); process.exitCode = 1; });
 }

@@ -16,6 +16,7 @@ import { renderLiveVersionBadge } from './version-badge';
 import { ingestSubmissions } from './submission-ingest';
 import { eraseSubmissionSources } from './submission-erasure';
 import { submissionMirrorIds } from './submission-mirrors';
+import { reconcileOperations } from './operations';
 
 export const publishServices: FeatureServiceEntry = {
   id: 'publish',
@@ -48,6 +49,14 @@ export const publishServices: FeatureServiceEntry = {
     if (result.scanned) console.log('submission ingest:', JSON.stringify(result));
     const erased = await eraseSubmissionSources(env);
     if (erased) console.log('submission erasure:', erased);
+    // W4b R5c: look up and reconcile uncertain publication operations. A
+    // failure here must not hold up the rest of the tick.
+    try {
+      const reconciled = await reconcileOperations(env);
+      if (Object.keys(reconciled).length) console.log('publication operations:', JSON.stringify(reconciled));
+    } catch (error) {
+      console.error('publication operation reconciliation failed', error);
+    }
     return null;
   },
 };

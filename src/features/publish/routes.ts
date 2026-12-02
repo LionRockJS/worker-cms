@@ -19,6 +19,8 @@ import { classFor } from '../../core/compliance/classification/model';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { latestPublicationApproval, parsePublicationApprovals } from './approvals';
 import { abortIf } from '../../core/db/transaction-guard';
+import { operationRecord, resolveOperationStatement, uncertainOperations } from '../../core/compliance/operations/external-operations';
+import { MAX_RECONCILE_ATTEMPTS, reconcileOperation } from './operations';
 
 export const publishRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
@@ -78,6 +80,161 @@ publishRoutes.post('/settings/publication-approvals', requirePermission('menu:ma
     return c.json({ version }, 200, approvalHeaders);
   } catch {
     return c.json({ error: 'publication_approvals_unavailable' }, 503, approvalHeaders);
+  }
+});
+
+// ── Uncertain publication operations (W4b R5c operator queue) ─────────────────
+// Operations the sweep could not settle: no lookup at the destination (plugin
+// targets), a plugin actor, or the attempt cap. Metadata only, never content.
+
+publishRoutes.get('/settings/publication-operations', requirePermission('menu:manage'), async c => {
+  try {
+    const authority = await captureAccessAuthorization(c.env, c.get('user'), 'menu:manage');
+    if (!authority.allowed || !authority.admin) return c.notFound();
+    const operations = await uncertainOperations(c.env, 100);
+    recordTableReads('publish.operations-read', 'external_operations', operations.map(({ id }) => id));
+    const refused = await flushReadAudit(c);
+    if (refused) return refused;
+    return c.json({ operations: operations.map(operation => ({
+      id: operation.id, kind: operation.kind, destination: operation.destination, targets: operation.targets,
+      actorUserId: operation.actor.userId, attempts: operation.attempts, capped: operation.attempts >= MAX_RECONCILE_ATTEMPTS,
+      createdAt: operation.createdAt, updatedAt: operation.updatedAt,
+    })) }, 200, approvalHeaders);
+  } catch {
+    return c.json({ error: 'publication_operations_unavailable' }, 503, approvalHeaders);
+  }
+});
+
+/** Run the lookup, and reconciliation if the target is missing, for one operation now. */
+publishRoutes.post('/settings/publication-operations/:id/check', requirePermission('menu:manage'), async c => {
+  assertRegulatedWritesAllowed(c.env);
+  try {
+    const authority = await captureAccessAuthorization(c.env, c.get('user'), 'menu:manage');
+    if (!authority.allowed || !authority.admin) return c.notFound();
+    const operation = await operationRecord(c.env, c.req.param('id'));
+    if (!operation) return c.json({ error: 'operation_not_found' }, 404, approvalHeaders);
+    if (operation.state !== 'uncertain') return c.json({ error: 'operation_not_uncertain', state: operation.state }, 409, approvalHeaders);
+    const outcome = await reconcileOperation(c.env, operation);
+    logAudit(c, 'publish.operation-check', 'external_operation', operation.id, { outcome, attempts: operation.attempts });
+    return c.json({ outcome, state: (await operationRecord(c.env, operation.id))?.state ?? null }, 200, approvalHeaders);
+  } catch {
+    return c.json({ error: 'publication_operations_unavailable' }, 503, approvalHeaders);
+  }
+});
+
+/** Close an uncertain operation by hand, with the operator's reason in the audit record. */
+publishRoutes.post('/settings/publication-operations/:id/resolve', requirePermission('menu:manage'), async c => {
+  assertRegulatedWritesAllowed(c.env);
+  const input = await c.req.json<{ reason?: unknown }>().catch(() => null);
+  const reason = typeof input?.reason === 'string' ? input.reason.trim() : '';
+  if (reason.length < 10 || reason.length > 500) return c.json({ error: 'reason_required' }, 400, approvalHeaders);
+  try {
+    const authority = await captureAccessAuthorization(c.env, c.get('user'), 'menu:manage');
+    if (!authority.allowed || !authority.admin) return c.notFound();
+    const operation = await operationRecord(c.env, c.req.param('id'));
+    if (!operation) return c.json({ error: 'operation_not_found' }, 404, approvalHeaders);
+    if (operation.state !== 'uncertain') return c.json({ error: 'operation_not_uncertain', state: operation.state }, 409, approvalHeaders);
+    const evidence = mutationAuditEvidence(c, {
+      action: 'publish.operation-resolve', entityType: 'external_operation', entityId: operation.id,
+      detail: { resolution: 'manual', reason, kind: operation.kind, destination: operation.destination, attempts: operation.attempts },
+    }, classFor(authority.policy, 'table', 'external_operations') ?? 'none',
+    { requirePreviousChange: true, policy: authority.policy });
+    await c.env.DB.batch([
+      authority.guard(),
+      resolveOperationStatement(c.env, operation.id, 'manual'),
+      evidence.write,
+      evidence.guard,
+      abortIf(c.env, "NOT EXISTS (SELECT 1 FROM external_operations WHERE id = ? AND state = 'resolved' AND resolution = 'manual')", [operation.id]),
+    ]);
+    return c.json({ id: operation.id, resolution: 'manual' }, 200, approvalHeaders);
+  } catch {
+    return c.json({ error: 'publication_operations_unavailable' }, 503, approvalHeaders);
+  }
+});
+
+/** Most operations one bulk call may close; the response says whether more match. */
+export const MAX_BULK_RESOLVE = 100;
+
+const FILTER_KEYS = ['kind', 'destination', 'createdBefore'] as const;
+type BulkFilter = Partial<Record<typeof FILTER_KEYS[number], string>>;
+
+/** `{ ids }` or `{ filter }`, never both; null when the selection is malformed. */
+function bulkSelection(input: { ids?: unknown; filter?: unknown } | null): { ids: string[] } | { filter: BulkFilter } | null {
+  const short = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 200;
+  if (Array.isArray(input?.ids) && input.filter === undefined) {
+    const ids = [...new Set(input.ids)];
+    return ids.length >= 1 && ids.length <= MAX_BULK_RESOLVE && ids.every(short) ? { ids } : null;
+  }
+  const filter = input?.filter;
+  if (input?.ids !== undefined || !filter || typeof filter !== 'object' || Array.isArray(filter)) return null;
+  const entries = Object.entries(filter);
+  if (!entries.length || entries.some(([key, value]) => !(FILTER_KEYS as readonly string[]).includes(key) || !short(value))) return null;
+  const parsed = filter as BulkFilter;
+  if (parsed.createdBefore !== undefined && Number.isNaN(Date.parse(parsed.createdBefore))) return null;
+  return { filter: parsed };
+}
+
+/**
+ * Close many uncertain operations by hand under one reason, for example every
+ * hook a plugin missed during an outage. Select them by `ids`, or by a filter
+ * of `kind`, `destination` and `createdBefore` (oldest first). All or nothing:
+ * if any selected operation stops being uncertain before the batch commits,
+ * nothing is resolved and the caller gets 409 to retry.
+ */
+publishRoutes.post('/settings/publication-operations/resolve-bulk', requirePermission('menu:manage'), async c => {
+  assertRegulatedWritesAllowed(c.env);
+  const input = await c.req.json<{ reason?: unknown; ids?: unknown; filter?: unknown }>().catch(() => null);
+  const reason = typeof input?.reason === 'string' ? input.reason.trim() : '';
+  if (reason.length < 10 || reason.length > 500) return c.json({ error: 'reason_required' }, 400, approvalHeaders);
+  const selection = bulkSelection(input);
+  if (!selection) return c.json({ error: 'invalid_selection' }, 400, approvalHeaders);
+  let selectedIds = '[]';
+  try {
+    const authority = await captureAccessAuthorization(c.env, c.get('user'), 'menu:manage');
+    if (!authority.allowed || !authority.admin) return c.notFound();
+    const clauses = ["state = 'uncertain'"];
+    const args: string[] = [];
+    if ('ids' in selection) { clauses.push('id IN (SELECT value FROM json_each(?))'); args.push(JSON.stringify(selection.ids)); }
+    else {
+      const { kind, destination, createdBefore } = selection.filter;
+      if (kind !== undefined) { clauses.push('kind = ?'); args.push(kind); }
+      if (destination !== undefined) { clauses.push('destination = ?'); args.push(destination); }
+      if (createdBefore !== undefined) { clauses.push('created_at < ?'); args.push(new Date(createdBefore).toISOString().replace('T', ' ').slice(0, 19)); }
+    }
+    const { results } = await c.env.DB.prepare(`SELECT id, kind, destination FROM external_operations
+      WHERE ${clauses.join(' AND ')} ORDER BY rowid LIMIT ?`).bind(...args, MAX_BULK_RESOLVE + 1)
+      .all<{ id: string; kind: string; destination: string }>();
+    const selected = results.slice(0, MAX_BULK_RESOLVE);
+    if (!selected.length) return c.json({ error: 'no_uncertain_operations' }, 404, approvalHeaders);
+    const resolvedIds = selected.map(({ id }) => id);
+    selectedIds = JSON.stringify(resolvedIds);
+    const evidence = mutationAuditEvidence(c, {
+      action: 'publish.operation-resolve-bulk', entityType: 'external_operation', entityId: resolvedIds[0],
+      detail: {
+        resolution: 'manual', reason, count: resolvedIds.length, ids: resolvedIds,
+        kinds: [...new Set(selected.map(({ kind }) => kind))], destinations: [...new Set(selected.map(({ destination }) => destination))],
+        selection: 'ids' in selection ? 'ids' : selection.filter,
+      },
+    }, classFor(authority.policy, 'table', 'external_operations') ?? 'none',
+    // Not requirePreviousChange (that means exactly one row): the count guard
+    // below asserts every selected operation changed.
+    { policy: authority.policy });
+    await c.env.DB.batch([
+      authority.guard(),
+      c.env.DB.prepare(`UPDATE external_operations SET state = 'resolved', resolution = 'manual',
+        resolved_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+        WHERE state = 'uncertain' AND id IN (SELECT value FROM json_each(?))`).bind(selectedIds),
+      // Every selected operation was still uncertain, or nothing commits.
+      abortIf(c.env, 'changes() <> ?', [resolvedIds.length]),
+      evidence.write,
+      evidence.guard,
+    ]);
+    return c.json({ resolved: resolvedIds.length, ids: resolvedIds, more: results.length > MAX_BULK_RESOLVE }, 200, approvalHeaders);
+  } catch {
+    const still = await c.env.DB.prepare(`SELECT COUNT(*) AS n FROM external_operations
+      WHERE state = 'uncertain' AND id IN (SELECT value FROM json_each(?))`).bind(selectedIds).first<{ n: number }>().catch(() => null);
+    if (still && still.n < (JSON.parse(selectedIds) as string[]).length) return c.json({ error: 'operations_changed' }, 409, approvalHeaders);
+    return c.json({ error: 'publication_operations_unavailable' }, 503, approvalHeaders);
   }
 });
 

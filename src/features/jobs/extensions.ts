@@ -6,6 +6,7 @@
 // extension is simply absent: the decision to queue and the ability to queue
 // are the same question, asked in one place.
 
+import { sendJobSignal } from './signals';
 import {
   registerCoreExtensions,
   type QueuedAdminAction,
@@ -14,7 +15,6 @@ import {
 import type { AppContext } from '../../core/http/context';
 import type { Env } from '../../types';
 import {
-  cmsAdminJobMessage,
   createAdvancedSearchBulkActionJob,
   createPluginAdminActionJob,
   isCmsAdminJobMessage,
@@ -40,7 +40,7 @@ registerCoreExtensions({
       body: input.body,
       user: c.get('user'),
     }, c);
-    await c.env.ADMIN_JOBS_QUEUE.send(cmsAdminJobMessage(job.id));
+    await sendJobSignal(c.env, c.env.ADMIN_JOBS_QUEUE, job.id, { userId: String(c.get('user').sub), via: null });
     return true;
   },
 
@@ -61,7 +61,7 @@ registerCoreExtensions({
       user: c.get('user'),
     }, c);
     if (c.env.ADMIN_JOBS_QUEUE) {
-      await c.env.ADMIN_JOBS_QUEUE.send(cmsAdminJobMessage(job.id));
+      await sendJobSignal(c.env, c.env.ADMIN_JOBS_QUEUE, job.id, { userId: String(c.get('user').sub), via: null });
     } else {
       // No queue binding: still durable (the row carries the cursor and the
       // running totals), just driven by this invocation instead of the queue.

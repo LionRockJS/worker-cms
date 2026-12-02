@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner action guide · 0xCMS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500;600&display=swap">
+<style>
+:root {
+  --page: #000; --panel: #17171c; --text: #fff; --soft: #c9c9d1; --muted: #8f8f9b; --hair: rgba(255,255,255,.1);
+  --cyan: #7ce7f9; --green: #7cf9bf; --gold: #ffc93c; --pink: #ff0062;
+  --font: "Barlow Semi Condensed", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; padding: 32px 16px 80px; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+header .tag { display: flex; align-items: center; gap: 12px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
+header .tag .rule { width: 44px; height: 2px; background: var(--cyan); }
+header nav { margin-top: 14px; font-size: 15px; color: var(--muted); }
+header nav a { margin-right: 18px; }
+h1 { margin: 14px 0 0; font-size: clamp(34px, 5vw, 52px); font-weight: 300; line-height: 1.05; letter-spacing: -.015em; }
+h2 { margin: 48px 0 12px; padding-top: 18px; border-top: 1px solid var(--hair); font-size: 28px; font-weight: 400; }
+h3 { margin: 28px 0 8px; font-size: 20px; font-weight: 500; color: var(--cyan); }
+p, li { font-size: 17px; font-weight: 300; line-height: 1.55; color: var(--soft); }
+p { max-width: 880px; }
+strong, b { color: var(--text); font-weight: 500; }
+a { color: var(--cyan); text-decoration: none; } a:hover { text-decoration: underline; }
+code { font: 14px var(--mono); color: var(--text); background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--panel); border-radius: 12px; padding: 14px 16px; overflow-x: auto; box-shadow: inset 0 0 0 1.5px var(--hair); }
+pre code { background: none; padding: 0; font-size: 13.5px; line-height: 1.5; }
+ul, ol { padding-left: 22px; } li { margin: 4px 0; } li > p { margin: 4px 0; }
+.table { overflow-x: auto; margin: 12px 0 18px; background: var(--panel); border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--hair); }
+thead th { font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border-top: 0; }
+td { font-weight: 300; color: var(--soft); line-height: 1.45; }
+li.task { list-style: none; display: flex; gap: 12px; margin: 10px 0 10px -22px; padding: 12px 14px; background: var(--panel); border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+li.task .box { flex: 0 0 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 15px; font-weight: 600; margin-top: 2px; box-shadow: inset 0 0 0 2px var(--muted); }
+li.task.done .box { background: var(--green); color: #000; box-shadow: none; }
+li.task.done { opacity: .78; }
+li.task > div > p { margin: 0; }
+.progress { margin-top: 18px; max-width: 520px; }
+.progress .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.progress .bar span { display: block; height: 100%; background: var(--green); }
+.progress p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.toc { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.toc a { font-size: 14px; padding: 5px 10px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--hair); color: var(--soft); }
+blockquote { margin: 14px 0; padding: 12px 16px; border-left: 3px solid var(--gold); background: var(--panel); border-radius: 0 12px 12px 0; } blockquote p { margin: 6px 0; }
+footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
+@media print { body { background: #fff; color: #000; } :root { --soft: #222; --muted: #555; --text: #000; --panel: #f4f4f6; --cyan: #0a5f8a; --hair: rgba(0,0,0,.15); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="tag"><span class="rule"></span>0xCMS · Compliance</div>
+  <h1>Owner action guide</h1>
+  <nav><a href="compliance-status.html">Compliance status</a><a href="owner-action-checklist.html">Owner action checklist</a><a href="owner-action-guide.html">Owner action guide</a><a href="audit/decisions/index.html">Decision records</a></nav>
+  
+  <div class="toc"><a href="#ground-rules">Ground rules</a><a href="#part-1-kohanajs-reviewer">Part 1. @kohanajs (reviewer)</a><a href="#part-2-colin-owner">Part 2. Colin (owner)</a><a href="#part-3-engineering-work">Part 3. Engineering work</a><a href="#part-4-item-by-item">Part 4. Item by item</a></div>
+</header>
+<main>
+<p>How to finish the <a href="owner-action-checklist.html">owner action checklist</a>. As of 2 December 2026, 13 of its 28 items are done. Every decision and exercise so far is recorded under <a href="audit/decisions/index.html"><code>audit/decisions/</code></a>.</p>
+<p>This guide splits what is left by who acts:</p>
+<ul>
+<li><strong>Part 1:</strong> @kohanajs, the independent reviewer.</li>
+<li><strong>Part 2:</strong> Colin Leung, the owner.</li>
+<li><strong>Part 3:</strong> engineering work. Claude Code can do it in sessions; Colin approves anything that touches production.</li>
+<li><strong>Part 4:</strong> each open item, with the condition that lets it be ticked.</li>
+</ul>
+<h2 id="ground-rules">Ground rules</h2>
+<ul>
+<li><strong>Tick an item only when its &quot;Tick when&quot; condition in part 4 is met.</strong> Tick it in a pull request that the other person approves. The <code>main</code> ruleset already requires a code-owner review from someone other than the author.</li>
+<li><strong>Evidence goes in the repository, not in chat.</strong><ul>
+<li>Decisions and drill results go in <code>docs/audit/decisions/</code>.</li>
+<li>Recurring reviews and logs go in <code>docs/audit/reviews/</code>.</li>
+<li>Screenshots and contracts go in the restricted evidence store. Record only a reference and a SHA-256 digest in the repository.</li>
+</ul>
+</li>
+<li><strong>Never put a secret value, an agreement&#39;s text or personal data in a file or a pull request.</strong></li>
+</ul>
+<h2 id="part-1-kohanajs-reviewer">Part 1. @kohanajs (reviewer)</h2>
+<p>Do these in order. Steps R1 to R4 take about two hours together.</p>
+<h3 id="r1-turn-on-cloudflare-two-factor-authentication">R1. Turn on Cloudflare two-factor authentication</h3>
+<p><strong>Done on 2 December 2026.</strong> The administrator without 2FA was a different member (<code>kom***@cowise.co</code>), since removed. @kohanajs joined as <code>koh***@cowise.co</code> with 2FA on, confirmed by Cloudflare&#39;s member list. Nothing more to do here. The original steps, for reference:</p>
+<ol>
+<li>Go to <strong>dash.cloudflare.com → My Profile → Authentication</strong>.</li>
+<li>Turn on two-factor authentication. Keep the backup codes offline.</li>
+<li>Tell Colin, so the section 4 record can note it.</li>
+</ol>
+<h3 id="r2-review-the-decision-records">R2. Review the decision records</h3>
+<p>Read each record and check that it matches what you know to be true. Look especially at:</p>
+<ul>
+<li>that each decision is one the owner can actually make;</li>
+<li>that nothing is recorded as done without evidence;</li>
+<li>that no record holds a secret or personal data.</li>
+</ul>
+<div class="table"><table><thead><tr><th>Record</th><th>What it covers</th></tr></thead><tbody>
+<tr><td><a href="audit/decisions/2026-12-01-blocking-decisions.html">Blocking decisions</a></td><td>Backups, disclosure rules, the no-gateway risk acceptance, RPO/RTO and capacity</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-2-owners-and-baseline.html">Section 2</a></td><td>Owners, the security baseline, ePHI, the evaluation schedule</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-3-access.html">Section 3</a></td><td>Access matrix, MFA, keys, emergency access, and the staging rehearsals</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-4-production.html">Section 4</a></td><td>Deployments, isolation, release path, drift, the staging Worker</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-5-suppliers.html">Section 5</a></td><td>Suppliers, licences, vulnerability triage</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-6-release-acceptance.html">Section 6</a></td><td>Standards, test data, the first release acceptance record</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-7-privacy-audit.html">Section 7</a></td><td>Purposes, retention, requests, the deletion exercise, R6 F1–F4</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-r6-acceptance-results.html">R6 results</a></td><td>R6 F5–F9, the rollback rehearsal, the fixes</td></tr>
+<tr><td><a href="audit/decisions/2026-12-01-section-8-incident-recovery.html">Section 8</a></td><td>Incident plan, tabletop, restore drill, load test</td></tr>
+</tbody></table></div>
+<p><strong>Record your review</strong> in one pull request. Under each record&#39;s header, add a line: <code>**Reviewed by @kohanajs on YYYY-MM-DD:** approved</code> (or &quot;approved with comments&quot;, with the comments, or &quot;changes requested&quot;). Replace the existing &quot;Review pending&quot; line.</p>
+<h3 id="r3-approve-the-w15-control-library">R3. Approve the W15 control library</h3>
+<p>The release workflow will not run without your approval of the library at the current digest.</p>
+<ol>
+<li><p>Check out <code>development</code>, run <code>npm ci</code>, then run <code>npm run check:application-security</code>. It must print digest <code>5b5c5d0cb8aa05d1a65a59bda054ca63bdae4019ed38d211c83b1df91ea12e11</code>. If the digest differs, the baseline has changed: review what changed first.</p>
+</li>
+<li><p>Review <a href="compliance/application-security-baseline.json"><code>docs/compliance/application-security-baseline.json</code></a>:</p>
+<ul>
+<li>3 controls: ASC-01 (credential rejection), ASC-02 (PHI publication gate) and ASC-03 (regulated admission);</li>
+<li>3 risks, and the <code>ordinary</code> and <code>regulated</code> profiles.</li>
+</ul>
+<p>Check each control&#39;s tests exist and fit its objective.</p>
+</li>
+<li><p>Add this entry to the approvals file Colin keeps outside the repository. Send it back through a private channel, never through the repository:</p>
+<pre><code class="language-json">{ &quot;scope&quot;: &quot;library&quot;, &quot;by&quot;: &quot;kohanajs&quot;, &quot;digest&quot;: &quot;&lt;the digest from step 1&gt;&quot;, &quot;on&quot;: &quot;YYYY-MM-DD&quot;, &quot;evidence&quot;: &quot;docs/audit/decisions/2026-12-01-section-2-owners-and-baseline.html&quot; }
+</code></pre>
+</li>
+</ol>
+<h3 id="r4-review-the-trust-boundary-register">R4. Review the trust-boundary register</h3>
+<ol>
+<li>Read <a href="compliance/trust-boundaries.json"><code>docs/compliance/trust-boundaries.json</code></a>: 17 boundaries.</li>
+<li>For each one, check that the guard it names is the real control and that a negative test proves a refusal. <code>npm run check:trust-boundaries</code> already confirms the guards and tests exist.</li>
+<li>Pay particular attention to:<ul>
+<li>the plugin boundaries (TB-20 to TB-25);</li>
+<li>the front door (TB-01);</li>
+<li>the hook change in <code>f64352c</code>: hooks now follow page-type grants, not per-page user modes.</li>
+</ul>
+</li>
+<li>In a pull request, set <code>&quot;reviewedBy&quot;: &quot;kohanajs&quot;</code> and <code>&quot;reviewedOn&quot;: &quot;YYYY-MM-DD&quot;</code>, and list any concerns in its description.</li>
+</ol>
+<h3 id="r5-approve-the-trial-pull-request">R5. Approve the trial pull request</h3>
+<p>Colin will open a small pull request that touches a code-owned path.</p>
+<ol>
+<li>Approve it.</li>
+<li>Colin then pushes one more commit. Confirm that GitHub <strong>dismissed</strong> your approval and that the merge is blocked until you approve again.</li>
+<li>Reply on the pull request with what you saw. That is the A.8.4 evidence.</li>
+</ol>
+<h3 id="r6-take-up-the-deputy-role">R6. Take up the deputy role</h3>
+<p>You are deputy incident owner.</p>
+<ol>
+<li>Read the <a href="audit/decisions/2026-12-01-section-8-incident-recovery.html">incident plan in section 8</a>.</li>
+<li>Make sure you can read <code>security@cowise.co</code>.</li>
+<li>Confirm to Colin how to reach you out of hours.</li>
+</ol>
+<h3 id="ongoing">Ongoing</h3>
+<ul>
+<li>Review every closed incident case.</li>
+<li>Review Colin&#39;s own activity in the audit log at each quarterly evaluation. The first is on 1 March 2027.</li>
+<li>Act as reviewer on the quarterly technical and the annual full evaluations.</li>
+</ul>
+<h2 id="part-2-colin-owner">Part 2. Colin (owner)</h2>
+<p>The quick ones come first. Each step says what evidence to keep.</p>
+<h3 id="o1-tag-workers-builds-releases">O1. Tag Workers Builds releases</h3>
+<ol>
+<li><p>Go to <strong>Cloudflare dashboard → Workers → worker-cms → Settings → Build</strong>.</p>
+</li>
+<li><p>Set the deploy command to:</p>
+<pre><code class="language-bash">npx wrangler deploy -c wrangler.eventuai.toml --tag &quot;$(echo &quot;$WORKERS_CI_COMMIT_SHA&quot; | cut -c1-12)&quot; --message &quot;$(echo &quot;$WORKERS_CI_COMMIT_SHA&quot; | cut -c1-12) Workers Builds&quot;
+</code></pre>
+</li>
+<li><p>Restrict builds to <code>main</code>.</p>
+</li>
+<li><p>Confirm the commit variable&#39;s name against the Workers Builds documentation.</p>
+</li>
+<li><p>After the next build, the weekly task reports the version&#39;s commit. That is the evidence.</p>
+</li>
+</ol>
+<h3 id="o2-enforce-mfa-and-keep-the-evidence">O2. Enforce MFA and keep the evidence</h3>
+<ol>
+<li><strong>Microsoft Entra:</strong> require MFA for every user who signs in to the CMS (security defaults, or a Conditional Access policy). Take a screenshot.</li>
+<li><strong>Google Workspace and GitHub:</strong> turn on 2-Step Verification enforcement for the domain or organisation, if those providers are used by anyone above viewer. Take screenshots.</li>
+<li><strong>Bypass test:</strong> with a test account in the tenant that has no MFA registered, try to sign in to staging. Microsoft must demand MFA before the CMS session starts. Record the date and the result.</li>
+<li><strong>Eventuai provider:</strong> it has no MFA. Decide whether to remove <code>eventuai</code> from <code>ENABLED_PROVIDERS</code> for administrators, or keep it for viewers only.</li>
+</ol>
+<h3 id="o3-smaller-approvals">O3. Smaller approvals</h3>
+<ul>
+<li><p><strong>Mailbox:</strong> create or confirm <code>security@cowise.co</code>, readable by you and @kohanajs.</p>
+</li>
+<li><p><strong>Notice templates:</strong> approve the two in the section 8 record. Edit them if needed, then change &quot;drafts, for approval&quot; to &quot;approved YYYY-MM-DD&quot;.</p>
+</li>
+<li><p><strong>Pi firewall:</strong> on the Pi, run the command below and send me the output for the section 4 record.</p>
+<pre><code class="language-bash">sudo iptables -S DOCKER-USER
+</code></pre>
+</li>
+<li><p><strong>Device encryption:</strong> for you and @kohanajs, keep a screenshot showing FileVault or BitLocker is on.</p>
+</li>
+</ul>
+<h3 id="o4-credentials">O4. Credentials</h3>
+<ol>
+<li><strong>Scoped deploy token:</strong> go to <strong>Cloudflare → My Profile → API Tokens → Create</strong>. Grant Workers Scripts edit, D1 edit and Workers R2 edit, on the Cowise Idea Lab account only. Use it for laptop deploys, as <code>CLOUDFLARE_API_TOKEN</code> in your shell profile or keychain. Stop using the broad OAuth login for deploys.</li>
+<li><strong>Microsoft client secret rotation, on staging:</strong><ol>
+<li><p>Create a new client secret on app <code>aa15c0f8…</code>.</p>
+</li>
+<li><p>Run:</p>
+<pre><code class="language-bash">npx wrangler secret put MICROSOFT_CLIENT_SECRET -c wrangler.staging.toml
+</code></pre>
+</li>
+<li><p>Sign in to staging to show the new secret works.</p>
+</li>
+<li><p>Delete the old secret in Entra.</p>
+</li>
+<li><p>Note the times. This rehearses the last untested step of the compromise procedure.</p>
+</li>
+</ol>
+</li>
+<li><strong>Monthly:</strong> match the entries in <code>.audit/privileged-utilities.jsonl</code> against the Cloudflare audit log (<strong>Manage Account → Audit Log</strong>), and note it in the monthly activity review.</li>
+</ol>
+<h3 id="o5-supplier-evidence">O5. Supplier evidence</h3>
+<ul>
+<li><strong>Alibaba Cloud:</strong> record which agreement and data processing terms apply to the account. The reference goes in <code>docs/compliance/supplier-register.json</code>; the text goes in the evidence store.</li>
+<li><strong>Cloudflare:</strong> download the SOC 2 Type II report or equivalent from <strong>dashboard → Compliance</strong>. It covers TLS, encryption at rest, redundancy and clock synchronisation. Store it, and record the reference.</li>
+<li><strong>Third-party plugins:</strong> once engineering lists the plugins hosted outside the account (E1), get an agreement from each operator.</li>
+</ul>
+<h3 id="o6-repository-and-release">O6. Repository and release</h3>
+<ul>
+<li><p><strong>Trial pull request:</strong> open one that changes a code-owned file, for example a comment in <code>docs/audit/README.md</code>. @kohanajs approves it (R5). Then push again to show the approval is dismissed.</p>
+</li>
+<li><p><strong>Release approvals secret:</strong> when @kohanajs returns the library approval (R3), add your <code>regulated</code> approval at the same digest. Set the file as the repository secret, then keep the file outside the repository:</p>
+<pre><code class="language-bash">gh secret set CMS_RELEASE_REVIEWS_JSON &lt; reviews.json
+</code></pre>
+<p>A draft holding your approval already exists on your machine. Ask Claude Code for its location, and copy it somewhere durable.</p>
+</li>
+<li><p><strong>Pull request descriptions:</strong> add a line &quot;Trust boundaries and SC rules touched: …&quot; to each one.</p>
+</li>
+</ul>
+<h3 id="o7-access-for-the-cowise-install">O7. Access for the cowise install</h3>
+<p>cowise production is a self-hosted 0xCMS on an Alibaba Cloud VPS (nginx and Node), running an older version. Give engineering read access: an SSH host saved in your SSH config, or the config file. That unblocks the regulated baseline, drift, restore and upgrade work for cowise.</p>
+<h3 id="o8-recurring-duties">O8. Recurring duties</h3>
+<ul>
+<li><strong>Monthly activity review</strong>, first due by 1 January 2027. Open the audit review screen, record the review there (the receipt is the evidence), and add a dated note to <code>docs/audit/reviews/</code>. Include the O4 credential reconciliation.</li>
+<li><strong>Weekly:</strong> read the Monday task&#39;s entries in the <a href="audit/reviews/vulnerability-triage-log.md">triage log</a> and the <a href="audit/reviews/config-drift-log.md">drift log</a>. Fill in every &quot;Decision:&quot; line.</li>
+<li><strong>Asset retirement:</strong> the next time an asset is retired, record it as the inventory-upkeep example. The unused legacy <code>audit_log</code> table is a ready candidate. eventuai holds 74,707 rows in it, so decide their retention first.</li>
+</ul>
+<h3 id="o9-decisions-engineering-is-waiting-on">O9. Decisions engineering is waiting on</h3>
+<ul>
+<li><strong>Capacity:</strong> should the budgets be measured from a client in Hong Kong, or kept as they are? Should the per-request I/O wait be fixed before the re-test?</li>
+<li><strong>Restore procedure:</strong> approve the W11 restore steps, and later the emergency read-only procedure once it is built.</li>
+</ul>
+<h2 id="part-3-engineering-work">Part 3. Engineering work</h2>
+<p>Each of these is a self-contained task for a Claude Code session. Colin approves every production deploy.</p>
+<div class="table"><table><thead><tr><th>#</th><th>Work</th><th>Unblocks</th></tr></thead><tbody>
+<tr><td>E1</td><td><strong>eventuai production release.</strong> Upgrade its schema to the current baseline, which is many releases behind. Set <code>ALLOWED_EMAIL_DOMAINS</code>, <code>INDEPENDENT_APPROVAL_REQUIRED</code>, <code>TRASH_RETENTION_DAYS=90</code>, <code>JOB_RETENTION_DAYS=30</code> and <code>AUDIT_REVIEW_INTERVAL_DAYS=30</code>. Remove the shared <code>PLUGIN_SECRET</code> after confirming each plugin has its own secret. Then export the effective role matrix and the access-review CSV, and list the registered plugins</td><td>Access matrix, workforce review, key policy, supplier review, intake and provenance</td></tr>
+<tr><td>E2</td><td><strong>cowise self-hosted.</strong> Read its live configuration, check it against the baseline, plan the upgrade, re-issue the regulated approvals at the new digest</td><td>Security baseline, isolation, restore</td></tr>
+<tr><td>E3</td><td><strong>NAS backups.</strong> Daily encrypted D1 exports and an R2 copy that keeps metadata; 30 daily plus 12 month-end copies; then the timed R2 restore drill from the NAS</td><td>Restore and provider exit</td></tr>
+<tr><td>E4</td><td><strong>Emergency read-only mode.</strong> Writes refused and reads still served, switched by an audited setting</td><td>Restore and provider exit (the emergency-operation procedure)</td></tr>
+<tr><td>E5</td><td><strong>G3 masking and labels.</strong> Replace-only masking in editors; masking in exports and plugin APIs according to grants; PII/PHI labels; the full email currently shown in the user edit page&#39;s title</td><td>Section 1 follow-through</td></tr>
+<tr><td>E6</td><td><strong>Capacity.</strong> Find and cut the 300–400 ms I/O wait per request; route <code>cms.backlog-over-budget</code> to <code>security@cowise.co</code>; have the load test record status codes; re-test</td><td>Capacity and alerting</td></tr>
+<tr><td>E7</td><td><strong>Small fixes.</strong> Prune finished operation records after 365 days; move <code>split_big_inserts.py</code> into <code>tools/</code> and the restore runbook; fix the inline-style CSP violation; stop <code>npm run deploy</code> dirtying <code>build-info.ts</code>; complete the metadata inventory list in the regulated runbook</td><td>Restore and provider exit, R6 follow-through</td></tr>
+</tbody></table></div>
+<p>Suggested order: E1 (it moves the most items), then E6, E3 and E2.</p>
+<h2 id="part-4-item-by-item">Part 4. Item by item</h2>
+<p>The thirteen done items are not repeated here.</p>
+<div class="table"><table><thead><tr><th>Section</th><th>Item</th><th>What is left</th><th>Who</th><th>Tick when</th></tr></thead><tbody>
+<tr><td>2</td><td>Asset owners and inventory upkeep</td><td>A retirement example</td><td>Colin (O8)</td><td>A retirement is recorded with its pull request</td></tr>
+<tr><td>2</td><td>Application security baseline</td><td>Library approval; release secret; cowise approvals at its upgraded digest</td><td>@kohanajs (R3), Colin (O6), E2</td><td><code>check:application-security --profile regulated --trusted-reviews &lt;file&gt;</code> passes for the cowise release commit</td></tr>
+<tr><td>3</td><td>Access matrix per deployment</td><td>Effective matrices; independent approval on eventuai</td><td>E1, then Colin signs off</td><td>Both production matrices are signed, and eventuai refuses self-approval</td></tr>
+<tr><td>3</td><td>Workforce access review</td><td>Production domains; production review</td><td>E1, Colin</td><td>A dated production access review is recorded, with all administrators on 2FA</td></tr>
+<tr><td>3</td><td>Authentication and workstation rules</td><td>MFA evidence, bypass test, device evidence, Eventuai decision</td><td>Colin (O2, O3), @kohanajs (R1)</td><td>Evidence filed for every provider in use and every admin device</td></tr>
+<tr><td>3</td><td>Key policy and rotation</td><td>Remove <code>PLUGIN_SECRET</code>; Microsoft secret rehearsal; Cloudflare TLS and at-rest statement</td><td>E1, Colin (O4, O5)</td><td>All three are recorded</td></tr>
+<tr><td>4</td><td>Environment and network isolation</td><td>Pi firewall output; cowise reviewed</td><td>Colin (O3, O7), E2</td><td>Both are recorded in the section 4 record</td></tr>
+<tr><td>4</td><td>Only authorized changes reach production</td><td>Tagged Workers Builds; trial pull request</td><td>Colin (O1, O6), @kohanajs (R5)</td><td>The trial pull request evidence and a tagged eventuai version are recorded</td></tr>
+<tr><td>4</td><td>Privileged operations</td><td>Scoped deploy token; first monthly reconciliation</td><td>Colin (O4)</td><td>A token is in use and one reconciliation is recorded</td></tr>
+<tr><td>5</td><td>Supplier and cloud-service review</td><td>Alibaba agreement; Cloudflare assurance; plugin list and agreements</td><td>Colin (O5), E1</td><td>Every supplier entry has an agreement status other than <code>not-evidenced</code></td></tr>
+<tr><td>5</td><td>Software intake, licences and provenance</td><td>Plugin intake review; an audited, tagged eventuai release</td><td>E1, Colin (O1)</td><td>The weekly task audits eventuai at a commit, and every plugin&#39;s intake is reviewed</td></tr>
+<tr><td>6</td><td>Engineering standards and sample changes</td><td>Register review</td><td>@kohanajs (R4)</td><td><code>reviewedBy</code> and <code>reviewedOn</code> are set</td></tr>
+<tr><td>8</td><td>Incident and breach-notification tabletop</td><td>Approve the notice templates</td><td>Colin (O3)</td><td>The templates are marked approved</td></tr>
+<tr><td>8</td><td>Timed restore and provider exit</td><td>NAS and R2 restore; procedures approved</td><td>E3, E4, Colin (O9)</td><td>An R2 restore from the NAS is timed against the RTO, and the procedures are approved</td></tr>
+<tr><td>8</td><td>Capacity and alerting</td><td>Fix, route the alert, re-test</td><td>E6, Colin (O9)</td><td>The re-test meets the budgets (or budgets changed by owner decision), and the alert&#39;s arrival is shown</td></tr>
+</tbody></table></div>
+
+</main>
+<footer>Edit this file directly. Decision records and logs stay in Markdown under docs/audit/.</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner decisions and checks: production and release permissions, 1 December 2026 · 0xCMS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500;600&display=swap">
+<style>
+:root {
+  --page: #000; --panel: #17171c; --text: #fff; --soft: #c9c9d1; --muted: #8f8f9b; --hair: rgba(255,255,255,.1);
+  --cyan: #7ce7f9; --green: #7cf9bf; --gold: #ffc93c; --pink: #ff0062;
+  --font: "Barlow Semi Condensed", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; padding: 32px 16px 80px; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+header .tag { display: flex; align-items: center; gap: 12px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
+header .tag .rule { width: 44px; height: 2px; background: var(--cyan); }
+header nav { margin-top: 14px; font-size: 15px; color: var(--muted); }
+header nav a { margin-right: 18px; }
+h1 { margin: 14px 0 0; font-size: clamp(34px, 5vw, 52px); font-weight: 300; line-height: 1.05; letter-spacing: -.015em; }
+h2 { margin: 48px 0 12px; padding-top: 18px; border-top: 1px solid var(--hair); font-size: 28px; font-weight: 400; }
+h3 { margin: 28px 0 8px; font-size: 20px; font-weight: 500; color: var(--cyan); }
+p, li { font-size: 17px; font-weight: 300; line-height: 1.55; color: var(--soft); }
+p { max-width: 880px; }
+strong, b { color: var(--text); font-weight: 500; }
+a { color: var(--cyan); text-decoration: none; } a:hover { text-decoration: underline; }
+code { font: 14px var(--mono); color: var(--text); background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--panel); border-radius: 12px; padding: 14px 16px; overflow-x: auto; box-shadow: inset 0 0 0 1.5px var(--hair); }
+pre code { background: none; padding: 0; font-size: 13.5px; line-height: 1.5; }
+ul, ol { padding-left: 22px; } li { margin: 4px 0; } li > p { margin: 4px 0; }
+.table { overflow-x: auto; margin: 12px 0 18px; background: var(--panel); border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--hair); }
+thead th { font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border-top: 0; }
+td { font-weight: 300; color: var(--soft); line-height: 1.45; }
+li.task { list-style: none; display: flex; gap: 12px; margin: 10px 0 10px -22px; padding: 12px 14px; background: var(--panel); border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+li.task .box { flex: 0 0 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 15px; font-weight: 600; margin-top: 2px; box-shadow: inset 0 0 0 2px var(--muted); }
+li.task.done .box { background: var(--green); color: #000; box-shadow: none; }
+li.task.done { opacity: .78; }
+li.task > div > p { margin: 0; }
+.progress { margin-top: 18px; max-width: 520px; }
+.progress .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.progress .bar span { display: block; height: 100%; background: var(--green); }
+.progress p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.toc { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.toc a { font-size: 14px; padding: 5px 10px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--hair); color: var(--soft); }
+blockquote { margin: 14px 0; padding: 12px 16px; border-left: 3px solid var(--gold); background: var(--panel); border-radius: 0 12px 12px 0; } blockquote p { margin: 6px 0; }
+footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
+@media print { body { background: #fff; color: #000; } :root { --soft: #222; --muted: #555; --text: #000; --panel: #f4f4f6; --cyan: #0a5f8a; --hair: rgba(0,0,0,.15); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="tag"><span class="rule"></span>0xCMS · Decision record</div>
+  <h1>Owner decisions and checks: production and release permissions, 1 December 2026</h1>
+  <nav><a href="../../compliance-status.html">Compliance status</a><a href="../../owner-action-checklist.html">Owner action checklist</a><a href="../../owner-action-guide.html">Owner action guide</a><a href="../../audit/decisions/index.html">Decision records</a></nav>
+  
+  <div class="toc"><a href="#what-actually-runs-where-corrects-sections-2-and-3">What actually runs where (corrects sections 2 and 3)</a><a href="#environment-and-network-isolation-a820-a822-a831">Environment and network isolation (A.8.20, A.8.22, A.8.31)</a><a href="#authorized-changes-to-production-a84-a819-a825">Authorized changes to production (A.8.4, A.8.19, A.8.25)</a><a href="#privileged-operations-a818">Privileged operations (A.8.18)</a><a href="#configuration-baseline-and-drift-a89">Configuration baseline and drift (A.8.9)</a><a href="#cloudflare-staging-deployment-1-december-2026">Cloudflare staging deployment, 1 December 2026</a></div>
+</header>
+<main>
+<p>Decisions and checks for section 4 of the <a href="../../owner-action-checklist.html">owner action checklist</a>.</p>
+<ul>
+<li><strong>Decided by:</strong> Colin Leung (owner, @digi3colin), 1 December 2026.</li>
+<li><strong>Independent reviewer:</strong> @kohanajs. <strong>Review pending.</strong></li>
+</ul>
+<h2 id="what-actually-runs-where-corrects-sections-2-and-3">What actually runs where (corrects sections 2 and 3)</h2>
+<div class="table"><table><thead><tr><th>Environment</th><th>Where</th><th>Config</th><th>Notes</th></tr></thead><tbody>
+<tr><td>eventuai production</td><td>Cloudflare Worker <code>worker-cms</code> on custom domain <code>cms.eventuai.com</code></td><td><code>wrangler.production.toml</code> in <code>workers/cms</code> (gitignored)</td><td>ordinary mode</td></tr>
+<tr><td>cowise production</td><td><strong>Self-hosted 0xCMS</strong> (Node and nginx) at <code>cms.cowise.com.hk</code>, served through Cloudflare. Site title &quot;e-workflow&quot;</td><td>On that server, not in a repository</td><td>Runs an older 0xCMS version. <strong>It is not a Worker:</strong> the account has no <code>cowise-cms</code> Worker, and the <code>cowise.com.hk/cms</code> clone&#39;s <code>wrangler.toml</code> (<code>REGULATED_MODE = &quot;true&quot;</code>) has never been deployed</td></tr>
+<tr><td>Cloudflare staging</td><td>Worker <code>worker-cms-staging</code> at <code>https://worker-cms-staging.form.workers.dev</code></td><td><code>wrangler.staging.toml</code> in <code>workers/cms</code> (gitignored)</td><td>New, created 1 December 2026 for this checklist. Regulated mode. Not deployed yet</td></tr>
+<tr><td>Self-hosted staging</td><td><code>cms-local-staging.cowise.com.hk</code> on the <code>cms.local</code> Pi (Docker)</td><td><code>~/worker-cms-staging/cms.env</code> on the Pi</td><td>Used for the section 3 rehearsals</td></tr>
+<tr><td>Self-hosted Pi production</td><td><code>cms-local.cowise.com.hk</code> on the same Pi</td><td><code>~/worker-cms/cms.env</code></td><td></td></tr>
+<tr><td>Development</td><td>Local <code>wrangler dev</code></td><td><code>.dev.vars</code></td><td></td></tr>
+</tbody></table></div>
+<p><strong>Consequence for the regulated baseline (section 2):</strong> the regulated target is the self-hosted cowise install.</p>
+<ul>
+<li>It runs an older version than this checkout.</li>
+<li>Its effective configuration (<code>REGULATED_MODE</code> and the rest) has not been read.</li>
+<li>The baseline approval cannot be shown to apply to it until it is upgraded and its configuration is checked.</li>
+</ul>
+<h2 id="environment-and-network-isolation-a820-a822-a831">Environment and network isolation (A.8.20, A.8.22, A.8.31)</h2>
+<p><strong>Decision:</strong> keep one Cloudflare account (Cowise Idea Lab, <code>4d44472d24c80be56a822754ef28643d</code>) and <strong>pin it</strong> in every Cloudflare config. Environments are separated by place and by resources:</p>
+<ul>
+<li>development is local;</li>
+<li>self-hosted staging runs on the Pi;</li>
+<li>Cloudflare staging and production each have their own Worker, D1 databases, R2 buckets, queue and secrets.</li>
+</ul>
+<p><strong>Changes made on 1 December 2026:</strong></p>
+<ul>
+<li>Added <code>account_id</code> to <code>wrangler.production.toml</code> (eventuai) and to the <code>cowise.com.hk/cms</code> clone&#39;s <code>wrangler.toml</code>. That file is skip-worktree, so <code>git status</code> does not show the change. Pre-change copies are in the session scratchpad.</li>
+<li>Created <code>wrangler.staging.toml</code> with its own resources:<ul>
+<li>D1 <code>cms-staging</code> (<code>1ec4319d…</code>) and <code>cms-staging-published</code> (<code>8488556e…</code>);</li>
+<li>R2 <code>worker-cms-staging-media</code> and <code>worker-cms-staging-audit</code>;</li>
+<li>queue <code>cms-staging-admin-jobs</code>.</li>
+</ul>
+</li>
+<li>Added <code>wrangler.staging.toml</code> to <code>.gitignore</code>.</li>
+</ul>
+<p><strong><code>npm run check:config</code> results:</strong></p>
+<div class="table"><table><thead><tr><th>Configs</th><th>Baseline</th><th>Separation</th></tr></thead><tbody>
+<tr><td>eventuai and cowise</td><td>ok</td><td>ok (it failed with &quot;must pin account_id&quot; before the change)</td></tr>
+<tr><td>staging and eventuai</td><td>ok</td><td>ok</td></tr>
+</tbody></table></div>
+<p><strong>workers.dev and preview URLs (CB-14, CB-15): kept on.</strong> The owner relies on the <code>CANONICAL_ORIGIN</code> redirect as the control.</p>
+<p><strong>Gateway:</strong> none, under the section 1 risk acceptance.</p>
+<p><strong>Outbound network on the Pi</strong> (read-only inspection):</p>
+<ul>
+<li>Both containers sit on their own Docker bridge network (<code>worker-cms_default</code> and <code>worker-cms-staging_default</code>).</li>
+<li>Neither has added capabilities.</li>
+<li>Each publishes only to <code>127.0.0.1</code> (ports 8787 and 8788).</li>
+<li>Application egress is limited to public addresses by <code>global_fetch_strictly_public</code> and the self-hosted public-only fetch guard.</li>
+<li><strong>Not verified:</strong> host firewall egress rules (<code>DOCKER-USER</code>), because reading them needs <code>sudo</code> on the Pi. The owner should run <code>sudo iptables -S DOCKER-USER</code> and record the output.</li>
+</ul>
+<h2 id="authorized-changes-to-production-a84-a819-a825">Authorized changes to production (A.8.4, A.8.19, A.8.25)</h2>
+<p><strong>Decision:</strong> the approved release path is <strong><code>npm run deploy -- -c &lt;config&gt;</code> from the owner&#39;s Mac</strong>. Each run leaves an operator record (<code>.audit/privileged-utilities.jsonl</code>) that is matched to the Cloudflare audit log. The protected GitHub release workflow is not adopted.</p>
+<p><strong>Condition:</strong> deploy with a scoped API token (Workers Scripts edit, D1 edit, on this account only), not the full wrangler OAuth login. That login currently holds broad write scopes, including billing.</p>
+<p><strong>GitHub</strong> (checked in section 2):</p>
+<ul>
+<li>The <code>main protection</code> ruleset is active, matches <code>.github/rulesets/main.json</code>, has no bypass actors, and requires code-owner review.</li>
+<li><code>CODEOWNERS</code> names real accounts (@digi3colin and @kohanajs).</li>
+<li>There are no GitHub environments. That is consistent with the laptop path, but <code>release.yml</code> cannot run.</li>
+</ul>
+<p><strong>Still open:</strong></p>
+<ol>
+<li>A trial pull request showing that a code-owner review is required and that a push dismisses an earlier approval.</li>
+<li>Create the scoped deploy token and stop using the OAuth login for deploys.</li>
+</ol>
+<h2 id="privileged-operations-a818">Privileged operations (A.8.18)</h2>
+<p><strong>Cloudflare account members</strong> (read through the API; emails masked):</p>
+<div class="table"><table><thead><tr><th>Member</th><th>Role</th><th>2FA</th></tr></thead><tbody>
+<tr><td><code>co***@cowise.co</code></td><td>Super Administrator: All Privileges</td><td>on</td></tr>
+<tr><td><code>kom***@cowise.co</code></td><td>Administrator</td><td><strong>off</strong>. Removed from the account on 2 December (see the update below)</td></tr>
+</tbody></table></div>
+<p><strong>Finding:</strong> a Cloudflare administrator has no two-factor authentication. Under the section 3 MFA rule, turn it on, or require it for the account through Cloudflare&#39;s member 2FA enforcement.</p>
+<p><strong>Update, 2 December 2026: finding closed.</strong> The administrator without 2FA, <code>ko***@cowise.co</code> above, was <code>kom***@cowise.co</code>, not @kohanajs. The owner removed that member from the account. @kohanajs joined as <code>koh***@cowise.co</code>, with two-factor authentication already on (TOTP, email codes and backup codes, per the owner's screenshot).</p>
+<p>Confirmed through the account members API at 03:51 UTC:</p>
+<div class="table"><table><thead><tr><th>Member</th><th>Status</th><th>Role</th><th>2FA</th></tr></thead><tbody>
+<tr><td><code>col***@cowise.co</code></td><td>accepted</td><td>Super Administrator: All Privileges</td><td>on</td></tr>
+<tr><td><code>koh***@cowise.co</code> (@kohanajs)</td><td>accepted</td><td>Administrator</td><td>on</td></tr>
+</tbody></table></div>
+<p>Every remaining administrator has 2FA. The removal is also a leaver event for the section 3 workforce access review: record who approved it, and when it happened, in that review. An earlier version of this record attributed the missing 2FA to @kohanajs: that was wrong, because the masked addresses <code>ko***</code> were ambiguous.</p>
+
+<p>Operator records: <code>tools/deploy.mjs</code>, <code>migrate-remote</code> and <code>check-config --deployed</code> append to <code>.audit/privileged-utilities.jsonl</code>. Keep the records for each release and match them to the Cloudflare audit log.</p>
+<h2 id="configuration-baseline-and-drift-a89">Configuration baseline and drift (A.8.9)</h2>
+<p><strong><code>check:config --deployed</code>, 1 December 2026:</strong></p>
+<div class="table"><table><thead><tr><th>Target</th><th>Result</th></tr></thead><tbody>
+<tr><td>eventuai (<code>worker-cms</code>)</td><td><strong>Drift, 3 errors:</strong> <code>ENABLED_PROVIDERS</code> and <code>SITE_TITLE</code> differ from the config, and <code>APPLE_CLIENT_ID</code> is deployed but not in the config. Names only; values were not read</td></tr>
+<tr><td>cowise (<code>cowise-cms</code>)</td><td>No such Worker (HTTP 404). See above: cowise production is self-hosted</td></tr>
+</tbody></table></div>
+<h3 id="update-2-december-2026-no-real-drift-baseline-approved">Update, 2 December 2026: no real drift; baseline approved</h3>
+<p><strong>The eventuai &quot;drift&quot; was a stale local file.</strong> eventuai is released by <strong>Cloudflare Workers Builds</strong>, a Git-connected build that runs <code>npx wrangler deploy -c wrangler.eventuai.toml</code>. The live Worker matches the tracked <code>wrangler.eventuai.toml</code> exactly. The three variables reported on 1 December differed only from the local, gitignored <code>wrangler.production.toml</code>. The live values are: Apple sign-in enabled, <code>APPLE_CLIENT_ID = com.eventuai.cms</code>, and <code>SITE_TITLE = 0xCMS.service</code>.</p>
+<p><strong>Owner decisions:</strong></p>
+<ol>
+<li><strong>The tracked <code>wrangler.eventuai.toml</code> is authoritative for eventuai.</strong> <code>wrangler.production.toml</code> was re-synced as a copy of it plus the pinned <code>account_id</code>. A <code>--deployed</code> drift check is now clean for both eventuai and Cloudflare staging (<a href="../reviews/config-drift-log.md">drift log</a>).</li>
+<li><strong>Configuration baseline approved as coded.</strong><ul>
+<li>Rules CB-01 to CB-12 in <code>tools/check-config.mjs</code> are hard errors.</li>
+<li>CB-13 to CB-15 are review notes; CB-14 and CB-15 are accepted, with workers.dev kept on.</li>
+</ul>
+</li>
+<li><strong>Recurring check.</strong> The Monday scheduled task (<code>cms-weekly-vulnerability-audit</code>, now &quot;Weekly CMS vulnerability and drift check&quot;) also runs <code>check:config --deployed</code> for both Workers and appends to the <a href="../reviews/config-drift-log.md">drift log</a>. The check also runs at every release.</li>
+<li><strong>The release path for eventuai stays Workers Builds, with commit tags.</strong> This amends the section 4 release-path decision for eventuai.<ul>
+<li><p><strong>Owner action:</strong> in the Cloudflare dashboard (worker-cms → Settings → Build), set the deploy command to:</p>
+<pre><code class="language-bash">npx wrangler deploy -c wrangler.eventuai.toml --tag &quot;$(echo &quot;$WORKERS_CI_COMMIT_SHA&quot; | cut -c1-12)&quot; --message &quot;$(echo &quot;$WORKERS_CI_COMMIT_SHA&quot; | cut -c1-12) Workers Builds&quot;
+</code></pre>
+</li>
+<li><p>Restrict builds to the <code>main</code> branch.</p>
+</li>
+<li><p>The tag is the 12-character commit ID that <code>npm run deploy</code> also uses. <code>tools/check-dependencies.mjs --deployed</code> reads it, so eventuai releases become auditable.</p>
+</li>
+<li><p><strong>Gap:</strong> Workers Builds does not run the <code>npm run deploy</code> gates. Rely on the <code>main</code> ruleset (required CI checks and code-owner review) as the gate.</p>
+</li>
+</ul>
+</li>
+</ol>
+<p><strong>Still open:</strong></p>
+<ul>
+<li>Change the Workers Builds deploy command and branch.</li>
+<li>Confirm the next eventuai version carries a commit tag.</li>
+<li><code>wrangler.eventuai.toml</code> has no <code>account_id</code> (CB-13). Workers Builds supplies the account. Pinning it would put the account ID in the public repository: decide later.</li>
+</ul>
+<h2 id="cloudflare-staging-deployment-1-december-2026">Cloudflare staging deployment, 1 December 2026</h2>
+<p>The owner approved the push and deploy in this session. The operator records are in <code>.audit/privileged-utilities.jsonl</code> (<code>deploy</code> at 14:22:45 UTC; <code>check-config</code> at 14:23).</p>
+<div class="table"><table><thead><tr><th>Step</th><th>Result</th></tr></thead><tbody>
+<tr><td>Push <code>development</code></td><td><code>9d581e6..6810259</code></td></tr>
+<tr><td>Remote migrations (<code>npm run db:migrate:remote -- -c wrangler.staging.toml</code>)</td><td><code>DB</code> and <code>PUBLISHED_DB</code> fully migrated; &quot;No migrations to apply&quot; afterwards</td></tr>
+<tr><td>First deploy</td><td>Version <code>2c1af54e-9871-49b3-a69d-6bd98583b289</code>, commit <code>6810259</code></td></tr>
+<tr><td>Secrets</td><td><code>JWT_SECRET</code>, <code>PII_KEYRING</code> (<code>kek</code> and <code>idx</code> version 1) and <code>PII_PUBLISH_KEK</code>. All were generated locally and are staging-only; values were never displayed; the temporary file was deleted. <strong>Not held offline:</strong> these roots protect synthetic data only</td></tr>
+<tr><td>First probe</td><td><code>/auth/login</code> returned 503 &quot;Audit log unavailable&quot;: a read from a container not listed in <code>REGULATED_INVENTORY</code> was refused (fail-closed, as designed)</td></tr>
+<tr><td>Classification policy</td><td>Direct SQL on staging <code>DB</code>: <code>INSERT INTO data_classes (container_kind, container_key, class, note) VALUES (&#39;table&#39;,&#39;users&#39;,&#39;pii&#39;, …)</code> returned id 1. This setup step is not audited by the CMS and is recorded here</td></tr>
+<tr><td>Inventory</td><td>16 entries: <code>table:users</code> as <code>pii</code>; <code>page_type:default</code> and the runbook&#39;s metadata tables (settings, locales, roles, page and block types, plugin registry and approvals, pages, trash pages) as <code>public</code></td></tr>
+<tr><td>Redeploy</td><td>Version <code>79ee3fd4-0e5f-4f87-85ed-960a878e29c1</code>. <code>/auth/login</code> returns 200 (&quot;Sign In - 0xCMS staging&quot;); <code>/admin</code> redirects to sign-in</td></tr>
+<tr><td>Drift (<code>--deployed</code>)</td><td>Baseline ok. <strong>1 error:</strong> <code>MICROSOFT_CLIENT_SECRET</code> is not set (owner action)</td></tr>
+</tbody></table></div>
+<p><strong>Owner actions, done 1 December 2026:</strong></p>
+<ul>
+<li>Added the staging callback URI in Entra. The first attempt failed with AADSTS50011 at 14:57:35 UTC; the URI was then corrected.</li>
+<li>Set <code>MICROSOFT_CLIENT_SECRET</code>. <code>check:config --deployed</code> is now clean.</li>
+</ul>
+<p><strong>Further setup:</strong></p>
+<div class="table"><table><thead><tr><th>Step</th><th>Result</th></tr></thead><tbody>
+<tr><td>Allowed domains</td><td>Added <code>office.cowise.com.hk</code>, because matching is exact and the owner&#39;s account is on that subdomain. Version <code>95b10e81-9b69-44ba-a870-3278d1dc29f5</code></td></tr>
+<tr><td>First sign-in</td><td>Staging user 1 created as <code>viewer</code> at 14:57:59 UTC. <code>/admin</code> then returned 503: another container was missing from the inventory</td></tr>
+<tr><td>Classification policy</td><td>The code announces reads from more tables than the runbook&#39;s metadata list. Staging policy now classes five tables as <code>pii</code>: <code>users</code>, <code>user_sign_ins</code>, <code>user_oauth_identities</code>, <code>audit_events</code> and <code>security_reports</code> (ids 3 to 6 plus 1)</td></tr>
+<tr><td>Setup error</td><td>A shell word-splitting mistake inserted id 2 with one key that joins those four table names. It was <strong>not deleted</strong>: deleting a policy row does not clear its retained floor, and clearing floors is a governed transition. The bogus key is declared <code>pii</code> in the inventory so the inventory still matches policy. It names no real container</td></tr>
+<tr><td>Inventory</td><td>41 entries: <code>page_type:default</code>, 35 tables as <code>public</code>, and the five personal-data tables plus the bogus key as <code>pii</code>. <strong>This is a staging approximation, not the approved production classification</strong> (G3 and W1 still need that)</td></tr>
+<tr><td>Redeploy</td><td>Version <code>d2e0a5db-3f37-4285-92d6-df27892ed805</code>. <code>/admin</code> serves the dashboard to the signed-in viewer</td></tr>
+</tbody></table></div>
+<p><strong>Finding for the regulated runbook:</strong> its metadata-source list is incomplete. Reads are also announced for:</p>
+<ul>
+<li><code>user_sign_ins</code>, <code>user_oauth_identities</code>, <code>audit_events</code> and <code>security_reports</code>;</li>
+<li><code>credit_*</code> and <code>plugin_credit*</code>;</li>
+<li><code>admin_jobs</code>, <code>external_operations</code> and <code>record_holds</code>;</li>
+<li><code>publication_approvals</code> and <code>page_sensitivity_floors</code>;</li>
+<li><code>plugin_state</code>, <code>plugin_sequences</code>, <code>plugin_capability_approvals</code> and <code>plugin_approval_proposals</code>;</li>
+<li><code>submission_erasures</code>, <code>taxonomies</code> and <code>data_classes</code>.</li>
+</ul>
+<p>A fresh regulated install fails closed until all of them are declared. Generate the required inventory from the code, or list it in full in the runbook.</p>
+<p><strong>Finding:</strong> <code>npm run deploy</code> rewrites the tracked file <code>src/generated/build-info.ts</code> with the deployed commit. The tree is therefore dirty after every deploy, and the next deploy refuses until the file is restored with <code>git restore src/generated/build-info.ts</code>. Fix this in the deploy tooling: stop tracking the file, or restore it after the build.</p>
+<p><strong>First administrator (emergency path, change record).</strong> The owner approved this in this session.</p>
+<div class="table"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>
+<tr><td>Who</td><td>Claude Code, acting for the Cloudflare account owner (Colin Leung), using the owner&#39;s wrangler login on the Mac</td></tr>
+<tr><td>Why</td><td>A fresh staging database has no administrator. The section 3 direct-SQL path was chosen over a new sign-in with <code>INITIAL_USER_ROLES</code></td></tr>
+<tr><td>Statement</td><td><code>UPDATE users SET role=&#39;admin&#39; WHERE id=1 AND role=&#39;viewer&#39; RETURNING id, role, updated_at</code></td></tr>
+<tr><td>How it was run</td><td><code>npx wrangler d1 execute DB --remote -c wrangler.staging.toml</code></td></tr>
+<tr><td>Granted</td><td>15:03:33 UTC. The statement returned <code>role = admin</code>. <code>updated_at</code> did not change, so the database holds no timestamp for this grant</td></tr>
+<tr><td>Verified</td><td>The Users screen shows user 1 as Administrator</td></tr>
+<tr><td>Revocation</td><td>Not planned: this is the standing staging administrator</td></tr>
+<tr><td>Cross-check</td><td>Match to Cloudflare&#39;s audit log for D1 activity on <code>cms-staging</code> around 15:03 UTC</td></tr>
+</tbody></table></div>
+
+</main>
+<footer>Edit this file directly. Record a review by adding a "Reviewed by" line under the header.</footer>
+</div>
+</body>
+</html>

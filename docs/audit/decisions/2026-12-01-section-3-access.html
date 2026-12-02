@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner decisions: access, authentication and keys, 1 December 2026 · 0xCMS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500;600&display=swap">
+<style>
+:root {
+  --page: #000; --panel: #17171c; --text: #fff; --soft: #c9c9d1; --muted: #8f8f9b; --hair: rgba(255,255,255,.1);
+  --cyan: #7ce7f9; --green: #7cf9bf; --gold: #ffc93c; --pink: #ff0062;
+  --font: "Barlow Semi Condensed", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; padding: 32px 16px 80px; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+header .tag { display: flex; align-items: center; gap: 12px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
+header .tag .rule { width: 44px; height: 2px; background: var(--cyan); }
+header nav { margin-top: 14px; font-size: 15px; color: var(--muted); }
+header nav a { margin-right: 18px; }
+h1 { margin: 14px 0 0; font-size: clamp(34px, 5vw, 52px); font-weight: 300; line-height: 1.05; letter-spacing: -.015em; }
+h2 { margin: 48px 0 12px; padding-top: 18px; border-top: 1px solid var(--hair); font-size: 28px; font-weight: 400; }
+h3 { margin: 28px 0 8px; font-size: 20px; font-weight: 500; color: var(--cyan); }
+p, li { font-size: 17px; font-weight: 300; line-height: 1.55; color: var(--soft); }
+p { max-width: 880px; }
+strong, b { color: var(--text); font-weight: 500; }
+a { color: var(--cyan); text-decoration: none; } a:hover { text-decoration: underline; }
+code { font: 14px var(--mono); color: var(--text); background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--panel); border-radius: 12px; padding: 14px 16px; overflow-x: auto; box-shadow: inset 0 0 0 1.5px var(--hair); }
+pre code { background: none; padding: 0; font-size: 13.5px; line-height: 1.5; }
+ul, ol { padding-left: 22px; } li { margin: 4px 0; } li > p { margin: 4px 0; }
+.table { overflow-x: auto; margin: 12px 0 18px; background: var(--panel); border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--hair); }
+thead th { font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border-top: 0; }
+td { font-weight: 300; color: var(--soft); line-height: 1.45; }
+li.task { list-style: none; display: flex; gap: 12px; margin: 10px 0 10px -22px; padding: 12px 14px; background: var(--panel); border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+li.task .box { flex: 0 0 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 15px; font-weight: 600; margin-top: 2px; box-shadow: inset 0 0 0 2px var(--muted); }
+li.task.done .box { background: var(--green); color: #000; box-shadow: none; }
+li.task.done { opacity: .78; }
+li.task > div > p { margin: 0; }
+.progress { margin-top: 18px; max-width: 520px; }
+.progress .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.progress .bar span { display: block; height: 100%; background: var(--green); }
+.progress p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.toc { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.toc a { font-size: 14px; padding: 5px 10px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--hair); color: var(--soft); }
+blockquote { margin: 14px 0; padding: 12px 16px; border-left: 3px solid var(--gold); background: var(--panel); border-radius: 0 12px 12px 0; } blockquote p { margin: 6px 0; }
+footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
+@media print { body { background: #fff; color: #000; } :root { --soft: #222; --muted: #555; --text: #000; --panel: #f4f4f6; --cyan: #0a5f8a; --hair: rgba(0,0,0,.15); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="tag"><span class="rule"></span>0xCMS · Decision record</div>
+  <h1>Owner decisions: access, authentication and keys, 1 December 2026</h1>
+  <nav><a href="../../compliance-status.html">Compliance status</a><a href="../../owner-action-checklist.html">Owner action checklist</a><a href="../../owner-action-guide.html">Owner action guide</a><a href="../../audit/decisions/index.html">Decision records</a></nav>
+  
+  <div class="toc"><a href="#access-matrix-a53-a515-164308a4-164312a2i">Access matrix (A.5.3, A.5.15 · §§164.308(a)(4), 164.312(a)(2)(i))</a><a href="#joiners-movers-and-leavers-a516-a518-a82-164308a3">Joiners, movers and leavers (A.5.16, A.5.18, A.8.2 · §164.308(a)(3))</a><a href="#authentication-and-workstations-a77-a85-164312d">Authentication and workstations (A.7.7, A.8.5 · §164.312(d))</a><a href="#keys-and-secrets-a517-a824">Keys and secrets (A.5.17, A.8.24)</a><a href="#emergency-access-164312a2ii">Emergency access (§164.312(a)(2)(ii))</a><a href="#rehearsal-results">Rehearsal results</a></div>
+</header>
+<main>
+<p>Decisions for section 3 of the <a href="../../owner-action-checklist.html">owner action checklist</a>.</p>
+<ul>
+<li><strong>Decided by:</strong> Colin Leung (owner, @digi3colin), 1 December 2026.</li>
+<li><strong>Independent reviewer:</strong> @kohanajs. <strong>Review pending.</strong></li>
+</ul>
+<p>Deployments:</p>
+<div class="table"><table><thead><tr><th>Deployment</th><th>Origin</th><th>Config</th><th>Mode</th></tr></thead><tbody>
+<tr><td>eventuai</td><td><code>cms.eventuai.com</code></td><td><code>wrangler.production.toml</code> in <code>workers/cms</code></td><td>ordinary</td></tr>
+<tr><td>cowise</td><td><code>cms.cowise.com.hk</code></td><td>Self-hosted 0xCMS (Node and nginx), older version; configured on that server</td><td>Intended to be regulated; not yet verified (<a href="2026-12-01-section-4-production.html">section 4</a>)</td></tr>
+</tbody></table></div>
+<h2 id="access-matrix-a53-a515-164308a4-164312a2i">Access matrix (A.5.3, A.5.15 · §§164.308(a)(4), 164.312(a)(2)(i))</h2>
+<p>The approved baseline is the code-default matrix in <a href="../workstreams/w9-identity-access-crypto.md#access-model-as-implemented">W9</a>:</p>
+<div class="table"><table><thead><tr><th>Role</th><th>Job duty</th><th>Permissions</th></tr></thead><tbody>
+<tr><td><code>admin</code></td><td>Platform owner</td><td>Everything, including users, roles, plugins, audit, <code>pii:reveal</code>, <code>pii:erase</code> and <code>trash:purge</code></td></tr>
+<tr><td><code>editor</code></td><td>Content author</td><td>Read, write, publish, import, delete and restore content; write tags and taxonomies; upload media</td></tr>
+<tr><td><code>moderator</code></td><td>Reviewer and publisher</td><td>Read, publish, delete and restore content</td></tr>
+<tr><td><code>viewer</code></td><td>Signed-in account with no duty yet</td><td>Own profile only</td></tr>
+</tbody></table></div>
+<p><strong>Conflicting duties, and changes that need independent approval:</strong></p>
+<ul>
+<li>Plugin trust grants need a second administrator: identity, scripts and assets, file prefixes, page-type access, and capabilities. Self-approval is refused.</li>
+<li>Classification is never lowered, by anyone.</li>
+<li><strong>Two or more administrators exist</strong> in each production deployment, so the approval rule can be enforced:<ul>
+<li>cowise enforces it through <code>REGULATED_MODE</code>.</li>
+<li>On eventuai, set <code>INDEPENDENT_APPROVAL_REQUIRED = &quot;true&quot;</code>.</li>
+</ul>
+</li>
+<li>An administrator does not review their own audit trail. @kohanajs reviews activity per the section 2 schedule.</li>
+</ul>
+<p><strong>Individual accounts:</strong> every person signs in with their own provider identity. Shared logins are not allowed.</p>
+<p><strong>Still to do:</strong></p>
+<ol>
+<li>Export each deployment&#39;s effective matrix (overrides and custom roles), then approve it or flag differences from the table above.</li>
+<li>Keep one deployed example of an allowed action and one of a denied action.</li>
+</ol>
+<h2 id="joiners-movers-and-leavers-a516-a518-a82-164308a3">Joiners, movers and leavers (A.5.16, A.5.18, A.8.2 · §164.308(a)(3))</h2>
+<p>Sign-up domains (<code>ALLOWED_EMAIL_DOMAINS</code>):</p>
+<div class="table"><table><thead><tr><th>Deployment</th><th>Allowed domains</th></tr></thead><tbody>
+<tr><td>eventuai</td><td><code>cowise.co</code>, <code>cowise.com.hk</code>, <code>office.cowise.com.hk</code></td></tr>
+<tr><td>cowise</td><td><code>cowise.co</code>, <code>cowise.com.hk</code>, <code>office.cowise.com.hk</code>, <code>crystal.com.hk</code></td></tr>
+</tbody></table></div>
+<p>Domains are matched exactly, with no subdomain wildcard. <code>office.cowise.com.hk</code> was added on 1 December 2026 for the owner&#39;s own account.</p>
+<p><em>Interpretation to confirm:</em> the owner chose &quot;cowise.co plus named others&quot; and then listed <code>cowise.com.hk</code> for both deployments and <code>crystal.com.hk</code> for cowise.</p>
+<p>People who need access but have no address in an allowed domain are added deliberately. Record each one as an access decision.</p>
+<p><strong>Still to do:</strong></p>
+<ol>
+<li>Set the variable on both deployments.</li>
+<li>Rehearse onboarding, a role change and offboarding on staging. Record the approver, what changed, and how long revocation took.</li>
+<li>Review last sign-in data and the actual Cloudflare and GitHub administrator lists.</li>
+</ol>
+<h2 id="authentication-and-workstations-a77-a85-164312d">Authentication and workstations (A.7.7, A.8.5 · §164.312(d))</h2>
+<p><strong>MFA:</strong> required at the identity provider for every account with a role above <code>viewer</code>.</p>
+<div class="table"><table><thead><tr><th>Enabled provider</th><th>Evidence required</th></tr></thead><tbody>
+<tr><td>Microsoft</td><td>Tenant Conditional Access or security defaults enforcing MFA</td></tr>
+<tr><td>Google</td><td>Workspace 2-Step Verification enforced for the domain</td></tr>
+<tr><td>GitHub</td><td>Two-factor authentication required by the organization, or the account&#39;s 2FA status</td></tr>
+<tr><td>Apple</td><td>Apple Account two-factor authentication, which Apple enforces for new accounts</td></tr>
+<tr><td>Eventuai (eventuai only)</td><td><strong>No MFA exists in <code>oauth/</code>.</strong> Accounts above <code>viewer</code> must not sign in through it. Either remove it from <code>ENABLED_PROVIDERS</code> on eventuai, or keep it only for viewers</td></tr>
+</tbody></table></div>
+<p>Also keep a bypass test: an account above <code>viewer</code> without MFA cannot reach admin.</p>
+<p><strong>Idle timeout (<code>SESSION_IDLE_TTL</code>):</strong></p>
+<ul>
+<li>cowise: 30 minutes (<code>1800</code>, already set).</li>
+<li>eventuai: the 8-hour default.</li>
+</ul>
+<p><strong>Workstation rules</strong> for everyone with a role above <code>viewer</code>:</p>
+<ul>
+<li>Full-disk encryption (FileVault or BitLocker) on every device used for admin work.</li>
+<li>CMS exports and backups go only on managed or encrypted devices. Delete local copies after use.</li>
+<li>Clear desk: no printed personal data left out, and printed exports are shredded.</li>
+<li>A screen-lock interval was <strong>not adopted</strong> as a rule.</li>
+</ul>
+<h2 id="keys-and-secrets-a517-a824">Keys and secrets (A.5.17, A.8.24)</h2>
+<p><strong>Platform:</strong> TLS is terminated by Cloudflare, and D1, R2 and KV are encrypted at rest by the platform. Collect Cloudflare&#39;s statement in the section 5 supplier review.</p>
+<p><strong>Plugins:</strong> each plugin gets its own secret. The <code>PLUGIN_SECRET</code> fallback stays unset.</p>
+<p><strong>Field-encryption roots:</strong></p>
+<ul>
+<li><code>PII_KEYRING</code> and <code>PII_PUBLISH_KEK</code> are provisioned separately for each deployment, and staging has its own.</li>
+<li>The roots are kept <strong>offline</strong>, on paper or an encrypted USB in a safe. There is no online copy. They are never stored with the NAS backups.</li>
+</ul>
+<p><strong>Rotation schedule:</strong></p>
+<div class="table"><table><thead><tr><th>Secret</th><th>Routine rotation</th></tr></thead><tbody>
+<tr><td><code>JWT_SECRET</code>, per-plugin secrets, OAuth client secrets, the <code>PII_KEYRING</code> <code>kek</code> root</td><td>Yearly</td></tr>
+<tr><td><code>APPLE_CLIENT_SECRET</code></td><td>Every 6 months (Apple&#39;s limit)</td></tr>
+<tr><td>Any of the above</td><td>Immediately on suspected compromise</td></tr>
+</tbody></table></div>
+<p><strong>Rehearsals:</strong> rotate <code>JWT_SECRET</code> and the field-key <code>kek</code> root on staging, and exercise the credential-compromise procedure. Results are recorded below.</p>
+<h2 id="emergency-access-164312a2ii">Emergency access (§164.312(a)(2)(ii))</h2>
+<p><strong>Approved path:</strong> the Cloudflare account owner grants the role by direct SQL on the private D1 database.</p>
+<ul>
+<li>The CMS does not audit this.</li>
+<li>Each use is written up in a change record: who, why, the statement run, and the time granted and revoked.</li>
+<li>Each use is matched to the Cloudflare audit log.</li>
+<li>The grant is revoked through the normal audited user-management path as soon as normal access is restored.</li>
+<li>@kohanajs reviews the record.</li>
+</ul>
+<h2 id="rehearsal-results">Rehearsal results</h2>
+<p>Filled in as each staging exercise runs.</p>
+<h3 id="jwt_secret-rotation-on-staging-1-december-2026"><code>JWT_SECRET</code> rotation on staging, 1 December 2026</h3>
+<p>Target: <code>cms-local-staging.cowise.com.hk</code>, the staging Docker instance on the <code>cms.local</code> Pi, at image <code>development</code> (<code>2db508c</code>). Operator: Claude Code, on the owner&#39;s instruction. Observed by Colin Leung.</p>
+<div class="table"><table><thead><tr><th>Step</th><th>Time (UTC)</th><th>Result</th></tr></thead><tbody>
+<tr><td>Owner signs in; <code>/admin</code> loads</td><td>before 13:24</td><td>Pages dashboard served</td></tr>
+<tr><td>Back up <code>cms.env</code></td><td>13:24:50</td><td><code>~/cms.env.staging.bak-20261201-212450-jwt</code> (mode 600). Keep it until this record is reviewed, then delete it: it holds the old secret</td></tr>
+<tr><td>Write a new <code>JWT_SECRET</code> (<code>openssl rand -base64 48</code>; the value was never displayed) and recreate the container</td><td>13:24:50 to 13:24:52</td><td>Container restarted; the new line differs from the backup</td></tr>
+<tr><td>Service back</td><td>13:25:13</td><td><code>/auth/login</code> returns 200, <strong>23 s</strong> after the change</td></tr>
+<tr><td>Reload <code>/admin</code> with the pre-rotation session</td><td>~13:25</td><td>Redirected to <code>/auth/login?returnTo=%2Fadmin</code>. The old access and refresh tokens were both refused</td></tr>
+<tr><td>Owner signs in again</td><td>after 13:25</td><td>Pages dashboard served under the new secret</td></tr>
+</tbody></table></div>
+<p><strong>Result: pass.</strong> The rotation ends every session at once and needs no other change.</p>
+<p>For production, the procedure is the same with <code>wrangler secret put JWT_SECRET</code>. Expect every user to be signed out.</p>
+<p>Server-side evidence: the staging audit log records <code>auth.access</code> denied with reason <code>invalid_credentials</code> at 13:25. That is the pre-rotation token being refused.</p>
+<h3 id="account-lifecycle-on-staging-1-december-2026">Account lifecycle on staging, 1 December 2026</h3>
+<p>Same target and operator. The joiner was the owner&#39;s second Microsoft account (an outlook.com address), signed in from a separate private browser window. Changes were made through the owner&#39;s admin session.</p>
+<div class="table"><table><thead><tr><th>Stage</th><th>Time (UTC)</th><th>Audit event</th><th>Result</th></tr></thead><tbody>
+<tr><td>Joiner</td><td>13:28</td><td><code>user.create</code> (actor <code>plugin:oauth:microsoft</code>, <code>role_after: viewer</code>), then <code>auth.login</code>, session #3</td><td>Arrived as Viewer</td></tr>
+<tr><td>Mover (approved by Colin Leung)</td><td>13:29:14</td><td><code>user.roles</code> (<code>role_before: viewer</code>, <code>role: editor</code>)</td><td>The joiner&#39;s next request showed the Pages dashboard. No new sign-in was needed</td></tr>
+<tr><td>Leaver</td><td>~13:30:12</td><td><code>user.delete</code> (<code>role_before: editor</code>, <code>revoked_session_ids: [3]</code>)</td><td>The account and its Microsoft identity were removed</td></tr>
+<tr><td>Revocation</td><td>next request after 13:30</td><td>n/a</td><td>The joiner&#39;s open window was sent to sign-in. <strong>Revocation took effect on the very next request.</strong> The sessions were removed in the delete transaction</td></tr>
+</tbody></table></div>
+<p>Every event was recorded from 187.15.92.9 and attributed to the acting account.</p>
+<p><strong>Access-review export:</strong> <code>/admin/users/access-review.csv</code> returns 200 with these columns: <code>id</code>, <code>name</code>, <code>email</code>, <code>roles</code>, <code>sign_in_methods</code>, <code>status</code>, <code>ip_unrestricted</code>, <code>created_at</code>, <code>last_sign_in_at</code>, <code>active_sessions</code> and <code>last_session_activity</code>. After the rehearsal it lists 1 account.</p>
+<p><strong>Result: pass.</strong></p>
+<p><strong>Findings from the rehearsal:</strong></p>
+<ol>
+<li>Staging has no <code>ALLOWED_EMAIL_DOMAINS</code>, so an outlook.com identity could sign up. Set the decided domains on staging too, so it rehearses production behaviour.</li>
+<li>The user edit page&#39;s <code>&lt;title&gt;</code> shows the full email address, while the Users list masks it. Fix this in the G3 masking work.</li>
+</ol>
+<p><strong>Still open for this checklist item:</strong></p>
+<ul>
+<li>Set <code>ALLOWED_EMAIL_DOMAINS</code> in production.</li>
+<li>Run the review against the production access-review export.</li>
+<li>List the actual Cloudflare and GitHub administrators. GitHub is recorded in section 2; Cloudflare is still to do.</li>
+</ul>
+<h3 id="emergency-access-on-staging-1-december-2026">Emergency access on staging, 1 December 2026</h3>
+<p><strong>Change record.</strong> The owner approved the rehearsal in this session.</p>
+<div class="table"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>
+<tr><td>Who</td><td>Claude Code, acting for the Cloudflare account owner (Colin Leung), over SSH as <code>cowise@cms.local</code></td></tr>
+<tr><td>Why</td><td>Rehearsal of the approved emergency path: every administrator locked out</td></tr>
+<tr><td>Statement</td><td><code>UPDATE users SET role=&#39;admin&#39; WHERE id=3 AND role=&#39;viewer&#39; RETURNING id, role, updated_at</code></td></tr>
+<tr><td>How it was run</td><td><code>docker compose exec -T cms node_modules/.bin/wrangler d1 execute DB --local</code> in <code>~/worker-cms-staging</code></td></tr>
+<tr><td>Granted</td><td>13:34:08 UTC (<code>users.updated_at</code>). A follow-up <code>SELECT</code> confirmed <code>role = admin</code></td></tr>
+<tr><td>Revoked</td><td>13:35 UTC, through Users → Edit (audited)</td></tr>
+<tr><td>Account removed</td><td>13:36 UTC (audited)</td></tr>
+</tbody></table></div>
+<p><strong>Audit trail as recorded by the CMS:</strong></p>
+<div class="table"><table><thead><tr><th>Time (UTC)</th><th>Event</th></tr></thead><tbody>
+<tr><td>13:33</td><td><code>user.create</code> user #3 (<code>role_after: viewer</code>) and <code>auth.login</code>, session #4</td></tr>
+<tr><td>13:34</td><td><strong>Nothing.</strong> The SQL grant leaves no CMS audit event, as expected</td></tr>
+<tr><td>13:35</td><td><code>audit.read</code> and <code>audit.events-read</code> by <strong><code>#3 admin</code></strong>. The emergency use is attributed to the emergency account</td></tr>
+<tr><td>13:35</td><td><code>user.roles</code> by Colin Leung (<code>role_before: admin</code>, <code>role: viewer</code>)</td></tr>
+<tr><td>13:36</td><td><code>user.delete</code> by Colin Leung (<code>role_before: viewer</code>, <code>revoked_session_ids: [4]</code>)</td></tr>
+</tbody></table></div>
+<p><strong>Result: pass.</strong> The emergency path works without the CMS, and its use is visible from the first privileged action. Revocation goes through the audited path.</p>
+<p>The CMS audit log cannot show who made the grant. <strong>Gap:</strong> a reviewer can only detect the grant indirectly, by an <code>admin</code> actor with no matching <code>user.roles</code> or <code>user.create</code> event. Two checks cover this:</p>
+<ol>
+<li>Production: match each change record to the Cloudflare audit log (D1 query activity under the account).</li>
+<li>Self-hosted staging has no Cloudflare audit log. There the evidence is this record and the Pi&#39;s SSH log.</li>
+</ol>
+<p>@kohanajs reviews this record.</p>
+<h3 id="pii_keyring-rotation-on-self-hosted-staging-1-december-2026-utc"><code>PII_KEYRING</code> rotation on self-hosted staging, 1 December 2026 (UTC)</h3>
+<p>Target: <code>cms-local-staging.cowise.com.hk</code>, on the Pi, with staging-only roots. This follows the W9 procedure for both the <code>kek</code> and the <code>idx</code> sets. Every root was generated on the Pi with <code>os.urandom(32)</code> and never displayed.</p>
+<div class="table"><table><thead><tr><th>Step</th><th>Time (UTC)</th><th>Result</th></tr></thead><tbody>
+<tr><td>Back up <code>cms.env</code></td><td>18:55:46</td><td><code>~/cms.env.staging.bak-20261202-025546-kek</code> (mode 600). It holds the retired roots: delete it after review</td></tr>
+<tr><td>Add version 2 to <code>kek</code> and <code>idx</code> and make it <code>current</code>; recreate the container</td><td>18:55:46</td><td><code>kek</code> versions [1, 2], current 2; <code>idx</code> versions [1, 2], current 2. <code>/auth/login</code> served 200 at 18:56:10</td></tr>
+<tr><td>Check the keyring against the rules in <code>keyring.ts</code></td><td>about 18:56</td><td>Valid: every root is 32 bytes of base64url, the current version exists, and the roots are distinct</td></tr>
+<tr><td>Sweep (cron tick)</td><td>18:59–19:00</td><td><code>[cron] scheduled jobs ok</code>. No <code>page_keys</code> row needed re-wrapping (count on <code>kek</code> version 1: 0)</td></tr>
+<tr><td>Remove version 1 from both sets; recreate</td><td>19:00:49</td><td><code>kek</code> [2], <code>idx</code> [2]. Served 200 at 19:01:13</td></tr>
+<tr><td>Next cron tick</td><td>19:05–19:06</td><td><code>[cron] scheduled jobs ok</code></td></tr>
+</tbody></table></div>
+<p><strong>Result: the procedure works end to end, with no data at risk.</strong></p>
+<p><strong>Limitation:</strong> <strong>no deployment encrypts any field yet.</strong> Neither <code>cmsConfig.sensitiveFields</code> nor any registered plugin declares one; Pi staging has 0 <code>page_keys</code>; and eventuai production has no <code>page_keys</code> table at all. So this rehearsal could not show re-wrapping of real page keys. That behaviour is covered by <code>test/field-crypto-sweep.test.ts</code>. Repeat the rehearsal on data the first time a page type declares sensitive fields.</p>
+<p><strong>Finding:</strong> the Cloudflare staging Worker&#39;s <code>PII_KEYRING</code> cannot be rotated in place. Its roots were generated for staging and kept nowhere, and Worker secrets cannot be read back, so a new version cannot be added beside the old one. That is harmless while no data is sealed. In production, the section 3 rule (roots kept offline) is what makes rotation possible.</p>
+<p><strong>Credential-compromise coverage so far:</strong></p>
+<div class="table"><table><thead><tr><th>Credential</th><th>Status</th></tr></thead><tbody>
+<tr><td><code>JWT_SECRET</code> (signs everyone out)</td><td>Rehearsed</td></tr>
+<tr><td><code>PII_KEYRING</code></td><td>Rehearsed</td></tr>
+<tr><td>Session revocation through role change and removal</td><td>Rehearsed</td></tr>
+<tr><td>OAuth client secret rotation</td><td><strong>Not rehearsed</strong>: needs the owner in Entra (new client secret, then <code>wrangler secret put MICROSOFT_CLIENT_SECRET</code>)</td></tr>
+<tr><td>Per-plugin secret rotation</td><td><strong>Not rehearsed</strong>: no plugin is registered on a staging instance today</td></tr>
+</tbody></table></div>
+
+</main>
+<footer>Edit this file directly. Record a review by adding a "Reviewed by" line under the header.</footer>
+</div>
+</body>
+</html>

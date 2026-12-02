@@ -394,7 +394,7 @@ async function proxyToPlugin(c: AppContext): Promise<Response> {
     // strict camera-off / no-wasm defaults.
     if (upstreamResponse.headers.get('x-cms-permissions') === 'camera') {
       response.headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
-      response.headers.set('Content-Security-Policy', buildContentSecurityPolicy(currentCspNonce(), { allowWasm: true }));
+      response.headers.set('Content-Security-Policy', buildContentSecurityPolicy(currentCspNonce(), { allowWasm: true, adminDocument: true }));
     }
     // Otherwise no explicit CSP — the global security middleware applies the
     // strict nonce policy (matching the nonce adminLayout embeds).

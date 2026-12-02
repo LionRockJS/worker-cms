@@ -1,0 +1,17 @@
+{
+  "description": "Dependency policy (G1; A.5.7, A.5.21, A.5.32, A.5.36, A.8.8). tools/check-dependencies.mjs applies it. Shipped packages are the production dependencies bundled into the Worker or its browser assets; tooling is everything used only to build and test. Exceptions are time-bounded and must name an owner and a reason; an expired exception, one longer than maxExceptionDays, or (with --audit) one that no longer matches a finding fails the check. Fix windows were approved by the owner on 2026-12-01 (see approval).",
+  "vulnerabilities": {
+    "block": {
+      "shipped": ["critical", "high"],
+      "tooling": ["critical"]
+    },
+    "fixWindowDays": { "critical": 7, "high": 30, "moderate": 90, "low": 180 },
+    "maxExceptionDays": 90
+  },
+  "licenses": {
+    "shipped": ["MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "0BSD", "CC0-1.0", "BlueOak-1.0.0", "Unlicense"],
+    "toolingDenied": ["AGPL-1.0", "AGPL-3.0", "GPL-1.0", "GPL-2.0", "GPL-3.0", "SSPL-1.0"]
+  },
+  "approval": {"by": "Colin Leung", "on": "2026-12-01", "triageOwner": "Colin Leung", "legalReview": "Not obtained; licence policy approved by the owner", "record": "docs/audit/decisions/2026-12-01-section-5-suppliers.html", "auditSchedule": "Weekly, Mondays: tools/check-dependencies.mjs --deployed for each deployed Worker"},
+  "exceptions": []
+}

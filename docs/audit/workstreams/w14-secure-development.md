@@ -55,18 +55,26 @@ The same checker fails on any action used by tag. Dependabot moves the pins.
 
 ### Blocking dependency audit
 
-The full audit reported **0 vulnerabilities** when the gate became blocking on 4 November 2026. Since 18 November 2026, CI runs `npm audit --omit=dev --audit-level=high` and blocks on high or critical findings in the production dependency tree. Findings in scope that cannot be fixed at once follow the exception procedure below.
+The full audit reported **0 vulnerabilities** when the gate became blocking on 4 November 2026. From 18 November 2026, CI ran `npm audit --omit=dev --audit-level=high`.
+
+Since 1 December 2026 (G1), the `audit` job and the verified release run `npm run check:vulnerabilities` ([tools/check-dependencies.mjs](../../../tools/check-dependencies.mjs)) against [dependency-policy.json](../../compliance/dependency-policy.json):
+- critical and high findings in shipped packages, and critical findings in tooling, block;
+- lower severities are listed with their fix window;
+- an exception in the policy file unblocks a finding only while it has an owner, a reason and an expiry within 90 days. Expired or stale exceptions fail the check.
+
+The same tool checks licences and `THIRD_PARTY_NOTICES.md` in `npm test`, writes the release SBOM, and with `--deployed -c <config>` audits the commit the live Worker runs. The full audit reported 0 vulnerabilities again on 1 December 2026.
 
 ### Gated deploy
 
 `npm run deploy` now runs [tools/deploy.mjs](../../../tools/deploy.mjs). It refuses when:
+- no Wrangler config is named with `-c` (A.8.18, 1 December 2026: there is no default target);
 - the working tree has uncommitted changes;
 - the branch has no upstream;
 - HEAD isn't on its upstream, i.e. it hasn't been pushed for CI to see.
 
 It then runs `type-check` and `npm test`. It deploys with `wrangler deploy --tag <commit> --message "<commit> <subject>"`, so `wrangler versions list` shows which commit each version is.
 
-Wrangler options pass through, for example `npm run deploy -- -c wrangler.production.toml`. There's no skip flag. A bypass means running `npx wrangler deploy` by hand, recorded as an exception.
+The config is required, for example `npm run deploy -- -c wrangler.production.toml`; other Wrangler options pass through. The resolved target is printed and each run is recorded in `.audit/privileged-utilities.jsonl` ([tools/privileged-utility.mjs](../../../tools/privileged-utility.mjs)). There's no skip flag. A bypass means running `npx wrangler deploy` by hand, recorded as an exception.
 
 Checked here: with uncommitted changes and no upstream, the gate refused with both reasons and deployed nothing. The success path wasn't run, because it uploads.
 
@@ -77,7 +85,7 @@ Checked here: with uncommitted changes and no upstream, the gate refused with bo
 3. **Test acceptance.** CI's `verify`, `upgrade-path` and `audit` jobs and CodeQL all pass on the final commit. A security fix adds a regression test, plus its register entry where it's a requirement.
 4. **Vulnerability handling.**
    - Proposed fix windows: Dependabot and CodeQL findings fixed within 7 days for critical, 30 for high and 90 for medium.
-   - An exception needs a dated, owned entry in the restricted evidence system with:
+   - An exception needs a dated, owned entry in `docs/compliance/dependency-policy.json` (CI reads it; evidence detail stays in the restricted system) with:
      - advisory or alert id;
      - affected path, and why it isn't reachable or how it's mitigated;
      - owner;
@@ -110,6 +118,20 @@ The representative change is **W13**: signal alerts and review receipts.
 What the walk shows: requirements, tests and rollback safety are now traceable in the repository. Review, CI on the exact commit, deployment approval and the platform rollback aren't, until the settings below exist.
 
 ## What W14 still needs from people
+
+*Update, 1 December 2026* ([section 4](../decisions/2026-12-01-section-4-production.html) and [section 6](../decisions/2026-12-01-section-6-release-acceptance.html)).
+
+**Checked or adopted:**
+
+- The live `main protection` ruleset matches `.github/rulesets/main.json`: code-owner review, no bypass actors.
+- The secure-coding standard is adopted.
+- The first release acceptance record passed.
+
+**Still open:**
+
+- A trial pull request.
+- Protected deploy credentials.
+- @kohanajs's review of the trust-boundary register.
 
 1. **The repository administrator turns on branch protection for `main`:**
    - pull request required, with 1 approval from someone other than the author, and stale approvals dismissed;

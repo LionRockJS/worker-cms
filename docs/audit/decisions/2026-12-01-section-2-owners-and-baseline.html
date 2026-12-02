@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner decisions: owners, baseline and evaluations, 1 December 2026 · 0xCMS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500;600&display=swap">
+<style>
+:root {
+  --page: #000; --panel: #17171c; --text: #fff; --soft: #c9c9d1; --muted: #8f8f9b; --hair: rgba(255,255,255,.1);
+  --cyan: #7ce7f9; --green: #7cf9bf; --gold: #ffc93c; --pink: #ff0062;
+  --font: "Barlow Semi Condensed", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; padding: 32px 16px 80px; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+header .tag { display: flex; align-items: center; gap: 12px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
+header .tag .rule { width: 44px; height: 2px; background: var(--cyan); }
+header nav { margin-top: 14px; font-size: 15px; color: var(--muted); }
+header nav a { margin-right: 18px; }
+h1 { margin: 14px 0 0; font-size: clamp(34px, 5vw, 52px); font-weight: 300; line-height: 1.05; letter-spacing: -.015em; }
+h2 { margin: 48px 0 12px; padding-top: 18px; border-top: 1px solid var(--hair); font-size: 28px; font-weight: 400; }
+h3 { margin: 28px 0 8px; font-size: 20px; font-weight: 500; color: var(--cyan); }
+p, li { font-size: 17px; font-weight: 300; line-height: 1.55; color: var(--soft); }
+p { max-width: 880px; }
+strong, b { color: var(--text); font-weight: 500; }
+a { color: var(--cyan); text-decoration: none; } a:hover { text-decoration: underline; }
+code { font: 14px var(--mono); color: var(--text); background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--panel); border-radius: 12px; padding: 14px 16px; overflow-x: auto; box-shadow: inset 0 0 0 1.5px var(--hair); }
+pre code { background: none; padding: 0; font-size: 13.5px; line-height: 1.5; }
+ul, ol { padding-left: 22px; } li { margin: 4px 0; } li > p { margin: 4px 0; }
+.table { overflow-x: auto; margin: 12px 0 18px; background: var(--panel); border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--hair); }
+thead th { font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border-top: 0; }
+td { font-weight: 300; color: var(--soft); line-height: 1.45; }
+li.task { list-style: none; display: flex; gap: 12px; margin: 10px 0 10px -22px; padding: 12px 14px; background: var(--panel); border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+li.task .box { flex: 0 0 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 15px; font-weight: 600; margin-top: 2px; box-shadow: inset 0 0 0 2px var(--muted); }
+li.task.done .box { background: var(--green); color: #000; box-shadow: none; }
+li.task.done { opacity: .78; }
+li.task > div > p { margin: 0; }
+.progress { margin-top: 18px; max-width: 520px; }
+.progress .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.progress .bar span { display: block; height: 100%; background: var(--green); }
+.progress p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.toc { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.toc a { font-size: 14px; padding: 5px 10px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--hair); color: var(--soft); }
+blockquote { margin: 14px 0; padding: 12px 16px; border-left: 3px solid var(--gold); background: var(--panel); border-radius: 0 12px 12px 0; } blockquote p { margin: 6px 0; }
+footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
+@media print { body { background: #fff; color: #000; } :root { --soft: #222; --muted: #555; --text: #000; --panel: #f4f4f6; --cyan: #0a5f8a; --hair: rgba(0,0,0,.15); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="tag"><span class="rule"></span>0xCMS · Decision record</div>
+  <h1>Owner decisions: owners, baseline and evaluations, 1 December 2026</h1>
+  <nav><a href="../../compliance-status.html">Compliance status</a><a href="../../owner-action-checklist.html">Owner action checklist</a><a href="../../owner-action-guide.html">Owner action guide</a><a href="../../audit/decisions/index.html">Decision records</a></nav>
+  
+  <div class="toc"><a href="#asset-control-and-risk-owners-a59">Asset, control and risk owners (A.5.9)</a><a href="#application-security-baseline-a826-iso-27034">Application security baseline (A.8.26 · ISO 27034)</a><a href="#hipaa-enterprise-risk-analysis-164308a1iiab">HIPAA enterprise risk analysis (§164.308(a)(1)(ii)(A–B))</a><a href="#periodic-compliance-evaluations-a536-164308a8">Periodic compliance evaluations (A.5.36 · §164.308(a)(8))</a></div>
+</header>
+<main>
+<p>Decisions for section 2 of the <a href="../../owner-action-checklist.html">owner action checklist</a>.</p>
+<ul>
+<li><strong>Decided by:</strong> Colin Leung (owner, @digi3colin), 1 December 2026.</li>
+<li><strong>Independent reviewer:</strong> @kohanajs. <strong>Review pending.</strong></li>
+</ul>
+<h2 id="asset-control-and-risk-owners-a59">Asset, control and risk owners (A.5.9)</h2>
+<div class="table"><table><thead><tr><th>Record</th><th>Owner</th><th>Reviewer</th><th>Next review</th></tr></thead><tbody>
+<tr><td>All 130 assets in <a href="../../compliance/asset-inventory.json">asset-inventory.json</a></td><td>Colin Leung</td><td>n/a</td><td>at each quarterly evaluation</td></tr>
+<tr><td>All 9 suppliers in <a href="../../compliance/supplier-register.json">supplier-register.json</a></td><td>Colin Leung</td><td>n/a</td><td>set in the section 5 supplier review</td></tr>
+<tr><td>All 59 in-scope controls in <a href="../../compliance/control-register.json">control-register.json</a></td><td>Colin Leung</td><td>@kohanajs</td><td>1 March 2027</td></tr>
+<tr><td>W15 controls ASC-01 to ASC-03 and risks RISK-01 to RISK-03</td><td>Colin Leung</td><td>@kohanajs (controls)</td><td>1 March 2027</td></tr>
+</tbody></table></div>
+<p>Inventory upkeep examples:</p>
+<ul>
+<li><strong>Add:</strong> <code>c65fdfc</code> added the workforce-report asset with the G7 change, and <code>check:inventory</code> reconciled it in the same commit.</li>
+<li><strong>Change:</strong> this decision changed the owner of every asset.</li>
+<li><strong>Retire:</strong> no asset has been retired yet. Record the first retirement here when it happens. Until then, this checklist item stays open.</li>
+</ul>
+<h2 id="application-security-baseline-a826-iso-27034">Application security baseline (A.8.26 · ISO 27034)</h2>
+<div class="table"><table><thead><tr><th>Item</th><th>Decision</th></tr></thead><tbody>
+<tr><td>Deployment in scope</td><td><strong>cowise production</strong> (<code>cms.cowise.com.hk</code>), a self-hosted 0xCMS on an older version. The <code>cowise.com.hk/cms</code> clone&#39;s <code>wrangler.toml</code> was never deployed (<a href="2026-12-01-section-4-production.html">section 4</a>). Verify its live configuration before relying on this approval. The eventuai deployment (<code>wrangler.production.toml</code> in this checkout) and the self-hosted Pi instances are outside this baseline</td></tr>
+<tr><td>Target profile</td><td><code>regulated</code>: the cowise config sets <code>REGULATED_MODE = &quot;true&quot;</code>. No PHI is processed yet, and regulated mode protects personal data</td></tr>
+<tr><td>Required controls</td><td>ASC-01 (reject invalid or revoked admin credentials), ASC-02 (PHI publication gate) and ASC-03 (regulated admission), each passing all its tests</td></tr>
+<tr><td>Residual risk</td><td>RISK-01 to RISK-03 are treated by ASC-01 to ASC-03. No risk is accepted</td></tr>
+<tr><td>Library</td><td>W15 r1, the seed library, approved as it stands rather than expanded first</td></tr>
+<tr><td>Target approval</td><td>Approved by @digi3colin for digest <code>5b5c5d0cb8aa05d1a65a59bda054ca63bdae4019ed38d211c83b1df91ea12e11</code>, as computed in this checkout</td></tr>
+</tbody></table></div>
+<p><em>Corrected 1 December 2026:</em> an earlier version of this record named <code>wrangler.production.toml</code> and the <code>ordinary</code> profile. That file is the eventuai deployment, and cowise runs in regulated mode. The <code>ordinary</code> approval is withdrawn and replaced by the <code>regulated</code> approval above.</p>
+<p>The digest covers the baseline file, <code>cms.features.json</code>, the referenced assets, and the referenced Annex A titles. A change to any of them needs a new approval. <strong>The cowise clone is at <code>0837bd7</code> (2 November), and its <code>cms.features.json</code> differs from this checkout (it has no <code>publish</code> key).</strong> After the clone is updated, run <code>npm run check:application-security</code> there and re-issue both approvals against the digest it prints.</p>
+<p><strong>Still open:</strong></p>
+<ol>
+<li>@kohanajs approves the library (scope <code>library</code>) against the digest the updated cowise checkout prints.</li>
+<li>Set the approvals file as the <code>CMS_RELEASE_REVIEWS_JSON</code> repository secret. The release workflow needs it, and it does not exist yet.</li>
+<li>Link requirements to release acceptance evidence at the first verified release (section 6).</li>
+</ol>
+<p>The approvals file is kept outside the repository, as the plan requires.</p>
+<h3 id="repository-review-settings-checked-1-december-2026">Repository review settings, checked 1 December 2026</h3>
+<p>Read through the GitHub API as @digi3colin:</p>
+<ul>
+<li><strong>Ruleset:</strong> <code>main protection</code> (id 26515992) is <code>active</code> on the default branch. Its rules match <a href="../../../.github/rulesets/main.json">.github/rulesets/main.json</a> exactly. It has no bypass actors, and <code>current_user_can_bypass</code> is <code>never</code>.</li>
+<li><strong>Pull request rule:</strong> 1 approval, code-owner review required, stale reviews dismissed on push, last-push approval required, and threads must be resolved.</li>
+<li><strong>Required checks:</strong> <code>verify</code>, <code>upgrade-path</code>, <code>audit</code> and <code>analyze</code>, with strict status-check policy.</li>
+<li><strong>Access:</strong><ul>
+<li>Repository collaborators: <code>digi3colin</code> (admin) and <code>kohanajs</code> (write).</li>
+<li>Organization members: <code>digi3colin</code> only, who is also the only org admin. <code>kohanajs</code> is an outside collaborator.</li>
+</ul>
+</li>
+<li><strong>Environments:</strong> there are no GitHub environments, and there are no repository Actions secrets. This is an open finding for section 4.</li>
+</ul>
+<h2 id="hipaa-enterprise-risk-analysis-164308a1iiab">HIPAA enterprise risk analysis (§164.308(a)(1)(ii)(A–B))</h2>
+<p>The organization does not create, receive, keep or transmit ePHI today. The enterprise ePHI risk analysis is <strong>not applicable now</strong>. It is <strong>required before the first ePHI is processed</strong>, and before <code>REGULATED_MODE</code> is enabled on any deployment. Revisit this at each annual evaluation.</p>
+<h2 id="periodic-compliance-evaluations-a536-164308a8">Periodic compliance evaluations (A.5.36 · §164.308(a)(8))</h2>
+<div class="table"><table><thead><tr><th>Evaluation</th><th>When</th><th>Covers</th><th>Reviewer</th></tr></thead><tbody>
+<tr><td>Quarterly technical</td><td>March, June, September, December, starting 1 March 2027</td><td><code>npm test</code> registers, the vulnerability audit with <code>--deployed</code>, configuration drift with <code>--deployed</code>, the GitHub ruleset and admin lists, and backlog warnings</td><td>@kohanajs</td></tr>
+<tr><td>Annual full</td><td>Each December, starting December 2027</td><td>Every control and operating procedure, the risk acceptances (including the A.6.7 gateway acceptance), suppliers, and ePHI applicability</td><td>@kohanajs</td></tr>
+</tbody></table></div>
+<p>Keep dated results in <code>docs/audit/reviews/</code>.</p>
+
+</main>
+<footer>Edit this file directly. Record a review by adding a "Reviewed by" line under the header.</footer>
+</div>
+</body>
+</html>

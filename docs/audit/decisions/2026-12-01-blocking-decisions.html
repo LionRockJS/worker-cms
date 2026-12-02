@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner decisions: the four blockers, 1 December 2026 · 0xCMS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500;600&display=swap">
+<style>
+:root {
+  --page: #000; --panel: #17171c; --text: #fff; --soft: #c9c9d1; --muted: #8f8f9b; --hair: rgba(255,255,255,.1);
+  --cyan: #7ce7f9; --green: #7cf9bf; --gold: #ffc93c; --pink: #ff0062;
+  --font: "Barlow Semi Condensed", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; padding: 32px 16px 80px; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+header .tag { display: flex; align-items: center; gap: 12px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
+header .tag .rule { width: 44px; height: 2px; background: var(--cyan); }
+header nav { margin-top: 14px; font-size: 15px; color: var(--muted); }
+header nav a { margin-right: 18px; }
+h1 { margin: 14px 0 0; font-size: clamp(34px, 5vw, 52px); font-weight: 300; line-height: 1.05; letter-spacing: -.015em; }
+h2 { margin: 48px 0 12px; padding-top: 18px; border-top: 1px solid var(--hair); font-size: 28px; font-weight: 400; }
+h3 { margin: 28px 0 8px; font-size: 20px; font-weight: 500; color: var(--cyan); }
+p, li { font-size: 17px; font-weight: 300; line-height: 1.55; color: var(--soft); }
+p { max-width: 880px; }
+strong, b { color: var(--text); font-weight: 500; }
+a { color: var(--cyan); text-decoration: none; } a:hover { text-decoration: underline; }
+code { font: 14px var(--mono); color: var(--text); background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--panel); border-radius: 12px; padding: 14px 16px; overflow-x: auto; box-shadow: inset 0 0 0 1.5px var(--hair); }
+pre code { background: none; padding: 0; font-size: 13.5px; line-height: 1.5; }
+ul, ol { padding-left: 22px; } li { margin: 4px 0; } li > p { margin: 4px 0; }
+.table { overflow-x: auto; margin: 12px 0 18px; background: var(--panel); border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--hair); }
+thead th { font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border-top: 0; }
+td { font-weight: 300; color: var(--soft); line-height: 1.45; }
+li.task { list-style: none; display: flex; gap: 12px; margin: 10px 0 10px -22px; padding: 12px 14px; background: var(--panel); border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+li.task .box { flex: 0 0 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 15px; font-weight: 600; margin-top: 2px; box-shadow: inset 0 0 0 2px var(--muted); }
+li.task.done .box { background: var(--green); color: #000; box-shadow: none; }
+li.task.done { opacity: .78; }
+li.task > div > p { margin: 0; }
+.progress { margin-top: 18px; max-width: 520px; }
+.progress .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.progress .bar span { display: block; height: 100%; background: var(--green); }
+.progress p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.toc { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.toc a { font-size: 14px; padding: 5px 10px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--hair); color: var(--soft); }
+blockquote { margin: 14px 0; padding: 12px 16px; border-left: 3px solid var(--gold); background: var(--panel); border-radius: 0 12px 12px 0; } blockquote p { margin: 6px 0; }
+footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
+@media print { body { background: #fff; color: #000; } :root { --soft: #222; --muted: #555; --text: #000; --panel: #f4f4f6; --cyan: #0a5f8a; --hair: rgba(0,0,0,.15); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="tag"><span class="rule"></span>0xCMS · Decision record</div>
+  <h1>Owner decisions: the four blockers, 1 December 2026</h1>
+  <nav><a href="../../compliance-status.html">Compliance status</a><a href="../../owner-action-checklist.html">Owner action checklist</a><a href="../../owner-action-guide.html">Owner action guide</a><a href="../../audit/decisions/index.html">Decision records</a></nav>
+  
+  <div class="toc"><a href="#1-backup-destination-w11-a530-a813">1. Backup destination (W11 · A.5.30, A.8.13)</a><a href="#2-field-level-disclosure-rules-g3-a811-a513">2. Field-level disclosure rules (G3 · A.8.11, A.5.13)</a><a href="#3-remote-access-gateway-g4-a67-a820">3. Remote-access gateway (G4 · A.6.7, A.8.20)</a><a href="#4-recovery-and-capacity-targets-g6-w11-a529-a86-hipaa-164308a7">4. Recovery and capacity targets (G6, W11 · A.5.29, A.8.6 · HIPAA §164.308(a)(7))</a></div>
+</header>
+<main>
+<p>Decisions for section 1 of the <a href="../../owner-action-checklist.html">owner action checklist</a>. They unblock W11 (backups), G3 (masking and labels), G4 (remote access) and G6 (recovery and capacity).</p>
+<ul>
+<li><strong>Decided by:</strong> Colin Leung (owner, @digi3colin), 1 December 2026.</li>
+<li><strong>Independent reviewer:</strong> @kohanajs. <strong>Review pending.</strong> Add the review date and outcome here when it is done.</li>
+<li><strong>Revision when decided:</strong> <code>96caa3e</code>.</li>
+</ul>
+<h2 id="1-backup-destination-w11-a530-a813">1. Backup destination (W11 · A.5.30, A.8.13)</h2>
+<div class="table"><table><thead><tr><th>Item</th><th>Decision</th></tr></thead><tbody>
+<tr><td>Destination</td><td>A dedicated on-premises NAS, separate from the <code>cms.local</code> Pi that runs the self-hosted CMS and staging</td></tr>
+<tr><td>Scope</td><td>Private D1 (<code>DB</code>), published D1 (<code>PUBLISHED_DB</code>), R2 <code>MEDIA_BUCKET</code>, <code>PUBLISH_BUCKET</code>, <code>AUDIT_BUCKET</code> and <code>AUDIT_OUTAGE_BUCKET</code>, and the events plugin data</td></tr>
+<tr><td>Frequency</td><td>Daily</td></tr>
+<tr><td>Retention</td><td>30 daily copies plus 12 month-end copies</td></tr>
+</tbody></table></div>
+<p>Conditions that follow from the decision:</p>
+<ul>
+<li>Copies are taken with a read-only Cloudflare token used only for backup. The NAS holds its own credentials, which are not stored in Cloudflare.</li>
+<li>R2 copies must keep custom metadata (<code>cmsPrivate</code>), as the W11 restore procedure requires.</li>
+<li>An export holds every row, including personal data and any PHI. The NAS needs encryption at rest and access limited to the operations owner. Record how the encryption key is held.</li>
+<li>The month-end copies mean erased personal data can remain in backups for up to 12 months. The W12 retention notice and the individual-request procedure (checklist section 7) must say so. A restore must re-apply erasures (W11 restore step 5).</li>
+<li>The NAS is one physical site. Record that limit in the risk register. Off-site rotation is not decided here.</li>
+</ul>
+<p>Still to do: automate the export and copy, then run the timed restore drill in checklist section 8.</p>
+<h2 id="2-field-level-disclosure-rules-g3-a811-a513">2. Field-level disclosure rules (G3 · A.8.11, A.5.13)</h2>
+<div class="table"><table><thead><tr><th>Audience</th><th>Personal-data fields (PII/PHI classes)</th></tr></thead><tbody>
+<tr><td>Admin users with <code>pii:reveal</code></td><td>Clear values on screen and in exports</td></tr>
+<tr><td>Admin users without <code>pii:reveal</code>: read-only views</td><td>Masked (current behaviour)</td></tr>
+<tr><td>Admin users without <code>pii:reveal</code>: editors</td><td><strong>Masked, replace-only.</strong> The server never sends the original value. The user may type a complete new value but cannot see or partly edit the old one</td></tr>
+<tr><td>Exports (CSV/JSON)</td><td>Masked unless the exporting user has <code>pii:reveal</code></td></tr>
+<tr><td>Plugin APIs</td><td>Clear values only when the plugin&#39;s approved trust grant names that classification; masked otherwise</td></tr>
+<tr><td>Public site</td><td>Never: the PHI publish gate and sensitivity floors stay as they are</td></tr>
+</tbody></table></div>
+<p><strong>Labels:</strong> admin screens and exported files carry the PII/PHI classification label.</p>
+<p>Still to do (code, G3): replace-only masking in writable editors, masking in exports and plugin APIs according to the grant, and label propagation, each with tests showing that originals never reach unauthorized responses, DOM attributes, JSON, exports or caches.</p>
+<h2 id="3-remote-access-gateway-g4-a67-a820">3. Remote-access gateway (G4 · A.6.7, A.8.20)</h2>
+<p><strong>Decision: no gateway.</strong> Admin access relies on application sign-in plus the per-role <a href="../../account-ip-access.md">IP allowlist</a>.</p>
+<p>This is a <strong>risk acceptance</strong>. A.6.7 stays partial.</p>
+<ul>
+<li><strong>Condition:</strong> every role with <code>users:manage</code>, <code>roles:manage</code>, <code>plugin:manage</code> or <code>audit:read</code> has a nonempty IP allowlist in each production deployment. Any <strong>No IP limit</strong> user exemption is listed and justified. Verify this in checklist section 4.</li>
+<li><strong>Accepted until:</strong> December 2027. Review at the annual compliance evaluation, or earlier if a deployment starts processing PHI.</li>
+<li>Device checks are not enforced by any gateway. Workstation rules are decided in checklist section 3.</li>
+</ul>
+<h2 id="4-recovery-and-capacity-targets-g6-w11-a529-a86-hipaa-164308a7">4. Recovery and capacity targets (G6, W11 · A.5.29, A.8.6 · HIPAA §164.308(a)(7))</h2>
+<p><strong>Critical services and data</strong> (all are covered by the targets below):</p>
+<ol>
+<li>Admin CMS and the private database</li>
+<li>Public site and the published database</li>
+<li>Media and audit archive (R2)</li>
+<li>Events plugin data (cms-plugin-events keeps its own backup, which must meet the same targets)</li>
+</ol>
+<p><strong>Recovery targets</strong> (approved as proposed in <a href="../workstreams/w11-backup-continuity.md">W11</a>):</p>
+<div class="table"><table><thead><tr><th>Scenario</th><th>Recovery route</th><th>RPO</th><th>RTO</th></tr></thead><tbody>
+<tr><td>Bad change, bad import or mistaken deletion in D1</td><td>Time Travel restore</td><td>1 minute</td><td>2 hours</td></tr>
+<tr><td>Media or snapshot object deleted or corrupted</td><td>Restore from the NAS copy</td><td>24 hours</td><td>4 hours</td></tr>
+<tr><td>Cloudflare account lost or database deleted</td><td>New account and resources from the NAS copies</td><td>24 hours</td><td>2 working days</td></tr>
+<tr><td>Cloudflare regional or global outage</td><td>Wait; no second provider</td><td>n/a</td><td>Cloudflare&#39;s own restoration</td></tr>
+</tbody></table></div>
+<p><strong>Emergency read-only mode: required.</strong> During recovery, editors can still read and every write is refused. This is new code. Until it exists, a restore means taking the CMS offline.</p>
+<p><strong>Capacity budgets:</strong> approved as proposed in <a href="../../compliance/capacity-budgets.json">capacity-budgets.json</a>:</p>
+<ul>
+<li>Backlog warnings: audit outbox 50, open external operations 100, queued jobs 100, pending erasures 500.</li>
+<li>Load-test p95: <code>/auth/login</code> 400 ms, layout view 250 ms, favicon 150 ms.</li>
+<li>Error rate: at most 1%.</li>
+</ul>
+<p>These targets are the pass criteria for the restore drill and load test in checklist section 8.</p>
+
+</main>
+<footer>Edit this file directly. Record a review by adding a "Reviewed by" line under the header.</footer>
+</div>
+</body>
+</html>

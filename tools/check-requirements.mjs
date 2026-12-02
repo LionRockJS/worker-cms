@@ -15,16 +15,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { testTitles } from './registered-tests.mjs';
 
 const rootDir = fileURLToPath(new URL('..', import.meta.url));
 const quiet = process.argv.includes('--quiet');
 const read = (file) => JSON.parse(readFileSync(path.join(rootDir, file), 'utf8'));
-
-/** The literal titles passed to it(), test() and their .each() forms. */
-function testTitles(source) {
-  const pattern = /\b(?:it|test)(?:\.(?:each\([\s\S]*?\)|skip|only|concurrent))?\(\s*(['"`])((?:\\.|(?!\1).)+)\1/g;
-  return new Set([...source.matchAll(pattern)].map((match) => match[2].replace(/\\(.)/g, '$1')));
-}
 
 function check() {
   const errors = [];

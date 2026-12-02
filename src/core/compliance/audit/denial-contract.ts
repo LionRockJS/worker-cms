@@ -15,7 +15,7 @@ export const PERMISSION_DENIAL_REASONS = [
   'plugin_identity_claimed', 'plugin_identity_required', 'plugin_file_prefix_conflict',
   'locale_protected', 'locale_default_required', 'locale_ui_required', 'locale_fallback_invalid',
   'ip_not_allowed', 'editor_required', 'target_role_exceeds_authority', 'requested_role_exceeds_authority',
-  'grant_exceeds_authority', 'locked_role', 'builtin_role', 'self_deletion', 'last_administrator', 'management_permission_changed', 'unknown'] as const;
+  'grant_exceeds_authority', 'locked_role', 'builtin_role', 'self_deletion', 'last_administrator', 'management_permission_changed', 'self_approval', 'unknown'] as const;
 export type PermissionDenialReason = typeof PERMISSION_DENIAL_REASONS[number];
 export const permissionDenialReason = (value: string) => (PERMISSION_DENIAL_REASONS as readonly string[]).includes(value) ? value : 'unknown';
 

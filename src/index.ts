@@ -31,10 +31,12 @@ import { assertRegulatedWritesAllowed, isPluginApprovalRevocation, regulatedRequ
 import { FieldCryptoError } from './core/compliance/field-crypto/keyring';
 import { runSealedFieldSweep } from './core/pages/sealed-field-sweep';
 import { featureInstalled } from './features';
-import { generateCspNonce, requestContext } from './core/http/request-context';
+import { currentCspNonce, generateCspNonce, requestContext } from './core/http/request-context';
 import { viewRevision } from './core/http/view-revision';
 import type { Env, Variables, WorkerEnv } from './types';
 import { drainAuditMutationOutbox } from './core/compliance/audit/audit-mutation-outbox';
+import { markInterruptedOperations } from './core/compliance/operations/external-operations';
+import { backlogMetrics, overBudget } from './core/compliance/operations/backlog';
 import { pruneWithoutArchive } from './core/compliance/audit/audit-retention';
 import { SessionEvidenceUnavailableError } from './core/compliance/audit/session-evidence';
 import { AuthDenialEvidenceUnavailableError } from './core/compliance/audit/denials';
@@ -42,6 +44,7 @@ import { maintainSessionHygiene } from './core/auth/sessions/sessions';
 import { coreExtensions } from './core/extensions';
 import { withD1Sessions } from './core/db/d1-sessions';
 import { loadCustomIconSprite } from './core/settings/icons';
+import { imagePreviewDocument } from './core/render/image-preview';
 import { CUSTOM_ICON_SPRITE_PATH } from './core/render/icon-sprite';
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -99,7 +102,7 @@ app.use('*', async (c, next) => {
   const cspNonce = generateCspNonce();
   await requestContext.run({ cspNonce, auditRequest:auditRequestFrom(c) }, () => next());
   c.res = withSensitiveCacheHeaders(
-    withSecurityHeaders(c.res, cspNonce),
+    withSecurityHeaders(c.res, cspNonce, { adminDocument: path === '/admin' || path.startsWith('/admin/') }),
     c.req.raw
   );
   return undefined;
@@ -192,6 +195,8 @@ app.get(CUSTOM_ICON_SPRITE_PATH, async (c) => {
   } });
 });
 
+app.get('/assets/image-preview', () => imagePreviewDocument(currentCspNonce()));
+
 app.get('/assets/*', async (c) => {
   const assetPath = new URL(c.req.url).pathname;
   const response = await c.env.VIEWS.fetch(`https://views.local${assetPath}`);
@@ -205,6 +210,7 @@ app.get('/assets/*', async (c) => {
 });
 
 // ── Login shortcut ────────────────────────────────────────────────────────────
+
 app.get('/login', (c) => c.redirect('/auth/login'));
 
 // ── Favicon ───────────────────────────────────────────────────────────────────
@@ -291,6 +297,13 @@ export default {
     const sessionEnv = withD1Sessions(env, featureInstalled('publish'));
     await maintainSessionHygiene(sessionEnv);
     await drainAuditMutationOutbox(sessionEnv, undefined, 10);
+    // W4b R5: a send whose lease expired without an outcome is uncertain.
+    try {
+      const interrupted = await markInterruptedOperations(sessionEnv);
+      if (interrupted) console.log(`external operations: ${interrupted} interrupted send(s) marked uncertain`);
+    } catch (error) {
+      console.error('external operation sweep failed', error);
+    }
     const pruned = await pruneWithoutArchive(sessionEnv, featureInstalled('audit'));
     if (pruned) console.log(`audit retention: pruned ${pruned} unarchived events`);
     await runFeatureMonitoringWork(sessionEnv);
@@ -304,6 +317,15 @@ export default {
     }
     for (const featureWork of await runFeatureScheduledWork(sessionEnv)) {
       console.log(featureWork);
+    }
+    // G6 (A.8.6): one structured backlog line per tick, and a warning to alert on.
+    try {
+      const backlog = await backlogMetrics(sessionEnv);
+      console.log(JSON.stringify({ event: 'cms.backlog', ...backlog }));
+      const over = overBudget(backlog);
+      if (over.length) console.warn(JSON.stringify({ event: 'cms.backlog-over-budget', queues: over }));
+    } catch (error) {
+      console.error('backlog metrics unavailable', error);
     }
   },
 };

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R6 acceptance on Cloudflare staging: F5–F9, concurrency, growth and rollback, 1 December 2026 · 0xCMS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500;600&display=swap">
+<style>
+:root {
+  --page: #000; --panel: #17171c; --text: #fff; --soft: #c9c9d1; --muted: #8f8f9b; --hair: rgba(255,255,255,.1);
+  --cyan: #7ce7f9; --green: #7cf9bf; --gold: #ffc93c; --pink: #ff0062;
+  --font: "Barlow Semi Condensed", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; padding: 32px 16px 80px; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+header .tag { display: flex; align-items: center; gap: 12px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
+header .tag .rule { width: 44px; height: 2px; background: var(--cyan); }
+header nav { margin-top: 14px; font-size: 15px; color: var(--muted); }
+header nav a { margin-right: 18px; }
+h1 { margin: 14px 0 0; font-size: clamp(34px, 5vw, 52px); font-weight: 300; line-height: 1.05; letter-spacing: -.015em; }
+h2 { margin: 48px 0 12px; padding-top: 18px; border-top: 1px solid var(--hair); font-size: 28px; font-weight: 400; }
+h3 { margin: 28px 0 8px; font-size: 20px; font-weight: 500; color: var(--cyan); }
+p, li { font-size: 17px; font-weight: 300; line-height: 1.55; color: var(--soft); }
+p { max-width: 880px; }
+strong, b { color: var(--text); font-weight: 500; }
+a { color: var(--cyan); text-decoration: none; } a:hover { text-decoration: underline; }
+code { font: 14px var(--mono); color: var(--text); background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--panel); border-radius: 12px; padding: 14px 16px; overflow-x: auto; box-shadow: inset 0 0 0 1.5px var(--hair); }
+pre code { background: none; padding: 0; font-size: 13.5px; line-height: 1.5; }
+ul, ol { padding-left: 22px; } li { margin: 4px 0; } li > p { margin: 4px 0; }
+.table { overflow-x: auto; margin: 12px 0 18px; background: var(--panel); border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--hair); }
+thead th { font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border-top: 0; }
+td { font-weight: 300; color: var(--soft); line-height: 1.45; }
+li.task { list-style: none; display: flex; gap: 12px; margin: 10px 0 10px -22px; padding: 12px 14px; background: var(--panel); border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+li.task .box { flex: 0 0 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 15px; font-weight: 600; margin-top: 2px; box-shadow: inset 0 0 0 2px var(--muted); }
+li.task.done .box { background: var(--green); color: #000; box-shadow: none; }
+li.task.done { opacity: .78; }
+li.task > div > p { margin: 0; }
+.progress { margin-top: 18px; max-width: 520px; }
+.progress .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.progress .bar span { display: block; height: 100%; background: var(--green); }
+.progress p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.toc { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.toc a { font-size: 14px; padding: 5px 10px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--hair); color: var(--soft); }
+blockquote { margin: 14px 0; padding: 12px 16px; border-left: 3px solid var(--gold); background: var(--panel); border-radius: 0 12px 12px 0; } blockquote p { margin: 6px 0; }
+footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
+@media print { body { background: #fff; color: #000; } :root { --soft: #222; --muted: #555; --text: #000; --panel: #f4f4f6; --cyan: #0a5f8a; --hair: rgba(0,0,0,.15); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="tag"><span class="rule"></span>0xCMS · Decision record</div>
+  <h1>R6 acceptance on Cloudflare staging: F5–F9, concurrency, growth and rollback, 1 December 2026</h1>
+  <nav><a href="../../compliance-status.html">Compliance status</a><a href="../../owner-action-checklist.html">Owner action checklist</a><a href="../../owner-action-guide.html">Owner action guide</a><a href="../../audit/decisions/index.html">Decision records</a></nav>
+  
+  <div class="toc"><a href="#mode-switches-and-versions">Mode switches and versions</a><a href="#test-plugin">Test plugin</a><a href="#fault-scenarios-f5f9">Fault scenarios F5–F9</a><a href="#concurrency-and-capacity">Concurrency and capacity</a><a href="#rollback-rehearsal-pass-mechanics">Rollback rehearsal: pass (mechanics)</a><a href="#back-in-regulated-mode">Back in regulated mode</a><a href="#findings">Findings</a><a href="#synthetic-data-left-on-staging">Synthetic data left on staging</a></div>
+</header>
+<main>
+<p>These are the rest of the W4b R6 release-candidate scenarios from the <a href="../runbooks/w4b-r6-acceptance.md">runbook</a>, run on <code>worker-cms-staging</code>. F1–F4 passed earlier the same day; see the <a href="2026-12-01-section-7-privacy-audit.html">section 7 record</a>. All times are UTC on 1 December 2026, the clock the Worker, D1 and audit events use.</p>
+<ul>
+<li><strong>Run by:</strong> a Claude Code session for Colin Leung (owner). Admin actions used staging user 1 (Colin Leung), signed in through Microsoft.</li>
+<li><strong>Candidate:</strong> commit <code>eb89df6</code> on <code>origin/development</code>. It was deployed through the gated <code>npm run deploy</code>, which passed type-check, 4246 tests and the schema check. It was deployed from a clean worktree at that commit, so the shared checkout was not touched.</li>
+<li><strong>Data:</strong> synthetic only. Page names start with &quot;R6&quot;. No personal data was used.</li>
+<li><strong>Production:</strong> not touched. Only <code>wrangler.staging.toml</code> and staging resources were used.</li>
+</ul>
+<h2 id="mode-switches-and-versions">Mode switches and versions</h2>
+<div class="table"><table><thead><tr><th>Time</th><th>Version</th><th>Change</th></tr></thead><tbody>
+<tr><td>16:56:37</td><td><code>39c3e49d…</code> (<code>eb89df6</code>)</td><td><code>REGULATED_MODE</code> set <strong>off</strong> for the drills</td></tr>
+<tr><td>17:21:27</td><td><code>fd5056ea…</code> (<code>206a859</code>)</td><td>Rollback rehearsal: <code>npx wrangler rollback</code></td></tr>
+<tr><td>17:24:02</td><td><code>486207d8…</code> (<code>eb89df6</code>)</td><td><code>REGULATED_MODE</code> back <strong>on</strong></td></tr>
+</tbody></table></div>
+<p>Each gated deploy is recorded in <code>.audit/privileged-utilities.jsonl</code>. The deploy worktree&#39;s entries are copied into the main checkout&#39;s log. <code>wrangler rollback</code> and the queue commands below are not captured by that log, so they are recorded here.</p>
+<h2 id="test-plugin">Test plugin</h2>
+<p>The plugin was a throwaway Worker, <code>cms-r6-test-plugin-staging</code>, in the Cowise Idea Lab account. It was deployed before 16:54, registered at 16:57:47 (<code>plugin.create</code>, <code>plugin.identity.claim</code>) and unregistered at 17:06:50 (<code>plugin.delete</code>, identity pin removed). The Worker itself was deleted at 17:07:25.</p>
+<ul>
+<li>Its manifest id was <code>events</code>. The host queues a plugin admin action as a background job only for that id, on <code>/events/&lt;n&gt;/duplicate</code> or <code>/events/&lt;n&gt;/delete</code> (<code>src/features/plugins/routes/admin-proxy.ts:427</code>). F9 therefore needs that id.</li>
+<li>It declared <code>publishTarget: true</code> and the <code>update</code> hook, later also <code>create</code> and <code>publish</code>. Publish endpoints returned <strong>500</strong>, hook endpoints <strong>503</strong>, and admin POSTs <strong>500</strong>.</li>
+<li>It logged the method, path and <code>x-cms-operation-id</code> of each request. These were captured with <code>wrangler tail</code>.</li>
+</ul>
+<h2 id="fault-scenarios-f5f9">Fault scenarios F5–F9</h2>
+<div class="table"><table><thead><tr><th>#</th><th>Staged</th><th>Expected</th><th>Observed</th><th>Result</th></tr></thead><tbody>
+<tr><td>F5</td><td>17:00:34: published page <code>23240324013655</code> (uuid <code>f0c14949…</code>) with the plugin target returning 500</td><td><code>publish.page</code> for <code>plugin:events</code> stays <code>uncertain</code>; the GET lists it; resolve with a reason closes it <code>manual</code>; <code>publish.operation-resolve</code> carries the reason</td><td>Operation <code>834c1eb5…</code> (<code>plugin:events</code>) was <code>uncertain</code> with 1 attempt. The D1 operation <code>0515990b…</code> was <code>done</code>. The plugin received <code>x-cms-operation-id: 834c1eb5…</code>. It was still <code>uncertain</code> after the 17:05 tick (<code>publication operations: {&quot;unknown&quot;:1}</code>), and <code>GET /admin/settings/publication-operations</code> listed it. A resolve with a 5-character reason got <code>400 reason_required</code>. At 17:05:45 a resolve with a reason closed it <code>resolved</code>/<code>manual</code>, and <code>publish.operation-resolve</code> (17:05:45.507) carries the reason. A second resolve got <code>409 operation_not_uncertain</code></td><td><strong>Pass</strong></td></tr>
+<tr><td>F6</td><td>Queue delivery paused (17:07:28). Bulk publish of page <code>23240354114832</code> queued as job <code>7c176b51…</code> (17:07:33), then the queue was purged to simulate a lost signal. 17:07:52: runbook SQL (below). Delivery resumed at 17:08:16</td><td>The jobs cron resends; the job runs once; the operation is <code>resolved</code>/<code>reapplied</code></td><td>The 17:10 tick logged <code>job signals: {&quot;reapplied&quot;:1,…}</code>. <code>queue:7c176b51…</code> became <code>resolved</code>/<code>reapplied</code>, attempts 2. The job had one <code>job.claim</code> (attempt 1) and finished <code>done</code> at 17:10:23. There was exactly one <code>publish.page</code> operation (<code>9d1948f5…</code>), and the published row carries it as <code>last_operation_id</code></td><td><strong>Pass</strong></td></tr>
+<tr><td>F7</td><td>While paused: the same kind of bulk action (unpublish page <code>23240324013655</code>) queued as job A <code>10d08bed…</code> (17:08:01). Queue purged; 17:08:14: runbook SQL on job A. Delivery resumed, then the identical request was resubmitted as job B <code>8f049124…</code> (17:08:23)</td><td>A&#39;s operation stays <code>uncertain</code> (resubmission); B runs; nothing runs twice</td><td>B ran once (claimed 17:08:31, <code>done</code>, one <code>publish.unpublish</code> <code>73db7f68…</code>). The 17:10 tick logged <code>…&quot;resubmitted&quot;:1</code>. <code>queue:10d08bed…</code> stayed <code>uncertain</code>, and job A stayed <code>queued</code> with 0 attempts, never claimed</td><td><strong>Pass</strong></td></tr>
+<tr><td>F8</td><td>Page <code>23240354114832</code> (uuid <code>591b8690…</code>) saved at 17:04:25 with the hook returning 503. See the note below the table: its page access policy was first disabled by SQL</td><td>The save succeeds; <code>plugin.hook</code> is <code>uncertain</code>; the request carried <code>x-cms-operation-id</code></td><td>The save succeeded (<code>page.update</code> at 17:04:27.017). <code>user.hook</code> intent had <code>delivery_id</code> <code>b23dffbe…</code>, and operation <code>b23dffbe…</code> (<code>plugin.hook</code>, <code>plugin:events</code>) was <code>uncertain</code>. The plugin received <code>x-cms-operation-id: b23dffbe…</code>. It was still <code>uncertain</code> after the 17:05 tick, then resolved <code>manual</code> at 17:05:46 with the reason audited</td><td><strong>Pass</strong></td></tr>
+<tr><td>F9</td><td>17:01:18: <code>POST /admin/plugins/events/events/1/duplicate</code> (queued as job <code>2cc86fb2…</code>); the plugin returned 500</td><td>The job is <code>failed</code> with its outcome receipt; <code>plugin.dispatch</code> <code>job:&lt;id&gt;</code> is <code>uncertain</code></td><td>The job was <code>failed</code> with the error &quot;Plugin action returned 500&quot;. The audit trail runs <code>job.enqueue</code> → <code>job.claim</code> → <code>user.job-disclosure</code> → <code>job.outcome</code> (status <code>failed</code>). <code>job:2cc86fb2…</code> (<code>plugin.dispatch</code>) was <code>uncertain</code>, and the plugin received <code>x-cms-operation-id: job:2cc86fb2…</code> and <code>x-cms-background-job: 1</code>. It was still <code>uncertain</code> after the 17:05 tick, then resolved <code>manual</code> at 17:05:47 with the reason audited</td><td><strong>Pass</strong></td></tr>
+</tbody></table></div>
+<p><strong>F8 staging note: hooks skip pages that have a per-page access policy.</strong> Hook delivery sends only pages with <strong>no enabled</strong> access policy (<code>legacyPageFilter</code> in <code>src/features/plugins/hooks.ts</code>). Every page created in the admin gets an owner-only policy, mode 600 (<code>src/core/compliance/evidence/pages/draft-content.ts:93</code>), and the access screen cannot turn one off. Saving and creating admin pages at 16:58–17:03 therefore sent no hook and logged nothing. To exercise F8, the F8 page&#39;s policy was disabled by SQL. This models a page created by a plugin or a legacy page. The policy was restored at 17:06:53. See finding 1.</p>
+<h3 id="sql-staged-staging-db-only">SQL staged (staging <code>DB</code> only)</h3>
+<div class="table"><table><thead><tr><th>Time</th><th>Statement</th><th>Purpose</th></tr></thead><tbody>
+<tr><td>17:04:20</td><td><code>UPDATE page_access_policies SET enabled = 0 WHERE page_uuid = &#39;591b8690-2f69-48bc-82f0-836d0758c4a3&#39; AND enabled = 1</code></td><td>F8: a page without a per-page policy</td></tr>
+<tr><td>17:06:53</td><td><code>UPDATE page_access_policies SET enabled = 1 WHERE page_uuid = &#39;591b8690-2f69-48bc-82f0-836d0758c4a3&#39; AND enabled = 0</code></td><td>F8 cleanup</td></tr>
+<tr><td>17:07:52</td><td><code>UPDATE external_operations SET state = &#39;uncertain&#39; WHERE id = &#39;queue:7c176b51-0d9f-415a-b618-c4dde52f0b17&#39;</code></td><td>F6</td></tr>
+<tr><td>17:07:52</td><td><code>UPDATE admin_jobs SET status = &#39;queued&#39;, attempts = 0 WHERE id = &#39;7c176b51-0d9f-415a-b618-c4dde52f0b17&#39;</code></td><td>F6</td></tr>
+<tr><td>17:08:14</td><td><code>UPDATE external_operations SET state = &#39;uncertain&#39; WHERE id = &#39;queue:10d08bed-a495-4ffe-acc0-7d475252e41b&#39;</code></td><td>F7, job A</td></tr>
+<tr><td>17:08:14</td><td><code>UPDATE admin_jobs SET status = &#39;queued&#39;, attempts = 0 WHERE id = &#39;10d08bed-a495-4ffe-acc0-7d475252e41b&#39;</code></td><td>F7, job A</td></tr>
+<tr><td>17:11:03</td><td><code>UPDATE admin_jobs SET status = &#39;failed&#39;, error = &#39;R6 F7 drill: resubmitted as 8f049124; closed by operator&#39;, completed_at = &lt;now&gt;, updated_at = &lt;now&gt; WHERE id = &#39;10d08bed-a495-4ffe-acc0-7d475252e41b&#39; AND status = &#39;queued&#39; AND attempts = 0</code></td><td>F7 cleanup: the abandoned duplicate would otherwise stay queued and count in <code>jobsQueued</code></td></tr>
+<tr><td>17:11:27</td><td><code>INSERT INTO pages (id, name, slug, weight, timezone, page_type, lect)</code>: 100 rows <code>R6 load page 001–100</code> (<code>r6-load-001…100</code>, ids <code>23240402770001–…0100</code>, no creator and therefore no access policy), plus one <code>create</code> row each in <code>page_versions</code></td><td>Concurrency setup</td></tr>
+</tbody></table></div>
+<p><strong>Queue commands</strong> (staging queue <code>cms-staging-admin-jobs</code>):</p>
+<ul>
+<li><code>wrangler queues pause-delivery</code> at 17:07:28.</li>
+<li><code>wrangler queues purge --force</code> at 17:07:50 (F6) and 17:08:1x (F7).</li>
+<li><code>wrangler queues resume-delivery</code> at 17:08:16.</li>
+</ul>
+<p><strong>Operator closures</strong> (<code>POST …/resolve</code>, each with a reason, each with a <code>publish.operation-resolve</code> event):</p>
+<ul>
+<li>F5 <code>834c1eb5…</code>, F8 <code>b23dffbe…</code> and F9 <code>job:2cc86fb2…</code> at 17:05:45–47;</li>
+<li>the 10 outage-test hooks at 17:06:34–40;</li>
+<li>F7 job A&#39;s signal <code>queue:10d08bed…</code> at 17:11:00.</li>
+</ul>
+<h2 id="concurrency-and-capacity">Concurrency and capacity</h2>
+<p><strong>Bulk publish under the sweep: pass.</strong> 100 draft pages were bulk-published in one slice.</p>
+<ul>
+<li><strong>First run.</strong> Submitted 17:15:15. The slice ran 17:15:17.75–19.32 and the cron started at 17:15:19.74, so they did not overlap. Result: one <code>publish.page</code> operation (<code>609e91d0…</code>, 100 targets, <code>done</code>, attempts 1) and one delivery intent.</li>
+<li><strong>Second run</strong> (republish of the same 100 pages). Submitted 17:20:19.9. The cron ran 17:20:19.69–28.25 (8.6 s), and the slice ran entirely inside it, 17:20:23.42–26.51. Result: one <code>publish.page</code> operation for <code>d1</code> (<code>3958323d…</code>, 100 targets, <code>done</code>, attempts 1). No operation was marked <code>uncertain</code> or resolved <code>reapplied</code>. All 100 published rows carry <code>last_operation_id = 3958323d…</code>, and the tick&#39;s backlog line reported <code>externalOperationsOpen: 0</code>.</li>
+</ul>
+<p><strong>Growth.</strong> On staging this was a drill day, not a normal one:</p>
+<div class="table"><table><thead><tr><th>kind</th><th>state</th><th>rows</th></tr></thead><tbody>
+<tr><td><code>publish.page</code></td><td><code>done</code> 4, <code>resolved</code> 3, <code>withheld</code> 1</td><td>8</td></tr>
+<tr><td><code>publish.unpublish</code></td><td><code>done</code></td><td>3</td></tr>
+<tr><td><code>plugin.hook</code></td><td><code>resolved</code></td><td>11</td></tr>
+<tr><td><code>plugin.dispatch</code></td><td><code>resolved</code></td><td>1</td></tr>
+<tr><td><code>queue.send</code></td><td><code>done</code> 4, <code>resolved</code> 2</td><td>6</td></tr>
+<tr><td><strong>Total</strong> since 15:54</td><td></td><td><strong>29</strong>, about 13 kB</td></tr>
+</tbody></table></div>
+<p>The rate per action is the useful planning figure:</p>
+<ul>
+<li>one row per publication or withdrawal <strong>per destination per slice of up to 100 pages</strong>;</li>
+<li>one per hook delivery per subscribed plugin per 100 pages;</li>
+<li>one per plugin admin job;</li>
+<li>one per first job signal.</li>
+</ul>
+<p>A 100-page row holds about 4 kB of target uuids, and a single-page row about 0.4 kB.</p>
+<p><strong>Retention:</strong> the 365-day period for finished rows is already approved (section 7). Automatic pruning is still a code follow-up.</p>
+<p><strong>Plugin outage volume.</strong></p>
+<ul>
+<li><strong>Rows.</strong> With the plugin down, 10 saves of a hook-enabled page in 14 s produced exactly <strong>10</strong> <code>uncertain</code> <code>plugin.hook</code> rows, one per event per subscribed plugin. A failing publish target adds one per publication per plugin target, and a failing dispatch one per job. An hour of outage therefore leaves (hook-firing page events in that hour) × (subscribed plugins) rows, plus failed publications and jobs.</li>
+<li><strong>Clearing them.</strong> Each row is resolved by its own API call: the 10 took 6 s, about 0.6 s each. There is no admin screen and no bulk resolve.</li>
+<li><strong>Effect of finding 1.</strong> Only pages without an access policy fire hooks, which today means pages created by plugins (for example the events plugin&#39;s guests). Admin edits add nothing.</li>
+</ul>
+<p><strong>Owner decision still needed:</strong> whether hooks need bulk resolution before production. That depends on the hook-subscribing plugins and the volume of pages they create.</p>
+<h2 id="rollback-rehearsal-pass-mechanics">Rollback rehearsal: pass (mechanics)</h2>
+<ol>
+<li>Candidate <code>39c3e49d…</code> deployed, and publications made on it (above).</li>
+<li>17:21:23: <code>npx wrangler rollback fd5056ea-ae52-4cc5-9634-5ebf87c0895e -c wrangler.staging.toml -m &quot;R6 rollback rehearsal 2026-12-01&quot;</code>. The previous drill version (<code>206a859</code>, regulated off) was at 100% of traffic at 17:21:27.</li>
+<li>17:21:36: published page <code>23240324013655</code> again. The request was served by <code>fd5056ea…</code> (wrangler tail), created operation <code>88da1198…</code> (<code>done</code>), and the published row carries it.</li>
+<li>Then the regulated-mode deploy below rolled forward to <code>eb89df6</code>.</li>
+</ol>
+<p><strong>Limitation:</strong> staging has no version older than R5a, and <code>206a859</code> to <code>eb89df6</code> changes only documentation. This exercised the rollback mechanics and publishing after a rollback. It could not show &quot;the new rows simply stop appearing&quot;, which needs a pre-R5a build. Rehearse that against the first production release that crosses a schema change, with <code>npm run check:upgrade -- --from &lt;deployed commit&gt;</code>.</p>
+<h2 id="back-in-regulated-mode">Back in regulated mode</h2>
+<ul>
+<li><strong>17:24:02:</strong> version <code>486207d8-6338-4eed-8789-d0098280f544</code> deployed from <code>eb89df6</code> with <code>REGULATED_MODE = &quot;true&quot;</code> through the gated deploy (4246 tests passed, schema check clean).</li>
+<li><strong>17:24:</strong> <code>npm run check:config -- -c wrangler.staging.toml --deployed</code> was clean: <code>[baseline] ok</code>, <code>[drift] ok</code>. It shows two standing REVIEW notes, CB-14 (workers.dev) and CB-15 (preview URLs). Staging is served on workers.dev.</li>
+<li><strong>17:24:26:</strong> an admin write (<code>POST …/publication-operations/x/resolve</code>) was refused with <code>503 regulated_writes_unavailable</code>.</li>
+<li><strong>Open operations at the end:</strong> 0.</li>
+</ul>
+<h2 id="findings">Findings</h2>
+<div class="table"><table><thead><tr><th>#</th><th>Finding</th><th>Action</th></tr></thead><tbody>
+<tr><td>1</td><td>Plugin lifecycle hooks are never sent for pages created in the admin. Every admin-created page gets an owner-only access policy (mode 600), hook delivery skips pages with an enabled policy, and the access screen cannot disable one. The skip is silent: nothing is logged or audited</td><td>Owner or developer decision: confirm this is intended (no hook disclosure of access-controlled pages) and document it in the plugin API. If not, define which policies may be disclosed to which plugins. Consider a log line when pages are skipped</td></tr>
+<tr><td>2</td><td>The operator queue resolves one operation per call, about 0.6 s each, with no admin screen (already a known follow-up)</td><td>Owner decision on bulk resolution before production (above)</td></tr>
+<tr><td>3</td><td>A resubmitted job (F7) leaves the original job <code>queued</code> indefinitely, and it counts in the <code>jobsQueued</code> backlog metric. There is no operator action to close it; it was closed here by SQL</td><td>Code follow-up: let the job resolve endpoint or the jobs cron mark a <code>resubmitted</code> job abandoned</td></tr>
+<tr><td>4</td><td><code>GET /admin/settings/publication-operations</code> lists all uncertain operations, including <code>plugin.hook</code>, <code>plugin.dispatch</code> and <code>queue.send</code>, not only publication ones. The name undersells it</td><td>Documentation, or rename with the admin screen</td></tr>
+</tbody></table></div>
+<h3 id="fixes-2-december-2026">Fixes, 2 December 2026</h3>
+<p>The owner chose option A (bulk close) for finding 2. All three fixes pass the full <code>npm test</code> (132 files, 4,252 tests, all register and policy checks). They are not yet deployed.</p>
+<div class="table"><table><thead><tr><th>#</th><th>Fix</th><th>Where</th><th>Tests</th></tr></thead><tbody>
+<tr><td>1</td><td><strong>A regression from <code>a1e8d7e</code> (18 Nov).</strong> Hook delivery now filters by plugin, not by the user-facing page policy. A page with no policy goes to every subscriber, as before. A page with an enabled policy, which includes every admin-created page, goes only to a plugin whose manifest declares its type and that an admin approved for read or write (<code>approvedReadablePageTypes</code>, <code>pageTypeScopeAllows</code>). Withheld pages are logged with the plugin and the event. Documented in <code>docs/plugin-api.md</code></td><td><code>src/features/plugins/hooks.ts</code>, <code>src/features/plugins/page-types.ts</code></td><td><code>test/plugins.test.ts</code>, three cases: an approved owned type is delivered; an unapproved or undeclared type is withheld; a page with no policy is still delivered</td></tr>
+<tr><td>2</td><td><code>POST /admin/settings/publication-operations/resolve-bulk</code> (<code>menu:manage</code>) closes up to 100 uncertain operations as <code>manual</code> under one reason. They are selected by <code>ids</code>, or by a filter of <code>kind</code>, <code>destination</code> and <code>createdBefore</code>. The batch is atomic: a count guard means that if any selected operation changed first, nothing commits and the caller gets 409. One <code>publish.operation-resolve-bulk</code> audit event lists every id. Documented in the R5 operation contract and the R6 runbook</td><td><code>src/features/publish/routes.ts</code></td><td><code>test/publication-operations.test.ts</code>: invalid selections are refused, filter and id selection work, non-uncertain rows are skipped, the audit detail is correct, and an empty selection returns 404</td></tr>
+<tr><td>3</td><td>Once a resubmitted duplicate has finished, the jobs cron closes the earlier job in one audited batch: the job becomes <code>failed</code> (&quot;Superseded by job …&quot;), its operation is resolved <code>superseded</code>, and a <code>job.outcome</code> event records <code>superseded_by</code>. The compare-and-swap only touches a job still queued and never claimed. While the duplicate is still running, both are left alone</td><td><code>src/features/jobs/queue.ts</code> (<code>supersedeQueuedJob</code>), <code>src/features/jobs/signals.ts</code></td><td><code>test/job-signals.test.ts</code>: a finished duplicate closes the original; a claimed original is never closed; the existing still-queued case is unchanged</td></tr>
+</tbody></table></div>
+<p>Finding 4 (the endpoint name) is unchanged; the bulk route keeps the existing prefix.</p>
+<h2 id="synthetic-data-left-on-staging">Synthetic data left on staging</h2>
+<ul>
+<li>Pages &quot;R6 F5 plugin publish test&quot; (<code>23240324013655</code>, published), &quot;R6 F8 hook test&quot; (<code>23240354114832</code>, published) and &quot;R6 load page 001–100&quot; (published).</li>
+<li>Admin jobs <code>2cc86fb2…</code> (failed), <code>7c176b51…</code>, <code>8f049124…</code>, <code>ba3ce562…</code> and <code>42e2ac8c…</code> (done), and <code>10d08bed…</code> (failed, closed by SQL).</li>
+</ul>
+<p>All are synthetic. They can stay as load-test seed data or be deleted and purged before the section 8 load test.</p>
+
+</main>
+<footer>Edit this file directly. Record a review by adding a "Reviewed by" line under the header.</footer>
+</div>
+</body>
+</html>

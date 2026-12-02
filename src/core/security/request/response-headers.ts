@@ -9,7 +9,9 @@ const SECURITY_HEADERS: Record<string, string> = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
 };
 
-export function buildContentSecurityPolicy(nonce: string, opts: { allowWasm?: boolean } = {}): string {
+interface CspOptions { allowWasm?: boolean; adminDocument?: boolean }
+
+export function buildContentSecurityPolicy(nonce: string, opts: CspOptions = {}): string {
   const scriptSrcParts = [
     nonce ? `'self' 'nonce-${nonce}'` : "'self'",
     // zxing's WebAssembly module needs wasm compilation, which script-src gates.
@@ -20,8 +22,9 @@ export function buildContentSecurityPolicy(nonce: string, opts: { allowWasm?: bo
   return [
     "default-src 'self'",
     `script-src ${scriptSrc}`,
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https:",
+    nonce ? `style-src 'self' 'nonce-${nonce}'` : "style-src 'self'",
+    // Uploaded avatars and unsaved local files use data and blob URLs.
+    opts.adminDocument ? "img-src 'self' data: blob:" : "img-src 'self'",
     "connect-src 'self'",
     "form-action 'self'",
     "base-uri 'none'",
@@ -30,14 +33,14 @@ export function buildContentSecurityPolicy(nonce: string, opts: { allowWasm?: bo
   ].join('; ');
 }
 
-export function withSecurityHeaders(response: Response, cspNonce = ''): Response {
+export function withSecurityHeaders(response: Response, cspNonce = '', opts: CspOptions = {}): Response {
   const secured = new Response(response.body, response);
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     secured.headers.set(name, value);
   }
   // A route may set its own (stricter) CSP, e.g. the media sandbox; don't clobber it.
   if (!secured.headers.has('Content-Security-Policy')) {
-    secured.headers.set('Content-Security-Policy', buildContentSecurityPolicy(cspNonce));
+    secured.headers.set('Content-Security-Policy', buildContentSecurityPolicy(cspNonce, opts));
   }
   // Likewise a route may opt into a capability (e.g. the kiosk scan page enables
   // the camera); only apply the locked-down default when none was set.

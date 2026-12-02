@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner decisions and exercises: incident, recovery and capacity, 1–2 December 2026 · 0xCMS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500;600&display=swap">
+<style>
+:root {
+  --page: #000; --panel: #17171c; --text: #fff; --soft: #c9c9d1; --muted: #8f8f9b; --hair: rgba(255,255,255,.1);
+  --cyan: #7ce7f9; --green: #7cf9bf; --gold: #ffc93c; --pink: #ff0062;
+  --font: "Barlow Semi Condensed", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; padding: 32px 16px 80px; }
+.wrap { max-width: 1040px; margin: 0 auto; }
+header .tag { display: flex; align-items: center; gap: 12px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
+header .tag .rule { width: 44px; height: 2px; background: var(--cyan); }
+header nav { margin-top: 14px; font-size: 15px; color: var(--muted); }
+header nav a { margin-right: 18px; }
+h1 { margin: 14px 0 0; font-size: clamp(34px, 5vw, 52px); font-weight: 300; line-height: 1.05; letter-spacing: -.015em; }
+h2 { margin: 48px 0 12px; padding-top: 18px; border-top: 1px solid var(--hair); font-size: 28px; font-weight: 400; }
+h3 { margin: 28px 0 8px; font-size: 20px; font-weight: 500; color: var(--cyan); }
+p, li { font-size: 17px; font-weight: 300; line-height: 1.55; color: var(--soft); }
+p { max-width: 880px; }
+strong, b { color: var(--text); font-weight: 500; }
+a { color: var(--cyan); text-decoration: none; } a:hover { text-decoration: underline; }
+code { font: 14px var(--mono); color: var(--text); background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--panel); border-radius: 12px; padding: 14px 16px; overflow-x: auto; box-shadow: inset 0 0 0 1.5px var(--hair); }
+pre code { background: none; padding: 0; font-size: 13.5px; line-height: 1.5; }
+ul, ol { padding-left: 22px; } li { margin: 4px 0; } li > p { margin: 4px 0; }
+.table { overflow-x: auto; margin: 12px 0 18px; background: var(--panel); border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-top: 1px solid var(--hair); }
+thead th { font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border-top: 0; }
+td { font-weight: 300; color: var(--soft); line-height: 1.45; }
+li.task { list-style: none; display: flex; gap: 12px; margin: 10px 0 10px -22px; padding: 12px 14px; background: var(--panel); border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--hair); }
+li.task .box { flex: 0 0 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 15px; font-weight: 600; margin-top: 2px; box-shadow: inset 0 0 0 2px var(--muted); }
+li.task.done .box { background: var(--green); color: #000; box-shadow: none; }
+li.task.done { opacity: .78; }
+li.task > div > p { margin: 0; }
+.progress { margin-top: 18px; max-width: 520px; }
+.progress .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.progress .bar span { display: block; height: 100%; background: var(--green); }
+.progress p { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.toc { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.toc a { font-size: 14px; padding: 5px 10px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--hair); color: var(--soft); }
+blockquote { margin: 14px 0; padding: 12px 16px; border-left: 3px solid var(--gold); background: var(--panel); border-radius: 0 12px 12px 0; } blockquote p { margin: 6px 0; }
+footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
+@media print { body { background: #fff; color: #000; } :root { --soft: #222; --muted: #555; --text: #000; --panel: #f4f4f6; --cyan: #0a5f8a; --hair: rgba(0,0,0,.15); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="tag"><span class="rule"></span>0xCMS · Decision record</div>
+  <h1>Owner decisions and exercises: incident, recovery and capacity, 1–2 December 2026</h1>
+  <nav><a href="../../compliance-status.html">Compliance status</a><a href="../../owner-action-checklist.html">Owner action checklist</a><a href="../../owner-action-guide.html">Owner action guide</a><a href="../../audit/decisions/index.html">Decision records</a></nav>
+  
+  <div class="toc"><a href="#incident-response-plan-a524a526-hipaa-164308a6-164400414">Incident response plan (A.5.24–A.5.26 · HIPAA §§164.308(a)(6), 164.400–414)</a><a href="#tabletop-exercise-1-december-2026">Tabletop exercise, 1 December 2026</a><a href="#timed-restore-and-provider-exit-drill-1-december-2026-d1-part">Timed restore and provider-exit drill, 1 December 2026 (D1 part)</a><a href="#capacity-and-alerting-a86">Capacity and alerting (A.8.6)</a></div>
+</header>
+<main>
+<p>Decisions and exercises for section 8 of the <a href="../../owner-action-checklist.html">owner action checklist</a>.</p>
+<ul>
+<li><strong>Decided by:</strong> Colin Leung (owner, @digi3colin).</li>
+<li><strong>Independent reviewer:</strong> @kohanajs. <strong>Review pending.</strong></li>
+</ul>
+<h2 id="incident-response-plan-a524a526-hipaa-164308a6-164400414">Incident response plan (A.5.24–A.5.26 · HIPAA §§164.308(a)(6), 164.400–414)</h2>
+<p>This approves the W13 <a href="../workstreams/w13-incident-readiness.md#draft-response-plan">draft response plan</a> with these choices.</p>
+<p><strong>Roles:</strong></p>
+<div class="table"><table><thead><tr><th>Role</th><th>Person</th></tr></thead><tbody>
+<tr><td>Incident owner</td><td>Colin Leung</td></tr>
+<tr><td>Platform operator</td><td>Colin Leung</td></tr>
+<tr><td>Privacy lead</td><td>Colin Leung</td></tr>
+<tr><td>Deputy incident owner</td><td>@kohanajs. Acts when Colin cannot be reached, and reviews every closed case</td></tr>
+<tr><td>Supplier contacts</td><td>From the <a href="../../compliance/supplier-register.json">supplier register</a></td></tr>
+</tbody></table></div>
+<p><strong>Severity and objectives</strong> (approved as proposed):</p>
+<div class="table"><table><thead><tr><th>Level</th><th>Examples</th><th>Objective</th></tr></thead><tbody>
+<tr><td>1 Critical</td><td>Confirmed disclosure of personal data; administrator account takeover; audit chain mismatch</td><td>Start within 1 hour; contain the same day; privacy assessment at once</td></tr>
+<tr><td>2 High</td><td>Plausible access to classified data; repeated refusals; audit outage without a recorded disposition</td><td>Start within 4 working hours</td></tr>
+<tr><td>3 Moderate</td><td>Likely benign signal; failed alert delivery</td><td>Next working day, decided at the review</td></tr>
+<tr><td>4 Low</td><td>False positive</td><td>Recorded at the review</td></tr>
+</tbody></table></div>
+<p><strong>Notification</strong>, once a personal-data breach is confirmed:</p>
+<ul>
+<li><strong>Affected clients</strong> (for example, event organisers who own their guest data): within <strong>48 hours</strong>.</li>
+<li><strong>Affected individuals, and the PCPD</strong> (voluntary notification): within <strong>5 working days</strong>, where there is a real risk of harm.</li>
+<li>Record a decision either way, with the reasoning.</li>
+</ul>
+<p><strong>Alert destination:</strong> <code>security@cowise.co</code>, a shared inbox readable by Colin and @kohanajs. It receives receiver signals, overdue-review notices and <code>cms.backlog-over-budget</code> warnings.</p>
+<p><strong>Still open:</strong></p>
+<ul>
+<li>Confirm the mailbox exists.</li>
+<li>Route the over-budget warning to that inbox. This needs a code change; today it is a log line only.</li>
+</ul>
+<h3 id="notice-templates-drafts-for-approval">Notice templates (drafts, for approval)</h3>
+<p><strong>To a client (within 48 hours):</strong></p>
+<blockquote>
+<p>Subject: Security incident affecting [event / site] data</p>
+<p>On [date and time, HKT] we detected [what happened]. Our investigation shows that [categories of data, for example guest names, emails and phone numbers] of [number] people in [event / dataset] were [accessed / disclosed] by [an unauthorised party / description]. We contained it at [time] by [actions]. We are [next steps]. As the data owner, please tell us by [date] whether you want us to notify the affected people on your behalf. Contact: <a href="mailto:security@cowise.co">security@cowise.co</a>.</p>
+</blockquote>
+<p><strong>To an affected individual (within 5 working days, where there is a real risk of harm):</strong></p>
+<blockquote>
+<p>Subject: Your information held for [event / organisation]</p>
+<p>We are writing to tell you that on [date] your [name, email, phone number] held for [event / organisation] was [accessed by someone who was not authorised]. We stopped this on [date] and have [actions taken]. You may receive unexpected messages that appear to come from us or from [organisation]: please do not share passwords or payment details in reply. To ask what we hold about you, or to have it corrected or erased, contact <a href="mailto:security@cowise.co">security@cowise.co</a>. You may also contact the Office of the Privacy Commissioner for Personal Data, Hong Kong.</p>
+</blockquote>
+<p><strong>Still open:</strong> the owner&#39;s approval of the two templates.</p>
+<h2 id="tabletop-exercise-1-december-2026">Tabletop exercise, 1 December 2026</h2>
+<p>The scenario was W13&#39;s suggestion. Colin Leung decided as incident owner. Claude Code facilitated and kept the record.</p>
+<blockquote>
+<p><strong>02:10 HKT.</strong> The audit review flags an eventuai <code>editor</code> account. It read 340 classified guest-list pages in 12 minutes, from an IP address in a country staff never sign in from. The last normal sign-in was at 18:00 from the office. The owner of the account cannot be reached. Only reads are recorded: no exports, no publishes.</p>
+</blockquote>
+<div class="table"><table><thead><tr><th>Step</th><th>Decision</th></tr></thead><tbody>
+<tr><td><strong>Severity</strong> (human decision at 02:10)</td><td><strong>1 Critical</strong>: treated as a likely account takeover with disclosure of personal data</td></tr>
+<tr><td><strong>Containment</strong> (authorised at once)</td><td>1. Demote the editor to <code>viewer</code> (live tokens lose access; <code>user.roles</code>). 2. Rotate <code>JWT_SECRET</code> (everyone signed out). 3. Block the IP (editor role allowlist set to office IPs, or a WAF rule). 4. Place holds on the guest-list pages (<code>hold.place</code>)</td></tr>
+<tr><td><strong>Evidence</strong></td><td>Audit export for the period, plus archive segments from <code>AUDIT_BUCKET</code>, verified with <code>tools/check-export.mjs --audit</code> and recorded with SHA-256 digests. Case record kept outside the CMS</td></tr>
+<tr><td><strong>Facts at 09:00</strong></td><td>The editor was asleep. Their Microsoft account shows a sign-in from that country, and MFA was not enforced on it. 340 guest records were read: names, emails and phone numbers, all from one client&#39;s event</td></tr>
+<tr><td><strong>Notification</strong></td><td><strong>Notify the client within 48 hours, and the 340 guests plus the PCPD (voluntary) within 5 working days</strong>, using the templates. Reason: contact details reached an unknown party, a real risk of phishing</td></tr>
+<tr><td><strong>Recovery</strong></td><td>Reset the password and revoke sessions at Microsoft; then restore the editor role through an audited change</td></tr>
+<tr><td><strong>Corrective actions</strong></td><td>1. Enforce MFA for every CMS user in the Microsoft tenant before restoring access (section 3 rule). 2. Make the editor role&#39;s office-IP allowlist permanent (the section 1 gateway condition). 3. Add a signal threshold for bulk classified reads out of hours, alerting <code>security@cowise.co</code> (code follow-up)</td></tr>
+</tbody></table></div>
+<p><strong>Audit trail for the containment actions.</strong> The tabletop did not change any system. Each containment action was performed for real during the section 3 rehearsals on staging, and its audit events are recorded there:</p>
+<div class="table"><table><thead><tr><th>Action</th><th>Audit event (section 3)</th></tr></thead><tbody>
+<tr><td>Role change</td><td><code>user.roles</code>, 13:29 UTC</td></tr>
+<tr><td>Account removal and session revocation</td><td><code>user.delete</code>, with <code>revoked_session_ids</code></td></tr>
+<tr><td><code>JWT_SECRET</code> rotation</td><td><code>auth.access</code> denied with <code>invalid_credentials</code>, 13:25 UTC</td></tr>
+</tbody></table></div>
+<p><strong>Lessons:</strong></p>
+<ul>
+<li>The scenario&#39;s root cause, MFA not enforced at the provider, is the same gap found in section 3. One Cloudflare administrator also had no 2FA (section 4); that member was removed on 2 December.</li>
+<li>An emergency read-only mode (section 1 decision) would have allowed &quot;stop all writes&quot; without an outage.</li>
+</ul>
+<p><strong>Result:</strong> tabletop complete. Every human decision is recorded.</p>
+<p><strong>Still open:</strong></p>
+<ul>
+<li>The owner approves the notice templates.</li>
+<li>@kohanajs reviews this record.</li>
+</ul>
+<h2 id="timed-restore-and-provider-exit-drill-1-december-2026-d1-part">Timed restore and provider-exit drill, 1 December 2026 (D1 part)</h2>
+<p>Target: eventuai production D1, exported read-only. The restore went into <strong>new, throwaway D1 databases</strong> (<code>cms-restore-drill-20261202</code> and <code>cms-published-restore-drill-20261202</code>), not into a live staging Worker. The export holds real personal data. Under the section 6 rule, it and both throwaway databases are deleted within 7 days, and the deletion is recorded here.</p>
+<div class="table"><table><thead><tr><th>Step</th><th>Time (UTC)</th><th>Duration</th><th>Result</th></tr></thead><tbody>
+<tr><td>T0: start</td><td>16:47:50</td><td></td><td></td></tr>
+<tr><td>Export <code>cms</code></td><td>16:48:00</td><td>10 s</td><td>24,905,578 bytes, sha256 <code>a67d0ab57b15ad57…</code></td></tr>
+<tr><td>Export <code>cms-published</code></td><td>16:48:04</td><td>4 s</td><td>24,480 bytes, sha256 <code>47e937c2061f1aec…</code></td></tr>
+<tr><td>Create two empty D1 databases</td><td>16:48:14</td><td>10 s</td><td></td></tr>
+<tr><td>Import <code>cms-published</code></td><td>16:48:34</td><td>5 s</td><td>ok</td></tr>
+<tr><td>Import <code>cms</code> (first attempt)</td><td>16:48:29</td><td>15 s</td><td><strong>Failed with <code>SQLITE_TOOBIG</code> and rolled back cleanly.</strong> Three <code>admin_jobs</code> rows have request bodies of about 608 kB each, over D1&#39;s 100 kB statement limit</td></tr>
+<tr><td>Split the oversized statements (a one-off script, <code>split_big_inserts.py</code>, in the session scratchpad), then import <code>cms</code> again</td><td>16:49:40</td><td>16 s</td><td>ok; 305,956 rows written, including indexes</td></tr>
+<tr><td><strong>Restore complete</strong></td><td>16:49:40</td><td><strong>110 s from T0</strong>, including about a minute of diagnosis</td><td></td></tr>
+</tbody></table></div>
+<p><strong>Integrity verification:</strong></p>
+<div class="table"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>
+<tr><td>Row counts per table, export compared with restored</td><td><code>cms</code>: 30 tables, 76,788 rows, <strong>0 mismatches</strong>. <code>cms-published</code>: 4 tables, 22 rows, <strong>0 mismatches</strong></td></tr>
+<tr><td>Rebuilt oversized values</td><td>All three <code>admin_jobs</code> bodies (607,782 characters each) match the export by <strong>SHA-256</strong></td></tr>
+<tr><td><code>tools/check-export.mjs --file</code> on the export, loaded into plain SQLite 3.47.2</td><td>Integrity <code>ok</code>; <strong>0 foreign-key violations</strong></td></tr>
+</tbody></table></div>
+<p><strong>Against the approved targets:</strong></p>
+<div class="table"><table><thead><tr><th>Target</th><th>Result</th></tr></thead><tbody>
+<tr><td>Account-loss RTO (2 working days)</td><td>Met by a wide margin for D1</td></tr>
+<tr><td>RPO</td><td>0 for this drill. With daily NAS copies, the RPO is 24 hours, which meets the target</td></tr>
+</tbody></table></div>
+<p><strong>Provider exit: shown for D1.</strong> The production export loads and passes integrity checks in plain SQLite outside Cloudflare.</p>
+<p><strong>Findings:</strong></p>
+<ol>
+<li><strong>A raw <code>wrangler d1 export</code> cannot be restored into D1</strong> while rows hold values over 100 kB. Today those are job bodies that the approved 30-day <code>JOB_RETENTION_DAYS</code> would clear, but it is not set in production. Fix: set the retention, and add the split step to the W11 restore procedure (<code>split_big_inserts.py</code> belongs in <code>tools/</code>).</li>
+<li><strong>eventuai production&#39;s schema is far behind the current code.</strong> There are 34 differences from a fresh install, for example missing <code>page_keys</code>, <code>external_operations</code>, <code>user_sign_ins</code> and <code>roles.ip_allowlist</code>, plus legacy <code>users.credits</code>, <code>diamonds</code> and <code>presence</code>. eventuai runs an older release (see the untagged deployment in section 5). A restore onto current code must first apply the upgrade migrations (<code>npm run check:upgrade</code>), which adds to recovery time. Plan the eventuai upgrade.</li>
+</ol>
+<p><strong>Production-data copies deleted</strong> (section 6 rule: within 7 days):</p>
+<div class="table"><table><thead><tr><th>Copy</th><th>Deleted (UTC)</th><th>How</th></tr></thead><tbody>
+<tr><td>Throwaway D1 databases <code>cms-restore-drill-20261202</code> (<code>a06d18e7…</code>) and <code>cms-published-restore-drill-20261202</code> (<code>5b36854c…</code>)</td><td>2026-12-01 16:54:14</td><td><code>wrangler d1 delete</code>; the D1 list confirms none remain. The owner confirmed the deletion</td></tr>
+<tr><td>Local export files <code>cms.sql</code>, <code>cms.split.sql</code> and <code>cms-published.sql</code>, with logs, in the session scratchpad</td><td>2026-12-01 16:54:30</td><td>Directory removed</td></tr>
+</tbody></table></div>
+<p>No other copy was made. Only digests and row counts are kept in this record.</p>
+<p><strong>Not yet done:</strong></p>
+<ul>
+<li>The R2 media and audit archive restore, which needs the NAS copy (W11 automation).</li>
+<li>The cowise self-hosted restore.</li>
+<li>The R6 staging fault and failover scenarios (separate R6 session).</li>
+<li>Approval of the written recovery and emergency-operation procedures (the W11 restore steps plus the read-only mode, once built).</li>
+</ul>
+<h2 id="capacity-and-alerting-a86">Capacity and alerting (A.8.6)</h2>
+<p>The budgets were approved on 1 December (section 1).</p>
+<h3 id="load-test-1-december-2026-1851-utc-fail">Load test, 1 December 2026, 18:51 UTC: <strong>fail</strong></h3>
+<p>Run with <code>node tools/load-test.mjs -c wrangler.staging.toml --requests 500 --concurrency 10</code> against <code>https://worker-cms-staging.form.workers.dev</code> (regulated mode, version from <code>eb89df6</code>), from the owner&#39;s Mac. The run is in the privileged-utility log.</p>
+<div class="table"><table><thead><tr><th>Path</th><th>Requests</th><th>Error rate</th><th>p50</th><th>p95</th><th>p99</th><th>Budget (p95; errors ≤ 1%)</th></tr></thead><tbody>
+<tr><td><code>/auth/login</code></td><td>500</td><td>0</td><td>674 ms</td><td><strong>1280 ms</strong></td><td>1499 ms</td><td>400 ms</td></tr>
+<tr><td><code>/views/layout/default.liquid</code></td><td>500</td><td><strong>2.6%</strong></td><td>210 ms</td><td><strong>900 ms</strong></td><td>7819 ms</td><td>250 ms</td></tr>
+<tr><td><code>/favicon.ico</code></td><td>500</td><td>0</td><td>532 ms</td><td><strong>659 ms</strong></td><td>921 ms</td><td>150 ms</td></tr>
+</tbody></table></div>
+<p><strong>Diagnosis:</strong></p>
+<ol>
+<li><p><strong>The test location adds about 400 ms per new connection.</strong> The Mac reaches Cloudflare through <strong>Seattle</strong> (<code>cf-ray …-SEA</code>): about 180 ms to connect and about 390 ms until TLS completes. The budgets did not say where to measure from. Users in Hong Kong would normally reach a nearby location.</p>
+</li>
+<li><p><strong>The Worker spends 260–420 ms per request waiting, with almost no CPU.</strong> Measured with <code>wrangler tail</code>:</p>
+<ul>
+<li><code>/favicon.ico</code>: 259–332 ms wall time, 6–15 ms CPU;</li>
+<li><code>/auth/login</code>: 371–417 ms wall, 8–18 ms CPU;</li>
+<li>the layout view: 9–20 ms.</li>
+</ul>
+<p>So the dynamic paths wait on I/O before routing, most likely the regulated-mode admission and audit reads in D1, which is primary in WNAM.</p>
+</li>
+<li><p><strong>The 2.6% errors on the layout view did not reproduce.</strong> A follow-up of 60 requests at concurrency 10 returned 60 × 200. The tool does not record status codes, so the cause is unknown.</p>
+</li>
+</ol>
+<p><strong>Decisions needed:</strong></p>
+<ul>
+<li>Fix the server-side wait, for example by caching regulated admission per isolate or serving static paths such as the favicon before admission. Then re-test.</li>
+<li>Decide whether the budgets are measured from a Hong Kong client, or adjust them.</li>
+<li>Make the tool record status codes for errors.</li>
+</ul>
+<p><strong>Still open:</strong></p>
+<ul>
+<li><strong>Re-test</strong> after those changes.</li>
+<li><strong>Alert routing:</strong> route <code>cms.backlog-over-budget</code> to <code>security@cowise.co</code> (code follow-up), then keep evidence that the alert arrived.</li>
+</ul>
+
+</main>
+<footer>Edit this file directly. Record a review by adding a "Reviewed by" line under the header.</footer>
+</div>
+</body>
+</html>

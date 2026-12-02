@@ -263,7 +263,8 @@
             child.setAttribute('data-nav-hidden-child', '1');
           });
           el.style.color = 'transparent';
-          el.insertAdjacentHTML('beforeend', '<span data-nav-spinner style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:' + color + '">' + spinner('h-4 w-4') + '</span>');
+          el.insertAdjacentHTML('beforeend', '<span data-nav-spinner class="absolute inset-0 flex items-center justify-center">' + spinner('h-4 w-4') + '</span>');
+          el.lastElementChild.style.color = color;
         }
         el.style.cursor = 'progress';
       }
@@ -620,7 +621,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="/assets/admin.css{{ assetRevisionQuery }}">
+  <link rel="stylesheet" href="/assets/admin.css{{ assetRevisionQuery }}" integrity="{{ adminCssIntegrity }}">
   {%- comment -%}
     Core scripts plus every installed feature's, and editor-sync when the page
     asked for it. Built server-side in core/render/layout.ts so this list and
@@ -790,7 +791,7 @@
                    title="{{ "shell.show_explanations" | t }}">
               <input type="checkbox" data-sidebar-help-toggle
                      aria-label="{{ "shell.show_explanations" | t }}"
-                     style="position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer">
+                     class="absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0">
               <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="{{ iconHrefPrefix }}#info-circle"></use></svg>
             </label>
             <button type="button"

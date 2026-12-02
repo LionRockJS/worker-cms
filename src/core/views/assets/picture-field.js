@@ -29,15 +29,21 @@
     const preview = root.querySelector('[data-picture-preview]');
     const empty = root.querySelector('[data-picture-empty]');
 
+    let displayed = preview;
     function setPreview(url) {
       if (!preview) return;
       const src = url ? previewUrl(url) : '';
       if (src) {
         preview.dataset.originalSrc = url;
-        preview.src = src;
         preview.classList.remove('hidden');
+        const next = window.WorkerCmsImages.display(preview, src, 'cover');
+        if (next !== displayed) displayed.replaceWith(next);
+        displayed = next;
+        displayed.classList.remove('hidden');
         if (empty) empty.classList.add('hidden');
       } else {
+        if (displayed !== preview) displayed.replaceWith(preview);
+        displayed = preview;
         preview.removeAttribute('src');
         delete preview.dataset.originalSrc;
         preview.classList.add('hidden');

@@ -66,6 +66,7 @@
     "blockTypes": "Block Types",
     "content": "Files",
     "credits": "Credit Summary",
+    "erasure": "Data Erasure",
     "languages": "Languages",
     "pageTypes": "Page Types",
     "pages": "Pages",
@@ -77,7 +78,8 @@
     "taxonomies": "Taxonomies",
     "trash": "Trash",
     "users": "Users & Credits",
-    "users_without_credits": "Users"
+    "users_without_credits": "Users",
+    "securityReport": "Report a concern"
   },
   "pages": {
     "count": {
@@ -265,6 +267,7 @@
     },
     "menu": {
       "audit_description": "Who did what, when — admin mutations, sign-ins and refused access.",
+      "erasure_description": "Erase a person's encrypted fields by destroying their pages' keys.",
       "blockTypes_description": "Database-defined block settings link.",
       "content_description": "Media files in the bucket and the pages that reference them.",
       "credits_description": "Chargeable actions and effective prices across plugins.",
@@ -280,7 +283,8 @@
       "users_description": "User and credit management link for permitted roles.",
       "labels": "Labels by language",
       "labels_help": "Shown in the selected interface language. Leave blank to use the default label.",
-      "default_label": "Default label"
+      "default_label": "Default label",
+      "securityReport_description": "Lets anyone signed in report a suspected security event."
     },
     "regional": {
       "timezone": "System timezone",
@@ -595,5 +599,28 @@
     "viewer_home.apps_hint": "Use an available app from the navigation, or open your profile below.",
     "viewer_home.heading": "Permission required",
     "viewer_home.message": "You are signed in, but your account does not have permission to access CMS content. Contact an administrator to request access."
+  },
+  "erasure": {
+    "title": "Data erasure",
+    "description": "Find the pages that hold a person's value in an encrypted field, then destroy those pages' keys. Every encrypted value of an erased page — drafts, history, trash, published copies and backups — can no longer be read. This cannot be undone.",
+    "value": "Email, phone, ID or name",
+    "find": "Find pages",
+    "select": "Select",
+    "page": "Page",
+    "matched_fields": "Matched fields",
+    "status": "Status",
+    "held": "Held — release the hold first",
+    "in_trash": "In trash",
+    "draft": "Draft",
+    "no_matches": "No page holds this value in a searchable encrypted field.",
+    "warning": "Erasing destroys the selected pages' encryption keys and clears their encrypted fields. Other content of the pages is kept. Type ERASE to confirm.",
+    "confirm_label": "Type ERASE to confirm",
+    "erase": "Erase selected",
+    "erased": "Pages erased",
+    "published_copies": "Published copies cleared",
+    "refused_held": "Held pages refused",
+    "confirm_required": "Type ERASE to confirm the erasure.",
+    "none_selected": "Select at least one page to erase.",
+    "reveal_required": "Erasing requires permission to see personal data (pii:reveal)."
   }
 }

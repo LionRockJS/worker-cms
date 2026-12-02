@@ -33,6 +33,9 @@ try {
   );
   assert.doesNotMatch(config, /^\s*binding\s*=\s*"(?:PUBLISHED_DB|PUBLISH_BUCKET)"\s*$/m);
   writeFileSync(path.join(fixture, 'wrangler.toml'), config);
+  // The test runtime only accepts wrangler.example.toml or a config under test/
+  // (tools/isolate-tests.mjs, A.8.31), so the fixture's copy carries the profile too.
+  writeFileSync(path.join(fixture, 'wrangler.example.toml'), config);
   rmSync(path.join(fixture, 'migrations/published'), { recursive: true, force: true });
 
   const run = (args, env = process.env) => execFileSync(npm, args, { cwd: fixture, stdio: 'inherit', env });
@@ -60,7 +63,6 @@ try {
   run(['exec', '--', 'vitest', 'run'], {
     ...process.env,
     CMS_TEST_PROFILE: 'dms',
-    CMS_TEST_WRANGLER_CONFIG: './wrangler.toml',
   });
 
   // A dropped feature has neither source files nor a manifest entry. Keep

@@ -10,7 +10,8 @@ import { recordPolicyDenial } from '../../core/compliance/audit/denials';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { releaseExpectation, runReleaseDrill } from './release-drill';
-import { auditClassesPage, auditPage, auditReviewPage } from './template';
+import { auditClassesPage, auditPage, auditReviewPage, securityReportPage } from './template';
+import { acknowledgeReport, closeReport, MAX_DESCRIPTION, openReports, REPORT_CATEGORIES, REPORT_SEVERITIES, reportByReference, submitReport, validCaseReference, validOutcome, type ReportCategory } from './security-reports';
 import { archiveHealth, reviewSignals } from './signals';
 import type { Env, Variables } from '../../types';
 import { dashboardPagination } from '../../core/render/pagination';
@@ -19,7 +20,7 @@ import { dashboardPageNumber, dashboardPageSize } from '../../core/http/list-que
 import { contextActor } from '../../core/compliance/audit/envelope';
 import { logAudit, writeAuditRows } from '../../core/compliance/audit/writers';
 import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
-import { auditUnavailable, recordRead, recordTableReads } from '../../core/compliance/audit/access-log';
+import { auditUnavailable, flushReadAudit, recordRead, recordTableReads } from '../../core/compliance/audit/access-log';
 import { abortIf } from '../../core/db/transaction-guard';
 import { outageEnabled, recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { outagePage, readOutage, reconcileOutage, type OutageReview } from './outages';
@@ -333,4 +334,77 @@ auditRoutes.post('/audit/outages/:id/reconcile', requirePermission('audit:read')
   } catch {
     return c.json({ error: 'Review not saved; verify evidence and retry after repair' }, 409, { 'Cache-Control': 'no-store' });
   }
+});
+
+// ── Workforce security reports (G7, A.6.8) ───────────────────────────────────
+// The form lives under /admin/profile so everyone signed in, viewers included,
+// can reach it. Triage is a JSON API for audit readers.
+const reportHeaders = { 'Cache-Control': 'no-store' } as const;
+
+auditRoutes.get('/profile/security-report', async (c) => {
+  const received = c.req.query('received') ?? '';
+  return renderPage(c, securityReportPage, {
+    categories: REPORT_CATEGORIES,
+    maxLength: MAX_DESCRIPTION,
+    received: /^SR-[0-9A-F]{8}$/.test(received) ? received : undefined,
+    error: c.req.query('error') ? 'view_strings.sections_security_report.invalid' : undefined,
+  });
+});
+
+auditRoutes.post('/profile/security-report', async (c) => {
+  const form = await c.req.formData();
+  const category = String(form.get('category') ?? '') as ReportCategory;
+  const description = String(form.get('description') ?? '').trim();
+  if (!REPORT_CATEGORIES.includes(category) || !description || description.length > MAX_DESCRIPTION) {
+    return c.redirect('/admin/profile/security-report?error=invalid');
+  }
+  try {
+    const reference = await submitReport(c, category, description);
+    return c.redirect(`/admin/profile/security-report?received=${reference}`);
+  } catch {
+    return auditUnavailable(c);
+  }
+});
+
+auditRoutes.get('/audit/reports', requirePermission('audit:read'), async (c) => {
+  try {
+    const reports = await openReports(c.env);
+    recordTableReads('security.reports-read', 'security_reports', reports.map(({ id }) => id));
+    const refused = await flushReadAudit(c);
+    if (refused) return refused;
+    return c.json({ reports }, 200, reportHeaders);
+  } catch {
+    return auditUnavailable(c);
+  }
+});
+
+auditRoutes.post('/audit/reports/:reference/acknowledge', requirePermission('audit:read'), async (c) => {
+  const input = await c.req.json<{ severity?: unknown; assignee?: unknown }>().catch(() => null);
+  const severity = typeof input?.severity === 'string' ? input.severity : '';
+  const assignee = input?.assignee === undefined || input.assignee === null ? null : Number(input.assignee);
+  if (!(REPORT_SEVERITIES as readonly string[]).includes(severity) || (assignee !== null && !Number.isSafeInteger(assignee))) {
+    return c.json({ error: 'invalid_triage' }, 400, reportHeaders);
+  }
+  const report = await reportByReference(c.env, c.req.param('reference'));
+  if (!report) return c.json({ error: 'report_not_found' }, 404, reportHeaders);
+  try {
+    if (!await acknowledgeReport(c, report, severity, assignee)) return c.json({ error: 'report_not_received', state: report.state }, 409, reportHeaders);
+  } catch { return auditUnavailable(c); }
+  return c.json({ reference: report.reference, state: 'acknowledged' }, 200, reportHeaders);
+});
+
+auditRoutes.post('/audit/reports/:reference/close', requirePermission('audit:read'), async (c) => {
+  const input = await c.req.json<{ outcome?: unknown; caseReference?: unknown }>().catch(() => null);
+  const outcome = typeof input?.outcome === 'string' ? input.outcome : '';
+  const caseReference = typeof input?.caseReference === 'string' && input.caseReference.trim() ? input.caseReference.trim() : null;
+  if (!validOutcome(outcome) || (caseReference !== null && !validCaseReference(caseReference))
+      || (outcome === 'incident-opened' && !caseReference)) {
+    return c.json({ error: 'invalid_outcome' }, 400, reportHeaders);
+  }
+  const report = await reportByReference(c.env, c.req.param('reference'));
+  if (!report) return c.json({ error: 'report_not_found' }, 404, reportHeaders);
+  try {
+    if (!await closeReport(c, report, outcome, caseReference)) return c.json({ error: 'report_not_acknowledged', state: report.state }, 409, reportHeaders);
+  } catch { return auditUnavailable(c); }
+  return c.json({ reference: report.reference, state: 'closed' }, 200, reportHeaders);
 });

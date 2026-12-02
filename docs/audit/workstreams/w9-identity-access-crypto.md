@@ -24,7 +24,7 @@ Authorization is capability-based. A route requires a permission, never just a r
 | `plugin:access`, `plugin:manage` | ✓ | | | |
 | `menu:manage`, `pagetype:write`, `blocktype:write` | ✓ | | | |
 | `users:manage`, `roles:manage` | ✓ | | | |
-| `credits:share`, `audit:read`, `pii:reveal` | ✓ | | | |
+| `credits:share`, `audit:read`, `pii:reveal`, `pii:erase` | ✓ | | | |
 
 A viewer, or any role without permissions, reaches only the landing page and their own profile (`isViewerSafeAdminRoute`). **This table is the code default, not an approved matrix.** A deployment's effective matrix includes its overrides and custom roles; approving it is the access owner's step.
 
@@ -64,6 +64,9 @@ A viewer, or any role without permissions, reaches only the landing page and the
 | Cookies | `HttpOnly`, `SameSite=Lax`, `Secure` with the `__Host-` prefix on HTTPS | [cookies.ts](../../../src/core/auth/sessions/cookies.ts) |
 | Secret strength | `JWT_SECRET` under 32 characters stops the Worker serving | [index.ts:56](../../../src/index.ts:56) |
 | Audit archive integrity | SHA-256 segment hashes and a rolling chain | [W5 record](w5-archive-protection.md) |
+| Declared PII/PHI fields in `lect` | *Added 30 November–1 December 2026.* AES-256-GCM under a per-page key; page keys wrapped with AES-KW under a versioned `kek` root from `PII_KEYRING`, via HKDF with a purpose label | [field encryption](../../field-encryption.md), [field-crypto/](../../../src/core/compliance/field-crypto/) |
+| Search over encrypted fields | HMAC-SHA256 tokens truncated to 16 bytes, one key per page type and field, derived from a versioned `idx` root | [blind-index.ts](../../../src/core/search/blind-index.ts) |
+| Published encrypted fields | Page keys re-wrapped under `PII_PUBLISH_KEK` for `ciphertext` page types | [projection.ts](../../../src/features/publish/projection.ts) |
 | Transport and storage encryption | Cloudflare TLS at the edge; D1, R2 and KV encryption at rest | Provider; not verifiable from source |
 
 One key, `JWT_SECRET`, serves four purposes. The `type`, `aud` and token-format checks keep them from standing in for each other; the new tests confirm a refresh token is refused as an access token. A compromise of that one secret affects all four, which the rotation procedure below handles.
@@ -80,6 +83,9 @@ None of these are automated. Each needs an owner and a record of when it was las
 | OAuth client secrets | Rotate at the provider, then `wrangler secret put <PROVIDER>_CLIENT_SECRET` | Sign-in through that provider fails between the two steps |
 | `APPLE_CLIENT_SECRET` | `npm run apple:client-secret`, then `wrangler secret put` | Apple caps it at six months, so this is mandatory |
 | Apple signing key (`.p8`) | Revoke and reissue in the Apple developer account, then regenerate the client secret | Where the file lives needs an owner (W8 finding 5) |
+| `PII_KEYRING` `kek` root | Add a version, make it `current`, wait until no `page_keys` row has the old `kek_kid` (the cron sweep re-wraps them), then remove the old version | No encrypted value is rewritten and nothing stops working. **Tested** in `test/field-crypto-sweep.test.ts` |
+| `PII_KEYRING` `idx` root | Add a version and make it `current`; the sweep re-indexes | Pages not yet re-indexed are missing from search until the sweep reaches them. **Tested** in `test/field-crypto-sweep.test.ts` |
+| `PII_PUBLISH_KEK` | Change it, republish every `ciphertext` page, and update the published-side Workers at the same time | No in-place procedure: published encrypted values cannot be opened between the steps (finding 7) |
 
 ## Findings
 
@@ -91,8 +97,29 @@ None of these are automated. Each needs an owner and a record of when it was las
 | 4 | **Open registration by default.** Without `ALLOWED_EMAIL_DOMAINS`, anyone with a supported provider account gets a viewer account. Viewers see little, but every account is an identity to review | A.5.16 | Set the allowlist for every deployment, or record why open registration is intended |
 | 5 | **`PLUGIN_SECRET` is a shared fallback.** One secret can authenticate several plugins | A.5.17 | Give every plugin its own secret and leave the fallback unset |
 | 6 | **Alternate origins are opt-in.** `CANONICAL_ORIGIN` is enforced only when set; the regulated profile requires it. A `workers.dev` route stays reachable unless it is disabled | A.8.20, A.8.3 | Set `CANONICAL_ORIGIN` everywhere, and verify `workers_dev = false` or an equivalent block in each deployment |
+| 7 | **`PII_PUBLISH_KEK` has no in-place rotation.** It is shared with the published-side Workers that decrypt, and changing it needs a full republish of `ciphertext` page types | A.8.24 | Keep the number of Workers holding it small, and plan a versioned publish root if rotation becomes routine |
+| 8 | **Advanced search sends terms in the URL.** A search on an encrypted field can leave the value in browser history and request logs. The erasure screen uses POST | A.8.11, A.8.12 | Move advanced search on encrypted fields to POST, or keep the terms out of request logs |
 
 ## What W9 still needs from people
+
+*Update, 1 December 2026* ([section 3 decisions](../decisions/2026-12-01-section-3-access.html)).
+
+**Decided and rehearsed:**
+
+- The default matrix is approved.
+- MFA is required at the identity provider.
+- Idle timeout: 30 minutes on cowise, 8 hours on eventuai.
+- Key policy: roots kept offline, yearly rotation.
+- Sign-up domains are set per deployment.
+- On staging, the joiner, mover and leaver lifecycle, the `JWT_SECRET` rotation and emergency access were all rehearsed.
+- The Cloudflare and GitHub admin lists were reviewed: one Cloudflare administrator had no 2FA. That member was removed on 2 December 2026; every remaining administrator has 2FA.
+
+**Still open:**
+
+- MFA evidence for each provider.
+- The production effective matrices.
+- A `kek` rotation rehearsal.
+- A scoped deploy token.
 
 1. **The access owner approves** each deployment's effective role matrix (defaults plus overrides and custom roles).
 2. **The identity owner evidences MFA** at every enabled provider, or records the decision on finding 1.
@@ -100,3 +127,4 @@ None of these are automated. Each needs an owner and a record of when it was las
 4. **Run one access review:** list accounts and roles, remove what is inappropriate, keep the record.
 5. **Rotate `JWT_SECRET` once in staging** following the procedure above, and record it.
 6. **Platform owners list** who holds Cloudflare and GitHub admin access, and confirm the platform's TLS and at-rest encryption for the services in use.
+7. **A key owner holds `PII_KEYRING` and `PII_PUBLISH_KEK`:** where the roots are kept outside Cloudflare, who can read them, and that database exports are stored apart from them. Rotate the `kek` root once in staging and record it.

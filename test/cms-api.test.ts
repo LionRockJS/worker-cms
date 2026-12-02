@@ -707,6 +707,20 @@ describe('Plugin API create / read / list / update / delete', () => {
     expect(body.pages_by_type.guest.groups).toEqual([]);
   });
 
+  it('refuses a batched list sort or order outside its allowlist', async () => {
+    for (const bad of [
+      { sort: 'id; DROP TABLE pages', order: 'asc' },
+      { sort: 'lect', order: 'asc' },
+      { sort: 'weight', order: 'asc, (SELECT 1)' },
+    ]) {
+      const rejected = await cmsApi('POST', '/__cms/pages/list-batch', {
+        queries: [{ key: 'guest', page_type: 'guest', limit: 1, ...bad }],
+      });
+      expect(rejected.status, JSON.stringify(bad)).toBe(400);
+      expect(await rejected.json()).toEqual({ error: 'invalid_query' });
+    }
+  });
+
   it('filters a batched list by a top-level field, alongside an unfiltered list of the same type', async () => {
     await env.DB.prepare(
       `INSERT INTO pages (uuid, page_type, name, slug, weight, lect, created_at, updated_at)

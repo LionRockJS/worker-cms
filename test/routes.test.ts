@@ -896,6 +896,18 @@ describe('admin routes', () => {
     ]));
   });
 
+  it('serves the authenticated editor with restricted style and image sources', async () => {
+    const response = await fetchWorker('/admin/pages/101/edit', { headers: { Cookie: await authCookie() } });
+    expect(response.status).toBe(200);
+    const directives = response.headers.get('Content-Security-Policy')?.split('; ');
+    const html = await response.text();
+    const nonce = renderPayload(html).layoutData.nonce;
+    expect(nonce).toBeTruthy();
+    expect(directives).toContain(`style-src 'self' 'nonce-${nonce}'`);
+    expect(directives).toContain("img-src 'self' data: blob:");
+    expect(html).toContain(`<style nonce="${nonce}">`);
+  });
+
   it('merges config taxonomies into the editor tag groups', async () => {
     const response = await fetchWorker('/admin/pages/101/edit', { headers: { Cookie: await authCookie() } });
     expect(response.status).toBe(200);
@@ -3561,6 +3573,7 @@ describe('permission-aware admin UI', () => {
       'weight_tags',
       'settings_group_weight',
       'weight_pages',
+      'weight_securityReport',
     ]);
   });
 

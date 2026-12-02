@@ -1,7 +1,8 @@
 import { pluginViewSource } from '../view-source';
 import { readForm } from '../registration-form';
 import { mutatePluginSettings,PluginSettingsUnavailableError } from '../settings-evidence';
-import { mutatePluginApproval,PluginApprovalUnavailableError } from '../approval-evidence';
+import { pendingProposals, proposal, registrationBase, transitionProposal } from '../approval-proposals';
+import { mutatePluginApproval,PluginApprovalUnavailableError,type PluginApprovalChange } from '../approval-evidence';
 import { preparePluginRegistrationMutation,PluginRegistrationUnavailableError,PluginRegistrationConflictError } from '../registration-evidence';
 import { limitedBytes } from '../../../core/http/body-limit';
 // ============================================================
@@ -21,7 +22,8 @@ import { logAudit } from '../../../core/compliance/audit/writers';
 import { auditUnavailable } from '../../../core/compliance/audit/access-log';
 import type { AppContext } from '../../../core/http/context';
 import { auditPluginManagement } from '../disclosure-audit';
-import { recordContributorReads, recordMetadataReads, recordTableReads } from '../../../core/compliance/audit/access-log';
+import { flushReadAudit, recordContributorReads, recordMetadataReads, recordTableReads } from '../../../core/compliance/audit/access-log';
+import { recordPolicyDenial } from '../../../core/compliance/audit/denials';
 import { getIdentityForRow, listIdentityApprovals } from '../identity';
 import { str } from '../../../core/http/forms';
 import { getPlugins, clearManifestCache, pluginIdentityStates } from '../registry';
@@ -66,6 +68,57 @@ pluginsManageRoutes.onError((error,c)=>{if(error instanceof PluginSettingsUnavai
 
 pluginsManageRoutes.use('/plugins-manage', requirePermission('plugin:manage'));
 pluginsManageRoutes.use('/plugins-manage/*', requirePermission('plugin:manage'));
+
+// ── G4 (A.5.3): trust grants waiting for a second administrator ──────────────
+const proposalHeaders = { 'Cache-Control': 'no-store' } as const;
+const APPLIED: ReadonlySet<string> = new Set(['approved', 'approved-all', 'identity-approved', 'identity-ok']);
+
+pluginsManageRoutes.get('/plugins-manage/proposals', async c => {
+  const proposals = await pendingProposals(c.env);
+  recordTableReads('plugin.approval-proposals-read', 'plugin_approval_proposals', proposals.map(({ id }) => id));
+  const refused = await flushReadAudit(c);
+  if (refused) return refused;
+  return c.json({ proposals: proposals.map(({ base: _base, ...item }) => item) }, 200, proposalHeaders);
+});
+
+pluginsManageRoutes.post('/plugins-manage/proposals/:proposal/approve', async c => {
+  const item = await proposal(c.env, c.req.param('proposal'));
+  if (!item) return c.json({ error: 'proposal_not_found' }, 404, proposalHeaders);
+  if (item.state !== 'pending') return c.json({ error: 'proposal_not_pending', state: item.state }, 409, proposalHeaders);
+  const approver = Number(c.get('user').sub);
+  if (item.proposedBy === approver) {
+    await recordPolicyDenial(c, 'self_approval');
+    return c.json({ error: 'self_approval' }, 403, proposalHeaders);
+  }
+  if (await registrationBase(c.env, item.pluginRowId) !== item.base) {
+    await transitionProposal(c, item, 'pending', 'stale', 'plugin.approval-stale');
+    return c.json({ error: 'proposal_stale' }, 409, proposalHeaders);
+  }
+  // Claim it first, so a second approver cannot apply it twice.
+  if (!await transitionProposal(c, item, 'pending', 'approving', 'plugin.approval-approve', `proposed_by <> ${approver}`)) {
+    return c.json({ error: 'proposal_not_pending' }, 409, proposalHeaders);
+  }
+  const change = { id: item.pluginRowId, action: item.action as PluginApprovalChange['action'], key: item.key ?? undefined, access: item.access ?? undefined };
+  let result: string;
+  try {
+    result = await mutatePluginApproval(c, change, { approvedProposal: true });
+  } catch (error) {
+    await transitionProposal(c, item, 'approving', 'pending', 'plugin.approval-apply-failed').catch(() => {});
+    throw error;
+  }
+  const applied = APPLIED.has(result);
+  await transitionProposal(c, item, 'approving', applied ? 'approved' : 'pending', applied ? 'plugin.approval-applied' : 'plugin.approval-apply-failed');
+  return c.json({ result }, applied ? 200 : 409, proposalHeaders);
+});
+
+pluginsManageRoutes.post('/plugins-manage/proposals/:proposal/reject', async c => {
+  const item = await proposal(c.env, c.req.param('proposal'));
+  if (!item) return c.json({ error: 'proposal_not_found' }, 404, proposalHeaders);
+  if (!await transitionProposal(c, item, 'pending', 'rejected', 'plugin.approval-reject')) {
+    return c.json({ error: 'proposal_not_pending' }, 409, proposalHeaders);
+  }
+  return c.json({ state: 'rejected' }, 200, proposalHeaders);
+});
 
 const TENANT_CONFIG_PATH = `${PLUGIN_PREFIX}/tenants/config`;
 const TENANT_VAR_FORM_PREFIX = 'tenant_var_';
@@ -910,7 +963,7 @@ pluginsManageRoutes.post('/plugins-manage/:id/capabilities/taxonomy-create/:deci
   if (decision !== 'approve' && decision !== 'revoke') return c.notFound();
   const result = await mutatePluginApproval(c, { id, action: `plugin.capability.${decision}`, key: 'taxonomy:create' });
   if (result === 'invalid') return c.text('The plugin must request taxonomy creation.', 400);
-  if (result !== 'approved' && result !== 'revoked') return c.notFound();
+  if (result !== 'approved' && result !== 'revoked' && result !== 'proposed') return c.notFound();
   return c.redirect(`/admin/plugins-manage/${id}/page-types?flash=${result}`);
 });
 

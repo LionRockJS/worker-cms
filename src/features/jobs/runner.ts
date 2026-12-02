@@ -113,6 +113,7 @@ async function runPluginAdminActionJob(env: Env, job: AdminJobRecord): Promise<v
       name: job.user.name,
       role: job.user.role,
     },
+    operationId: `job:${job.id}`,
   });
 
   await completeAdminJob(env, job, result.status, result.location);

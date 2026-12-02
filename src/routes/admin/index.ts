@@ -26,6 +26,7 @@ import { apiRoutes } from './api';
 import { settingsRoutes } from './settings';
 import { configTransferRoutes } from './config-transfer';
 import { i18nCatalogRoutes } from './i18n-catalog';
+import { erasureRoutes } from './erasure';
 import { viewSourceFor } from '../../core/render/view-source';
 import { featureRouters } from '../../features/routers';
 
@@ -63,5 +64,6 @@ for (const { router } of featureRouters) {
 adminRoutes.route('/', tagsRoutes);
 adminRoutes.route('/', i18nCatalogRoutes);
 adminRoutes.route('/', settingsRoutes);
+adminRoutes.route('/', erasureRoutes);
 adminRoutes.route('/', configTransferRoutes);
 adminRoutes.route('/', apiRoutes);

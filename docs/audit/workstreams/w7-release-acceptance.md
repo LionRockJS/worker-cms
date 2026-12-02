@@ -96,6 +96,19 @@ Use the identification table in the [P0 acceptance record](../plans/p0-manual-ac
 | W16 | Match the protected-run verification receipt to the deployed Worker version. Capture correlated receiver and operator acknowledgements and prove direct production upload is restricted. See the [W16 plan](../plans/compliance-implementation-plan-2026-10-30.md#w16-deployment-and-release-verification). | Not run |
 | W17 | Exercise emergency access and revocation, reconcile and respond to a synthetic disclosure request, and retain the approved breach tabletop evidence. See the [W17 runbook](../runbooks/hipaa-operating-procedures.md). | Not run |
 
+### W15–W17 local acceptance · 1 December 2026
+
+Checked `development@008aaf3b64733290759f87e3e2f10fb2917346a1`. These results document the local rehearsal. Deployment sign-off is tracked in the table above.
+
+| Package | Result | Evidence still needed |
+|---|---|---|
+| W15 | The repository check validated revision 1 and discovered all six linked assertions. The current draft digest is `6a39699f6479abe913e085404b7adf71beaeca7234711f0225dc295cbbc8909c`. Seven validator tests passed, including wrong-profile, stale and unauthorized approvals. | Confirm W8 deployment scope, assign the three risk owners, three control owners and independent reviewers with review dates, and assign the seven referenced asset owners. Capture approval of the resulting digest and show that a new commit dismisses an existing approval on a trial PR. |
+| W16 | Built an isolated archive of the committed revision and ran 69 Worker tests with a passing JSON report. A regulated Wrangler dry run accepted fixture artifact `sha256:a2bd245c4bf136521c89adf527de4d666c5f02ccce782ec5b880c2c835c0a08a` and refused the modified bundle. The fixture used synthetic approvals and simulated scan conclusions. Five verifier tests passed. The local upgrade from `acc57d7` matched fresh private and published schemas with zero reported rollback hazards. | Verified GitHub evidence, staging and production credential isolation, and receiver/operator receipts from the deployed version. GitHub returned zero environments and `release.yml` was absent on `main`. The branch rule requires code-owner review and dismissal of stale approvals once valid CODEOWNERS entries are in effect. |
+| W17 | Four local tests passed. The CLI prepared a private written accounting and recorded a synthetic response. Fixtures covered a confirmed transfer and retry, manual entries, exclusions, suspensions, cross-tenant refusal, and refusal to record delivery against a changed report. | Reconcile historical sources with the privacy owner, conduct the named-responder emergency exercise, and hold the breach tabletop with the designated roles. Capture reviewed closure evidence in the restricted case system. |
+
+For the W17 tabletop, use two synthetic cases. In the first, the business associate confirms disclosure of unsecured PHI affecting 520 residents of one jurisdiction. Have the liaison hand off discovery and verified scope to the covered entity, then have the responsible roles prepare simulated individual, HHS and media notices. In the second, have privacy and legal document the evidence supporting a no-notice decision and then reassess after learning that the recipient did acquire the material. Record who decided, what evidence they used and when the decision changed. See the [W17 runbook](../runbooks/hipaa-operating-procedures.md).
+
+
 ### Fault injection
 
 Local suites cover these, and each passed in the full suite on the merged revisions:

@@ -1,3 +1,4 @@
+import { normalizeUrl } from './registration-form';
 import { listPageTypeApprovals, pageTypeScopeAllows } from './page-types';
 import { cmsConfig } from '../../cms-config';
 // ============================================================
@@ -68,9 +69,13 @@ async function activePluginState(env: Env): Promise<{ records: PluginRecord[]; i
  * URL, so every existing call site (`fetcher.fetch(`${PLUGIN_ORIGIN}/__plugin/...`)`)
  * works unchanged whether the path came from a string, URL, or Request.
  */
-function urlFetcher(baseUrl: string): Fetcher {
+export function urlFetcher(baseUrl: string): Fetcher {
   const base = baseUrl.replace(/\/+$/, '');
+  // A.8.20: check the stored URL again at call time, not only at registration,
+  // so a row written another way (import, direct SQL) cannot point inward.
+  const refusal = normalizeUrl(base)[1];
   const fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    if (refusal) return Promise.reject(new Error('Plugin URL is not an allowed destination'));
     const href = typeof input === 'string'
       ? input
       : input instanceof URL

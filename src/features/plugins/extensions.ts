@@ -1,3 +1,4 @@
+import { recordOperationOutcome, recordOperationSent, type ExternalOperation } from '../../core/compliance/operations/external-operations';
 import { abortIf } from '../../core/db/transaction-guard';
 import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../core/auth/access/roles';
 // The plugin platform's implementations of core's extension points.
@@ -54,7 +55,7 @@ registerCoreExtensions({
       targets.push({
         id,
         approvalKey: `plugin:${id}:${suffix}`,
-        async send(path, body) {
+        async send(path, body, operationId) {
           const current = await pluginById(env, id);
           if (!current?.secret || !current.manifest.publishTarget ||
               current.registration?.uuid !== registration.uuid || current.binding !== plugin.binding) {
@@ -62,6 +63,8 @@ registerCoreExtensions({
           }
           const headers = new Headers({ 'content-type': 'application/json' });
           setPluginAuthHeaders(headers, current.secret, pluginTenantId(env));
+          // W4b R5 (D3): lets a plugin recognise a retry of the same operation.
+          if (operationId) headers.set('x-cms-operation-id', operationId);
           return current.fetcher.fetch(`${PLUGIN_ORIGIN}${PLUGIN_PREFIX}${path}`, {
             method: 'POST',
             headers,
@@ -149,17 +152,35 @@ registerCoreExtensions({
     headers.set('x-cms-background-job', '1');
     if (job.contentType) headers.set('content-type', job.contentType);
 
-    const response = await plugin.fetcher.fetch(`${PLUGIN_ORIGIN}${job.path}`, {
-      method: job.method,
-      headers,
-      body: job.method === 'GET' || job.method === 'HEAD' ? undefined : job.body ?? undefined,
-      redirect: 'manual',
-    });
+    // W4b R4: one operation per job, reused by every retry of it, so the
+    // plugin can recognise a repeat and an uncertain dispatch reaches an operator.
+    const operation: ExternalOperation | null = job.operationId ? {
+      id: job.operationId, kind: 'plugin.dispatch', destination: `plugin:${job.pluginId}`,
+      targets: [job.operationId.replace(/^job:/, '')], actor: { userId: String(job.user.sub), via: null }, dataClass: 'none',
+    } : null;
+    if (operation) {
+      headers.set('x-cms-operation-id', operation.id);
+      await recordOperationSent(env, operation);
+    }
+    let response: Response;
+    try {
+      response = await plugin.fetcher.fetch(`${PLUGIN_ORIGIN}${job.path}`, {
+        method: job.method,
+        headers,
+        body: job.method === 'GET' || job.method === 'HEAD' ? undefined : job.body ?? undefined,
+        redirect: 'manual',
+      });
+    } catch (error) {
+      if (operation) await recordOperationOutcome(env, operation, 'uncertain').catch(() => {});
+      throw error;
+    }
 
     // Response bodies may contain regulated content; status is sufficient for
     // the job failure record, which must not copy that content into logs.
     await response.body?.cancel();
-    if (response.status < 200 || response.status >= 400) throw new Error(`Plugin action returned ${response.status}`);
+    const failed = response.status < 200 || response.status >= 400;
+    if (operation) await recordOperationOutcome(env, operation, failed ? 'uncertain' : 'done').catch(() => {});
+    if (failed) throw new Error(`Plugin action returned ${response.status}`);
     return { status: response.status, location: response.headers.get('location') };
   },
 

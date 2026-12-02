@@ -87,6 +87,21 @@
     }
   },
   "view_strings": {
-    "sections_audit.audit_log": "審計日誌"
+    "sections_audit.audit_log": "審計日誌",
+    "sections_security_report.title": "回報安全問題",
+    "sections_security_report.description": "如發現任何異常，請告知安全團隊。提交後會立即獲得參考編號。",
+    "sections_security_report.no_personal_data": "請描述發生了甚麼、在哪裡及何時發生。請勿填寫病人資料、密碼或其他個人資料；如需更多資料，負責人員會聯絡你。",
+    "sections_security_report.category": "問題類別",
+    "sections_security_report.what_happened": "發生了甚麼",
+    "sections_security_report.submit": "提交回報",
+    "sections_security_report.received": "已收到回報。你的參考編號：",
+    "sections_security_report.received_help": "請保存此參考編號。回報已轉交負責處理安全事件的人員。",
+    "sections_security_report.invalid": "請選擇問題類別並描述發生了甚麼（最多 1000 字）。",
+    "sections_security_report.category_phishing": "可疑電郵或訊息",
+    "sections_security_report.category_lost_device": "裝置遺失或被盜",
+    "sections_security_report.category_unauthorized_access": "不應發生的存取",
+    "sections_security_report.category_data_disclosure": "資料被顯示或傳送給錯誤的人",
+    "sections_security_report.category_malware": "可能是惡意軟件",
+    "sections_security_report.category_other": "其他"
   }
 }

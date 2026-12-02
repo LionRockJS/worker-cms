@@ -235,3 +235,22 @@ export async function auditReviewPage(views: Fetcher, opts: BaseTemplateProps & 
 
   return adminLayout(views, opts, { title: 'Audit Review', body });
 }
+
+/** G7 (A.6.8): the report form, and the receipt shown once a report is recorded. */
+export async function securityReportPage(views: Fetcher, opts: BaseTemplateProps & {
+  categories: readonly string[];
+  maxLength: number;
+  received?: string;
+  error?: string;
+}): Promise<string> {
+  const body = await renderView(views, '/templates/security-report.json', {
+    action: '/admin/profile/security-report',
+    maxLength: opts.maxLength,
+    categories: opts.categories.map((value) => ({ value, labelKey: `view_strings.sections_security_report.category_${value.replace(/-/g, '_')}` })),
+    received: opts.received ?? '',
+    hasReceived: !!opts.received,
+    error: opts.error ?? '',
+    hasError: !!opts.error,
+  });
+  return adminLayout(views, opts, { title: 'Report a security concern', body });
+}

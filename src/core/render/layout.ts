@@ -1,3 +1,4 @@
+import { adminCssIntegrity } from '../../generated/admin-css-integrity';
 import { builtinRoleTranslationKey } from '../auth/access/roles';
 import { currentCspNonce } from '../http/request-context';
 import { escHtml } from './html';
@@ -35,6 +36,7 @@ const ADMIN_KEEPALIVE_ASSET = '/assets/session-keepalive.js';
 
 /** The bootstrap starts the renderer once. It loads engines on demand. */
 const BOOTSTRAP_CLIENT_ASSETS: readonly string[] = [
+  '/assets/image-preview.js',
   '/assets/client-render.js',
 ];
 
@@ -94,6 +96,7 @@ export async function layout(views: Fetcher, opts: LayoutOptions): Promise<strin
     pluginSettingsNav: opts.pluginSettingsNav ?? [],
     viewRevision: revision,
     assetRevisionQuery: revisionQuery,
+    adminCssIntegrity,
     iconHrefPrefix,
     nonce,
     uiLocale: opts.uiLocale || 'en',
@@ -132,11 +135,11 @@ export async function layout(views: Fetcher, opts: LayoutOptions): Promise<strin
       // The stylesheet defaults to dark when storage is unavailable.
     }
   </script>
-  <link rel="stylesheet" href="/assets/admin.css${escHtml(revisionQuery)}">
+  <link rel="stylesheet" href="/assets/admin.css${escHtml(revisionQuery)}" integrity="${adminCssIntegrity}">
   <style nonce="${escHtml(nonce)}">${appearanceStyleSheet(opts.appPrimaryColor, opts.appFont)}</style>
 </head>
 <body class="h-full overflow-x-hidden">
-  <div id="cms-client-root" class="min-h-full">${loadingMarkup('100vh')}</div>
+  <div id="cms-client-root" class="min-h-full">${loadingMarkup()}</div>
   <script id="cms-render-payload" type="application/json" nonce="${escHtml(nonce)}">${jsonScript(payload)}</script>
   ${[...BOOTSTRAP_CLIENT_ASSETS, ...(admin ? [ADMIN_KEEPALIVE_ASSET] : []), ...installedAssets]
     .map((src) => `<script src="${escHtml(src)}${escHtml(revisionQuery)}" nonce="${escHtml(nonce)}" defer></script>`)
@@ -150,7 +153,8 @@ export function assetRevisionQuery(revision?: string): string {
   return value ? `?r=${encodeURIComponent(value)}` : '';
 }
 
-function jsonScript(value: unknown): string {
+/** JSON safe to place inside a <script> element: no </script>, <!-- or line separators. */
+export function jsonScript(value: unknown): string {
   return JSON.stringify(value)
     .replace(/</g, '\\u003c')
     .replace(/>/g, '\\u003e')
@@ -159,9 +163,9 @@ function jsonScript(value: unknown): string {
     .replace(/\u2029/g, '\\u2029');
 }
 
-function loadingMarkup(minHeight: string): string {
-  return `<div role="status" aria-label="Loading" style="min-height:${escHtml(minHeight)};display:flex;align-items:center;justify-content:center;color:#6b7280">
-    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" style="display:block">
+function loadingMarkup(): string {
+  return `<div role="status" aria-label="Loading" class="min-h-screen flex items-center justify-center text-gray-500">
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" class="block">
       <circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="3" opacity="0.2"></circle>
       <path d="M28 16a12 12 0 0 0-12-12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
         <animateTransform attributeName="transform" type="rotate" from="0 16 16" to="360 16 16" dur="0.8s" repeatCount="indefinite"></animateTransform>

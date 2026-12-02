@@ -175,7 +175,7 @@ describe('sidebar menu items by profile', () => {
   it('drops feature-owned entries in a core-only profile', () => {
     // Nothing installed: only entries with no `feature` tag survive.
     const keys = installedMenuItems((feature) => feature === undefined).map((item) => item.key);
-    expect(keys).toEqual(['pages', 'tags', 'taxonomies', 'system']);
+    expect(keys).toEqual(['pages', 'tags', 'taxonomies', 'system', 'erasure']);
     for (const key of ['plugins', 'credits', 'trash', 'users', 'roles', 'languages', 'content', 'pageTypes', 'blockTypes']) {
       expect(keys).not.toContain(key);
     }
@@ -199,10 +199,10 @@ describe('sidebar menu items by profile', () => {
     const expected = [...CORE_CLIENT_ASSETS, ...features.flatMap((feature) => feature.clientAssets ?? [])];
 
     expect(layoutData(html).clientAssets).toEqual(expected);
-    // The renderer loads first and only here: client-render.js
+    // The image helper loads before the renderer, which
     // replaces the document with what default.liquid renders. The keepalive
     // is admin-only and both shells load it (it binds once per page).
-    expect(bootstrap).toEqual(['/assets/client-render.js', '/assets/session-keepalive.js', ...expected]);
+    expect(bootstrap).toEqual(['/assets/image-preview.js', '/assets/client-render.js', '/assets/session-keepalive.js', ...expected]);
   });
 
   it('ships every declared client asset', async () => {

@@ -13,7 +13,7 @@ import type { HookEvent, HookPage } from './hooks';
 export async function auditHookDelivery(
   env: Env, plugin: ResolvedPlugin, user: JWTPayload | undefined,
   event: HookEvent, pages: HookPage[], actor: AuditActor,
-): Promise<void> {
+): Promise<string> {
   const classes = await resolveDataClasses(env, true);
   if (!classes.ok) throw new Error('Hook classification unavailable');
   const missingTypes = pages.filter(page => page.page_type == null);
@@ -69,4 +69,5 @@ export async function auditHookDelivery(
   // Outbound transfers await even PII audit writes. A failed evidence sink
   // cannot silently downgrade a disclosure to best-effort delivery.
   for (const group of groups) await writeBackgroundAuditRows(env, group.rows, group.actor, true);
+  return detail.delivery_id;
 }

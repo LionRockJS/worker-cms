@@ -5,6 +5,7 @@
 // or prunes them. Core calls the neutral dispatcher in src/features/services.ts
 // and never imports this module.
 
+import { routeReports } from './security-reports';
 import type { FeatureServiceEntry } from '../services';
 import type { Env } from '../../types';
 import { sweepAuditEvents } from './sweep';
@@ -20,8 +21,16 @@ export const auditServices: FeatureServiceEntry = {
    * nothing to do, so the scheduled handler's log stays readable.
    */
   async scheduled(env: Env): Promise<string | null> {
+    // G7 (A.6.8): route reports the submit could not, and escalate stale ones.
+    let reports = '';
+    try {
+      const result = await routeReports(env);
+      if (result.routed || result.escalated || result.open) reports = `security reports: ${JSON.stringify(result)}`;
+    } catch (error) {
+      console.error('security report routing failed', error);
+    }
     const result = await sweepAuditEvents(env);
-    if (result.skipped) return null;
-    return `audit sweep: ${JSON.stringify(result)}`;
+    if (result.skipped) return reports || null;
+    return [`audit sweep: ${JSON.stringify(result)}`, reports].filter(Boolean).join(', ');
   },
 };

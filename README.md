@@ -114,7 +114,20 @@ For local development, the checked-in script applies both local databases:
 npm run db:migrate
 ```
 
-For production, add `--remote` to each `wrangler d1 migrations apply` command.
+For a deployed site, name its Wrangler config explicitly:
+
+```bash
+npm run db:migrate:remote -- -c wrangler.production.toml
+```
+
+This prints the target Worker and databases, applies `DB` (and `PUBLISHED_DB`
+with the publish feature) after Wrangler's confirmation, and records the run in
+`.audit/privileged-utilities.jsonl`. Deploy, remote migration and the remote
+schema check have no default target (ISO 27001 A.8.18); each use appends a
+started and a finished entry with the operator, commit, target, config digest
+and option names, never option values. Setup's remote steps are recorded the
+same way. Keep the file with the release record; the Cloudflare account audit
+log is the provider-side record.
 
 The `cms` migrations create auth tables plus draft, trash, taxonomy,
 versioning, media tables, and (with the `jobs` feature installed) the
@@ -140,7 +153,8 @@ missing table or column.
 
 `npm run check:schema -- -c <wrangler config>` reads each database's schema
 (one read-only query, no rows) and lists what is missing compared with this
-clone's baseline; add `--local` for the local databases. `npm run deploy` runs
+clone's baseline; add `--local` for the local databases, where `-c` defaults
+to `wrangler.toml`. A remote check needs `-c`. `npm run deploy` runs
 it last and refuses to deploy onto a database that is missing something.
 
 #### Existing-installation release check
@@ -253,6 +267,13 @@ exist fails the deploy, and the sweep is inert without one — so unset is safe
 rather than silently lossy. Enable **Object Lock** on the bucket if the
 retention has to be one an operator cannot shorten; the seal chain makes
 tampering detectable, Object Lock makes it impossible.
+
+Self-hosted with Docker, set `AUDIT_BUCKET_NAME=worker-cms-audit` in `cms.env`
+instead: the container binds `AUDIT_BUCKET` to a local bucket of that name in
+the data volume, without editing `wrangler.toml`. A local bucket sits on the
+same disk as the database and has no Object Lock, so it bounds the database's
+size rather than protecting the trail; `docker/d1-snapshot.sh` copies its
+segments into each nightly snapshot.
 
 ### 5. Configure secrets
 
@@ -635,10 +656,28 @@ in `cms.env` to the path inside the container.
 ### 9. Deploy
 
 ```bash
-npm run deploy
+npm run deploy -- -c wrangler.production.toml
 ```
 
-This deploys only a committed revision that has been pushed to its upstream branch. It runs the type check and the full test suite first, and tags the Worker version with the commit. Pass Wrangler options after `--`, for example `npm run deploy -- -c wrangler.production.toml`. See [docs/audit/workstreams/w14-secure-development.md](docs/audit/workstreams/w14-secure-development.md) for rollback.
+This deploys only a committed revision that has been pushed to its upstream branch. It runs the type check and the full test suite first, and tags the Worker version with the commit. The Wrangler config is required: there is no default target, so a clone that deploys from its own `wrangler.toml` passes `-c wrangler.toml`. The resolved Worker and databases are printed first and the run is recorded in `.audit/privileged-utilities.jsonl`. Pass further Wrangler options after the config.
+
+The first gate is `npm run check:config -- -c <config>`, which checks the config against the configuration baseline (rules CB-01 to CB-15 in [tools/check-config.mjs](tools/check-config.mjs)): an https `CANONICAL_ORIGIN` and matching callback, `global_fetch_strictly_public`, Worker-first assets, both rate limiters, real D1 ids, no `keep_vars` and no secret-like names in `[vars]`. Run it yourself with more options:
+
+```bash
+npm run check:config -- -c wrangler.production.toml --deployed
+```
+
+```bash
+npm run check:config -- -c wrangler.production.toml -c wrangler.staging.toml
+```
+
+`--deployed` reads the live Worker's settings (read-only, recorded like the other privileged tools) and reports drift by name: compatibility settings, variables, storage bindings, missing required secrets and workers.dev state. Naming several configs also checks that the environments share no Worker, D1 database, R2 bucket, queue or origin, and that each pins `account_id`. See [docs/audit/workstreams/w14-secure-development.md](docs/audit/workstreams/w14-secure-development.md) for rollback.
+
+Dependencies follow [docs/compliance/dependency-policy.json](docs/compliance/dependency-policy.json). `npm test` checks licences and that `THIRD_PARTY_NOTICES.md` is current (`npm run build:notices` regenerates it after a dependency change). `npm run check:vulnerabilities` runs `npm audit` under the policy's severity thresholds and time-bounded exceptions; CI requires it. To see what the live Worker actually runs, audit its deployed commit:
+
+```bash
+npm run check:dependencies -- --deployed -c wrangler.production.toml
+```
 
 ---
 
@@ -651,6 +690,19 @@ managed under **Admin → Plugins** without redeploying the CMS.
 
 See [Plugin API features and limits](docs/plugin-api.md) for the endpoint
 catalogue, approval requirements, batch sizes, storage caps and quotas.
+
+**Two-person approval (ISO 27001 A.5.3).** With `REGULATED_MODE=true`, or
+`INDEPENDENT_APPROVAL_REQUIRED=true` on an ordinary site, a plugin trust grant
+is recorded as a proposal instead of being applied. Trust grants are:
+identity, scripts and assets, file prefixes, page-type access and
+capabilities. Another administrator must approve the proposal:
+
+- list proposals with `GET /admin/plugins-manage/proposals`;
+- approve with `POST …/proposals/<id>/approve`, or reject with `…/reject`.
+
+The proposer cannot approve their own proposal, and a proposal goes stale if
+the plugin's registration changes first. Revocations apply at once. Leave the
+setting off on a site with a single administrator.
 
 Every new manifest should declare one browser trust level with `trustLevel`
 (or `trust_level` in static JSON):
@@ -1866,6 +1918,24 @@ The only real declared dependency anywhere is in schema: the
 that enables it without the plugin platform fails the build. (The credits
 fragment's `-- requires: core` is a no-op — `core` is implicit and ignored by
 the assembler.)
+
+### Capacity checks
+
+The cron tick logs one `cms.backlog` line with the queues the CMS drains itself:
+the audit outbox, open external operations, queued jobs and pending submission
+erasures. It warns with `cms.backlog-over-budget` when one passes its budget in
+[docs/compliance/capacity-budgets.json](docs/compliance/capacity-budgets.json)
+(proposed values, pending approval). Route that warning to an alert.
+
+To measure latency, run a read-only load test against a staging Worker:
+
+```bash
+npm run load-test -- -c wrangler.staging.toml --requests 200 --concurrency 10
+```
+
+It sends only GET requests to the public paths listed in the budgets file. It
+refuses production configs and any site address without a test-environment
+label (staging, test, dev, qa, preview, sandbox), and records the run in `.audit/`.
 
 ## Regulated deployments
 

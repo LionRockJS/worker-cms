@@ -24,6 +24,23 @@ export function pageTypeScopeAllows(scope: Set<string>, pageType: string): boole
     && (scope.has(PAGE_TYPE_WILDCARD) || scope.has(pageType));
 }
 
+/** Page types a plugin may receive as data: declared in its manifest (blueprint,
+ *  readTypes or writeTypes) and approved by an admin for read or write. Both
+ *  are required, as for PHI hook delivery. */
+export async function approvedReadablePageTypes(
+  db: D1DatabaseClient,
+  pluginId: string,
+  contentTypes: { blueprint?: Record<string, unknown>; readTypes?: string[]; writeTypes?: string[] } | undefined,
+): Promise<{ approved: Set<string>; declared: Set<string> }> {
+  const approvals = await listPageTypeApprovals(db, pluginId);
+  return {
+    approved: new Set(approvals.filter(a => a.access === 'read' || a.access === 'write').map(a => a.page_type)),
+    declared: new Set([
+      ...Object.keys(contentTypes?.blueprint ?? {}), ...(contentTypes?.readTypes ?? []), ...(contentTypes?.writeTypes ?? []),
+    ]),
+  };
+}
+
 /** All delegated page-type approvals for a plugin, ordered for display. */
 export async function listPageTypeApprovals(db: D1DatabaseClient, pluginId: string): Promise<PluginPageTypeApproval[]> {
   try {

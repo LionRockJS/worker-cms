@@ -67,6 +67,20 @@ This shows the export format is portable and complete for schema. It doesn't sho
 
 ## What W10 still needs from people
 
+*Update, 1 December 2026* ([section 5 decisions](../decisions/2026-12-01-section-5-suppliers.html)).
+
+**Done:**
+
+- Every supplier has a risk rating and a December 2027 review date.
+- The Cloudflare and GitHub terms are recorded.
+- Alibaba Cloud (self-hosted cowise) and on-prem hosting are added to the register.
+- The D1 provider exit was shown in the section 8 drill.
+
+**Still open:**
+
+- The Alibaba Cloud and third-party plugin agreements.
+- Cloud-service assurance reports.
+
 1. **Procurement or legal records each agreement:** a DPA or terms with Cloudflare and with the sign-in providers in use, and a BAA wherever PHI is held. Put the reference in the register entry. An unresolved required agreement stays open; it isn't "covered".
 2. **The security lead records a risk assessment per supplier,** with a date, an owner and a review cadence.
 3. **For each deployment's plugins,** list the operators from `DB.plugins` and treat each as a supplier.

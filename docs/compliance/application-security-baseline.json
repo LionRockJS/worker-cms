@@ -7,9 +7,9 @@
       "annexA": ["A.8.5", "A.5.18"],
       "implementation": "src/core/auth/sessions/authenticate.ts",
       "features": [],
-      "owner": null,
-      "reviewer": null,
-      "reviewDue": null,
+      "owner": "Colin Leung",
+      "reviewer": "@kohanajs",
+      "reviewDue": "2027-03-01",
       "tests": [
         { "file": "test/identity-assurance.test.ts", "name": "token confusion > refuses a refresh token presented as the access token" },
         { "file": "test/identity-assurance.test.ts", "name": "joiner, mover, leaver > refuses every outstanding token once the account is removed" }
@@ -21,9 +21,9 @@
       "annexA": ["A.5.12", "A.8.12"],
       "implementation": "src/features/publish/index.ts",
       "features": ["publish"],
-      "owner": null,
-      "reviewer": null,
-      "reviewDue": null,
+      "owner": "Colin Leung",
+      "reviewer": "@kohanajs",
+      "reviewDue": "2027-03-01",
       "tests": [
         { "file": "test/publish-regulated.test.ts", "name": "publishing one page > refuses a page whose type is classified phi" },
         { "file": "test/publish-regulated.test.ts", "name": "publishing one page > refuses everything when the classification cannot be read" }
@@ -35,9 +35,9 @@
       "annexA": ["A.5.12", "A.8.9"],
       "implementation": "src/core/compliance/regulated/profile.ts",
       "features": ["audit"],
-      "owner": null,
-      "reviewer": null,
-      "reviewDue": null,
+      "owner": "Colin Leung",
+      "reviewer": "@kohanajs",
+      "reviewDue": "2027-03-01",
       "tests": [
         { "file": "test/regulated-profile.test.ts", "name": "regulated deployment readiness > guards real HTTP requests before route work and recovers after inventory repair" },
         { "file": "test/regulated-profile.test.ts", "name": "regulated deployment readiness > rejects a build without the audit feature" }
@@ -53,7 +53,7 @@
       "threat": "A revoked or inappropriate token is replayed to access the admin interface.",
       "impact": "high",
       "likelihood": "medium",
-      "owner": null,
+      "owner": "Colin Leung",
       "treatment": { "controls": ["ASC-01"] }
     },
     {
@@ -64,7 +64,7 @@
       "threat": "Publishing a draft containing PHI exposes it to a public destination.",
       "impact": "high",
       "likelihood": "medium",
-      "owner": null,
+      "owner": "Colin Leung",
       "treatment": { "controls": ["ASC-02"] }
     },
     {
@@ -75,7 +75,7 @@
       "threat": "An incomplete deployment serves regulated data without validated classification or audit prerequisites.",
       "impact": "high",
       "likelihood": "medium",
-      "owner": null,
+      "owner": "Colin Leung",
       "treatment": { "controls": ["ASC-03"] }
     }
   ],

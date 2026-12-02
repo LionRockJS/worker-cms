@@ -28,6 +28,10 @@ CREATE TABLE IF NOT EXISTS pages(
     page_id INTEGER,
     creator INTEGER,
     editors TEXT
+    -- W4b R5: last_operation_id TEXT is added by migrations/published/0004_operation_markers.sql (SQLite cannot add a
+    -- column idempotently, so it lives only in the numbered migration). It names
+    -- the external operation that last wrote this row's content into this
+    -- database from outside it; local edits never set it. Same in both databases.
 );
 
 CREATE TABLE IF NOT EXISTS page_tags(
@@ -67,6 +71,7 @@ CREATE TABLE IF NOT EXISTS tags(
     -- that resolves to nothing, exactly as they do for pages.page_id.
     parent_tag INTEGER,
     lect TEXT
+    -- W4b R5: last_operation_id TEXT is added by migrations/published/0004_operation_markers.sql; see pages.
 );
 
 CREATE INDEX IF NOT EXISTS idx_pages_page_type_name ON pages(page_type, name);

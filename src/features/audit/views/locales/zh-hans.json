@@ -87,6 +87,21 @@
     }
   },
   "view_strings": {
-    "sections_audit.audit_log": "审计日志"
+    "sections_audit.audit_log": "审计日志",
+    "sections_security_report.title": "报告安全问题",
+    "sections_security_report.description": "如发现任何异常，请告知安全团队。提交后会立即获得参考编号。",
+    "sections_security_report.no_personal_data": "请描述发生了什么、在哪里及何时发生。请勿填写病人资料、密码或其他个人资料；如需更多资料，负责人员会联系你。",
+    "sections_security_report.category": "问题类别",
+    "sections_security_report.what_happened": "发生了什么",
+    "sections_security_report.submit": "提交报告",
+    "sections_security_report.received": "已收到报告。你的参考编号：",
+    "sections_security_report.received_help": "请保存此参考编号。报告已转交负责处理安全事件的人员。",
+    "sections_security_report.invalid": "请选择问题类别并描述发生了什么（最多 1000 字）。",
+    "sections_security_report.category_phishing": "可疑电邮或消息",
+    "sections_security_report.category_lost_device": "设备遗失或被盗",
+    "sections_security_report.category_unauthorized_access": "不应发生的访问",
+    "sections_security_report.category_data_disclosure": "数据被显示或发送给错误的人",
+    "sections_security_report.category_malware": "可能是恶意软件",
+    "sections_security_report.category_other": "其他"
   }
 }

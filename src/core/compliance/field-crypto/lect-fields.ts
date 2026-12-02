@@ -117,6 +117,31 @@ function leavesAt(node: unknown, path: string[]): Scalar[] {
   return leavesAt(value, rest);
 }
 
+/** Empties the non-empty scalar leaves under `path` in place; returns how many. */
+function blankPath(node: unknown, path: string[]): number {
+  if (!isRecord(node)) return 0;
+  const [segment, ...rest] = path;
+  const array = segment.endsWith('[*]');
+  const key = array ? segment.slice(0, -3) : segment;
+  if (!Object.hasOwn(node, key)) return 0;
+  const value = node[key];
+  if (!rest.length) {
+    if (isScalar(value)) {
+      if (value === null || value === '') return 0;
+      node[key] = '';
+      return 1;
+    }
+    if (!isRecord(value)) return 0;
+    let count = 0;
+    for (const [lang, entry] of Object.entries(value)) {
+      if (isScalar(entry) && entry !== null && entry !== '') { value[lang] = ''; count++; }
+    }
+    return count;
+  }
+  if (array) return Array.isArray(value) ? value.reduce((sum: number, item) => sum + blankPath(item, rest), 0) : 0;
+  return blankPath(value, rest);
+}
+
 /** Removes the leaves under `path` from `node` in place. */
 function deletePath(node: unknown, path: string[]): void {
   if (!isRecord(node)) return;
@@ -214,6 +239,16 @@ export class LectFieldCrypto {
       const leaves = leavesAt(parsed, field.split('.'));
       return fieldPublishMode(declaration, field) === 'strip' ? leaves.length > 0 : leaves.some((leaf) => !isSealed(leaf));
     });
+  }
+
+  /** The lect with every declared value emptied, for erasure; null when nothing was declared there. */
+  blank(pageType: string | null, lect: string | null): { lect: string | null; cleared: number } {
+    const declaration = this.declaration(pageType);
+    const parsed = parse(lect);
+    if (!declaration || !parsed) return { lect, cleared: 0 };
+    let cleared = 0;
+    for (const field of Object.keys(declaration.fields)) cleared += blankPath(parsed, field.split('.'));
+    return { lect: cleared ? JSON.stringify(parsed) : lect, cleared };
   }
 
   /** Whether published copies of this type carry sealed values, and so need keys. */

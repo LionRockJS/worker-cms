@@ -8,11 +8,14 @@ dist/
 .dev.vars
 /config.capnp
 wrangler.production.toml
+wrangler.staging.toml
 # Each clone's own deployment config, created by `npm run setup` from
 # wrangler.example.toml. The one exception is wrangler.eventuai.toml, which
 # Cloudflare Workers Builds deploys cms.eventuai.com from.
 /wrangler.toml
 /.wrangler-upgrade.toml
+# Operator-side record of privileged utility use (tools/privileged-utility.mjs).
+/.audit/
 # Profile-selected copies of migrations/feature-enables/*.sql.
 /migrations/[0-9][0-9][0-9][0-9]_enable_*.sql
 /.claude

@@ -10,6 +10,7 @@ import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
+import { resolveTarget, targetFrom, withUtilityRecord } from './privileged-utility.mjs';
 import {
   DEFAULT_EXPIRES_IN_DAYS,
   MAX_EXPIRES_IN_DAYS,
@@ -175,6 +176,12 @@ async function confirm(label, defaultValue = true) {
   const answer = (await rl.question(`${label} [${hint}]: `)).trim().toLowerCase();
   if (!answer) return defaultValue;
   return answer === 'y' || answer === 'yes';
+}
+
+/** Record a remote setup step against wrangler.toml in .audit/privileged-utilities.jsonl (A.8.18). */
+async function recorded(action, step) {
+  const target = await resolveTarget(fileURLToPath(CONFIG_PATH));
+  return withUtilityRecord({ tool: 'setup', action, target }, step);
 }
 
 async function ensureDependencies() {
@@ -751,26 +758,31 @@ async function upgrade() {
     ? await appleClientSecret(clientId)
     : await askSecret(`${provider} client secret (input hidden)`);
   if (!await confirm(`Apply ${provider} settings to ${name}?`, false)) return;
-  const changes = oauthUpgradeVars(bindings, provider, clientId, microsoftTenant);
-  await writeFile(UPGRADE_CONFIG_PATH, oauthUpgradeConfig(original, changes), { flag: 'wx', mode: 0o600 });
-  try {
-    if (await readFile(CONFIG_PATH, 'utf8') !== original) {
-      throw new Error('wrangler.toml changed during the upgrade. Rerun npm run upgrade.');
-    }
-    const latest = (await workerSettings(accountId, name, headers)).bindings;
-    if (workerVariable(latest, 'OAUTH_REDIRECT_URI') !== callback || workerVariable(latest, 'ENABLED_PROVIDERS') !== enabled) {
-      throw new Error('The deployed OAuth settings changed during the upgrade. Rerun npm run upgrade.');
-    }
-    const body = oauthSettingsForm(latest, changes, PROVIDERS[provider].secret, secret);
-    await workerSettings(accountId, name, headers, body);
-    if (await readFile(CONFIG_PATH, 'utf8') !== original) {
-      throw new Error(`Cloudflare enabled ${provider}, but wrangler.toml changed during the update. Rerun npm run upgrade to sync it.`);
-    }
-    await rename(UPGRADE_CONFIG_PATH, CONFIG_PATH);
-  } finally {
-    await rm(UPGRADE_CONFIG_PATH, { force: true });
-  }
+  const target = targetFrom(config, fileURLToPath(CONFIG_PATH), original);
+  await withUtilityRecord({ tool: 'upgrade', action: `enable OAuth provider ${provider}`, target }, () => applyUpgrade());
   console.log(`\nEnabled ${provider} on ${name} and updated wrangler.toml.`);
+
+  async function applyUpgrade() {
+    const changes = oauthUpgradeVars(bindings, provider, clientId, microsoftTenant);
+    await writeFile(UPGRADE_CONFIG_PATH, oauthUpgradeConfig(original, changes), { flag: 'wx', mode: 0o600 });
+    try {
+      if (await readFile(CONFIG_PATH, 'utf8') !== original) {
+        throw new Error('wrangler.toml changed during the upgrade. Rerun npm run upgrade.');
+      }
+      const latest = (await workerSettings(accountId, name, headers)).bindings;
+      if (workerVariable(latest, 'OAUTH_REDIRECT_URI') !== callback || workerVariable(latest, 'ENABLED_PROVIDERS') !== enabled) {
+        throw new Error('The deployed OAuth settings changed during the upgrade. Rerun npm run upgrade.');
+      }
+      const body = oauthSettingsForm(latest, changes, PROVIDERS[provider].secret, secret);
+      await workerSettings(accountId, name, headers, body);
+      if (await readFile(CONFIG_PATH, 'utf8') !== original) {
+        throw new Error(`Cloudflare enabled ${provider}, but wrangler.toml changed during the update. Rerun npm run upgrade to sync it.`);
+      }
+      await rename(UPGRADE_CONFIG_PATH, CONFIG_PATH);
+    } finally {
+      await rm(UPGRADE_CONFIG_PATH, { force: true });
+    }
+  }
 }
 
 async function askOAuthClients(callback, defaults = {}) {
@@ -1052,8 +1064,12 @@ async function main() {
 
   if (await confirm(local ? 'Apply D1 migrations to the local databases now?' : 'Apply production D1 migrations now?')) {
     const target = local ? '--local' : '--remote';
-    run(['d1', 'migrations', 'apply', databaseName, target]);
-    if (publishedDatabaseName) run(['d1', 'migrations', 'apply', publishedDatabaseName, target]);
+    const migrate = () => {
+      run(['d1', 'migrations', 'apply', databaseName, target]);
+      if (publishedDatabaseName) run(['d1', 'migrations', 'apply', publishedDatabaseName, target]);
+    };
+    if (local) migrate();
+    else await recorded('d1 migrations apply', migrate);
   }
 
   // Schema changes go into the baseline only (see README "Schema changes"), so
@@ -1079,14 +1095,16 @@ patch it by hand before deploying: the code fails closed (sign-in included).
     // This is a bootstrap that bypasses the release gate in tools/deploy.mjs:
     // setup may have just flipped cms.features.json and regenerated files, and
     // a first install should not wait on the full test suite.
-    runNpm(['run', 'build']);
-    run(['deploy', '--message', 'setup bootstrap (release gate bypassed)']);
+    await recorded('bootstrap deploy (release gate bypassed)', () => {
+      runNpm(['run', 'build']);
+      run(['deploy', '--message', 'setup bootstrap (release gate bypassed)']);
+    });
     console.log(
       'Bootstrap deploy bypassed the release gate; record it as a W14 exception.\n'
       + 'Release later changes with "npm run deploy" from a committed, pushed revision.',
     );
     if (grant) {
-      run(['secret', 'put', 'INITIAL_USER_ROLES'], { input: `${grant}\n` });
+      await recorded('secret put INITIAL_USER_ROLES', () => run(['secret', 'put', 'INITIAL_USER_ROLES'], { input: `${grant}\n` }));
       console.log('Uploaded INITIAL_USER_ROLES.');
     }
   } else if (!local) {
@@ -1095,7 +1113,7 @@ patch it by hand before deploying: the code fails closed (sign-in included).
 
   if (deployed && await confirm('Generate and upload a new JWT_SECRET?')) {
     const jwtSecret = randomBytes(32).toString('hex');
-    run(['secret', 'put', 'JWT_SECRET'], { input: `${jwtSecret}\n` });
+    await recorded('secret put JWT_SECRET', () => run(['secret', 'put', 'JWT_SECRET'], { input: `${jwtSecret}\n` }));
     console.log('Uploaded JWT_SECRET.');
   }
 
@@ -1104,12 +1122,12 @@ patch it by hand before deploying: the code fails closed (sign-in included).
     if (!await confirm(`Upload ${PROVIDERS[provider].secret} now?`)) continue;
     if (provider === 'apple') {
       const secret = await appleClientSecret(clientIds.apple);
-      run(['secret', 'put', PROVIDERS[provider].secret], { input: `${secret}\n` });
+      await recorded(`secret put ${PROVIDERS[provider].secret}`, () => run(['secret', 'put', PROVIDERS[provider].secret], { input: `${secret}\n` }));
       console.log(`Uploaded ${PROVIDERS[provider].secret}.`);
       continue;
     }
     console.log(`Enter the ${provider} client secret at Wrangler's secure prompt.`);
-    run(['secret', 'put', PROVIDERS[provider].secret]);
+    await recorded(`secret put ${PROVIDERS[provider].secret}`, () => run(['secret', 'put', PROVIDERS[provider].secret]));
   }
 
   if (local) await writeLocalSecrets({ canonicalOrigin, providers, clientIds });

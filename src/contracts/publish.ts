@@ -65,6 +65,13 @@ export interface LivePageSnapshot {
   timezone?: string | null;
 }
 
+/** W4b R5: the external operation a write belongs to. Targets that can record
+ *  it store it beside the content (D1 column, R2 metadata) and report it back
+ *  through operationMarkers; plugin targets receive it as x-cms-operation-id. */
+export interface PublishContext {
+  operationId?: string;
+}
+
 export interface PublishAdapter {
   /** Stable identifier used in logs and partial-failure flash messages. */
   id: string;
@@ -74,7 +81,7 @@ export interface PublishAdapter {
   approvalKey?: string;
 
   /** Create or replace the published copy of a page. Throw on failure. */
-  publish(snapshot: PublishSnapshot): Promise<void>;
+  publish(snapshot: PublishSnapshot, context?: PublishContext): Promise<void>;
 
   /** Optional: create or replace many published copies in one shot. Targets that
    *  can write in bulk (D1 by folding the whole slice into batched statements,
@@ -84,28 +91,34 @@ export interface PublishAdapter {
    *
    *  Snapshots are applied in the order given, and the batched form is NOT
    *  atomic across the whole slice — same as calling publish() in a loop. */
-  publishMany?(snapshots: PublishSnapshot[]): Promise<void>;
+  publishMany?(snapshots: PublishSnapshot[], context?: PublishContext): Promise<void>;
 
   /** Remove the published copy of a page. Throw on failure. */
-  unpublish(uuid: string): Promise<void>;
+  unpublish(uuid: string, context?: PublishContext): Promise<void>;
 
   /** Optional: remove many published copies in one shot. Targets that can delete
    *  in bulk (D1 via a single batch, R2 via a multi-key delete) implement this;
    *  the registry falls back to unpublish() per uuid for targets that can't
    *  (e.g. plugin targets). Throw on failure. */
-  unpublishMany?(uuids: string[]): Promise<void>;
+  unpublishMany?(uuids: string[], context?: PublishContext): Promise<void>;
 
   /** Optional: create or replace the published copy of one or more tags, so a
    *  rename or a re-grouping reaches readers without republishing every page
    *  that uses the tag. Called with a single tag on admin edits and with a
    *  batch by the resync action; targets that keep no catalogue omit it.
    *  Throw on failure. */
-  publishTags?(tags: PublishedTag[]): Promise<void>;
+  publishTags?(tags: PublishedTag[], context?: PublishContext): Promise<void>;
 
   /** Optional: drop a deleted tag from published content — its links, and the
    *  catalogue row for targets that keep one. Targets that can't do this
    *  cheaply may omit it — stale tags clear on the next publish. */
-  removeTag?(tagId: number): Promise<void>;
+  removeTag?(tagId: number, context?: PublishContext): Promise<void>;
+
+  /** Optional (W4b R5): the operation that last wrote each published page
+   *  (by uuid) or tag (by id). A missing key means the item is absent; null
+   *  means present without a marker. Targets that omit it cannot be looked up,
+   *  so their uncertain operations go to manual review. */
+  operationMarkers?(kind: 'page' | 'tag', ids: string[]): Promise<Map<string, string | null>>;
 
   // ── Live-state reads ─────────────────────────────────────────────────────
   // Optional; only the first adapter that implements them serves the admin UI
@@ -125,5 +138,5 @@ export interface PublishLectRule {
 export interface PublishPluginTarget {
   id: string;
   approvalKey?: string;
-  send(path: string, body: unknown): Promise<Response>;
+  send(path: string, body: unknown, operationId?: string): Promise<Response>;
 }

@@ -12,5 +12,5 @@ import type { CmsFeature } from '../../core/feature';
  */
 export const auditFeature: CmsFeature = {
   id: 'audit',
-  navKeys: ['audit'],
+  navKeys: ['audit', 'securityReport'],
 };

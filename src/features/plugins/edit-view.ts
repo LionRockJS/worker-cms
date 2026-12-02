@@ -236,7 +236,7 @@ function withPluginEditPresenceBar(body: string, presence: PluginEditPresence | 
       <div id="presence-avatars" class="flex items-center gap-1"></div>
       <div id="sync-indicator"
            title=""
-           style="width:8px;height:8px;border-radius:50%;background:#9ca3af;flex-shrink:0;transition:background .4s,opacity .4s;display:none"></div>
+           hidden class="size-2 shrink-0 rounded-full bg-gray-400 transition-[background,opacity] duration-400"></div>
     </div>
   </div>${body}`;
 }

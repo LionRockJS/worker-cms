@@ -1,0 +1,18 @@
+{
+  "sections": {
+    "header": {
+      "type": "page-header",
+      "settings": {
+        "title": "{{ 'erasure.title' | t }}",
+        "explanation": "{{ 'erasure.description' | t }}"
+      }
+    },
+    "content": {
+      "type": "erasure"
+    }
+  },
+  "order": [
+    "header",
+    "content"
+  ]
+}

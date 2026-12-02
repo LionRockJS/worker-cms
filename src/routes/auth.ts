@@ -235,7 +235,10 @@ async function verifiedAppleIdToken(
   }
 }
 
-function idTokenClaims(
+/** G6 (A.8.17): how far an identity provider's clock may run ahead of ours. */
+export const ID_TOKEN_CLOCK_SKEW_SECONDS = 60;
+
+export function idTokenClaims(
   idToken: string,
   opts: { issuer?: string; audience: string },
 ): Record<string, unknown> | null {
@@ -251,8 +254,15 @@ function idTokenClaims(
   } else if (aud !== opts.audience) {
     return null;
   }
+  const now = Math.floor(Date.now() / 1000);
   const exp = claims['exp'];
-  if (typeof exp !== 'number' || exp <= Math.floor(Date.now() / 1000)) return null;
+  if (typeof exp !== 'number' || exp <= now) return null;
+  // A token not valid yet, or issued "in the future" beyond the allowed skew,
+  // comes from a provider clock we cannot trust or is being replayed early.
+  for (const claim of ['nbf', 'iat'] as const) {
+    const value = claims[claim];
+    if (value !== undefined && (typeof value !== 'number' || value > now + ID_TOKEN_CLOCK_SKEW_SECONDS)) return null;
+  }
   return claims;
 }
 

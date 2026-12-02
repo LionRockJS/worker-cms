@@ -1,3 +1,4 @@
+import { recordOperationOutcome, recordOperationSent, type ExternalOperation } from '../../core/compliance/operations/external-operations';
 import { legacyPageFilter } from '../../core/auth/access/page-access';
 // ============================================================
 // Lifecycle hook dispatch — fans a CMS event out to every plugin
@@ -16,6 +17,7 @@ import { pluginTenantId } from './proxy';
 import { auditHookDelivery } from './hook-audit';
 import type { AuditActor } from '../../core/compliance/audit/types';
 import { logAudit } from '../../core/compliance/audit/writers';
+import { approvedReadablePageTypes, pageTypeScopeAllows } from './page-types';
 
 /** A minimal page snapshot delivered to plugins. Plugins receive whatever the
  *  triggering handler has on hand — `id` is always present. */
@@ -94,27 +96,59 @@ export async function deliverHooks(
 
   for (let start = 0; start < pages.length; start += HOOK_BATCH_SIZE) {
     const candidates = pages.slice(start, start + HOOK_BATCH_SIZE);
-    const visible = await env.DB.prepare(`SELECT target.key AS idx FROM json_each(?) target
-      LEFT JOIN pages p ON p.id = json_extract(target.value,'$.id')
-      WHERE ${legacyPageFilter("COALESCE(json_extract(target.value,'$.uuid'),p.uuid)")}`)
-      .bind(JSON.stringify(candidates.map(({ id, uuid }) => ({ id, uuid })))).all<{ idx: number }>();
-    const chunk = visible.results.map(row => candidates[row.idx]);
-    if (!chunk.length) continue;
-    const body = JSON.stringify({ event, page: chunk[0], pages: chunk, user: userPayload });
+    // A per-page access policy governs which *users* see a page; it says
+    // nothing about plugins. Pages without one go to every subscriber, as
+    // before. A page with one goes only to plugins whose declared and
+    // admin-approved page-type scope covers its type.
+    const rows = await env.DB.prepare(`SELECT target.key AS idx,
+        COALESCE(json_extract(target.value,'$.page_type'), p.page_type) AS page_type,
+        NOT ${legacyPageFilter("COALESCE(json_extract(target.value,'$.uuid'),p.uuid)")} AS restricted
+      FROM json_each(?) target
+      LEFT JOIN pages p ON p.id = json_extract(target.value,'$.id')`)
+      .bind(JSON.stringify(candidates.map(({ id, uuid, page_type }) => ({ id, uuid, page_type: page_type ?? null }))))
+      .all<{ idx: number; page_type: string | null; restricted: number }>();
 
     for (const candidate of plugins) {
       // Re-read host-owned enablement/secret immediately before each chunk.
       const plugin = await pluginById(env, candidate.manifest.id);
       if (!plugin || !plugin.secret || !(plugin.manifest.hooks ?? []).includes(event)) continue;
-      await auditHookDelivery(env, plugin, user, event, chunk, actor);
+      const restricted = rows.results.filter(row => row.restricted);
+      const scope = restricted.length
+        ? await approvedReadablePageTypes(env.DB, plugin.manifest.id, plugin.manifest.contentTypes)
+        : null;
+      const chunk = rows.results
+        .filter(row => !row.restricted || (row.page_type !== null && scope !== null
+          && pageTypeScopeAllows(scope.approved, row.page_type) && pageTypeScopeAllows(scope.declared, row.page_type)))
+        .map(row => candidates[row.idx]);
+      const withheld = rows.results.length - chunk.length;
+      if (withheld) {
+        console.warn(`Plugin hook ${event}: ${withheld} page(s) with an access policy withheld from plugin `
+          + `${plugin.manifest.id}: their page type is outside its approved scope`);
+      }
+      if (!chunk.length) continue;
+      const body = JSON.stringify({ event, page: chunk[0], pages: chunk, user: userPayload });
+      const deliveryId = await auditHookDelivery(env, plugin, user, event, chunk, actor);
+      // W4b R4: the hook's audit delivery id is its operation id. Hooks stay
+      // best-effort for the caller; an uncertain one waits for an operator.
+      const operation: ExternalOperation = { id: deliveryId, kind: 'plugin.hook', destination: `plugin:${plugin.manifest.id}`,
+        targets: chunk.map(page => page.uuid ?? String(page.id)), actor: { userId: actor.userId, via: actor.via }, dataClass: 'none' };
+      try {
+        await recordOperationSent(env, operation);
+      } catch (error) {
+        console.error(`Plugin hook ${event} not sent: its operation could not be recorded`, error);
+        continue;
+      }
+      let outcome: 'done' | 'uncertain' = 'uncertain';
       try {
         const response = await plugin.fetcher.fetch(`${PLUGIN_ORIGIN}${PLUGIN_PREFIX}/hooks/${event}`, {
           method: 'POST', headers: { 'content-type': 'application/json', 'x-plugin-secret': plugin.secret,
-            ...(tenantId ? { 'x-cms-tenant': tenantId } : {}) }, body,
+            'x-cms-operation-id': operation.id, ...(tenantId ? { 'x-cms-tenant': tenantId } : {}) }, body,
         });
         if (!response.ok) console.error(`Plugin hook ${event} returned ${response.status}`);
+        else outcome = 'done';
         await response.body?.cancel();
       } catch (error) { console.error(`Plugin hook ${event} failed:`, error); }
+      await recordOperationOutcome(env, operation, outcome).catch(() => {});
     }
   }
 }

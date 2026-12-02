@@ -26,6 +26,34 @@ describe('content security policy', () => {
     }
   });
 
+  it.each(['/', '/auth/login', '/sitemap.xml'])('restricts public styles and images on %s', async (path) => {
+    const response = await worker.fetch(new Request('http://localhost' + path, { redirect: 'manual' }));
+    const directives = response.headers.get('Content-Security-Policy')?.split('; ');
+    expect(directives).toContain("img-src 'self'");
+    const nonce = directives?.find((value) => value.startsWith('script-src '))?.match(/'nonce-([^']+)'/)?.[1];
+    expect(nonce).toBeTruthy();
+    expect(directives).toContain(`style-src 'self' 'nonce-${nonce}'`);
+    for (const tag of (await response.text()).match(/<style\b[^>]*>/g) ?? []) {
+      expect(tag).toContain(`nonce="${nonce}"`);
+    }
+  });
+
+  it('isolates external image loads in a script-sandboxed image document', async () => {
+    const response = await worker.fetch(new Request('http://localhost/assets/image-preview'));
+    expect(response.status).toBe(200);
+    const directives = response.headers.get('Content-Security-Policy')?.split('; ');
+    expect(directives).toContain("default-src 'none'");
+    expect(directives).toContain('img-src https:');
+    expect(directives).toContain("frame-ancestors 'self'");
+    expect(directives).toContain('sandbox allow-scripts');
+    expect(response.headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
+    const html = await response.text();
+    const nonce = html.match(/<script nonce="([^"]+)"/)?.[1];
+    expect(nonce).toBeTruthy();
+    expect(directives).toContain(`script-src 'nonce-${nonce}'`);
+    expect(directives).toContain(`style-src 'nonce-${nonce}'`);
+  });
+
   it('uses a fresh nonce per request', async () => {
     const [first, second] = await Promise.all([
       worker.fetch(new Request('http://localhost/auth/login')),
@@ -40,6 +68,16 @@ describe('content security policy', () => {
   it('links revisioned local admin assets instead of the Tailwind CDN', async () => {
     const response = await worker.fetch(new Request('http://localhost/auth/login'));
     const html = await response.text();
+
+    const css = await worker.fetch(new Request('http://localhost/assets/admin.css'));
+    const digest = await crypto.subtle.digest('SHA-384', await css.arrayBuffer());
+    const integrity = 'sha384-' + btoa(String.fromCharCode(...new Uint8Array(digest)));
+    expect(html).toContain(`integrity="${integrity}"`);
+    expect(html).toContain(`"adminCssIntegrity":"${integrity}"`);
+    const template = await worker.fetch(new Request('http://localhost/views/layout/default.liquid'));
+    expect(await template.text()).toContain('integrity="{{ adminCssIntegrity }}"');
+    const missing = await worker.fetch(new Request('http://localhost/sitemap.xml'));
+    expect(await missing.text()).toContain(`integrity="${integrity}"`);
 
     expect(html).toMatch(/\/assets\/admin\.css\?r=[^"'<]+/);
     expect(html).toMatch(/\/assets\/table-filter\.js\?r=[^"'<]+/);

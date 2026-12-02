@@ -87,6 +87,21 @@
     }
   },
   "view_strings": {
-    "sections_audit.audit_log": "Audit Log"
+    "sections_audit.audit_log": "Audit Log",
+    "sections_security_report.title": "Report a security concern",
+    "sections_security_report.description": "Tell the security team about anything that looks wrong. You get a reference straight away.",
+    "sections_security_report.no_personal_data": "Describe what happened, where and when. Do not include patient details, passwords or other personal data: a responder will contact you for anything more.",
+    "sections_security_report.category": "What kind of concern",
+    "sections_security_report.what_happened": "What happened",
+    "sections_security_report.submit": "Send report",
+    "sections_security_report.received": "Report received. Your reference:",
+    "sections_security_report.received_help": "Keep this reference. The report has been passed to the people who respond to security events.",
+    "sections_security_report.invalid": "Choose a kind of concern and describe what happened (up to 1000 characters).",
+    "sections_security_report.category_phishing": "Suspicious email or message",
+    "sections_security_report.category_lost_device": "Lost or stolen device",
+    "sections_security_report.category_unauthorized_access": "Access that should not have happened",
+    "sections_security_report.category_data_disclosure": "Data shown or sent to the wrong person",
+    "sections_security_report.category_malware": "Possible malware",
+    "sections_security_report.category_other": "Something else"
   }
 }
