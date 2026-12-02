@@ -112,6 +112,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </tbody></table></div>
 <p><strong>Record your review</strong> in one pull request. Under each record&#39;s header, add a line: <code>**Reviewed by @kohanajs on YYYY-MM-DD:** approved</code> (or &quot;approved with comments&quot;, with the comments, or &quot;changes requested&quot;). Replace the existing &quot;Review pending&quot; line.</p>
 <h3 id="r3-approve-the-w15-control-library">R3. Approve the W15 control library</h3>
+<p><strong>Done on 2 December 2026</strong> at digest <code>5b5c5d0c…</code>. The regulated approval check passes. One thing remains: leave a one-line comment on PR #37 as the written trail.</p>
 <p>The release workflow will not run without your approval of the library at the current digest.</p>
 <ol>
 <li><p>Check out <code>development</code>, run <code>npm ci</code>, then run <code>npm run check:application-security</code>. It must print digest <code>5b5c5d0cb8aa05d1a65a59bda054ca63bdae4019ed38d211c83b1df91ea12e11</code>. If the digest differs, the baseline has changed: review what changed first.</p>
