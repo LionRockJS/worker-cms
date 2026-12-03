@@ -26,6 +26,7 @@ import { escHtml } from '../../../core/render/html';
 import { pluginClientView } from '../../../core/render/client-view';
 import { buildBaseProps } from '../../../core/render/base-props';
 import { resolveUiLocale } from '../../../core/i18n';
+import { userCan } from '../../../core/auth/access/permissions';
 import { viewsFor } from '../views';
 import {
   buildPluginProxyHeaders,
@@ -186,7 +187,7 @@ async function servePluginView(c: AppContext): Promise<Response> {
   if (!viewPath.startsWith('/') || viewPath.includes('..')) return c.notFound();
 
   const permissions = await pluginUserPermissions(c.env, plugin.manifest, c.get('user').role);
-  const headers = buildPluginProxyHeaders(c.req.raw.headers, c.get('user'), plugin.secret, pluginTenantId(c.env), permissions);
+  const headers = buildPluginProxyHeaders(c.req.raw.headers, c.get('user'), plugin.secret, pluginTenantId(c.env), permissions, await userCan(c, 'pii:reveal'));
   const refused = await auditPluginDisclosure(c, pluginId, 'view', 'plugin.view-disclosure');
   if (refused) return refused;
   const upstreamResponse = await fetchPluginView(c.env, plugin, `${PLUGIN_ORIGIN}${PLUGIN_PREFIX}/admin/views${viewPath}${url.search}`, {
@@ -263,7 +264,7 @@ async function proxyToPlugin(c: AppContext): Promise<Response> {
   const upstream = `${PLUGIN_ORIGIN}${pluginAdminPath}`;
 
   const permissions = await pluginUserPermissions(c.env, plugin.manifest, c.get('user').role);
-  const headers = buildPluginProxyHeaders(c.req.raw.headers, c.get('user'), plugin.secret, pluginTenantId(c.env), permissions);
+  const headers = buildPluginProxyHeaders(c.req.raw.headers, c.get('user'), plugin.secret, pluginTenantId(c.env), permissions, await userCan(c, 'pii:reveal'));
   // The user's interface language, so text a plugin builds itself (titles, messages) matches the CMS's.
   headers.set('x-cms-ui-locale', (await resolveUiLocale(c)).code);
 

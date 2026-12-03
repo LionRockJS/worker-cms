@@ -83,7 +83,7 @@ enc:1:<page key version>:<base64url(iv ‖ ciphertext ‖ tag)>
 | Plugin API create, update, duplicate | Plugins read and write in clear; the host seals. A duplicate is re-sealed under the new page's own key |
 | Submission ingest, publish pull | The draft copy is sealed |
 | Admin read and edit views, version previews and diffs | Opened for `pii:reveal`, else shown as `***`. Opening is recorded as a `page.pii-reveal` read |
-| Plugin API responses | Opened |
+| Plugin API responses | Opened. A plugin that shows them on its own admin pages masks them when `x-cms-user.pii_reveal` is false |
 | Find and replace | Never edits a sealed value |
 
 If `PII_KEYRING` is missing when a declared type is written, the write fails with 503 and nothing is stored.

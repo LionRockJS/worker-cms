@@ -3207,10 +3207,17 @@ describe('capability enforcement', () => {
     expect(allowed.status).toBe(200);
     // The plugin enforces its own duties from the permissions forwarded in
     // x-cms-user: only this plugin's, never host ones such as plugin:access.
-    expect(forwarded.at(-1)).toMatchObject({ role: 'door-staff', permissions: ['checkin:door'] });
+    // pii_reveal tells the plugin whether to mask the sealed fields it reads
+    // in clear through /__cms.
+    expect(forwarded.at(-1)).toMatchObject({ role: 'door-staff', permissions: ['checkin:door'], pii_reveal: false });
+
+    await env.DB.prepare('INSERT INTO role_permissions (role, permission) VALUES (?, ?)').bind('door-staff', 'pii:reveal').run();
+    clearRolePermissionsCache();
+    await fetchWorker('/admin/plugins/checkin/dashboard', { headers: { Cookie: await authCookie('door-staff') } });
+    expect(forwarded.at(-1)).toMatchObject({ role: 'door-staff', permissions: ['checkin:door'], pii_reveal: true });
 
     await fetchWorker('/admin/plugins/checkin/dashboard', { headers: { Cookie: await authCookie('admin') } });
-    expect(forwarded.at(-1)).toMatchObject({ role: 'admin', permissions: ['checkin:door', 'checkin:admin'] });
+    expect(forwarded.at(-1)).toMatchObject({ role: 'admin', permissions: ['checkin:door', 'checkin:admin'], pii_reveal: true });
 
     // The granted permission is namespaced to the checkin plugin — it must not
     // unlock a different (unregistered, in this test) plugin id.

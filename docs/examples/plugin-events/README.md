@@ -33,6 +33,12 @@ plugin registration's dedicated secret, so the plugin can verify the request
 came from the CMS. Treat `x-cms-user` as trusted only after verifying that
 secret.
 
+`x-cms-user` is JSON: `{ id, email, name, role, permissions, pii_reveal }`.
+`permissions` lists only the permissions this plugin declares that the user
+holds. `pii_reveal` is whether the user holds the CMS's `pii:reveal`. The
+`/__cms` API returns sensitive fields in clear, so when `pii_reveal` is false
+the plugin must show them masked (`***`), as the CMS's own views do.
+
 Hooks are fire-and-forget notifications; **publish calls are awaited** and a
 non-2xx response is reported in the CMS editor as a failed publish target.
 
