@@ -150,9 +150,11 @@ it('allows an explicit retry after a known rollback to create one policy and eve
   expect(await events()).toHaveLength(1);
 });
 
-it('continues to refuse an unreviewed PHI reduction without success evidence', async () => {
+it('refuses a PHI reduction that gives no reason, without success evidence', async () => {
   await env.DB.prepare("INSERT INTO data_classes (container_kind, container_key, class) VALUES ('page_type', 'w4b-chart', 'phi')").run();
-  expect((await change('pii')).status).toBe(409);
+  const refused = await change('pii');
+  expect(refused.status).toBe(302);
+  expect(refused.headers.get('Location')).toContain('flash=audit.flash.reason_required');
   expect(await policy()).toEqual({ class: 'phi', note: null });
   expect(await floors()).toEqual({ container: 2, page: 2 });
   expect(await events()).toEqual([]);

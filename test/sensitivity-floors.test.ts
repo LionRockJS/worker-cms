@@ -1,6 +1,8 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
+import { unsigned } from './notice-fixtures';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { resolveDataClasses } from '../src/core/compliance/classification/resolve';
 import { classFor } from '../src/core/compliance/classification/model';
 import { pageSensitivityFloors } from '../src/core/compliance/classification/sensitivity-floors';
@@ -236,11 +238,83 @@ it.each(['sensitivity_link_insert', 'sensitivity_trash_policy_insert'])('fails c
   } finally { await env.DB.prepare(trigger!.sql).run(); }
 });
 
-it('refuses UI reduction/removal of a retained classification', async () => {
+it('refuses a UI reduction/removal that gives no reason', async () => {
   await classify('page_type', 'article');
-  const row = await env.DB.prepare("SELECT id FROM data_classes WHERE container_key = 'article'").first<{ id: number }>();
-  expect((await admin('/audit/classes', new URLSearchParams({ container_kind: 'page_type', container_key: 'article', class: 'pii' }))).status).toBe(409);
-  expect((await admin(`/audit/classes/${row!.id}/delete`, new URLSearchParams())).status).toBe(409);
+  const lowered = await admin('/audit/classes', new URLSearchParams({ container_kind: 'page_type', container_key: 'article', class: 'pii' }));
+  expect(unsigned(lowered.headers.get('Location'))).toBe('/admin/audit/classes?flash=audit.flash.reason_required');
+  const removed = await admin('/audit/classes/declassify', new URLSearchParams({ container_kind: 'page_type', container_key: 'article', class: 'none', reason: '  ' }));
+  expect(unsigned(removed.headers.get('Location'))).toBe('/admin/audit/classes?flash=audit.flash.reason_required');
+  expect(classFor(await resolveDataClasses(env, true), 'page_type', 'article')).toBe('phi');
+  expect(await declassifyEvents()).toEqual([]);
+});
+
+async function declassifyEvents() {
+  return (await env.DB.prepare("SELECT detail FROM audit_events WHERE action = 'data_class.declassify' ORDER BY seq").all<{ detail: string }>())
+    .results.map(row => JSON.parse(row.detail) as Record<string, unknown>);
+}
+
+it('removes a classification with a reason and clears the levels it gave its pages', async () => {
+  await associate(); await classify('taxonomy', 'clinical');
+  expect(await floor()).toBe('phi');
+  const response = await admin('/audit/classes/declassify', new URLSearchParams({ container_kind: 'taxonomy', container_key: 'clinical', class: 'none', reason: 'Classified by mistake' }));
+  expect(unsigned(response.headers.get('Location'))).toBe('/admin/audit/classes?flash=audit.flash.declassified');
+  expect(classFor(await resolveDataClasses(env, true), 'taxonomy', 'clinical')).toBeNull();
+  expect(await env.DB.prepare("SELECT 1 FROM data_class_floors WHERE container_key = 'clinical'").first()).toBeNull();
+  expect(await floor()).toBeUndefined();
+  expect((await publishPageToTargets(env, 7000, actor))?.refusedReason).not.toBe('classification');
+  expect(await declassifyEvents()).toEqual([expect.objectContaining({
+    previous_class: 'phi', class: 'none', reason: 'Classified by mistake', reviewed_by: '7002', pages_under_container: 1,
+  })]);
+});
+
+it('lowers phi to pii through the edit form and keeps a page at the level its other sources require', async () => {
+  await env.DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type) VALUES (7003, 'other-source', 'Other', 'other-source', 'article')").run();
+  await env.DB.prepare('INSERT INTO page_tags (page_id, tag_id) VALUES (7003, 7011)').run();
+  await classify('page_type', 'article'); await classify('taxonomy', 'clinical');
+  expect(await floor()).toBe('phi'); expect(await floor('other-source')).toBe('phi');
+
+  const response = await admin('/audit/classes', new URLSearchParams({ container_kind: 'page_type', container_key: 'article', class: 'pii', note: 'Contact details only', reason: 'No health data' }));
+  expect(unsigned(response.headers.get('Location'))).toBe('/admin/audit/classes?flash=audit.flash.declassified');
+  expect(classFor(await resolveDataClasses(env, true), 'page_type', 'article')).toBe('pii');
+  expect(await env.DB.prepare("SELECT class, note FROM data_classes WHERE container_key = 'article'").first()).toEqual({ class: 'pii', note: 'Contact details only' });
+  expect(await floor()).toBe('pii');
+  // Tagged into the still-PHI taxonomy, so it stays PHI.
+  expect(await floor('other-source')).toBe('phi');
+});
+
+it('declassifies a retained policy-only entry', async () => {
+  await classify('page_type', 'article');
+  await env.DB.prepare('DELETE FROM data_classes').run();
+  const response = await admin('/audit/classes/declassify', new URLSearchParams({ container_kind: 'page_type', container_key: 'article', class: 'none', reason: 'Type retired' }));
+  expect(unsigned(response.headers.get('Location'))).toBe('/admin/audit/classes?flash=audit.flash.declassified');
+  expect(classFor(await resolveDataClasses(env, true), 'page_type', 'article')).toBeNull();
+  expect(await floor()).toBeUndefined();
+});
+
+it('commits nothing when the declassification event cannot be written', async () => {
+  await classify('page_type', 'article');
+  await failAudit();
+  const response = await admin('/audit/classes/declassify', new URLSearchParams({ container_kind: 'page_type', container_key: 'article', class: 'none', reason: 'Classified by mistake' }));
+  expect(response.status).toBe(503);
+  await env.DB.prepare('DROP TRIGGER floor_audit_fail').run();
+  expect(classFor(await resolveDataClasses(env, true), 'page_type', 'article')).toBe('phi');
+  expect(await floor()).toBe('phi');
+});
+
+it('needs classes:declassify to lower or remove a classification', async () => {
+  await classify('page_type', 'article');
+  await env.DB.prepare("INSERT INTO roles (name, label) VALUES ('steward', 'steward')").run();
+  for (const permission of ['content:read', 'audit:read', 'menu:manage']) {
+    await env.DB.prepare("INSERT INTO role_permissions (role, permission) VALUES ('steward', ?)").bind(permission).run();
+  }
+  clearRolePermissionsCache();
+  await env.DB.prepare("INSERT INTO users (id, oauth_id, name, email, role) VALUES (7004, 'test:7004', 'Steward', 'steward@example.invalid', 'steward')").run();
+  const token = await signJWT({ sub: '7004', name: 'Steward', email: 'steward@example.invalid', role: 'steward', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET);
+  const saved = cookie; cookie = `access_token=${token}`;
+  try {
+    expect((await admin('/audit/classes', new URLSearchParams({ container_kind: 'page_type', container_key: 'article', class: 'pii', reason: 'x' }))).status).toBe(403);
+    expect((await admin('/audit/classes/declassify', new URLSearchParams({ container_kind: 'page_type', container_key: 'article', class: 'none', reason: 'x' }))).status).toBe(403);
+  } finally { cookie = saved; }
   expect(classFor(await resolveDataClasses(env, true), 'page_type', 'article')).toBe('phi');
 });
 

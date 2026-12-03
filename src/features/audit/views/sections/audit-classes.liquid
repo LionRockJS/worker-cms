@@ -15,10 +15,10 @@
   {% endif %}
 
   {% if canManage %}
-    <form method="POST" action="{{ addAction }}" class="mb-4 flex flex-wrap items-end gap-2 bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+    <form id="classification-form" method="POST" action="{{ addAction }}" class="mb-4 flex flex-wrap items-end gap-2 bg-white rounded-xl shadow-sm border border-gray-200 p-4">
       <label class="flex flex-col gap-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">
         {{ "audit.container_kind" | t }}
-        <select name="container_kind" class="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm font-normal normal-case text-gray-900">
+        <select name="container_kind" id="classification-kind" class="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm font-normal normal-case text-gray-900">
           {% for option in kindOptions %}
             <option value="{{ option.value }}">{{ option.value }}</option>
           {% endfor %}
@@ -26,12 +26,12 @@
       </label>
       <label class="flex flex-col gap-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">
         {{ "audit.container_key" | t }}
-        <input type="text" name="container_key" required placeholder="patient_note"
+        <input type="text" name="container_key" id="classification-key" required placeholder="patient_note"
                class="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm font-normal normal-case text-gray-900">
       </label>
       <label class="flex flex-col gap-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">
         {{ "audit.data_class" | t }}
-        <select name="class" class="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm font-normal normal-case text-gray-900">
+        <select name="class" id="classification-class" class="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm font-normal normal-case text-gray-900">
           {% for option in classOptions %}
             <option value="{{ option.value }}">{{ option.value }}</option>
           {% endfor %}
@@ -39,9 +39,16 @@
       </label>
       <label class="flex flex-col gap-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">
         {{ "audit.note" | t }}
-        <input type="text" name="note"
+        <input type="text" name="note" id="classification-note"
                class="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm font-normal normal-case text-gray-900">
       </label>
+      {% if canDeclassify %}
+        <label class="flex flex-col gap-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+          {{ "audit.reason" | t }}
+          <input type="text" name="reason" maxlength="500" placeholder="{{ "audit.reason_to_lower" | t }}"
+                 class="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm font-normal normal-case text-gray-900">
+        </label>
+      {% endif %}
       <button type="submit"
               title="{{ "common.add" | t }}"
               aria-label="{{ "common.add" | t }}"
@@ -61,7 +68,7 @@
           <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ "audit.data_class" | t }}</th>
           <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ "audit.note" | t }}</th>
           <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ "common.when" | t }}</th>
-          {% if canManage %}
+          {% if hasActions %}
             <th class="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ "common.action" | t }}</th>
           {% endif %}
         </tr>
@@ -81,18 +88,38 @@
               </td>
               <td class="px-6 py-4 text-sm text-gray-500">{% if row.hasNote %}{{ row.note }}{% else %}—{% endif %}</td>
               <td class="px-6 py-4 text-sm text-gray-400">{{ row.createdAt | l10n_date }}</td>
-              {% if canManage %}
+              {% if hasActions %}
                 <td class="px-6 py-4">
-                  <form method="POST" action="{{ row.deleteAction }}" class="inline"
-                        data-confirm="{{ "audit.confirm_declassify" | t }}">
-                    <button type="submit"
-                            title="{{ "common.delete" | t }}"
-                            aria-label="{{ "common.delete" | t }}"
-                            class="inline-flex text-red-500 hover:text-red-700 text-sm font-medium items-center justify-center shrink-0 gap-2 h-8 min-w-8">
-                      <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="{{ iconHrefPrefix }}#trash"></use></svg>
-                      <span class="hidden lg:inline">{{ "common.delete" | t }}</span>
-                    </button>
-                  </form>
+                  <div class="flex items-center gap-2">
+                    {% if canManage %}
+                      <button type="button" data-edit-class
+                              data-kind="{{ row.kind }}" data-key="{{ row.key }}" data-class="{{ row.class }}" data-note="{{ row.note }}"
+                              title="{{ "common.edit" | t }}"
+                              aria-label="{{ "common.edit" | t }}"
+                              class="inline-flex text-sm text-indigo-600 hover:underline items-center justify-center shrink-0 gap-2 h-8 min-w-8">
+                        <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="{{ iconHrefPrefix }}#pencil-square"></use></svg>
+                        <span class="hidden lg:inline">{{ "common.edit" | t }}</span>
+                      </button>
+                    {% endif %}
+                    {% if canDeclassify %}
+                      <form method="POST" action="{{ declassifyAction }}" class="flex items-center gap-2"
+                            data-confirm="{{ "audit.confirm_declassify" | t }}">
+                        <input type="hidden" name="container_kind" value="{{ row.kind }}">
+                        <input type="hidden" name="container_key" value="{{ row.key }}">
+                        <input type="hidden" name="class" value="none">
+                        <input type="text" name="reason" required maxlength="500"
+                               placeholder="{{ "audit.reason" | t }}" aria-label="{{ "audit.reason" | t }}"
+                               class="w-36 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm font-normal normal-case text-gray-900">
+                        <button type="submit"
+                                title="{{ "common.delete" | t }}"
+                                aria-label="{{ "common.delete" | t }}"
+                                class="inline-flex text-red-500 hover:text-red-700 text-sm font-medium items-center justify-center shrink-0 gap-2 h-8 min-w-8">
+                          <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="{{ iconHrefPrefix }}#trash"></use></svg>
+                          <span class="hidden lg:inline">{{ "common.delete" | t }}</span>
+                        </button>
+                      </form>
+                    {% endif %}
+                  </div>
                 </td>
               {% endif %}
             </tr>
@@ -110,4 +137,16 @@
 <script nonce="{{ nonce }}">
   const flash = document.getElementById('flash');
   if (flash) setTimeout(() => flash.remove(), 4000);
+  // Edit fills the form above; saving it upserts the same container.
+  for (const button of document.querySelectorAll('[data-edit-class]')) {
+    button.addEventListener('click', () => {
+      document.getElementById('classification-kind').value = button.dataset.kind;
+      document.getElementById('classification-key').value = button.dataset.key;
+      document.getElementById('classification-class').value = button.dataset.class;
+      document.getElementById('classification-note').value = button.dataset.note;
+      const form = document.getElementById('classification-form');
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      form.querySelector('[name="reason"]')?.focus();
+    });
+  }
 </script>

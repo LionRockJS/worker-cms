@@ -9,7 +9,7 @@
     "chain_broken": "链接中断",
     "classification": "数据分级",
     "classification_help": "只有列在此处的容器才会记录读取。将容器标为 phi 时，审计写入失败会直接拒绝该请求。",
-    "confirm_declassify": "要停止记录此容器的读取吗？",
+    "confirm_declassify": "移除此分级？将停止记录读取，其下页面也会失去此保护。",
     "container_key": "容器",
     "container_kind": "种类",
     "content_mismatch": "内容已更改",
@@ -84,7 +84,12 @@
       "incident_opened": "已开立事件",
       "reference": "案件编号",
       "save": "记录审查"
-    }
+    },
+    "reason": "原因",
+    "reason_to_lower": "降低分级时必填",
+    "flash.declassified": "已降低分级，其下页面已重新计算。",
+    "flash.reason_required": "降低或移除分级时须填写原因（最多 500 字符）。",
+    "flash.declared_fields": "此页面类型声明了敏感字段，分级不能低于这些字段。"
   },
   "view_strings": {
     "sections_audit.audit_log": "审计日志",

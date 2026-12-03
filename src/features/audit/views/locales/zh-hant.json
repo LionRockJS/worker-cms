@@ -9,7 +9,7 @@
     "chain_broken": "鏈結中斷",
     "classification": "資料分級",
     "classification_help": "只有列在此處的容器才會記錄讀取。將容器標為 phi 時，稽核寫入失敗會直接拒絕該請求。",
-    "confirm_declassify": "要停止記錄此容器的讀取嗎？",
+    "confirm_declassify": "移除此分級？將停止記錄讀取，其下頁面也會失去此保護。",
     "container_key": "容器",
     "container_kind": "種類",
     "content_mismatch": "內容已變更",
@@ -84,7 +84,12 @@
       "incident_opened": "已開立事件",
       "reference": "案件編號",
       "save": "記錄審查"
-    }
+    },
+    "reason": "原因",
+    "reason_to_lower": "降低分級時必填",
+    "flash.declassified": "已降低分級，其下頁面已重新計算。",
+    "flash.reason_required": "降低或移除分級時須填寫原因（最多 500 字元）。",
+    "flash.declared_fields": "此頁面類型宣告了敏感欄位，分級不能低於這些欄位。"
   },
   "view_strings": {
     "sections_audit.audit_log": "審計日誌",

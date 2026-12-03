@@ -14,6 +14,7 @@ import { auditClassesPage, auditPage, auditReviewPage, securityReportPage } from
 import { acknowledgeReport, closeReport, MAX_DESCRIPTION, openReports, REPORT_CATEGORIES, REPORT_SEVERITIES, reportByReference, submitReport, validCaseReference, validOutcome, type ReportCategory } from './security-reports';
 import { archiveHealth, reviewSignals } from './signals';
 import type { Env, Variables } from '../../types';
+import type { AppContext } from '../../core/http/context';
 import { dashboardPagination } from '../../core/render/pagination';
 import { renderPage } from '../../core/render/chrome';
 import { dashboardPageNumber, dashboardPageSize } from '../../core/http/list-query';
@@ -36,6 +37,7 @@ import {
   type DataClassRow,
 } from '../../core/compliance/classification/model';
 import { clearDataClassCache, resolveDataClasses } from '../../core/compliance/classification/resolve';
+import { declassify, isLowering, MAX_REASON, ownClass, type DeclassifyTarget } from './declassify';
 import { requirePermission } from '../../core/auth/access/guards';
 import { userCan } from '../../core/auth/access/permissions';
 
@@ -160,6 +162,8 @@ auditRoutes.get('/audit', requirePermission('audit:read'), async (c) => {
 // Viewing the policy needs audit:read; changing it is a system setting and
 // needs menu:manage, because classifying a container is what turns read
 // logging — and, for phi, fail-closed serving — on for it.
+// Lowering or removing one additionally needs classes:declassify and a reason
+// (see declassify.ts).
 
 auditRoutes.get('/audit/classes', requirePermission('audit:read'), async (c) => {
   const rows = await c.env.DB.prepare(
@@ -184,6 +188,7 @@ auditRoutes.get('/audit/classes', requirePermission('audit:read'), async (c) => 
     classes: rows.results,
     flash: await readNotice(c) || undefined,
     canManage: await userCan(c, 'menu:manage'),
+    canDeclassify: await userCan(c, 'classes:declassify'),
   });
 });
 
@@ -199,6 +204,14 @@ auditRoutes.post('/audit/classes', requirePermission('menu:manage'), async (c) =
   }
   const effective = await resolveDataClasses(c.env, true);
   if (!effective.ok) return auditUnavailable(c);
+  // Lowering the container's own class is a declassification.
+  if (isLowering(ownClass(effective, kind as ContainerKind, key), dataClass as DataClass)) {
+    if (!await userCan(c, 'classes:declassify')) {
+      return c.json({ error: 'Lowering a classification needs the classes:declassify permission' }, 403, { 'Cache-Control': 'no-store' });
+    }
+    return declassifyResponse(c, kind as ContainerKind, key, dataClass as DataClass, String(form.get('reason') ?? ''), note);
+  }
+  // A narrower media prefix under a broader PHI one cannot lower it either.
   if (classFor(effective, kind as ContainerKind, key) === 'phi' && dataClass !== 'phi') {
     return c.json({ error: 'Classification reduction requires a reviewed declassification process' }, 409, { 'Cache-Control': 'no-store' });
   }
@@ -243,15 +256,27 @@ auditRoutes.post('/audit/classes', requirePermission('menu:manage'), async (c) =
   return c.redirect(`/admin/audit/classes?${await notice(c, 'audit.flash.saved')}`);
 });
 
-auditRoutes.post('/audit/classes/:id/delete', requirePermission('menu:manage'), async (c) => {
-  const id = Number(c.req.param('id'));
-  if (id <= 0) return c.json({ error: 'Classification removal requires a reviewed declassification process' }, 409, { 'Cache-Control': 'no-store' });
-  const row = await c.env.DB.prepare('SELECT container_kind, container_key FROM data_classes WHERE id = ?')
-    .bind(id)
-    .first<{ container_kind: string; container_key: string }>();
-  if (!row) return c.redirect(`/admin/audit/classes?${await notice(c, 'audit.flash.invalid')}`);
-  return c.json({ error: 'Classification removal requires a reviewed declassification process' }, 409, { 'Cache-Control': 'no-store' });
+auditRoutes.post('/audit/classes/declassify', requirePermission('classes:declassify'), async (c) => {
+  const form = await c.req.formData();
+  const kind = String(form.get('container_kind') ?? '');
+  const key = String(form.get('container_key') ?? '').trim();
+  const to = String(form.get('class') ?? 'none');
+  if (!CONTAINER_KINDS.includes(kind as ContainerKind) || !key || !(to === 'none' || DATA_CLASSES.includes(to as DataClass))) {
+    return c.redirect(`/admin/audit/classes?${await notice(c, 'audit.flash.invalid')}`);
+  }
+  return declassifyResponse(c, kind as ContainerKind, key, to as DeclassifyTarget, String(form.get('reason') ?? ''));
 });
+
+async function declassifyResponse(c: AppContext, kind: ContainerKind, key: string, to: DeclassifyTarget, rawReason: string, note?: string) {
+  const reason = rawReason.trim();
+  if (!reason || reason.length > MAX_REASON) return c.redirect(`/admin/audit/classes?${await notice(c, 'audit.flash.reason_required')}`);
+  const outcome = await declassify(c, { kind, key, to, reason, note });
+  if (outcome === 'denied') return c.text('Forbidden: declassification permission changed', 403);
+  if (outcome === 'unavailable') return c.json({ error: 'Classification change unavailable' }, 503, { 'Cache-Control': 'no-store' });
+  const flash = outcome === 'done' ? 'audit.flash.declassified'
+    : outcome === 'declared_fields' ? 'audit.flash.declared_fields' : 'audit.flash.invalid';
+  return c.redirect(`/admin/audit/classes?${await notice(c, flash)}`);
+}
 
 // ── Review ────────────────────────────────────────────────────────────────────
 // Detection and archive health in one screen. Recording a trail nobody examines

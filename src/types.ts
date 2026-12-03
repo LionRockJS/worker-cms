@@ -39,6 +39,7 @@ export const PERMISSIONS = [
   'pii:reveal',       // see personal data in clear rather than masked
   'pii:erase',        // destroy the keys of a person's encrypted fields (irreversible)
   'records:hold',     // place and release holds that block permanent deletion
+  'classes:declassify', // lower or remove a data classification, with a recorded reason
 ] as const;
 
 export type Permission = typeof PERMISSIONS[number];
@@ -69,6 +70,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'pii:reveal': 'See personal data in clear (names, email, phone) rather than masked',
   'pii:erase': "Erase a person's encrypted fields by destroying their pages' keys (irreversible)",
   'records:hold': 'Place and release holds that block permanent deletion',
+  'classes:declassify': 'Lower or remove a data classification, with a recorded reason (pages under it lose its protection)',
 };
 
 export interface User {

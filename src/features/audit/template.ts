@@ -120,12 +120,16 @@ export async function auditClassesPage(views: Fetcher, opts: BaseTemplateProps &
   classes: DataClassRow[];
   flash?: string;
   canManage?: boolean;
+  canDeclassify?: boolean;
 }): Promise<string> {
-  const { classes, flash, canManage = false } = opts;
+  const { classes, flash, canManage = false, canDeclassify = false } = opts;
   const body = await renderView(views, '/templates/audit-classes.json', {
     flash,
     hasFlash: !!flash,
     canManage,
+    canDeclassify,
+    hasActions: canManage || canDeclassify,
+    declassifyAction: '/admin/audit/classes/declassify',
     hasClasses: classes.length > 0,
     countLabel: `${classes.length} classified container${classes.length === 1 ? '' : 's'}`,
     addAction: '/admin/audit/classes',
@@ -140,7 +144,6 @@ export async function auditClassesPage(views: Fetcher, opts: BaseTemplateProps &
       note: row.note ?? '',
       hasNote: !!row.note,
       createdAt: row.created_at,
-      deleteAction: `/admin/audit/classes/${row.id}/delete`,
     })),
   });
 
