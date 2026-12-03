@@ -440,6 +440,8 @@
     "sections_editor.parent_page": "Parent Page",
     "sections_editor.please_fix_the_following_errors": "Please fix the following errors:",
     "sections_editor.raw_metadata": "Raw metadata",
+    "sections_editor.save_raw_lect": "Save raw JSON",
+    "sections_editor.save_raw_lect": "Save raw JSON",
     "sections_editor.read_only_view": "Read-only view",
     "sections_editor.remove": "Remove",
     "sections_editor.remove_editor": "Remove editor",

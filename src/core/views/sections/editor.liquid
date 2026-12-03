@@ -281,6 +281,7 @@
     </div>
     </div>
 
+    {% if hasLectDiff or showRawLect %}
     <details id="lect_json_details" class="group min-w-0 border-t border-gray-200 mb-0">
       <summary class="flex cursor-pointer list-none items-center gap-2 py-3 px-0 text-xs font-medium text-gray-500 [&::-webkit-details-marker]:hidden">
         <svg class="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="{{ iconHrefPrefix }}#chevron-right"></use></svg>
@@ -299,10 +300,19 @@
         {% else %}
           <label for="lect_json" class="sr-only">{{ "view_strings.sections_editor.lect_json" | t }}</label>
           <textarea id="lect_json" name="lect_json" rows="4"
-                    class="block min-w-0 w-full max-w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 text-xs font-mono text-gray-800 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y">{{ page.lect }}</textarea>
+                    class="block min-w-0 w-full max-w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 text-xs font-mono text-gray-800 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y">{{ rawLect }}</textarea>
+          {% if isEdit %}
+          <div class="flex justify-end">
+            <button type="submit" name="action" value="save-raw-lect" formnovalidate
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+              {{ "view_strings.sections_editor.save_raw_lect" | t }}
+            </button>
+          </div>
+          {% endif %}
         {% endif %}
       </div>
     </details>
+    {% endif %}
 
     <div class="flex min-w-0 flex-col gap-3 border-t border-gray-200 pt-3 sm:flex-row sm:items-center sm:justify-between">
       {% if page.hasCreator or page.hasModifier %}

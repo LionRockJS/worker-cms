@@ -139,10 +139,14 @@ describe('admin pages', () => {
     await save('new confidential body');
     const revealed = await (await request(`/admin/pages/${id}/edit`)).text();
     expect(revealed).toContain('new confidential body');
-    expect(revealed).not.toContain('enc:1:');
+    // Only the raw lect box (content:raw) shows the stored ciphertext.
+    const sealed = JSON.parse(await stored()).name.mis as string;
+    expect(revealed).toContain('"showRawLect":true');
+    expect(revealed).toContain(sealed);
     const masked = await (await request(`/admin/pages/${id}/edit`, 'writer')).text();
     expect(masked).not.toContain('new confidential body');
     expect(masked).not.toContain('enc:1:');
+    expect(masked).toContain('"showRawLect":false');
     const read = await (await request(`/admin/pages/${id}/read`, 'writer')).text();
     expect(read).not.toContain('new confidential body');
   });
@@ -159,6 +163,41 @@ describe('admin pages', () => {
     const first = await env.DB.prepare("SELECT id FROM page_versions WHERE page_id = ? ORDER BY id ASC LIMIT 1").bind(id).first<{ id: number }>();
     expect((await request(`/admin/pages/${id}`, 'admin', { name: 'Page', slug: 'field-crypto-page', page_type: 'default', action: `revert:${first!.id}` })).status).toBe(302);
     expect((await open()).name.mis).toBe('first body');
+  });
+
+  const saveRaw = (lect: string, role = 'admin') => request(`/admin/pages/${id}`, role,
+    { name: 'Page', slug: 'field-crypto-page', page_type: 'default', lect_json: lect, action: 'save-raw-lect' });
+
+  it('saves the raw lect verbatim, sealing plaintext and keeping ciphertext that opens', async () => {
+    await save('first body');
+    const before = JSON.parse(await stored());
+    expect((await saveRaw(JSON.stringify({ ...before, private: 'typed in raw', body: 'raw body' }))).status).toBe(302);
+    const after = JSON.parse(await stored());
+    expect(after.name.mis).toBe(before.name.mis);
+    expect(after.body).toBe('raw body');
+    expect(isSealed(after.private)).toBe(true);
+    expect((await open()).private).toBe('typed in raw');
+    const version = await env.DB.prepare('SELECT lect, action FROM page_versions WHERE page_id = ? ORDER BY id DESC LIMIT 1').bind(id).first<{ lect: string; action: string }>();
+    expect(version).toEqual({ lect: await stored(), action: 'raw-edit' });
+  });
+
+  it('refuses a raw save that is not a JSON object or carries a foreign enc: value', async () => {
+    await save('first body');
+    const before = await stored();
+    expect((await saveRaw('{not json')).status).toBe(422);
+    expect((await saveRaw('[1]')).status).toBe(422);
+    expect((await saveRaw(JSON.stringify({ name: { mis: 'enc:1:1:AAAA' } }))).status).toBe(422);
+    expect(await stored()).toBe(before);
+  });
+
+  it('ignores raw lect from a writer without content:raw', async () => {
+    await save('first body');
+    const before = await stored();
+    expect((await saveRaw(JSON.stringify({ body: 'injected' }), 'writer')).status).toBe(403);
+    expect((await request(`/admin/pages/${id}`, 'writer', { name: 'Page', slug: 'field-crypto-page', page_type: 'default',
+      '.name|mis': SEALED_MASK, lect_json: JSON.stringify({ body: 'injected' }), action: 'update' })).status).toBe(302);
+    expect(await stored()).not.toContain('injected');
+    expect(JSON.parse(await stored()).name.mis).toBe(JSON.parse(before).name.mis);
   });
 
   it('refuses a typed enc: value, and refuses to write without keys', async () => {

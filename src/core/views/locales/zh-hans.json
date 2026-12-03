@@ -440,6 +440,7 @@
     "sections_editor.parent_page": "父页面",
     "sections_editor.please_fix_the_following_errors": "请修正以下错误：",
     "sections_editor.raw_metadata": "原始元数据",
+    "sections_editor.save_raw_lect": "保存原始 JSON",
     "sections_editor.read_only_view": "只读视图",
     "sections_editor.remove": "移除",
     "sections_editor.remove_editor": "移除编辑者",

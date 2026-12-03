@@ -65,6 +65,25 @@ import {
 
 export const pageCrudRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
+/**
+ * The raw lect box shows the stored JSON, so it needs `pii:reveal` as well as
+ * `content:raw`: a declared field can still hold plaintext the sweep has not
+ * sealed yet. Without both, a posted `lect_json` is ignored.
+ */
+async function canEditRawLect(c: AppContext): Promise<boolean> {
+  return await userCan(c, 'content:raw') && await userCan(c, 'pii:reveal');
+}
+
+/** The posted raw lect as compact JSON, or null when it is not a JSON object. */
+function parseRawLect(text: string): string | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    return value && typeof value === 'object' && !Array.isArray(value) ? JSON.stringify(value) : null;
+  } catch {
+    return null;
+  }
+}
+
 // ── New page form ─────────────────────────────────────────────────────────────
 
 pageCrudRoutes.get('/pages/new', requirePermission('content:write'), async (c) => {
@@ -108,6 +127,7 @@ pageCrudRoutes.get('/pages/new', requirePermission('content:write'), async (c) =
     defaultTimezone: defaultTimezone(c),
     backHref,
     t: await uiTranslator(c),
+    rawLect: await canEditRawLect(c) ? stringifyLect(lect) : undefined,
     structured: structuredEditorProps(config, language, lect, pageType),
   }, viewSourceFor(c.env));
 });
@@ -116,6 +136,8 @@ pageCrudRoutes.get('/pages/new', requirePermission('content:write'), async (c) =
 
 pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
   const form = await c.req.formData();
+  const canRaw = await canEditRawLect(c);
+  if (!canRaw) form.delete('lect_json');
   const pageIdVal = nullableStr(form.get('page_id'));
   if (pageIdVal && !await requestPageAllowed(c, Number(pageIdVal), 'read')) return c.notFound();
   if (form.get('action') === 'publish' && !publication()) return c.notFound();
@@ -194,6 +216,7 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
       defaultTimezone: defaultTimezone(c),
       backHref,
       t: await uiTranslator(c),
+      rawLect: canRaw ? str(form.get('lect_json')) : undefined,
       structured: structuredEditorProps(config, language, lect, pageType),
     }, viewSourceFor(c.env), 422);
   }
@@ -506,6 +529,8 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
     t: await uiTranslator(c),
     // Current draft lect, so a version preview can diff against it.
     draftLect: stringifyLect(lectForPage(config, pageType, viewed.draftLect)),
+    // Stored as is: sealed values stay ciphertext.
+    rawLect: await canEditRawLect(c) ? page.lect ?? '' : undefined,
     structured: structuredEditorProps(config, language, lect, pageType, viewed.versions),
   }, viewSourceFor(c.env));
 });
@@ -528,6 +553,8 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
   const pageId = parseInt(c.req.param('id'), 10);
   if (!await requestPageAllowed(c, pageId, 'write')) return c.notFound();
   const form = await c.req.formData();
+  const canRaw = await canEditRawLect(c);
+  if (!canRaw) form.delete('lect_json');
   const config = await resolveCmsConfig(c.env);
   const language = languageFromRequest(c, form, config);
   const action = str(form.get('action'));
@@ -582,6 +609,26 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     return c.redirect(`/admin/pages/${pageId}/edit?${await notice(c, 'Version restored')}`);
   }
 
+  // The raw lect box replaces the stored lect with exactly what was typed. It
+  // is still an audited save: a new version, plaintext in declared fields is
+  // sealed, and an enc: value that does not open for this page is refused.
+  if (action === 'save-raw-lect') {
+    if (!canRaw) return c.text('Forbidden', 403);
+    const rawLect = parseRawLect(str(form.get('lect_json')));
+    if (rawLect === null) {
+      errors.push('Lect JSON must be a JSON object');
+    } else {
+      try {
+        await saveDraftContent(c, { ...page, lect: rawLect }, undefined, page, undefined, 'raw-edit');
+      } catch (error) { return contentMutationUnavailable(c, error); }
+      await notifyPageSaved(c.env, pageId);
+      announcePageEvent(c, 'update', { id: pageId, uuid: page.uuid, page_type: page.page_type, name: page.name, slug: page.slug }, { durableEvidence: true });
+      const returnToParam = backHref !== '/admin' ? `&return_to=${encodeURIComponent(backHref)}` : '';
+      const nativeParam = preferNativeEditor(c) ? '&native=1' : '';
+      return c.redirect(`/admin/pages/${pageId}/edit?language=${encodeURIComponent(language)}&${await notice(c, 'Raw lect saved')}${returnToParam}${nativeParam}`);
+    }
+  }
+
   if (errors.length) {
     recordPageReads('page.validation-read', [page]);
     const data = await editorPageData(c, page, nullableStr(form.get('page_id')) ?? page.page_id);
@@ -626,6 +673,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
       backHref,
       defaultTimezone: defaultTimezone(c),
       t: await uiTranslator(c),
+      rawLect: canRaw ? (form.has('lect_json') ? str(form.get('lect_json')) : page.lect ?? '') : undefined,
       structured: structuredEditorProps(config, language, lect, pageType, viewed.versions),
     }, viewSourceFor(c.env), 422);
   }

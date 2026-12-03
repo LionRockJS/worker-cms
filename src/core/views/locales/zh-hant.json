@@ -440,6 +440,7 @@
     "sections_editor.parent_page": "父頁面",
     "sections_editor.please_fix_the_following_errors": "請修正以下錯誤：",
     "sections_editor.raw_metadata": "原始中繼資料",
+    "sections_editor.save_raw_lect": "儲存原始 JSON",
     "sections_editor.read_only_view": "唯讀檢視",
     "sections_editor.remove": "移除",
     "sections_editor.remove_editor": "移除編輯者",

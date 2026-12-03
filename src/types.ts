@@ -20,6 +20,7 @@ export const PERMISSIONS = [
   'content:publish',  // publish / unpublish
   'content:delete',   // move a page to trash (soft delete)
   'content:import',   // CSV / JSON bulk import
+  'content:raw',      // view the stored lect JSON (sealed values as ciphertext) and save it verbatim
   'trash:restore',    // restore a page from trash
   'trash:purge',      // permanently delete from trash (destructive)
   'tag:write',        // create / edit / delete tags (terms)
@@ -49,6 +50,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'content:publish': 'Publish and unpublish pages',
   'content:delete': 'Move pages to trash',
   'content:import': 'Bulk import (CSV / JSON)',
+  'content:raw': 'View and save a page\'s stored lect JSON directly (also needs pii:reveal)',
   'trash:restore': 'Restore pages from trash',
   'trash:purge': 'Permanently delete from trash',
   'tag:write': 'Create and edit tags',
