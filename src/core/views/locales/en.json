@@ -66,6 +66,7 @@
     "blockTypes": "Block Types",
     "content": "Files",
     "credits": "Credit Summary",
+    "dataClasses": "Data Classification",
     "erasure": "Data Erasure",
     "languages": "Languages",
     "pageTypes": "Page Types",
@@ -267,6 +268,7 @@
     },
     "menu": {
       "audit_description": "Who did what, when — admin mutations, sign-ins and refused access.",
+      "dataClasses_description": "Which containers record reads, and which refuse requests when the audit write fails.",
       "erasure_description": "Erase a person's encrypted fields by destroying their pages' keys.",
       "blockTypes_description": "Database-defined block settings link.",
       "content_description": "Media files in the bucket and the pages that reference them.",

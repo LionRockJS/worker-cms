@@ -66,6 +66,7 @@
     "blockTypes": "区块类型",
     "content": "文件",
     "credits": "点数摘要",
+    "dataClasses": "数据分级",
     "erasure": "数据删除",
     "languages": "语言",
     "pageTypes": "页面类型",
@@ -267,6 +268,7 @@
     },
     "menu": {
       "audit_description": "谁在何时做了什么——管理变更、登录与被拒绝的访问。",
+      "dataClasses_description": "哪些容器会记录读取，以及哪些在审计写入失败时拒绝请求。",
       "erasure_description": "销毁页面密钥以删除某人的加密字段。",
       "blockTypes_description": "数据库区块设置链接。",
       "content_description": "存储桶中的媒体文件及引用它们的页面。",

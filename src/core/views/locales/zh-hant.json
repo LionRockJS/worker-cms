@@ -66,6 +66,7 @@
     "blockTypes": "區塊類型",
     "content": "檔案",
     "credits": "點數摘要",
+    "dataClasses": "資料分級",
     "erasure": "資料刪除",
     "languages": "語言",
     "pageTypes": "頁面類型",
@@ -267,6 +268,7 @@
     },
     "menu": {
       "audit_description": "誰在何時做了什麼——管理變更、登入與被拒絕的存取。",
+      "dataClasses_description": "哪些容器會記錄讀取，以及哪些在稽核寫入失敗時拒絕請求。",
       "erasure_description": "銷毀頁面金鑰以刪除某人的加密欄位。",
       "blockTypes_description": "資料庫區塊設定連結。",
       "content_description": "儲存桶中的媒體檔案及引用它們的頁面。",
