@@ -596,6 +596,7 @@
     "snippets_structured_editor.paste_invalid": "這段文字不是複製的頁面欄位。",
     "snippets_structured_editor.paste_manual": "把複製的欄位貼到這裡，然後點選套用。",
     "snippets_structured_editor.pasted_status": "已填入 {applied} 個欄位，略過 {skipped} 個。請儲存以保留變更。",
+    "snippets_structured_editor.sensitive_decrypted": "敏感欄位：加密儲存，現以解密顯示",
     "snippets_structured_editor.settings": "設定",
     "viewer_home.apps_hint": "請從導覽列使用可用應用程式，或在下方開啟個人資料。",
     "viewer_home.heading": "需要存取權限",

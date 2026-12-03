@@ -596,6 +596,7 @@
     "snippets_structured_editor.paste_invalid": "这段文本不是复制的页面字段。",
     "snippets_structured_editor.paste_manual": "把复制的字段粘贴到这里，然后点击应用。",
     "snippets_structured_editor.pasted_status": "已填入 {applied} 个字段，跳过 {skipped} 个。请保存以保留更改。",
+    "snippets_structured_editor.sensitive_decrypted": "敏感字段：加密存储，现以解密显示",
     "snippets_structured_editor.settings": "设置",
     "viewer_home.apps_hint": "请从导航栏使用可用应用，或在下方打开个人资料。",
     "viewer_home.heading": "需要访问权限",

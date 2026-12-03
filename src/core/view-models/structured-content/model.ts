@@ -76,11 +76,14 @@ export interface StructuredEditorInput {
   blockProps: Record<string, BlueprintProps>;
   blockNames: string[];
   versions: PageVersion[];
+  /** Declared sensitive field paths (`email[*].email`) opened for this viewer. */
+  sensitiveFields?: string[];
 }
 
 export function renderStructuredEditor(opts: StructuredEditorInput): StructuredEditorRenderModel {
   const { config, language, lect, blueprintProps, blockProps, blockNames } = opts;
-  const rootFields = renderLectFields('', lect, blueprintProps, language, config.defaultLanguage);
+  const sensitive = new Set(opts.sensitiveFields ?? []);
+  const rootFields = renderLectFields('', lect, blueprintProps, language, config.defaultLanguage, { sensitive });
   const blocks = getLectBlocks(lect)
     .map((block, index) => ({ block, index }))
     .sort(
@@ -187,8 +190,9 @@ function renderLectFields(
   props: BlueprintProps,
   language: string,
   defaultLanguage: string,
-  options: { omitWeight?: boolean } = {},
+  options: { omitWeight?: boolean; sensitive?: ReadonlySet<string> } = {},
 ): RenderedLectFields {
+  const isSensitive = (name: string) => !!options.sensitive?.has(declaredPath(prefix, name));
   const attributeFields = props.attributes
     .filter((field) => !options.omitWeight || field.name !== '_weight')
     .map((field) => renderPageField({
@@ -201,6 +205,7 @@ function renderLectFields(
     language,
     defaultLanguage,
     lect,
+    sensitive: isSensitive(field.name),
   }));
   const pointerFields = props.pointers.map((field) => renderPageField({
     prefix,
@@ -224,8 +229,9 @@ function renderLectFields(
     language,
     defaultLanguage,
     lect,
+    sensitive: isSensitive(field.name),
   }));
-  const itemGroups = props.items.map((item) => renderItemGroup(prefix, item, getLectItems(lect, item.name), language, defaultLanguage));
+  const itemGroups = props.items.map((item) => renderItemGroup(prefix, item, getLectItems(lect, item.name), language, defaultLanguage, options.sensitive));
   const settingsFields = [...attributeFields, ...pointerFields];
 
   return {
@@ -243,6 +249,7 @@ function renderItemGroup(
   items: LectItem[],
   language: string,
   defaultLanguage: string,
+  sensitive?: ReadonlySet<string>,
 ): ItemGroupRenderModel {
   const rows = items.length
     ? items
@@ -272,7 +279,7 @@ function renderItemGroup(
         groupProps,
         language,
         defaultLanguage,
-        { omitWeight: true },
+        { omitWeight: true, sensitive },
       );
       const weightInputName = `${itemPrefix}@_weight`;
       return {
@@ -289,4 +296,15 @@ function renderItemGroup(
       };
     }),
   };
+}
+
+/**
+ * The declaration path of a root or item field: `.email[2]` + `email` is
+ * `email[*].email`, and `link__url` is `link.url`. Block fields (`#0…`) never
+ * match, since a declared path cannot start with `_blocks`.
+ */
+function declaredPath(prefix: string, name: string): string {
+  const parent = prefix.replace(/^\./, '').replace(/\[\d+\]/g, '[*]');
+  const field = name.replace(/__/g, '.');
+  return parent ? `${parent}.${field}` : field;
 }

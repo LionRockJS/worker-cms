@@ -354,16 +354,24 @@ async function openViewedLects(
   page: Page,
   data: { version?: PageVersion | null; versions: PageVersion[] },
   canReveal: boolean,
-): Promise<{ lect: string | null; draftLect: string | null; versions: PageVersion[]; sensitive: boolean }> {
+): Promise<{ lect: string | null; draftLect: string | null; versions: PageVersion[]; sensitive: boolean; openedFields: string[] }> {
   const fields = await LectFieldCrypto.forEnv(c.env);
-  if (!fields.declaration(page.page_type)) {
-    return { lect: data.version?.lect ?? page.lect, draftLect: page.lect, versions: data.versions, sensitive: false };
+  const declaration = fields.declaration(page.page_type);
+  if (!declaration) {
+    return { lect: data.version?.lect ?? page.lect, draftLect: page.lect, versions: data.versions, sensitive: false, openedFields: [] };
   }
   const open = (lect: string | null) => fields.open({ pageType: page.page_type, pageUuid: page.uuid, lect }, canReveal);
   const draft = await open(page.lect);
   const preview = data.version ? await open(data.version.lect) : draft;
   const versions = await Promise.all(data.versions.map(async (version) => ({ ...version, lect: (await open(version.lect)).lect })));
-  return { lect: preview.lect, draftLect: draft.lect, versions, sensitive: draft.sensitive || preview.sensitive };
+  return {
+    lect: preview.lect,
+    draftLect: draft.lect,
+    versions,
+    sensitive: draft.sensitive || preview.sensitive,
+    // The declared paths this viewer sees in clear, for the editor's marker.
+    openedFields: canReveal ? Object.keys(declaration.fields) : [],
+  };
 }
 
 pageCrudRoutes.get('/pages/:id/read', async (c) => {
@@ -531,7 +539,7 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
     draftLect: stringifyLect(lectForPage(config, pageType, viewed.draftLect)),
     // Stored as is: sealed values stay ciphertext.
     rawLect: await canEditRawLect(c) ? page.lect ?? '' : undefined,
-    structured: structuredEditorProps(config, language, lect, pageType, viewed.versions),
+    structured: structuredEditorProps(config, language, lect, pageType, viewed.versions, viewed.openedFields),
   }, viewSourceFor(c.env));
 });
 

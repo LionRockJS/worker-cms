@@ -151,6 +151,21 @@ describe('admin pages', () => {
     expect(read).not.toContain('new confidential body');
   });
 
+  it('marks the declared fields a viewer sees decrypted, and only those', async () => {
+    await request(`/admin/pages/${id}`, 'admin', { name: 'Page', slug: 'field-crypto-page', page_type: 'default', weight: '5',
+      '.name|mis': 'secret', '.body|mis': 'open text', '.items[0].name|mis': 'item secret', action: 'update' });
+    type Field = { data: { field: { inputName: string; sensitive: boolean } } };
+    const marked = async (role: string) => {
+      const html = await (await request(`/admin/pages/${id}/edit`, role)).text();
+      const payload = JSON.parse(html.match(/<script id="cms-render-payload"[^>]*>(.*?)<\/script>/s)![1]);
+      const model = payload.bodyView.data.structuredModel as { contentFields: Field[]; itemGroups: Array<{ rows: Array<{ contentFields: Field[] }> }> };
+      const fields = [...model.contentFields, ...model.itemGroups.flatMap((group) => group.rows.flatMap((row) => row.contentFields))];
+      return Object.fromEntries(fields.map(({ data }) => [data.field.inputName, data.field.sensitive]));
+    };
+    expect(await marked('admin')).toMatchObject({ '.name|mis': true, '.body|mis': false, '.items[0].name|mis': true });
+    expect(Object.values(await marked('writer')).some(Boolean)).toBe(false);
+  });
+
   it('keeps the stored value when a writer without pii:reveal saves the mask back', async () => {
     await save('new confidential body');
     expect((await save(SEALED_MASK, 'writer')).status).toBe(302);

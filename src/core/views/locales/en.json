@@ -597,6 +597,7 @@
     "snippets_structured_editor.paste_invalid": "That text is not a copied set of page fields.",
     "snippets_structured_editor.paste_manual": "Paste the copied fields here, then choose Apply.",
     "snippets_structured_editor.pasted_status": "Filled {applied} fields, {skipped} skipped. Save to keep the changes.",
+    "snippets_structured_editor.sensitive_decrypted": "Sensitive field: stored encrypted, shown decrypted",
     "snippets_structured_editor.settings": "Settings",
     "viewer_home.apps_hint": "Use an available app from the navigation, or open your profile below.",
     "viewer_home.heading": "Permission required",
