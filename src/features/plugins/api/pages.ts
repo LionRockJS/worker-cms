@@ -809,7 +809,9 @@ async function updatePage(c: AppContext): Promise<Response> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'invalid_body' }, 400);
   if (Object.hasOwn(body, 'if_lect')) {
     if (!body.if_lect || typeof body.if_lect !== 'object' || Array.isArray(body.if_lect)) return c.json({ error: 'invalid_if_lect' }, 400);
-    if (page.lect !== stringifyLect(coerceLect(body.if_lect))) {
+    // The plugin's snapshot is what it read: sealed fields in clear, parsed.
+    const [current] = await openPluginPages(c.env, [page]);
+    if (stringifyLect(safeParseLect(current.lect)) !== stringifyLect(coerceLect(body.if_lect))) {
       await commitPluginPageUpdates(c, source, [], [{ page, reason: 'version_precondition' }]);
       return c.json({ error: 'version_conflict' }, 409);
     }

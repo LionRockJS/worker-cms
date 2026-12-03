@@ -278,4 +278,16 @@ describe('plugin API', () => {
     expect((await updated.json<{ page: { lect: { email: string } } }>()).page.lect.email).toBe('new@example.com');
     expect(await storedGuest(page.id)).not.toContain('new@example.com');
   });
+
+  it('matches if_lect against the lect the plugin read, not the sealed row', async () => {
+    const created = await call('POST', '/pages', { page_type: 'guest', name: 'Guest', lect: { status: 'invited', email: 'guest@example.com' } });
+    const { page } = await created.json<{ page: { id: number } }>();
+    const read = await (await call('GET', `/pages/${page.id}`)).json<{ page: { lect: Record<string, unknown> } }>();
+
+    const stale = await call('PUT', `/pages/${page.id}`, { lect: { status: 'attending' }, if_lect: { ...read.page.lect, email: 'other@example.com' } });
+    expect(stale.status).toBe(409);
+    const fresh = await call('PUT', `/pages/${page.id}`, { lect: { status: 'attending' }, if_lect: read.page.lect });
+    expect(fresh.status).toBe(200);
+    expect((await fresh.json<{ page: { lect: { status: string; email: string } } }>()).page.lect).toMatchObject({ status: 'attending', email: 'guest@example.com' });
+  });
 });
