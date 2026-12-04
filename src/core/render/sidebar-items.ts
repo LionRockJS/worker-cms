@@ -78,6 +78,7 @@ export function buildSidebarProps({
     if (key === 'system') return permissions.has('menu:manage');
     if (key === 'content') return permissions.has('content:read') || permissions.has('media:upload');
     if (key === 'audit') return permissions.has('audit:read');
+    if (key === 'dataClasses') return permissions.has('audit:read');
     if (key === 'erasure') return permissions.has('pii:erase');
     return true;
   };

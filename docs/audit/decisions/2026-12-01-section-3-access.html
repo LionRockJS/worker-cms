@@ -120,9 +120,57 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <tr><td>Google</td><td>Workspace 2-Step Verification enforced for the domain</td></tr>
 <tr><td>GitHub</td><td>Two-factor authentication required by the organization, or the account&#39;s 2FA status</td></tr>
 <tr><td>Apple</td><td>Apple Account two-factor authentication, which Apple enforces for new accounts</td></tr>
-<tr><td>Eventuai (eventuai only)</td><td><strong>No MFA exists in <code>oauth/</code>.</strong> Accounts above <code>viewer</code> must not sign in through it. Either remove it from <code>ENABLED_PROVIDERS</code> on eventuai, or keep it only for viewers</td></tr>
+<tr><td>Eventuai (eventuai only)</td><td><strong>No MFA exists in <code>oauth/</code>.</strong> <strong>Owner decision, 2 December 2026: removed.</strong> <code>eventuai</code> is taken out of <code>ENABLED_PROVIDERS</code> in <code>wrangler.eventuai.toml</code>. It takes effect at the next Workers Builds release</td></tr>
 </tbody></table></div>
 <p>Also keep a bypass test: an account above <code>viewer</code> without MFA cannot reach admin.</p>
+<h4 id="role-elevation-procedure">Role elevation requires proof of 2FA (owner decision, 2 December 2026)</h4>
+<p>Every new account starts as <code>viewer</code>, which reaches only its own profile.</p>
+<p><strong>No screenshot is needed when the account belongs to an organisation that enforces 2FA</strong> (evidenced in the table below):</p>
+<div class="table"><table><thead><tr><th>Sign-in with</th><th>Account must be</th><th>Enforced by</th></tr></thead><tbody>
+<tr><td>Microsoft</td><td>An account of the <code>office.cowise.com.hk</code> Entra tenant</td><td>Conditional Access "Require MFA – 0xCMS"</td></tr>
+<tr><td>Google</td><td>A <code>@cowise.co</code> Google Workspace account</td><td>Workspace 2-Step Verification enforcement</td></tr>
+<tr><td>GitHub</td><td>A member of the LionRockJS organisation</td><td>The organisation&#39;s 2FA requirement</td></tr>
+</tbody></table></div>
+<p>The administrator still checks that the account really is one of these, not only that its email looks right. Microsoft sign-in currently uses the <code>common</code> endpoint, which also admits personal and other organisations&#39; accounts. Setting <code>MICROSOFT_TENANT</code> to the cowise tenant ID would admit only tenant accounts.</p>
+<p><strong>Every other account needs the screenshot.</strong> That includes other domains (for example <code>cowise.com.hk</code> or <code>crystal.com.hk</code> unless they fall under one of the rows above), personal Microsoft, Google or Apple accounts, and anything signing in through the Eventuai provider. Before an administrator gives such an account a role above <code>viewer</code>:</p>
+<ol>
+<li><strong>The user sends a screenshot</strong> of their sign-in provider's security page showing two-factor authentication active, for the same email address they use in the CMS. That is Microsoft Security info, Google 2-Step Verification, or GitHub two-factor authentication.</li>
+<li><strong>The administrator checks it:</strong> MFA is active, and the email matches the CMS account.</li>
+<li><strong>The administrator keeps the screenshot</strong> in the evidence store, with the date and the account.</li>
+<li><strong>Only then does the administrator change the role</strong> (Users → Edit). The change is audited as <code>user.roles</code>.</li>
+</ol>
+<p>The quarterly access review re-checks that every account above <code>viewer</code> has a screenshot on file. This procedure covers sign-ins that provider enforcement does not reach, such as personal accounts or accounts from other organisations.</p>
+<h4 id="eventuai-provider-removed">Eventuai sign-in removed from eventuai (owner decision, 2 December 2026)</h4>
+<p>The Eventuai provider cannot do MFA, so it is removed from eventuai&#39;s <code>ENABLED_PROVIDERS</code>, which becomes <code>github,google,microsoft,apple</code>. A read-only check of eventuai production before the change found two accounts whose <strong>only</strong> sign-in is Eventuai:</p>
+<ul>
+<li>user 1, <code>admin</code>, <code>col***@cowise.com.hk</code>;</li>
+<li>user 44, <code>moderator</code>, <code>ali***@cowise.com.hk</code>.</li>
+</ul>
+<p><strong>The owner accepted that both lose access at the next release.</strong> An administrator re-grants a role to a new account (Microsoft, Google or GitHub) under the role-elevation procedure.</p>
+<p>After the release, as follow-up for the access review:</p>
+<ul>
+<li>remove the orphaned users 1 and 44 through the audited user screen, recording them as leavers;</li>
+<li>delete the now-unused <code>EVENTUAI_CLIENT_SECRET</code> Worker secret.</li>
+</ul>
+<p>Also found: user 123, <code>admin</code>, signs in with <strong>Apple</strong> (<code>hd8***@privaterelay.appleid.com</code>). Apple accounts are not on the 2FA-exempt list, so that account needs a 2FA screenshot on file to keep its admin role. The owner confirmed on 2 December that it is <strong>Colin Leung&#39;s</strong> Apple account. <strong>Evidence, 2 December 2026:</strong> a screenshot of that Apple Account&#39;s Security settings shows Two-Factor Authentication active ("Your trusted devices and phone numbers are used to verify your identity when signing in"); it is in the evidence store. The screenshot does not show the account&#39;s email, so the owner attests that it is the account behind user 123. User 123 keeps its admin role under the role-elevation procedure.</p>
+<h4 id="mfa-evidence-collected">MFA evidence collected</h4>
+<div class="table"><table><thead><tr><th>Date</th><th>Provider</th><th>Evidence</th><th>What it shows</th><th>Still needed</th></tr></thead><tbody>
+<tr><td>2 Dec 2026</td><td>Google</td><td>Screenshot from the owner of "Sign in with Google" for <code>adm***@cowise.co</code>, stored in the evidence store</td><td>Google interrupts sign-in with <strong>2-Step Verification</strong> and asks for the account's passkey (fingerprint, face or screen lock) before continuing. That account has a second factor, and Google demands it</td><td>The Workspace Admin console setting <strong>Security → 2-Step Verification → Enforcement</strong>, set to "On" for the cowise.co domain. That shows every account must use 2SV, not only this one</td></tr>
+<tr><td>2 Dec 2026</td><td>Microsoft</td><td>Screenshot from the owner of the Entra Conditional Access policy <strong>"Require MFA – 0xCMS"</strong> in the <code>office.cowise.com.hk</code> tenant, stored in the evidence store</td><td><ul><li><strong>State:</strong> On.</li><li><strong>Users:</strong> all users, with no excluded users, groups or roles.</li><li><strong>Resources:</strong> all resources.</li><li><strong>Requirement:</strong> multifactor authentication.</li><li><strong>Network:</strong> not configured.</li><li><strong>Created:</strong> 2 December 2026, 21:55 HKT.</li></ul></td><td><ul><li><strong>Client apps: Browser only</strong> (confirmed by a second screenshot, 2 December). Mobile and desktop apps, Exchange ActiveSync and other legacy clients are not included. CMS sign-in runs in a browser, so it is covered. For the tenant as a whole, a separate policy blocking legacy authentication, and MFA for mobile and desktop apps, would close the rest. That is Microsoft tenant hygiene, not a CMS requirement.</li><li><strong>Policy impact:</strong> keep the Policy impact tab or a sign-in log entry showing "MFA requirement satisfied" for a CMS sign-in.</li><li><strong>Emergency access:</strong> with no exclusions, a lost second factor locks the user out of Microsoft too. The CMS emergency path (section 3) does not depend on Entra.</li></ul></td></tr>
+<tr><td>2 Dec 2026</td><td>GitHub</td><td>Screenshot from the owner of a personal account's two-factor settings, plus a GitHub API check at the same time</td><td><ul><li><strong>The account in the screenshot:</strong> 2FA enabled, required for it by GitHub, passkey preferred, authenticator app configured.</li><li><strong>API:</strong> no LionRockJS member or outside collaborator has 2FA disabled.</li></ul></td><td><strong>Closed on 2 December 2026.</strong> The owner turned on <strong>Require two-factor authentication for everyone in the LionRockJS organization</strong> and <strong>Only allow secure two-factor methods</strong> (authenticator apps, passkeys, security keys, GitHub Mobile; no SMS). The screenshot is in the evidence store. The API reported <code>two_factor_requirement_enabled: true</code> at 14:06 UTC</td></tr>
+<tr><td>2 Dec 2026</td><td>Google Workspace</td><td>Screenshot from the owner of Admin console → Security → Authentication → 2-step verification, for the <code>cowise.co</code> organisational unit (locally applied; the "Workspace Guests" sub-unit inherits it unless overridden), stored in the evidence store</td><td><ul><li><strong>Enforcement:</strong> On, for every user in the domain.</li><li><strong>New user enrollment period:</strong> None, so new users must enroll immediately.</li><li><strong>Methods:</strong> Any.</li><li><strong>Trusted devices:</strong> "Allow user to trust the device" is on.</li></ul></td><td><strong>Domain enforcement: done.</strong> Two settings are weaker than GitHub's:<ul><li><strong>Methods "Any"</strong> still allows SMS and phone-call codes. Choose "Any except verification codes via text, phone call" to match GitHub's secure-only rule.</li><li><strong>Trusted devices</strong> skip the second step. This is accepted as a convenience trade-off unless the owner decides otherwise.</li></ul></td></tr>
+</tbody></table></div>
+<p><strong>Bypass test, 2 December 2026 (Cloudflare staging, from the audit log).</strong></p>
+<div class="table"><table><thead><tr><th>Time (UTC)</th><th>Attempt</th><th>Result</th></tr></thead><tbody>
+<tr><td>14:56:28 and 14:56:44</td><td>Sign-in that "landed on <code>/admin</code>", first reported as a no-MFA account</td><td><strong>Not a bypass.</strong> Both sign-ins were user 1, the existing admin <code>adm***@office.cowise.com.hk</code> (sessions 6 and 7, with a logout between). The browser reused that account&#39;s Microsoft session, which had already satisfied MFA, so Microsoft did not prompt again</td></tr>
+<tr><td>14:57:23</td><td>Personal Microsoft account <code>cow***@outlook.com</code> (no MFA; outside the tenant)</td><td><strong>Refused.</strong> The sign-up was blocked by <code>ALLOWED_EMAIL_DOMAINS</code> and audited as <code>auth.login</code> denied (<code>email_not_allowed</code>). No account was created; staging still has 1 user</td></tr>
+</tbody></table></div>
+<div class="table"><table><thead><tr><th>Time (UTC)</th><th>Attempt</th><th>Result</th></tr></thead><tbody>
+<tr><td>before 15:12</td><td>An <code>office.cowise.com.hk</code> tenant account with <strong>no MFA method registered</strong>, from a private window</td><td><strong>Blocked by Microsoft.</strong> The account could not complete sign-in without an MFA method (Conditional Access "Require MFA – 0xCMS"). Staging recorded no sign-in attempt: from 14:57:30 to 15:12:38 the only auth events are background session refreshes of user 1, and it still has 1 user</td></tr>
+</tbody></table></div>
+<p><strong>Bypass test result: pass.</strong> A tenant account without MFA cannot reach the CMS, and an outside account is refused at sign-up. Pi staging has no <code>ALLOWED_EMAIL_DOMAINS</code> yet, so outside accounts can still become viewers there; the role-elevation procedure stops them going further.</p>
+
+<p>Optional: restrict Google 2-Step Verification methods to exclude SMS and phone calls.</p>
 <p><strong>Idle timeout (<code>SESSION_IDLE_TTL</code>):</strong></p>
 <ul>
 <li>cowise: 30 minutes (<code>1800</code>, already set).</li>
@@ -131,6 +179,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <p><strong>Workstation rules</strong> for everyone with a role above <code>viewer</code>:</p>
 <ul>
 <li>Full-disk encryption (FileVault or BitLocker) on every device used for admin work.</li>
+<li><strong>Evidence:</strong><ul><li>2 December 2026: a Mac&#39;s System Settings → Privacy &amp; Security shows <strong>FileVault: On</strong> on <strong>Colin Leung&#39;s Mac</strong> (screenshot in the evidence store).</li><li>2 December 2026: <strong>@kohanajs&#39;s Mac</strong> shows <strong>FileVault: On</strong> (screenshot in the evidence store).</li><li>Both administrators&#39; admin Macs are covered. Add a screenshot for any further device used for admin work, and re-check at the annual evaluation.</li></ul></li>
 <li>CMS exports and backups go only on managed or encrypted devices. Delete local copies after use.</li>
 <li>Clear desk: no printed personal data left out, and printed exports are shredded.</li>
 <li>A screen-lock interval was <strong>not adopted</strong> as a rule.</li>

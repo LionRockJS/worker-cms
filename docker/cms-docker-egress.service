@@ -1,0 +1,17 @@
+# Re-applies docker/egress-rules.sh after every Docker start, because the
+# DOCKER-USER rules do not survive a reboot on their own.
+# Install: see the header of docker/egress-rules.sh.
+[Unit]
+Description=CMS container egress rules (no private or LAN destinations)
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/default/cms-docker-egress
+ExecStart=/usr/local/sbin/cms-docker-egress.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target docker.service

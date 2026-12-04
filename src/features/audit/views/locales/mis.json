@@ -9,7 +9,7 @@
     "chain_broken": "chain broken",
     "classification": "Data Classification",
     "classification_help": "Reads are recorded only for containers listed here. Classifying one as phi also makes a failed audit write refuse the request.",
-    "confirm_declassify": "Stop recording reads of this container?",
+    "confirm_declassify": "Remove this classification? Reads stop being recorded, and pages under it lose its protection.",
     "container_key": "Container",
     "container_kind": "Kind",
     "content_mismatch": "content changed",
@@ -84,7 +84,12 @@
       "incident_opened": "Incident opened",
       "reference": "Case reference",
       "save": "Record review"
-    }
+    },
+    "reason": "Reason",
+    "reason_to_lower": "Required to lower a class",
+    "flash.declassified": "Classification lowered. Pages under it were recomputed.",
+    "flash.reason_required": "Give a reason (up to 500 characters) to lower or remove a classification.",
+    "flash.declared_fields": "This page type declares sensitive fields, so it cannot go below their class."
   },
   "view_strings": {
     "sections_audit.audit_log": "Audit Log",

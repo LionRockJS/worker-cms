@@ -59,6 +59,8 @@ Set it with `wrangler secret put PII_KEYRING`, and `PII_PUBLISH_KEK` the same wa
 
 In regulated mode, startup fails if any field is declared and `PII_KEYRING` is missing or invalid, if a `ciphertext` type exists without `PII_PUBLISH_KEK`, or if a declaring page type is classified less strictly than its strongest field.
 
+Declaring a field also classifies its page type. Each cron tick, before the regulated-readiness check, a page type classified below its strongest field is raised to that class: unclassified becomes `pii`, and `pii` becomes `phi` once a `phi` field is declared. The raise is an ordinary `data_classes` row, written with a `data_class.set` audit event attributed to `system:sensitive-field-classes`. It sets a floor like any other classification, so removing the declaration later does not lower the class. See [`sensitive-field-classes.ts`](../src/core/compliance/evidence/classification/sensitive-field-classes.ts).
+
 ## The sealed value
 
 A sealed value replaces one lect scalar in place:
@@ -81,7 +83,7 @@ enc:1:<page key version>:<base64url(iv ‖ ciphertext ‖ tag)>
 | Plugin API create, update, duplicate | Plugins read and write in clear; the host seals. A duplicate is re-sealed under the new page's own key |
 | Submission ingest, publish pull | The draft copy is sealed |
 | Admin read and edit views, version previews and diffs | Opened for `pii:reveal`, else shown as `***`. Opening is recorded as a `page.pii-reveal` read |
-| Plugin API responses | Opened |
+| Plugin API responses | Opened. A plugin that shows them on its own admin pages masks them when `x-cms-user.pii_reveal` is false |
 | Find and replace | Never edits a sealed value |
 
 If `PII_KEYRING` is missing when a declared type is written, the write fails with 503 and nothing is stored.
@@ -171,6 +173,7 @@ After erasure, every sealed value of those pages can no longer be opened: drafts
 | [`test/field-crypto-pages.test.ts`](../test/field-crypto-pages.test.ts) | Admin and plugin write and read paths, masking, restore, missing keys |
 | [`test/field-crypto-search.test.ts`](../test/field-crypto-search.test.ts) | Grams, admin and plugin search, access, trash and purge |
 | [`test/field-crypto-publish.test.ts`](../test/field-crypto-publish.test.ts) | Strip and ciphertext publication, published keys, drift, ingest |
+| [`test/sensitive-field-classes.test.ts`](../test/sensitive-field-classes.test.ts) | Page types raised to their strongest field's class, audit event, idempotence, no lowering |
 | [`test/field-crypto-sweep.test.ts`](../test/field-crypto-sweep.test.ts) | Backfill, history mirroring, trash, live copies, kek and idx rotation |
 | [`test/field-crypto-erasure.test.ts`](../test/field-crypto-erasure.test.ts) | Matching, confirmation, holds, published copies, permissions, audit |
 

@@ -15,70 +15,67 @@ REG = json.load(open(sys.argv[2] if len(sys.argv) > 2 else ROOT / 'docs/complian
 reg = {c['id']: c for c in REG['controls']}
 
 # ---------------------------------------------------------------- ISO 27001
-# (id, title, status, note, close, delta) for in-scope; status overrides register only where code moved on.
 iso_in = {
- 'A.5.3': ('Capability roles exist; publication approvals record <code>approved_by</code>. <b>Since the register:</b> with <code>REGULATED_MODE</code> or <code>INDEPENDENT_APPROVAL_REQUIRED</code> on, plugin trust grants (identity, scripts and assets, file prefixes, page-type access, capabilities) become proposals that a different administrator must approve; self-approval is refused and recorded, a proposal is stale once the plugin registration changes, and the grant runs through its audited writer as the approver (SR-23). Classification lowering is refused for everyone.', 'Matrix approved 1 Dec 2026 (two or more admins; plugin grants need a second admin). Still needed: INDEPENDENT_APPROVAL_REQUIRED on eventuai; effective matrix export per deployment.'),
- 'A.5.7': ('Dependabot and CodeQL supply advisories. <b>Since the register:</b> <code>tools/check-dependencies.mjs</code> <code>--deployed -c &lt;config&gt;</code> reads the commit the live Worker runs from its version tag, audits that commit\'s lockfile and lists each finding as still in HEAD or fixed pending redeploy, with any exception.', 'Triage owner named and weekly deployed audit scheduled (1 Dec 2026). Still needed: dispositions recorded per finding; eventuai redeployed with a commit tag so it can be audited.'),
+ 'A.5.3': ('Capability roles exist; publication approvals record <code>approved_by</code>. With <code>REGULATED_MODE</code> or <code>INDEPENDENT_APPROVAL_REQUIRED</code> on, plugin trust grants (identity, scripts and assets, file prefixes, page-type access, capabilities) become proposals that a different administrator must approve; self-approval is refused and recorded, a proposal is stale once the plugin registration changes, and the grant runs through its audited writer as the approver (SR-23). Lowering or removing a classification needs <code>classes:declassify</code> (admin by default) and a reason, and is audited as <code>data_class.declassify</code>; the person who does it is recorded as its reviewer, so it is not independently approved.', 'Matrix approved 1 Dec 2026 (two or more admins; plugin grants need a second admin). Still needed: INDEPENDENT_APPROVAL_REQUIRED on eventuai; effective matrix export per deployment.'),
+ 'A.5.7': ('Dependabot and CodeQL supply advisories. <code>tools/check-dependencies.mjs</code> <code>--deployed -c &lt;config&gt;</code> reads the commit the live Worker runs from its version tag, audits that commit\'s lockfile and lists each finding as still in HEAD or fixed pending redeploy, with any exception.', 'The 2 Dec audit of the tagged eventuai release found one high-severity tooling advisory in <code>ws</code>. Record the owner’s decision in the triage log.'),
  'A.5.9': ('<code>docs/compliance/asset-inventory.json</code> (126 assets) is reconciled against bindings and schema by <code>tools/check-inventory.mjs</code>. Every asset has an owner (assigned 1 Dec 2026).', 'An asset-retirement example; add and change examples are recorded.'),
  'A.5.12': ('PII/PHI container classification, sensitivity floors, and classification lookup that fails closed (finding F2 closed).', 'Approved classification inventory and controlled reclassification.'),
- 'A.5.13': ('Classes exist on containers but are not carried into exports, file metadata or every admin screen.', 'Approved label scheme with propagation tests.'),
- 'A.5.14': ('Publication projection and PHI publish gate. <b>Since the register (551d117):</b> destination/shape approval rules in <code>src/features/publish/approvals.ts</code>, enforced when <code>PUBLISH_APPROVALS_REQUIRED=true</code> (migration 0012).', 'Approved destinations and purposes; deployed complete-snapshot tests.'),
+ 'A.5.13': ('Classes exist on containers but are not carried into exports, file metadata or every admin screen.', 'The approved scheme requires PII/PHI labels on admin screens and exported files. Test that labels survive export and download.'),
+ 'A.5.14': ('Publication projection and PHI publish gate. Destination/shape approval rules in <code>src/features/publish/approvals.ts</code>, enforced when <code>PUBLISH_APPROVALS_REQUIRED=true</code> (commit 551d117).', 'Approved destinations and purposes; deployed complete-snapshot tests.'),
  'A.5.15': ('Every route requires a capability via <code>requirePermission</code>; role overrides and custom roles; page ownership and edit grants for record-level access.', 'Default matrix approved 1 Dec 2026; allowed and denied actions evidenced on staging. Still needed: effective production matrix per deployment.'),
- 'A.5.16': ('Unique internal user IDs linked to OAuth accounts; account disable. <b>Since the register (551d117):</b> last sign-in per account (migration 0013) for access review.', 'Joiner, mover and leaver rehearsed on staging 1 Dec 2026. Still needed: ALLOWED_EMAIL_DOMAINS set in production.'),
+ 'A.5.16': ('Unique internal user IDs linked to OAuth accounts; account disable. Last sign-in per account (migration 0013) for access review.', 'Joiner, mover and leaver rehearsed on staging 1 Dec 2026. Still needed: ALLOWED_EMAIL_DOMAINS set in production.'),
  'A.5.17': ('Signed tokens with minimum secret length, hashed refresh-token IDs, rotation; secrets held in Worker env.', 'JWT_SECRET rotation rehearsed 1 Dec 2026; key policy approved. Still needed: kek rotation and compromise-procedure rehearsal.'),
  'A.5.18': ('Roles evaluated live on every request; demotion and removal revoke sessions; role changes audited in the same transaction.', 'Offboarding took effect on the next request (staging, 1 Dec 2026). Still needed: a production access review record.'),
  'A.5.19': ('<code>supplier-register.json</code> lists 11 suppliers and is validated by the inventory check. Risk assessments and December 2027 reviews recorded 1 Dec 2026.', 'Third-party plugin and Alibaba Cloud agreements; cloud-service assurances.'),
  'A.5.20': ('Seven supplier agreements are <code>not-evidenced</code>; two are <code>not-required</code> with reasons.', 'Cloudflare and GitHub terms recorded 1 Dec 2026; no PHI, so no BAA. Still needed: Alibaba Cloud and third-party plugin agreements.'),
- 'A.5.21': ('Lockfile, Dependabot, SRI hash-pinned plugin assets with approval. <b>Since the register:</b> the verified release writes a CycloneDX SBOM of shipped packages (<code>npm run sbom</code>) beside its receipt and attests build provenance for the bundle and SBOM (<code>actions/attest-build-provenance</code>) before deploying.', 'Reviewed dependency and plugin intake; provenance verified at deploy.'),
+ 'A.5.21': ('Lockfile, Dependabot, SRI hash-pinned plugin assets with approval. The verified release writes a CycloneDX SBOM of shipped packages (<code>npm run sbom</code>) beside its receipt and attests build provenance for the bundle and SBOM (<code>actions/attest-build-provenance</code>) before deploying.', 'Reviewed dependency and plugin intake; provenance verified at deploy.'),
  'A.5.23': ('Wrangler configs, a shared-responsibility matrix (W10) and a local exit drill (<code>npm run check:export</code>).', 'D1 provider exit shown 1 Dec 2026 (export loads in plain SQLite). Still needed: approved service configuration; R2 exit.'),
  'A.5.24': ('Draft response plan (W13) and a completed technical alert-to-investigation exercise.', 'Plan, roles, objectives approved and tabletop run 1 Dec 2026. Still needed: notice template approval; @kohanajs review.'),
  'A.5.25': ('Audit signals, a signal review screen and canary/bait-path events.', 'Severity decision recorded in the 1 Dec 2026 tabletop. Still needed: decisions on real signals at the monthly review.'),
  'A.5.26': ('Session revocation, account disable and plugin approval revocation serve as containment tools.', 'Containment and recovery decided in the tabletop; actions rehearsed on staging. Still needed: a live case record when one occurs.'),
  'A.5.28': ('Hash-chained seals sent to an external <code>/checkpoints</code> receiver; each archived object carries its chain link.', 'Deployed receiver the CMS cannot write; bucket lock; retrieval exercise.'),
  'A.5.29': ('Regulated readiness returns 503 when prerequisites fail; W11 disruption tests show it fails closed.', 'Read-only mode required (decided 1 Dec 2026). Still needed: build it; approve the procedure.'),
- 'A.5.30': ('D1 export integrity check and one local restore drill. No RPO/RTO and no copy outside the platform.', 'Objectives approved and D1 restore drill passed 1 Dec 2026. Still needed: NAS copies and an R2 restore.'),
- 'A.5.32': ('<b>Since the register:</b> <code>tools/check-dependencies.mjs</code> checks every lockfile licence in <code>npm test</code>: shipped packages must use an allowlisted licence, tooling may not use GPL/AGPL/SSPL; <code>THIRD_PARTY_NOTICES.md</code> is generated from installed licence files and must stay current.', 'Legal confirmation of the licence policy and notices.'),
+ 'A.5.30': ('D1 export integrity check and one local restore drill. Independent backups are still pending.', 'Objectives approved and D1 restore drill passed 1 Dec 2026. Still needed: NAS copies and an R2 restore.'),
+ 'A.5.32': ('<code>tools/check-dependencies.mjs</code> checks every lockfile licence in <code>npm test</code>: shipped packages must use an allowlisted licence, tooling may not use GPL/AGPL/SSPL; <code>THIRD_PARTY_NOTICES.md</code> is generated from installed licence files and must stay current.', 'The owner approved the licence policy and notices on 1 Dec 2026. Separate legal review remains outstanding.'),
  'A.5.33': ('Retention classes, record holds, archive-before-prune with read-back verification. Ordinary deployments can still run without an archive.', 'Retention schedule approved 1 Dec 2026; audit bucket lock set on staging. Still needed: periods set in production.'),
  'A.5.34': ('Classification, PHI publish gate, server-side masking, a deletion map (W12) and publication approvals (551d117).', 'Approved 1 Dec 2026 (PDPO timelines). Still needed: request log in use.'),
- 'A.5.36': ('Machine-checkable gates in <code>npm test</code> and CI: profiles, boundaries, generated output, inventory, requirements, the application-security baseline. <b>Since the register:</b> dependency exceptions need an owner and reason, expire within 90 days, fail once expired and fail when stale (<code>tools/check-dependencies.mjs</code>).', 'Quarterly technical and annual full evaluations scheduled (from 1 Mar 2027). Still needed: the first dated review.'),
+ 'A.5.36': ('Machine-checkable gates in <code>npm test</code> and CI: profiles, boundaries, generated output, inventory, requirements, the application-security baseline. Dependency exceptions need an owner and reason, expire within 90 days, fail once expired and fail when stale (<code>tools/check-dependencies.mjs</code>).', 'Quarterly technical and annual full evaluations scheduled (from 1 Mar 2027). Still needed: the first dated review.'),
  'A.6.7': ('HSTS, CSP and per-account IP restrictions. No identity-aware gateway or device posture check.', 'No gateway: risk accepted to Dec 2027 with IP allowlists on privileged roles. Still needed: verify the allowlists in production.'),
- 'A.6.8': ('Signals cover machine events. <b>Since the register:</b> anyone signed in, viewers included, can report a security concern from the sidebar (<code>/admin/profile/security-report</code>) and gets a reference at once. The report reaches the incident receiver as reference and category only (the description stays behind <code>audit:read</code>), is retried until routed, and escalates once if unacknowledged after 24 hours. Audit readers acknowledge it with a severity and assignee and close it with an outcome and case reference, each audited (SR-28).', 'Named responders; a demonstrated report-to-resolution exercise.'),
+ 'A.6.8': ('Signals cover machine events. Anyone signed in, viewers included, can report a security concern from the sidebar (<code>/admin/profile/security-report</code>) and gets a reference at once. The report reaches the incident receiver as reference and category only (the description stays behind <code>audit:read</code>), is retried until routed, and escalates once if unacknowledged after 24 hours. Audit readers acknowledge it with a severity and assignee and close it with an outcome and case reference, each audited (SR-28).', 'Named responders; a demonstrated report-to-resolution exercise.'),
  'A.7.7': ('Inactivity logout (W6) and client-side table concealment.', 'Disk encryption, export-handling and clear-desk rules approved 1 Dec 2026 (no screen-lock rule). Still needed: device evidence.'),
  'A.8.2': ('<code>admin</code> holds every capability; privileged role changes are audited and revoke sessions.', 'Cloudflare and GitHub admin lists reviewed; the administrator without 2FA was removed (2 Dec 2026). Still needed: a production access review record.'),
  'A.8.3': ('Private media is authorized before delivery (W2, finding F3 closed); page ownership and edit grants.', 'Deployed verification of private delivery.'),
  'A.8.4': ('<code>.github/rulesets/main.json</code>: PR review, last-push approval, required checks, no force-push or deletion. <code>CODEOWNERS</code> names owners for compliance-sensitive paths (auth, security, compliance, audit, publish, plugins, migrations).', 'Ruleset, bypass list and membership verified 1 Dec 2026. Still needed: trial pull request evidence.'),
  'A.8.5': ('OAuth sign-in, signed tokens validated against live sessions, inactivity timeout measured from user input (W6), IP restrictions. No host MFA or step-up.', 'MFA at the provider required and idle intervals approved 1 Dec 2026. Still needed: tenant MFA evidence and a bypass test.'),
- 'A.8.6': ('Body size limits, rate limiter, plugin deadlines and bounded batches. <b>Since the register:</b> proposed budgets in <code>docs/compliance/capacity-budgets.json</code>; every cron tick logs <code>cms.backlog</code> and warns <code>cms.backlog-over-budget</code>; bulk publication has a round-trip budget; <code>npm run load-test</code> measures p95 and error rate against a labelled staging origin only (SR-27).', 'Budgets approved 1 Dec 2026; alerts go to security@cowise.co. Still needed: staging load test; route the over-budget warning.'),
- 'A.8.7': ('<b>Since the register (551d117):</b> <code>src/core/security/upload-scan.ts</code> holds uploads in the request until a <code>MEDIA_SCANNER</code> binding returns a 204 with a matching SHA-256 when <code>MEDIA_SCAN_REQUIRED=true</code>. Magic-byte and MIME checks. Register still says <i>gap</i>.', 'Approved scanner bound and exercised in staging.'),
- 'A.8.8': ('CodeQL and Dependabot. <b>Since the register:</b> the required <code>audit</code> check runs <code>npm run check:vulnerabilities</code>: critical/high in shipped packages and critical in tooling block unless an owned, unexpired exception covers them; lower severities are listed with fix windows (7/30/90/180 days).', 'Fix windows and triage owner approved; weekly deployed audit scheduled (1 Dec 2026). Still needed: eventuai redeployed with a commit tag.'),
- 'A.8.9': ('Profile, boundary and generated-output checks; the deploy gate reads the target database schema. <b>Since the register:</b> <code>tools/check-config.mjs</code> holds a Wrangler configuration baseline (CB-01–CB-15: origin, callback, strict-public fetch, Worker-first assets, rate limiters, no plain-text secrets, no <code>keep_vars</code>) that <code>npm run deploy</code> enforces first, and <code>--deployed</code> compares the live Worker\'s settings, bindings and required secret names with the config.', 'Drift checked 1 Dec 2026; staging clean. Still needed: reconcile eventuai drift (3 variables); read the self-hosted cowise config.'),
+ 'A.8.6': ('Body size limits, rate limiter, plugin deadlines and bounded batches. Approved budgets in <code>docs/compliance/capacity-budgets.json</code>; every cron tick logs <code>cms.backlog</code> and warns <code>cms.backlog-over-budget</code>; bulk publication has a round-trip budget; <code>npm run load-test</code> measures p95 and error rate against a labelled staging origin only (SR-27).', 'The staging load test missed the approved budgets. Repeat it after addressing latency and measurement location, then verify delivery of the backlog alert.'),
+ 'A.8.7': ('<code>src/core/security/upload-scan.ts</code> holds uploads in the request until a <code>MEDIA_SCANNER</code> binding returns a 204 with a matching SHA-256 when <code>MEDIA_SCAN_REQUIRED=true</code>. Magic-byte and MIME checks.', 'Approved scanner bound and exercised in staging.'),
+ 'A.8.8': ('CodeQL and Dependabot. The required <code>audit</code> check runs <code>npm run check:vulnerabilities</code>: critical/high in shipped packages and critical in tooling block unless an owned, unexpired exception covers them; lower severities are listed with fix windows (7/30/90/180 days).', 'The 2 Dec eventuai audit found one high-severity tooling advisory. Record the disposition for <code>ws</code> by 1 Jan 2027.'),
+ 'A.8.9': ('Profile, boundary and generated-output checks; the deploy gate reads the target database schema. <code>tools/check-config.mjs</code> holds a Wrangler configuration baseline (CB-01–CB-15: origin, callback, strict-public fetch, Worker-first assets, rate limiters, no plain-text secrets, no <code>keep_vars</code>) that <code>npm run deploy</code> enforces first, and <code>--deployed</code> compares the live Worker\'s settings, bindings and required secret names with the config.', 'The 2 Dec drift checks passed for staging and eventuai. Review the self-hosted cowise configuration.'),
  'A.8.10': ('Trash, deletion map, holds, opt-in retention and a synthetic lifecycle test.', 'Deletion exercised on staging 1 Dec 2026 (all CMS copies removed). Still needed: encrypted-field erasure exercise; backup expiry once NAS copies exist.'),
  'A.8.11': ('<code>src/core/render/privacy.ts</code> masks server-side on the users list, dashboard, role-edit form and read-only page views unless the user holds <code>pii:reveal</code>. Declared sealed lect fields are masked in admin page views and the editor on the same terms. Plugin views and exports are not covered, and the plugin API returns declared fields in clear after its scope check.', 'Disclosure rules approved 1 Dec 2026 (replace-only masking, labels). Still needed: implement editor, export and plugin masking.'),
  'A.8.12': ('Public/private boundary, PHI publication refusal and destination approvals (551d117).', 'Negative disclosure tests in deployment.'),
  'A.8.13': ('Cloudflare D1 Time Travel only. No independent copy of D1 or R2 media.', 'NAS destination approved; measured D1 restore passed 1 Dec 2026. Still needed: automated NAS copies.'),
- 'A.8.14': ('Platform-provided redundancy. <b>Since the register:</b> dependency-failure tests show safe refusal or degradation with nothing half-written: published database, media storage, scanner, resizer, plugins, audit archive and each cron step; lost external effects are reconciled (W4b R5) (SR-26).', 'Still needed: Cloudflare assurance report; R6 failover scenarios on staging.'),
- 'A.8.15': ('W4b commits most writers with their audit receipt in one transaction; jobs, ingestion and billing too. <b>Since the register:</b> <code>tools/check-writers.mjs</code> requires every D1 writer to carry its own evidence or be classified in <code>docs/compliance/writer-register.json</code> (R3). Publication, plugin hooks, queued plugin dispatch and first job signals leave <code>external_operations</code> records; uncertain ones are looked up and reconciled or queued for an operator (R4, R5).', 'R6 F1–F4 passed on staging and operation-record retention set to 365 days (1 Dec 2026). Still needed: F5–F9, rollback rehearsal, pruning code.'),
+ 'A.8.14': ('Platform-provided redundancy. Dependency-failure tests show safe refusal or degradation with nothing half-written: published database, media storage, scanner, resizer, plugins, audit archive and each cron step; lost external effects are reconciled (W4b R5) (SR-26).', 'Still needed: Cloudflare assurance report; R6 failover scenarios on staging.'),
+ 'A.8.15': ('W4b commits most writers with their audit receipt in one transaction; jobs, ingestion and billing too. <code>tools/check-writers.mjs</code> requires every D1 writer to carry its own evidence or be classified in <code>docs/compliance/writer-register.json</code> (R3). Publication, plugin hooks, queued plugin dispatch and first job signals leave <code>external_operations</code> records; uncertain ones are looked up and reconciled or queued for an operator (R4, R5).', 'R6 F1–F4 passed on staging and operation-record retention set to 365 days (1 Dec 2026). Still needed: F5–F9, rollback rehearsal, pruning code.'),
  'A.8.16': ('Audit outage monitor, archive incidents, alert delivery, bait-path events. A restricted release drill sends a synthetic alert and checks the receiver acknowledgement.', 'Alert reaches an owner; acknowledgements retained.'),
- 'A.8.17': ('Server timestamps and event sequences; host clocks are provider-managed. <b>Since the register:</b> job resubmission and operation supersession order by insertion, not wall clock; identity-provider tokens are refused beyond a 60-second <code>nbf</code>/<code>iat</code> skew (SR-25).', 'Provider clock assurance.'),
- 'A.8.18': ('<b>Since the register:</b> deploy, remote migration (<code>npm run db:migrate:remote</code>) and the remote schema check refuse to run without an explicit <code>-c</code> config and print the resolved Worker and databases. They, setup\'s remote steps and the OAuth upgrade append started/finished entries to <code>.audit/privileged-utilities.jsonl</code> (<code>tools/privileged-utility.mjs</code>), with operator, commit, target, config digest and option names but no values.', 'Restricted cloud/DB/CI credentials; records kept with releases and checked against the Cloudflare audit log.'),
+ 'A.8.17': ('Server timestamps and event sequences; host clocks are provider-managed. Job resubmission and operation supersession order by insertion, not wall clock; identity-provider tokens are refused beyond a 60-second <code>nbf</code>/<code>iat</code> skew (SR-25).', 'Provider clock assurance.'),
+ 'A.8.18': ('Deploy, remote migration (<code>npm run db:migrate:remote</code>) and the remote schema check refuse to run without an explicit <code>-c</code> config and print the resolved Worker and databases. They, setup\'s remote steps and the OAuth upgrade append started/finished entries to <code>.audit/privileged-utilities.jsonl</code> (<code>tools/privileged-utility.mjs</code>), with operator, commit, target, config digest and option names but no values.', 'Restricted cloud/DB/CI credentials; records kept with releases and checked against the Cloudflare audit log.'),
  'A.8.19': ('<code>tools/deploy.mjs</code> refuses a dirty tree or unpushed commit, runs type-check, tests and schema check, and tags the version with the commit. The verified release workflow (<code>release.yml</code>) deploys a digest-checked bundle from <code>main</code> only after scans, tests and the approved target pass. <code>wrangler deploy</code> can still be run directly until credentials are restricted.', 'Recorded laptop deploy approved as the release path. Still needed: a scoped deploy token in place of the OAuth login.'),
- 'A.8.20': ('Origin checks, HTTPS-only plugin URLs, fetch deadlines, <code>redirect: manual</code>, <code>global_fetch_strictly_public</code>. <b>Since the register:</b> plugin hosts are parsed rather than pattern-matched (IPv4 forms, IPv6 with embedded IPv4, reserved and multicast ranges) and rechecked at every call; self-hosted workerd declares a public-only outbound network (SR-24).', 'No gateway (risk accepted); Pi containers inspected 1 Dec 2026. Still needed: host firewall egress rules.'),
+ 'A.8.20': ('Origin checks, HTTPS-only plugin URLs, fetch deadlines, <code>redirect: manual</code>, <code>global_fetch_strictly_public</code>. Plugin hosts are parsed rather than pattern-matched (IPv4 forms, IPv6 with embedded IPv4, reserved and multicast ranges) and rechecked at every call; self-hosted workerd declares a public-only outbound network (SR-24).', 'Pi host egress rules verified 2 Dec 2026. The containers reached the internet and the LAN request timed out. The cowise configuration review remains open.'),
  'A.8.21': ('Authenticated plugin transport with per-registration shared secrets.', 'Provider assurance and service review.'),
- 'A.8.22': ('Separate D1/R2 bindings per purpose. <b>Since the register:</b> <code>npm run check:config</code> with one config per environment refuses a shared Worker, D1 database, R2 bucket, queue or canonical origin, and requires each to pin its account.', 'account_id pinned and separation check passes (1 Dec 2026). Still needed: scoped per-environment credentials.'),
+ 'A.8.22': ('Separate D1/R2 bindings per purpose. <code>npm run check:config</code> with one config per environment refuses a shared Worker, D1 database, R2 bucket, queue or canonical origin, and requires each to pin its account.', 'account_id pinned and separation check passes (1 Dec 2026). Still needed: scoped per-environment credentials.'),
  'A.8.24': ('HMAC-signed tokens with minimum key length, SHA-256 hashing of refresh IDs and tickets, HSTS preload. Declared lect fields are encrypted with per-page AES-256-GCM keys, wrapped by a versioned key-encryption key (AES-KW). A scheduled sweep re-wraps page keys under the current key-encryption key and re-indexes blind tokens from older index versions. D1/R2 storage encryption is platform-managed.', 'Key policy approved 1 Dec 2026 (roots offline, yearly rotation). Still needed: kek rotation rehearsal.'),
  'A.8.25': ('W14 gates, CI type-check and tests on every PR, one change walked from requirement to rollback.', 'Threat review operating on real changes.'),
  'A.8.26': ('<code>security-requirements.json</code> (16 requirements) checked by <code>tools/check-requirements.mjs</code> in <code>npm test</code>. The W15 baseline links controls and risks to required tests, checked in CI.', 'Requirements approved and linked to acceptance evidence.'),
- 'A.8.27': ('Feature boundaries enforced by <code>check-boundaries.mjs</code>. <b>Since the register:</b> <code>docs/compliance/trust-boundaries.json</code> records 17 trust boundaries (inbound, outbound and publication) with their guards and negative tests; <code>check-trust-boundaries.mjs</code> discovers every route, handler, Durable Object, public router, server-side fetch and Fetcher binding and fails on any not registered, any guard removed or any test missing. See <code>docs/secure-coding.md</code>.', 'Register reviewed and approved by @kohanajs (2 Dec 2026).'),
- 'A.8.28': ('Bound SQL parameters, CSP nonces, origin guards, sanitization, size limits; CodeQL. <b>Since the register:</b> <code>docs/secure-coding.md</code> states patterns SC-01–SC-10; <code>check-secure-patterns.mjs</code> ratchets interpolated ORDER BY/LIMIT, DOM HTML sinks and Liquid <code>| raw</code> against reviewed allowances and forbids <code>eval</code> and <code>Math.random</code>. New negative tests cover sort allowlists, script-safe JSON and stored markup; advanced search now encodes its script JSON with <code>jsonScript</code>.', 'Standard adopted and sample reviews kept (PRs #35, #36). Still needed: threat notes in pull requests.'),
+ 'A.8.27': ('Feature boundaries enforced by <code>check-boundaries.mjs</code>. <code>docs/compliance/trust-boundaries.json</code> records 17 trust boundaries (inbound, outbound and publication) with their guards and negative tests; <code>check-trust-boundaries.mjs</code> discovers every route, handler, Durable Object, public router, server-side fetch and Fetcher binding and fails on any not registered, any guard removed or any test missing. See <code>docs/secure-coding.md</code>.', 'Register reviewed and approved by @kohanajs (2 Dec 2026).'),
+ 'A.8.28': ('Bound SQL parameters, CSP nonces, origin guards, sanitization, size limits; CodeQL. <code>docs/secure-coding.md</code> states patterns SC-01–SC-10; <code>check-secure-patterns.mjs</code> ratchets interpolated ORDER BY/LIMIT, DOM HTML sinks and Liquid <code>| raw</code> against reviewed allowances and forbids <code>eval</code> and <code>Math.random</code>. New negative tests cover sort allowlists, script-safe JSON and stored markup; advanced search now encodes its script JSON with <code>jsonScript</code>.', 'Standard adopted and sample reviews kept (PRs #35, #36). Still needed: threat notes in pull requests.'),
  'A.8.29': ('Vitest suites for identity, CSP, regulated profile, publication, audit outages and more; required in CI and in the deploy gate. The verified release records each required control\'s test result.', 'First acceptance record (staging, 6810259): all four ISO 27034 checks pass. Still needed: a record per production release.'),
  'A.8.30': ('Applies only if development is outsourced; plugin contributions go through review.', 'Vendor terms where applicable.'),
- 'A.8.31': ('Tests run in the local Workers runtime. <b>Since the register:</b> <code>tools/isolate-tests.mjs</code> refuses any test config other than <code>wrangler.example.toml</code> or one under <code>test/</code>, refuses remote bindings, and blocks all outbound network from the test runtime (SR-22).', 'Separate staging Worker and resources created and verified 1 Dec 2026. Still needed: separate credentials.'),
+ 'A.8.31': ('Tests run in the local Workers runtime. <code>tools/isolate-tests.mjs</code> refuses any test config other than <code>wrangler.example.toml</code> or one under <code>test/</code>, refuses remote bindings, and blocks all outbound network from the test runtime (SR-22).', 'Separate staging Worker and resources created and verified 1 Dec 2026. Still needed: separate credentials.'),
  'A.8.32': ('Gated deploy, upgrade-path check, schema check and rollback-hazard listing. The verified release ties the deployed artifact to its commit, tests and scans.', 'Staging rehearsal and exercised rollback.'),
- 'A.8.33': ('Synthetic fixtures. <b>Since the register:</b> <code>npm test</code> runs <code>tools/check-test-data.mjs</code>, which fails on private keys, provider tokens, emails outside reserved test domains and issuable SSNs in tests and probes.', 'Test-data rule approved 1 Dec 2026 (production copies only for drills, deleted within 7 days; drill copies deleted). Still needed: nothing beyond keeping to it.'),
- 'A.8.34': ('The security probes run only inside the Worker test runtime. <b>Since the register:</b> that runtime is confined to local bindings with outbound network blocked (SR-22), and probes clean up their synthetic rows.', 'Authorized audit-test scope; safeguards for any test against a deployed target.'),
+ 'A.8.33': ('Synthetic fixtures. <code>npm test</code> runs <code>tools/check-test-data.mjs</code>, which fails on private keys, provider tokens, emails outside reserved test domains and issuable SSNs in tests and probes.', 'Test-data rule approved 1 Dec 2026 (production copies only for drills, deleted within 7 days; drill copies deleted). Still needed: nothing beyond keeping to it.'),
+ 'A.8.34': ('The security probes run only inside the Worker test runtime. That runtime is confined to local bindings with outbound network blocked (SR-22), and probes clean up their synthetic rows.', 'Authorized audit-test scope; safeguards for any test against a deployed target.'),
 }
-status_override = {'A.5.3': 'partial', 'A.6.8': 'partial', 'A.5.7': 'partial', 'A.8.6': 'partial', 'A.8.14': 'partial', 'A.8.17': 'partial', 'A.8.20': 'partial', 'A.5.21': 'partial', 'A.5.32': 'partial', 'A.5.36': 'partial', 'A.8.7': 'partial', 'A.8.9': 'partial', 'A.8.18': 'partial', 'A.8.22': 'partial', 'A.8.27': 'partial', 'A.8.28': 'partial', 'A.8.31': 'partial', 'A.8.33': 'partial', 'A.8.34': 'partial'}
-working_tree = {'A.5.3', 'A.6.8', 'A.5.7', 'A.8.6', 'A.8.14', 'A.8.17', 'A.8.20', 'A.5.14', 'A.5.16', 'A.5.21', 'A.5.32', 'A.5.34', 'A.5.36', 'A.8.8', 'A.8.7', 'A.8.9', 'A.8.12', 'A.8.18', 'A.8.22', 'A.8.27', 'A.8.28', 'A.8.31', 'A.8.33', 'A.8.34'}
 
 DOC = 'Documentation / process'
 EXT = 'External control'
@@ -129,13 +126,12 @@ def key(cid):
 iso_rows = []
 for cid, (note, close) in iso_in.items():
     c = reg[cid]
-    st = status_override.get(cid, c['source'])
     group = {'original': 'Original 27', 'repo-led': 'Repo-led', 'hybrid': 'Hybrid'}[c['group']]
-    iso_rows.append(dict(id=cid, title=c['title'], theme=theme(cid), scope=group, status=st,
-                         reg=c['source'], note=note, close=close, wt=cid in working_tree))
+    iso_rows.append(dict(id=cid, title=c['title'], theme=theme(cid), scope=group, status=c['source'],
+                         note=note, close=close))
 for cid, title, kind, reason in iso_out:
-    iso_rows.append(dict(id=cid, title=title, theme=theme(cid), scope=kind, status='out', reg=None,
-                         note=reason, close='', wt=False))
+    iso_rows.append(dict(id=cid, title=title, theme=theme(cid), scope=kind, status='out',
+                         note=reason, close=''))
 iso_rows.sort(key=lambda r: key(r['id']))
 assert len(iso_rows) == 93 and len({r['id'] for r in iso_rows}) == 93
 
@@ -162,10 +158,10 @@ def pkg_link(p):
 
 iso_plan = {
  'A.5.3': ('owner', 'Approve the conflicting-duties policy and the high-risk change list.'),
- 'A.5.7': ('owner', 'Name the triage owner; run <code>--deployed</code> weekly and record dispositions.'),
+ 'A.5.7': ('owner', 'Continue weekly deployed audits and record the disposition of each finding.'),
  'A.5.9': ('owner', 'Assign an owner to each asset; sample one new, changed and retired asset.'),
  'A.5.12': ('deploy', 'Approve the classification inventory; staging acceptance.'),
- 'A.5.13': ('code', 'Carry labels into exports, file metadata and remaining screens.'),
+ 'A.5.13': ('code', 'Propagate PII/PHI labels to remaining admin screens, file metadata and exports.'),
  'A.5.14': ('deploy', 'Approve destination rules, set <code>PUBLISH_APPROVALS_REQUIRED</code>, run staging tests.'),
  'A.5.15': ('owner', 'Access owner approves each deployment\'s role matrix.'),
  'A.5.16': ('owner', 'Exercise joiner/mover/leaver; set <code>ALLOWED_EMAIL_DOMAINS</code>.'),
@@ -179,34 +175,34 @@ iso_plan = {
  'A.5.25': ('owner', 'Severity criteria and a triage exercise. Incident-system integration is optional code.'),
  'A.5.26': ('owner', 'Exercise audited containment with an authorized incident lead.'),
  'A.5.28': ('deploy', 'Deploy the checkpoint receiver and bucket lock; retrieval exercise.'),
- 'A.5.29': ('owner', 'Approve emergency operation; decide whether a read-only mode is needed.'),
- 'A.5.30': ('code', 'Automate independent D1 and R2 copies once the destination is chosen; staged restore.'),
- 'A.5.32': ('owner', 'Legal confirms the licence policy and notices.'),
+ 'A.5.29': ('code', 'Build emergency read-only mode so editors can read during recovery and all writes are refused. Rehearse the procedure.'),
+ 'A.5.30': ('code', 'Automate daily D1 and R2 copies to the dedicated on-premises NAS. Time a staged restore against the approved recovery targets.'),
+ 'A.5.32': ('owner', 'Keep notices current and record any separate legal review.'),
  'A.5.33': ('deploy', 'Bind <code>AUDIT_BUCKET</code>, set bucket lock, approve retention periods.'),
  'A.5.34': ('owner', 'Approve purposes, retention and the individual-request procedure.'),
  'A.5.36': ('owner', 'Schedule periodic compliance reviews.'),
- 'A.6.7': ('code', 'Integrate an approved identity/device gateway; test alternate-origin bypass.'),
+ 'A.6.7': ('owner', 'Verify privileged roles have nonempty IP allowlists in production and document each user exemption. Review the risk acceptance annually or when a deployment starts processing PHI.'),
  'A.6.8': ('owner', 'Name responders, configure the incident receiver, and run a report-to-resolution exercise.'),
  'A.7.7': ('owner', 'Clear-desk and workstation rules; approve the idle interval.'),
  'A.8.2': ('owner', 'List Cloudflare and GitHub admins; review privileged membership.'),
  'A.8.3': ('deploy', 'Verify private delivery and <code>CANONICAL_ORIGIN</code> in each deployment.'),
  'A.8.4': ('owner', 'Verify GitHub membership and the ruleset bypass list; confirm code-owner review on a trial pull request.'),
  'A.8.5': ('owner', 'Decide MFA policy (W9 finding 1). MFA in the Eventuai provider would be code in <code>oauth/</code>.'),
- 'A.8.6': ('owner', 'Approve the budgets; run the staging load test; route the over-budget warning to an alert.'),
+ 'A.8.6': ('code', 'Address request latency, capture error status codes, repeat the staging load test and route backlog warnings to the designated alert address.'),
  'A.8.7': ('deploy', 'Choose and bind an approved scanner; exercise it in staging.'),
- 'A.8.8': ('owner', 'Approve the fix windows and name the triage owner.'),
- 'A.8.9': ('owner', 'Approve the baseline; run <code>--deployed</code> per release and on a schedule.'),
+ 'A.8.8': ('owner', 'Track the open tooling finding against the approved 30-day fix window.'),
+ 'A.8.9': ('owner', 'Run the approved drift check weekly and at release. Review the cowise configuration.'),
  'A.8.10': ('owner', 'Approve retention; run the lifecycle on staging.'),
- 'A.8.11': ('code', 'Extend masking to plugin views, exports and APIs. Waits on a field-level disclosure policy.'),
+ 'A.8.11': ('code', 'Make masked editor fields replace-only. Mask exports unless the user has <code>pii:reveal</code>. Mask plugin views and API responses unless the approved grant covers the classification. Test that unauthorized responses omit original values.'),
  'A.8.12': ('deploy', 'Negative disclosure tests against the deployed approvals.'),
- 'A.8.13': ('code', 'Scheduled D1 exports plus an R2 copy with a read-only token. Waits on the destination choice.'),
+ 'A.8.13': ('code', 'Schedule daily D1 exports and R2 copies to the dedicated on-premises NAS with a read-only backup token. Preserve R2 metadata and retain 30 daily copies plus 12 month-end copies.'),
  'A.8.14': ('owner', 'Collect provider redundancy evidence; run the R6 fault scenarios on staging.'),
  'A.8.15': ('owner', 'Run the <a href="audit/runbooks/w4b-r6-acceptance.md">R6 acceptance</a> on a staging release candidate; decide operation-record retention.'),
  'A.8.16': ('deploy', 'A test incident reaches an owner and is acknowledged.'),
  'A.8.17': ('owner', 'Record provider clock-synchronisation evidence.'),
  'A.8.18': ('owner', 'Restrict utility credentials; retain the operator records and reconcile them with the provider audit log.'),
  'A.8.19': ('owner', 'Configure the protected GitHub environments; restrict production credentials to the verified release.'),
- 'A.8.20': ('owner', 'Verify gateway and egress rules in the deployment.'),
+ 'A.8.20': ('owner', 'Review the self-hosted cowise configuration.'),
  'A.8.21': ('owner', 'Provider assurance and service review.'),
  'A.8.22': ('owner', 'Pin account_id per environment and verify credential separation in Cloudflare.'),
  'A.8.24': ('owner', 'Approve the key policy; confirm platform TLS and at-rest encryption. Provision field-encryption keys per deployment and rehearse a key rotation.'),
@@ -302,7 +298,7 @@ hipaa = [
   'Independent copies of D1 and R2 media with restore evidence.'),
  ('§164.308(a)(7)(ii)(B–C)', 'Disaster recovery and emergency mode', 'supporting',
   'Regulated mode fails closed (503) when prerequisites are missing; disruption tests.',
-  'Approved recovery plan, RPO/RTO and drill.'),
+  'Recovery objectives are approved. Implement emergency read-only mode and verify it during a timed recovery drill.'),
  ('§164.308(a)(7)(ii)(D–E)', 'Contingency testing and criticality', 'supporting',
   'One local restore drill (W11).',
   'Criticality analysis and production-like exercise.'),
@@ -367,8 +363,8 @@ hipaa_plan = {
  '§164.308(a)(3)': ('owner', 'Exercise the account lifecycle in a deployment.', ['W9']),
  '§164.308(a)(4)': ('owner', 'Approve the job-duty access matrix.', ['W9']),
  '§164.308(a)(6)': ('owner', 'Approve the response plan; run a tabletop.', ['W13']),
- '§164.308(a)(7)(ii)(A)': ('code', 'Automate independent D1 and R2 copies once the destination is chosen.', ['W11']),
- '§164.308(a)(7)(ii)(B–C)': ('owner', 'Approve RPO/RTO; decide on an emergency read-only mode.', ['W11']),
+ '§164.308(a)(7)(ii)(A)': ('code', 'Automate daily D1 and R2 copies to the dedicated on-premises NAS. Retain 30 daily copies plus 12 month-end copies and verify restoration.', ['W11']),
+ '§164.308(a)(7)(ii)(B–C)': ('code', 'Keep records readable and refuse all writes during recovery. Exercise the mode against the approved recovery targets.', ['W11']),
  '§164.308(a)(7)(ii)(D–E)': ('owner', 'Staged restore from a production copy, timed against the RTO.', ['W11']),
  '§164.308(a)(8)': ('owner', 'Periodic evaluation records.', ['W7', 'W14']),
  '§164.312(a)(1)': ('deploy', 'Deployed negative tests for private delivery.', ['W2', 'W9']),
@@ -380,7 +376,7 @@ hipaa_plan = {
  '§164.312(c)(1–2)': ('owner', 'Integrity checks are part of the staged restore drill.', ['W11']),
  '§164.312(d)': ('owner', 'Decide MFA policy (W9 finding 1); MFA in the Eventuai provider would be code in <code>oauth/</code>.', ['W9']),
  '§164.312(e)(1–2)': ('deploy', 'Verify TLS and <code>CANONICAL_ORIGIN</code> on every deployed path.', ['W9']),
- '§§164.502, 164.514(d)': ('code', 'Masking for plugin views, exports and APIs; approve purposes and destination rules.', ['G3', 'W3', 'W12']),
+ '§§164.502, 164.514(d)': ('code', 'Implement replace-only editing for masked fields. Require <code>pii:reveal</code> for clear exports and a classification-specific grant for clear plugin data. Verify plugin views and APIs, and approve purposes and destination rules.', ['G3', 'W3', 'W12']),
  '§§164.524, 164.526': ('owner', 'Write the individual-request procedure.', ['W12']),
  '§164.528': ('deploy', 'Reconcile historical coverage and validate one full request in the deployment.', ['W17']),
  '§§164.400–414': ('owner', 'Approve roles, deadlines and notice templates. Run the tabletop.', ['W17']),
@@ -441,13 +437,11 @@ def iso_table():
     rows = []
     for r in iso_rows:
         out = r['status'] == 'out'
-        wt = ' <span class="wt" title="Committed after the register baseline (551d117); register not yet updated">Δ</span>' if r['wt'] else ''
-        regnote = f'<small>register: {LABEL[r["reg"]].lower()}</small>' if r['reg'] and r['reg'] != r['status'] else ''
         detail = (f'<td colspan="3"><span class="why">Why out of scope</span> {r["note"]}</td>' if out
                   else f'<td>{r["note"]}</td><td>{r["close"]}</td>{plan_cell(r["plan"])}')
         rows.append(f'<tr class="{"out" if out else ""}" data-status="{r["status"]}" data-theme="{r["theme"]}">'
-                    f'<td class="id">{r["id"]}{wt}</td><td class="name">{E(r["title"])}<small>{r["theme"]} · {E(r["scope"])}</small></td>'
-                    f'<td>{badge(r["status"])}{regnote}</td>{detail}</tr>')
+                    f'<td class="id">{r["id"]}</td><td class="name">{E(r["title"])}<small>{r["theme"]} · {E(r["scope"])}</small></td>'
+                    f'<td>{badge(r["status"])}</td>{detail}</tr>')
     return ('<table class="matrix"><thead><tr><th>Control</th><th>Title</th><th>Status</th>'
             '<th>What the code does today</th><th>Still needed to close</th><th>Plan</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table>')
 
@@ -470,23 +464,6 @@ i34_out_render = [(a.split(' · ')[0], a.split(' · ')[1], why) for (a, _, why) 
 in_iso = [r for r in iso_rows if r['status'] != 'out']
 impl = sum(1 for r in in_iso if r['status'] == 'implemented')
 
-# Agreed delivery order for the "Code planned" rows. Hand-maintained; update the State column as packages land.
-ORDER_HTML = '''  <div class="section-head" id="order">
-    <h2>Delivery order for “Code planned” rows</h2>
-    <p>About 30 rows marked Code planned reduce to nine packages. The order follows the <a href="audit/plans/compliance-implementation-plan-2026-10-30.md">implementation plan</a>: guard environments and test tooling before running probes, load tests or remediation automation. Agreed 1 Dec 2026.</p>
-  </div>
-  <div class="fix" id="t-order"><table class="matrix"><thead><tr><th>Step</th><th>Package</th><th>Rows</th><th>Code to write</th><th>State</th></tr></thead><tbody>
-    <tr><td class="id">1</td><td class="name">G2 + G5 · safe delivery guards<small>Environment, privileged-tool and test boundaries</small></td><td><code>A.8.31</code> <code>A.8.34</code> <code>A.8.33</code> <code>A.8.18</code>; groundwork for <code>A.8.9</code> <code>A.8.22</code> <code>A.8.27</code> <code>A.8.28</code></td><td><b>Done in source:</b> the test runtime refuses deployment configs and remote bindings and blocks outbound network, which also confines the probes (A.8.31, A.8.34). <code>npm test</code> scans fixtures for secrets and PHI (A.8.33). Deploy, remote migration and the remote schema check need an explicit target and leave an operator record (A.8.18). A configuration baseline gates deploy, with deployed drift and cross-environment separation checks (A.8.9, A.8.22). A checked trust-boundary register and a secure-coding ratchet with negative tests (A.8.27, A.8.28). <b>Left:</b> owner review and deployment evidence only.</td><td><span class="pk" style="--c: var(--green)">Done in source</span> Owner actions remain.</td></tr>
-    <tr><td class="id">2</td><td class="name">G1 · supply chain and vulnerability policy<small>One CI policy check</small></td><td><code>A.5.7</code> <code>A.5.21</code> <code>A.5.32</code> <code>A.8.8</code> <code>A.5.36</code> ASC</td><td><b>Done in source:</b> <code>tools/check-dependencies.mjs</code> applies <code>docs/compliance/dependency-policy.json</code>: severity thresholds by scope with owned, expiring exceptions (required <code>audit</code> check); licence policy and generated <code>THIRD_PARTY_NOTICES.md</code> in <code>npm test</code>; CycloneDX SBOM and build provenance in the verified release; <code>--deployed</code> audits the commit the live Worker runs. <b>Left:</b> fix windows and triage owner approved 1 Dec 2026 and a weekly deployed audit scheduled; eventuai must be redeployed with a commit tag to be audited.</td><td><span class="pk" style="--c: var(--green)">Done in source</span> Owner actions remain.</td></tr>
-    <tr><td class="id">3</td><td class="name">W4b R3–R6 · durable writer evidence<small>Longest package</small></td><td><code>A.8.15</code> §164.308(a)(1)(ii)(D) §164.312(b)</td><td><b>Done in source:</b> R3 (every D1 writer has its own evidence or a checked entry in the <a href="compliance/writer-register.json">writer register</a>), R4 (plugin hooks, queued plugin dispatch and first job signals recorded as external operations) and R5 (the <a href="audit/plans/w4b-r5-operation-contract-2026-12-01.md">operation contract</a>: destination lookups, reconciliation, operator API). <b>Left:</b> R6 on the Cloudflare staging Worker: F1–F4 passed 1 Dec 2026, F5–F9 and the rollback rehearsal remain (<a href="audit/runbooks/w4b-r6-acceptance.md">runbook</a>). Operation records are kept 365 days (owner decision); pruning code is still to write.</td><td><span class="pk" style="--c: var(--green)">Done in source</span> R6 needs a staging release.</td></tr>
-    <tr><td class="id">4</td><td class="name">G4 · approval separation and egress<small>Code-only parts</small></td><td><code>A.5.3</code> <code>A.8.20</code></td><td><b>Done in source:</b> independent approval of plugin trust grants under <code>REGULATED_MODE</code> or <code>INDEPENDENT_APPROVAL_REQUIRED</code>, with self-approval and stale proposals refused. Classification lowering stays refused for everyone (a governed declassification path is a separate decision). Plugin hosts parsed and rechecked at every call; public-only outbound network for self-hosted workerd. <b>Left:</b> A.6.7 runs without a gateway under a risk acceptance (IP allowlists on privileged roles), to be verified in deployment.</td><td><span class="pk" style="--c: var(--green)">Done in source</span> Owner actions remain.</td></tr>
-    <tr><td class="id">5</td><td class="name">G6 · time, failure and capacity tests</td><td><code>A.8.17</code> <code>A.8.14</code> <code>A.8.6</code></td><td><b>Done in source:</b> insertion-order and token-skew tests; dependency-failure tests; backlog metrics on every cron tick with proposed budgets; a guarded staging load test. <b>Left:</b> run the load test on staging against the budgets approved on 1 Dec 2026.</td><td><span class="pk" style="--c: var(--green)">Done in source</span> Load test remains.</td></tr>
-    <tr><td class="id">6</td><td class="name">G7 · workforce reporting</td><td><code>A.6.8</code></td><td><b>Done in source:</b> a report form for everyone signed in, with an immediate reference; routing to the incident receiver without report text, retry and one-time escalation; acknowledgement and closure by audit readers, each audited. <b>Left:</b> responders named 1 Dec 2026 (Colin Leung, deputy @kohanajs; alerts to security@cowise.co); a report-to-resolution exercise on staging.</td><td><span class="pk" style="--c: var(--green)">Done in source</span> Owner actions remain.</td></tr>
-    <tr><td class="id">—</td><td class="name">Owner decisions taken 1 Dec 2026<small><a href="audit/decisions/2026-12-01-blocking-decisions.html">Decision record</a></small></td><td><code>A.5.30</code> <code>A.8.13</code> <code>A.8.11</code> <code>A.5.13</code> <code>A.6.7</code> §164.308(a)(7) §164.502</td><td>W11: independent copies on a dedicated on-premises NAS, daily, 30 daily plus 12 month-end. G3: replace-only masking in editors; exports and plugin APIs masked unless <code>pii:reveal</code> or an approved grant; PII/PHI labels on screens and files. G4: no gateway; per-role IP allowlists under a risk acceptance until Dec 2027. G6: W11 RPO/RTO and capacity budgets approved; emergency read-only mode required. <b>Left:</b> independent review by @kohanajs; backup automation, read-only mode and G3 masking code.</td><td><span class="pk" style="--c: var(--orange)">Decided</span> Code and review remain.</td></tr>
-  </tbody></table></div>
-
-'''
-
 legend = ''.join(f'<span>{badge(s)} {d}</span>' for s, d in [
     ('implemented', 'the cited code path does it; deployment evidence still needed'),
     ('partial', 'implemented with a named gap'),
@@ -499,7 +476,7 @@ legend = ''.join(f'<span>{badge(s)} {d}</span>' for s, d in [
     ('deploy', 'code done; needs deployment acceptance'),
     ('owner', 'only decisions or evidence left'),
     ('none', 'no plan covers it'),
-]) + '<span><span class="wt">Δ</span> committed after the register baseline; register not yet updated</span>'
+])
 
 page = f'''<!doctype html>
 <html lang="en">
@@ -556,7 +533,6 @@ a.rule-card:hover {{ box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cyan
 .callout b {{ color: var(--text); font-weight: 500; }}
 
 .badge {{ display: inline-block; font-size: 12px; font-weight: 500; letter-spacing: .06em; padding: 1px 8px; border-radius: 999px; color: var(--c); box-shadow: inset 0 0 0 1.2px currentColor; white-space: nowrap; }}
-.wt {{ display: inline-block; font: 500 11px var(--mono); color: var(--cyan); padding: 0 5px; border-radius: 6px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 50%, transparent); cursor: help; vertical-align: 1px; }}
 .legend {{ display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 14px; font-size: 14px; color: var(--muted); }}
 .legend span {{ display: inline-flex; align-items: center; gap: 8px; }}
 
@@ -634,9 +610,9 @@ footer a {{ color: var(--muted); }}
   </div>
 
   <div class="legend">{legend}</div>
-  <p><a href="owner-action-checklist.html">Owner action checklist</a> · Decisions, approvals and evidence grouped by task.</p>
+  <p><a href="owner-action-checklist.html">Owner action checklist</a> · Decisions, approvals and evidence grouped by task. The <a href="audit/decisions/2026-12-01-blocking-decisions.html">backup, disclosure, remote-access and recovery decisions</a> received independent approval from @kohanajs on 2 Dec 2026.</p>
 
-{ORDER_HTML}  <div class="section-head" id="iso27001">
+  <div class="section-head" id="iso27001">
     <h2>ISO/IEC 27001:2022 Annex A · 93 controls</h2>
     <p>59 in the repository plan: 27 originally assessed, 13 repo-led, 19 hybrid. The other 34 are 17 documentation or process controls and 17 external controls (<a href="audit/reviews/iso-27001-remaining-controls-evaluation-2026-10-30.md">feasibility evaluation</a>).</p>
   </div>
@@ -658,7 +634,7 @@ footer a {{ color: var(--muted); }}
   <div class="fix" id="t-hipaa">{simple_table(hipaa, hipaa_out, 'Citation', hipaa_plan)}</div>
 
   <footer>
-    Reviewed on 1 Dec 2026 at <code>94ed442</code>. In-scope ISO statuses come from <a href="compliance/control-register.json"><code>compliance/control-register.json</code></a> (baseline <code>b123ea7</code>); rows marked Δ reflect code committed after that baseline (551d117), and A.8.7 is shown as partial where the register still says gap. Also drawn from the <a href="audit/reviews/iso-27001-implementation-scope-2026-11-30.md">30 November scope review</a>, the <a href="audit/reviews/iso-27001-coverage-review-2026-11-03.md">3 November coverage review</a>, the <a href="audit/plans/compliance-implementation-plan-2026-10-30.md">implementation plan</a> and the W5–W14 workstream records under <code>docs/audit/workstreams/</code>.
+    In-scope ISO source statuses come from <a href="compliance/control-register.json"><code>compliance/control-register.json</code></a>. On 3 Dec 2026 the register incorporated source evidence for 24 controls through commit <code>cbb2904</code>. Also drawn from the <a href="audit/reviews/iso-27001-implementation-scope-2026-11-30.md">30 November scope review</a>, the <a href="audit/reviews/iso-27001-coverage-review-2026-11-03.md">3 November coverage review</a>, the <a href="audit/plans/compliance-implementation-plan-2026-10-30.md">implementation plan</a> and the W5–W14 workstream records under <code>docs/audit/workstreams/</code>.
   </footer>
 </main>
 <script>

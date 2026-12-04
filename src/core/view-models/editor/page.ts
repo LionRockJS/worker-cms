@@ -51,6 +51,9 @@ export async function editorPage(views: Fetcher, opts: BaseTemplateProps & {
   /** Current draft's lect JSON — when previewing a version, the raw-metadata
    *  panel diffs the version against this instead of showing the editable box. */
   draftLect?: string;
+  /** The stored lect, sealed values as ciphertext, for a viewer with
+   *  `content:raw`. Leave it out and the raw-metadata textarea is not shown. */
+  rawLect?: string;
   /** Server-side UI translation for the document title. */
   t?: UiTranslator;
   structured?: StructuredEditorInput;
@@ -154,6 +157,8 @@ export async function editorPage(views: Fetcher, opts: BaseTemplateProps & {
     },
     lectDiffHtml: versionModel.lectDiffHtml,
     hasLectDiff: versionModel.hasLectDiff,
+    showRawLect: opts.rawLect !== undefined,
+    rawLect: opts.rawLect ?? '',
     parentOptions,
     selectedParent: {
       id: selectedParent?.id ?? '',

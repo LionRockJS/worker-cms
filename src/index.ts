@@ -30,6 +30,7 @@ import { assertRegulatedReady } from './core/compliance/regulated/profile';
 import { assertRegulatedWritesAllowed, isPluginApprovalRevocation, regulatedRequestWriteBlocked, RegulatedWritesUnavailableError } from './core/compliance/regulated/writes';
 import { FieldCryptoError } from './core/compliance/field-crypto/keyring';
 import { runSealedFieldSweep } from './core/pages/sealed-field-sweep';
+import { raiseSensitiveFieldClasses } from './core/compliance/evidence/classification/sensitive-field-classes';
 import { featureInstalled } from './features';
 import { currentCspNonce, generateCspNonce, requestContext } from './core/http/request-context';
 import { viewRevision } from './core/http/view-revision';
@@ -307,6 +308,12 @@ export default {
     const pruned = await pruneWithoutArchive(sessionEnv, featureInstalled('audit'));
     if (pruned) console.log(`audit retention: pruned ${pruned} unarchived events`);
     await runFeatureMonitoringWork(sessionEnv);
+    try {
+      const raised = await raiseSensitiveFieldClasses(sessionEnv);
+      if (raised.length) console.log(`sensitive-field classes: raised ${raised.join(', ')}`);
+    } catch (error) {
+      console.error('sensitive-field classification failed', error);
+    }
     await assertRegulatedReady(sessionEnv, featureInstalled('audit'));
     // A failing step must not hold up the feature work below; it is retried next tick.
     try {

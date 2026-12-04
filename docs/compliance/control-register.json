@@ -27,7 +27,7 @@
         "W9"
       ],
       "closure": "Approved conflicting-duties policy and effective independent approval of selected high-risk changes",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -37,7 +37,9 @@
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/plans/p0-manual-acceptance-2026-10-31.md",
         "docs/audit/plans/w4b-remaining-scope-2026-11-02.md",
-        "docs/audit/workstreams/w9-identity-access-crypto.md"
+        "docs/audit/workstreams/w9-identity-access-crypto.md",
+        "src/features/plugins/approval-proposals.ts",
+        "test/plugin-approval-proposals.test.ts"
       ]
     },
     {
@@ -51,7 +53,7 @@
         "W14"
       ],
       "closure": "Relevant feeds mapped to deployed assets, named analyst triage and recorded action",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -61,7 +63,9 @@
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w8-inventory-and-register.md",
         "docs/audit/workstreams/w10-supplier-cloud-governance.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        "tools/check-dependencies.mjs",
+        "docs/audit/reviews/vulnerability-triage-log.md"
       ]
     },
     {
@@ -150,7 +154,9 @@
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/plans/p0-manual-acceptance-2026-10-31.md",
         "docs/audit/workstreams/w10-supplier-cloud-governance.md",
-        "docs/audit/workstreams/w12-privacy-retention-deletion.md"
+        "docs/audit/workstreams/w12-privacy-retention-deletion.md",
+        "src/features/publish/approvals.ts",
+        "test/publish-regulated.test.ts"
       ]
     },
     {
@@ -188,7 +194,10 @@
       "nextReview": "2027-03-01",
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
-        "docs/audit/workstreams/w9-identity-access-crypto.md"
+        "docs/audit/workstreams/w9-identity-access-crypto.md",
+        "migrations/0013_user_sign_ins.sql",
+        "src/core/auth/sessions/sessions.ts",
+        "src/features/users-roles/routes/users.ts"
       ]
     },
     {
@@ -281,7 +290,7 @@
         "W14"
       ],
       "closure": "SBOM/provenance, approved supplier/artifact intake and dependency/plugin change review",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -290,7 +299,9 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w10-supplier-cloud-governance.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        ".github/workflows/release.yml",
+        "tools/check-dependencies.mjs"
       ]
     },
     {
@@ -449,7 +460,7 @@
         "W14"
       ],
       "closure": "Licence notices/policy checks plus legal confirmation of applicable software/content rights",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -458,7 +469,11 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w10-supplier-cloud-governance.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        "docs/compliance/dependency-policy.json",
+        "tools/check-dependencies.mjs",
+        "THIRD_PARTY_NOTICES.md",
+        "docs/audit/decisions/2026-12-01-section-5-suppliers.html"
       ]
     },
     {
@@ -504,7 +519,9 @@
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/plans/p0-manual-acceptance-2026-10-31.md",
         "docs/audit/workstreams/w10-supplier-cloud-governance.md",
-        "docs/audit/workstreams/w12-privacy-retention-deletion.md"
+        "docs/audit/workstreams/w12-privacy-retention-deletion.md",
+        "src/features/publish/approvals.ts",
+        "test/publish-regulated.test.ts"
       ]
     },
     {
@@ -517,7 +534,7 @@
         "W14"
       ],
       "closure": "Automated policy checks plus human review and controlled, time-bounded exceptions",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -526,7 +543,10 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w7-release-acceptance.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        "docs/compliance/dependency-policy.json",
+        "tools/check-dependencies.mjs",
+        "tools/test-check-dependencies.mjs"
       ]
     },
     {
@@ -560,7 +580,7 @@
         "W13"
       ],
       "closure": "Accessible reporting channel, workforce instructions and demonstrated response",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -568,7 +588,9 @@
       "nextReview": "2027-03-01",
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
-        "docs/audit/workstreams/w13-incident-readiness.md"
+        "docs/audit/workstreams/w13-incident-readiness.md",
+        "src/features/audit/security-reports.ts",
+        "test/security-reports.test.ts"
       ]
     },
     {
@@ -690,7 +712,7 @@
         "W11"
       ],
       "closure": "Capacity/load budgets, measured tests, metrics and assigned scaling/alert response",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -700,7 +722,12 @@
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/plans/p0-manual-acceptance-2026-10-31.md",
         "docs/audit/workstreams/w5-archive-protection.md",
-        "docs/audit/workstreams/w11-backup-continuity.md"
+        "docs/audit/workstreams/w11-backup-continuity.md",
+        "docs/compliance/capacity-budgets.json",
+        "src/core/compliance/operations/backlog.ts",
+        "tools/load-test.mjs",
+        "test/bulk-publish-round-trips.test.ts",
+        "docs/audit/decisions/2026-12-01-section-8-incident-recovery.html"
       ]
     },
     {
@@ -714,7 +741,7 @@
         "W10"
       ],
       "closure": "Approved scanner, protected quarantine/delivery and external malware safeguards",
-      "source": "gap",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -724,7 +751,10 @@
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/plans/p0-manual-acceptance-2026-10-31.md",
         "docs/audit/plans/w4b-remaining-scope-2026-11-02.md",
-        "docs/audit/workstreams/w10-supplier-cloud-governance.md"
+        "docs/audit/workstreams/w10-supplier-cloud-governance.md",
+        "src/core/security/upload-scan.ts",
+        "test/media.test.ts",
+        "test/cms-files.test.ts"
       ]
     },
     {
@@ -746,7 +776,10 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w10-supplier-cloud-governance.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        "tools/check-dependencies.mjs",
+        "docs/compliance/dependency-policy.json",
+        "docs/audit/reviews/vulnerability-triage-log.md"
       ]
     },
     {
@@ -759,7 +792,7 @@
         "W14"
       ],
       "closure": "Configuration baseline and observed deployed drift detection/remediation",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -768,7 +801,10 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w7-release-acceptance.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        "tools/check-config.mjs",
+        "tools/test-check-config.mjs",
+        "docs/audit/reviews/config-drift-log.md"
       ]
     },
     {
@@ -838,7 +874,9 @@
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/plans/p0-manual-acceptance-2026-10-31.md",
         "docs/audit/workstreams/w12-privacy-retention-deletion.md",
-        "docs/field-encryption.md"
+        "docs/field-encryption.md",
+        "src/features/publish/approvals.ts",
+        "test/publish-regulated.test.ts"
       ]
     },
     {
@@ -870,7 +908,7 @@
         "W11"
       ],
       "closure": "Actual provider/service redundancy architecture and demonstrated failover against objectives",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -879,7 +917,8 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w10-supplier-cloud-governance.md",
-        "docs/audit/workstreams/w11-backup-continuity.md"
+        "docs/audit/workstreams/w11-backup-continuity.md",
+        "test/dependency-failures.test.ts"
       ]
     },
     {
@@ -936,7 +975,7 @@
         "W11"
       ],
       "closure": "Provider clock assurance and verified UTC/ordering/skew behavior",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -945,7 +984,8 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/plans/w4b-remaining-scope-2026-11-02.md",
-        "docs/audit/workstreams/w11-backup-continuity.md"
+        "docs/audit/workstreams/w11-backup-continuity.md",
+        "test/clock-ordering.test.ts"
       ]
     },
     {
@@ -958,7 +998,7 @@
         "W14"
       ],
       "closure": "Restricted cloud/DB/CI utility access with explicit targets and audit evidence",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -967,7 +1007,9 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w9-identity-access-crypto.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        "tools/privileged-utility.mjs",
+        "tools/test-privileged-utility.mjs"
       ]
     },
     {
@@ -1002,7 +1044,7 @@
         "W10"
       ],
       "closure": "Application egress/boundary tests plus deployed gateway/network policy",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -1011,7 +1053,10 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w9-identity-access-crypto.md",
-        "docs/audit/workstreams/w10-supplier-cloud-governance.md"
+        "docs/audit/workstreams/w10-supplier-cloud-governance.md",
+        "test/egress.test.ts",
+        "docker/egress-rules.sh",
+        "docs/audit/decisions/2026-12-01-section-4-production.html"
       ]
     },
     {
@@ -1045,7 +1090,7 @@
         "W14"
       ],
       "closure": "Verified service/account/network isolation, not just separate table or binding names",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -1055,7 +1100,9 @@
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w9-identity-access-crypto.md",
         "docs/audit/workstreams/w10-supplier-cloud-governance.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        "tools/check-config.mjs",
+        "tools/test-check-config.mjs"
       ]
     },
     {
@@ -1129,7 +1176,7 @@
         "W14"
       ],
       "closure": "Reviewed trust/data-flow design and enforced engineering/least-privilege boundaries",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -1138,7 +1185,10 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w9-identity-access-crypto.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        "docs/compliance/trust-boundaries.json",
+        "tools/check-trust-boundaries.mjs",
+        "test/trust-boundaries.test.ts"
       ]
     },
     {
@@ -1151,7 +1201,7 @@
         "W14"
       ],
       "closure": "Adopted coding patterns, meaningful checks and review of representative changes",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -1160,7 +1210,10 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w7-release-acceptance.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        "docs/secure-coding.md",
+        "tools/check-secure-patterns.mjs",
+        "test/secure-patterns.test.ts"
       ]
     },
     {
@@ -1217,7 +1270,7 @@
         "W14"
       ],
       "closure": "Isolated resources/data/credentials plus enforced CI environment permissions",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -1227,7 +1280,9 @@
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w7-release-acceptance.md",
         "docs/audit/workstreams/w9-identity-access-crypto.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        "tools/isolate-tests.mjs",
+        "test/test-isolation.test.ts"
       ]
     },
     {
@@ -1262,7 +1317,7 @@
         "W14"
       ],
       "closure": "Synthetic/minimized fixtures and approved, protected test-information lifecycle",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -1272,7 +1327,8 @@
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w7-release-acceptance.md",
         "docs/audit/workstreams/w12-privacy-retention-deletion.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        "tools/check-test-data.mjs"
       ]
     },
     {
@@ -1285,7 +1341,7 @@
         "W14"
       ],
       "closure": "Explicit audit-test authorization, protected targets/data, monitored execution and cleanup",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -1294,7 +1350,10 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w7-release-acceptance.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        "tools/isolate-tests.mjs",
+        "test/test-isolation.test.ts",
+        "docs/audit/reviews/security-assessment-probes.ts"
       ]
     }
   ]

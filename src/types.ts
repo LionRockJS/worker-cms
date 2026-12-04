@@ -20,6 +20,7 @@ export const PERMISSIONS = [
   'content:publish',  // publish / unpublish
   'content:delete',   // move a page to trash (soft delete)
   'content:import',   // CSV / JSON bulk import
+  'content:raw',      // view the stored lect JSON (sealed values as ciphertext) and save it verbatim
   'trash:restore',    // restore a page from trash
   'trash:purge',      // permanently delete from trash (destructive)
   'tag:write',        // create / edit / delete tags (terms)
@@ -38,6 +39,7 @@ export const PERMISSIONS = [
   'pii:reveal',       // see personal data in clear rather than masked
   'pii:erase',        // destroy the keys of a person's encrypted fields (irreversible)
   'records:hold',     // place and release holds that block permanent deletion
+  'classes:declassify', // lower or remove a data classification, with a recorded reason
 ] as const;
 
 export type Permission = typeof PERMISSIONS[number];
@@ -49,6 +51,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'content:publish': 'Publish and unpublish pages',
   'content:delete': 'Move pages to trash',
   'content:import': 'Bulk import (CSV / JSON)',
+  'content:raw': 'View and save a page\'s stored lect JSON directly (also needs pii:reveal)',
   'trash:restore': 'Restore pages from trash',
   'trash:purge': 'Permanently delete from trash',
   'tag:write': 'Create and edit tags',
@@ -67,6 +70,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'pii:reveal': 'See personal data in clear (names, email, phone) rather than masked',
   'pii:erase': "Erase a person's encrypted fields by destroying their pages' keys (irreversible)",
   'records:hold': 'Place and release holds that block permanent deletion',
+  'classes:declassify': 'Lower or remove a data classification, with a recorded reason (pages under it lose its protection)',
 };
 
 export interface User {

@@ -37,6 +37,7 @@ import { isPluginClientViewResponse, pluginTenantId, pluginUserHeader, pluginUse
 import { listApprovals } from './assets';
 import { pluginViewRevision, pluginWorkerRevision } from './revision';
 import { resolveUiLocale } from '../../core/i18n';
+import { userCan } from '../../core/auth/access/permissions';
 
 // The edit/read view contracts live in core/extensions.ts: they are what core
 // hands any owner of a page type, and core must be able to describe that
@@ -119,7 +120,7 @@ async function dispatchPluginView(
   const localizedContext = { ...context, uiLocale: uiLocale.code, uiDirection: uiLocale.direction };
   const headers = new Headers({
     'content-type': 'application/json',
-    'x-cms-user': pluginUserHeader(user, await pluginUserPermissions(c.env, plugin.manifest, user.role)),
+    'x-cms-user': pluginUserHeader(user, await pluginUserPermissions(c.env, plugin.manifest, user.role), await userCan(c, 'pii:reveal')),
   });
   setPluginAuthHeaders(headers, plugin.secret, pluginTenantId(c.env));
 

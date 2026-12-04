@@ -86,13 +86,51 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <ol>
 <li><strong>Name the third-party plugins.</strong> List the third-party plugins registered in each deployment, taken from the <code>plugins</code> table of each production database, and record each one&#39;s party and agreement.</li>
 <li><strong>Collect cloud-service assurances:</strong><ul>
-<li>Cloudflare&#39;s SOC 2 report or equivalent (dashboard → Compliance), covering network service, redundancy and clock synchronisation;</li>
-<li>Alibaba Cloud&#39;s equivalent.</li>
+<li><s>Cloudflare&#39;s SOC 2 report or equivalent.</s> <strong>Obtained 2 December 2026</strong>; see <a href="#cloudflare-soc-2-type-ii-2025">below</a>. Clock synchronisation is still not evidenced;</li>
+<li>Alibaba Cloud&#39;s equivalent: still to request. Its audit reports are available only as a summary, on written request under an NDA. Its Trust Center lists its certifications.</li>
 </ul>
 </li>
-<li><strong>Record the Alibaba Cloud agreement.</strong> Note the terms and the data processing terms that apply to the account.</li>
+<li><s><strong>Record the Alibaba Cloud agreement.</strong></s> <strong>Done 2 December 2026:</strong> see <a href="#alibaba-cloud-terms">below</a>.</li>
 <li><strong>Approve each deployment&#39;s cloud-service configuration.</strong> The baselines are the section 4 config checks.</li>
 </ol>
+<h3 id="alibaba-cloud-terms">Alibaba Cloud terms</h3>
+<p>The cowise VPS runs under the <strong>Alibaba Cloud International Website Membership Agreement</strong>, with the <strong><a href="https://www.alibabacloud.com/help/en/legal/latest/fe2cxg" target="_blank" rel="noopener">Data Processing Addendum</a></strong> (last updated 29 November 2023) forming part of it. No separate signature is needed. In our own words, the addendum:</p>
+<ul>
+<li>makes Alibaba Cloud a <strong>processor</strong> of the personal data in our content, acting only on our documented instructions, with staff under confidentiality duties;</li>
+<li>commits to technical and organisational security measures, and to notifying confirmed security incidents without undue delay;</li>
+<li>authorises sub-processors generally: the current list is in the account, changes are notified at least 10 working days ahead, and we may object;</li>
+<li>supports data-subject requests, and deletes or returns our data at the end of the contract;</li>
+<li>offers a summary of third-party audit reports on request, under an NDA;</li>
+<li>can be amended with at least 15 days&#39; notice; continued use counts as acceptance.</li>
+</ul>
+<p><strong>Still to check:</strong></p>
+<ul>
+<li><s>That the account is on the international site.</s> <strong>Confirmed by the owner, 3 December 2026:</strong> the account is on the international site (alibabacloud.com), so these terms apply.</li>
+<li>The sub-processor list in the account.</li>
+<li>The audit-report summary. Request it under the NDA if A.5.23 needs more than the addendum.</li>
+</ul>
+<h3 id="cloudflare-soc-2-type-ii-2025">Cloudflare SOC 2 Type II, 2025</h3>
+<p>Obtained by the owner from the Cloudflare dashboard on 2 December 2026. The report is confidential, with restricted use, so it is kept in the evidence store and <strong>not</strong> in this repository. This summary is in our own words.</p>
+<div class="table"><table><thead><tr><th>Item</th><th>Finding</th></tr></thead><tbody>
+<tr><td>Report</td><td>SOC 2 Type II on Cloudflare&#39;s Global Cloud Platform, by Schellman &amp; Company, LLC, dated 24 February 2026</td></tr>
+<tr><td>Period</td><td>1 January 2025 to 31 December 2025 (design and operating effectiveness)</td></tr>
+<tr><td>Criteria</td><td>Security, Availability and Confidentiality</td></tr>
+<tr><td>Opinion</td><td>Unqualified. The tested controls were suitably designed and operated effectively throughout the period. Every test result reads "No exceptions noted"</td></tr>
+<tr><td>Products we use, in scope</td><td>Workers, D1, R2, Durable Objects, KV, Queues, Images, Pages and Cloudflare Tunnel</td></tr>
+<tr><td>Encryption</td><td>Customer data is encrypted at rest (AES, at least 128-bit) and in transit, and this was tested. That covers the section 3 key-policy item "verify platform TLS and encryption at rest"</td></tr>
+<tr><td>Redundancy</td><td>The platform is designed for high availability, with daily backups of databases holding customer data and annually tested business-continuity and disaster-recovery plans</td></tr>
+<tr><td>Not covered (carved out)</td><td>The colocation and cloud-hosting subservice providers (AWS, GCP and Azure; R2 also relies on Oracle Cloud) were not examined. Their own reports would be needed for full coverage</td></tr>
+<tr><td>Not evidenced</td><td>No control on clock synchronisation (NTP) appears in the report. A.8.17 still needs another source</td></tr>
+</tbody></table></div>
+<p><strong>Controls Cloudflare expects of its customers, and ours:</strong></p>
+<ul>
+<li><strong>Keep your own copies of customer data:</strong> W11 NAS backups, decided and still to be automated.</li>
+<li><strong>Bring Cloudflare logs into your own review:</strong> the monthly activity review (section 7).</li>
+<li><strong>Strong dashboard authentication:</strong> both members have 2FA (section 4).</li>
+<li><strong>Dashboard account management, removal of leavers and periodic access reviews:</strong> one member removed on 2 December, with quarterly reviews (section 2).</li>
+<li><strong>Review the break-glass audit log:</strong> add it to the monthly review.</li>
+<li><strong>Keep sensitive data out of caches:</strong> the admin and API responses are <code>no-store</code>.</li>
+</ul>
 <h2 id="software-intake-licences-and-provenance-a521-a532">Software intake, licences and provenance (A.5.21, A.5.32)</h2>
 <div class="table"><table><thead><tr><th>Item</th><th>Decision</th></tr></thead><tbody>
 <tr><td>Licence policy</td><td>Approved as it stands in <a href="../../compliance/dependency-policy.json">dependency-policy.json</a>. Shipped code may use MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0, BlueOak-1.0.0 or Unlicense. Tooling may not use AGPL, GPL or SSPL</td></tr>

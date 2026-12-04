@@ -487,6 +487,11 @@
   }
 
   async function renderPageField(model) {
+    const html = await renderPageFieldHtml(model);
+    return model.data && model.data.field && model.data.field.sensitive ? markSensitiveField(html) : html;
+  }
+
+  async function renderPageFieldHtml(model) {
     const templatePath = model.templatePath || '/snippets/pagefield/text/basic.liquid';
     try {
       return await renderLiquid(templatePath, model.data);
@@ -494,6 +499,15 @@
       if (!(error instanceof TemplateNotFoundError)) console.error(error);
     }
     return renderInput(model.inputName, model.label, model.value, model.type, model.placeholder);
+  }
+
+  // A declared sensitive field shown decrypted. The wrapper takes no box
+  // (display: contents), so the field keeps its own grid span; admin.css draws
+  // the open-lock marker inside its text inputs.
+  function markSensitiveField(html) {
+    const label = translate('view_strings.snippets_structured_editor.sensitive_decrypted', 'Sensitive field: stored encrypted, shown decrypted');
+    return '<div data-sensitive-field style="display:contents" title="' + escapeHtml(label) + '">' +
+      html + '<span class="sr-only">' + escapeHtml(label) + '</span></div>';
   }
 
   async function renderFieldGrid(fieldsHtml) {

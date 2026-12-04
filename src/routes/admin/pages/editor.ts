@@ -46,6 +46,7 @@ export function structuredEditorProps(
   lect: Lect,
   pageType: string,
   versions: PageVersion[] = [],
+  sensitiveFields: string[] = [],
 ) {
   return {
     config,
@@ -55,6 +56,7 @@ export function structuredEditorProps(
     blockProps: blockPropsByName(config),
     blockNames: blockNamesFor(config, pageType),
     versions,
+    sensitiveFields,
   };
 }
 

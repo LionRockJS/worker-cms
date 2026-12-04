@@ -22,6 +22,8 @@ export interface PageFieldRenderModel {
       placeholder: string;
       language: string;
       defaultLanguage: string;
+      /** A declared sensitive field, opened for this viewer (client-render.js marks it). */
+      sensitive: boolean;
     };
     values: Record<string, string>;
     names: Record<string, string>;
@@ -39,6 +41,7 @@ export function renderPageField(opts: {
   defaultLanguage: string;
   lect: Lect | LectItem;
   placeholder?: string;
+  sensitive?: boolean;
 }): PageFieldRenderModel {
   const templatePath = opts.field.renderer ? pageFieldTemplatePath(opts.field.renderer) : null;
   return {
@@ -61,6 +64,7 @@ export function renderPageField(opts: {
         placeholder: opts.placeholder ?? '',
         language: opts.language,
         defaultLanguage: opts.defaultLanguage,
+        sensitive: opts.sensitive ?? false,
       },
       values: pageFieldValues(opts.lect, opts.field.name, opts.language, opts.defaultLanguage),
       names: pageFieldNames(opts.prefix, opts.field.name, opts.kind, opts.language),

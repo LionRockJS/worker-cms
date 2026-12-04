@@ -114,7 +114,13 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li>Neither has added capabilities.</li>
 <li>Each publishes only to <code>127.0.0.1</code> (ports 8787 and 8788).</li>
 <li>Application egress is limited to public addresses by <code>global_fetch_strictly_public</code> and the self-hosted public-only fetch guard.</li>
-<li><strong>Not verified:</strong> host firewall egress rules (<code>DOCKER-USER</code>), because reading them needs <code>sudo</code> on the Pi. The owner should run <code>sudo iptables -S DOCKER-USER</code> and record the output.</li>
+<li><strong>Host firewall, checked 2 December 2026:</strong> <code>sudo iptables -S DOCKER-USER</code> returned only <code>-N DOCKER-USER</code>. The chain had no rules, so the containers could open connections to the office LAN and any private address; only the app&#39;s public-only fetch guard limited outbound calls. <strong>Owner decision:</strong> block private and LAN destinations at the host. The script is <a href="../../../docker/egress-rules.sh"><code>docker/egress-rules.sh</code></a>, installed as <code>/usr/local/sbin/cms-docker-egress.sh</code>, and the repository&#39;s <a href="../../../docker/cms-docker-egress.service"><code>cms-docker-egress.service</code></a> runs it after Docker starts (install steps: <code>docs/install/raspberry-pi.md</code>, step 11). It allows established and related traffic, then drops new connections from <code>docker0</code> and <code>br-+</code> to 10/8, 172.16/12, 192.168/16, 169.254/16 and 100.64/10. <strong>Applied and verified on the Pi, 2 December 2026:</strong>
+<ul>
+<li><code>sudo iptables -S DOCKER-USER</code> lists the expected chain: replies (<code>RELATED,ESTABLISHED</code>) returned first, then drops to the five private ranges for <code>docker0</code> and <code>br-+</code>.</li>
+<li>From the CMS container, <code>https://example.com</code> answered <strong>200</strong>, and <code>http://192.168.1.1</code> <strong>timed out</strong> (<code>TimeoutError</code>).</li>
+<li><strong>Example exception removed:</strong> the first applied list also allowed <code>192.168.1.20/32</code>, the guide&#39;s example address, set by a manual run; no settings file existed. <code>sudo systemctl restart cms-docker-egress</code> rebuilt the chain through the systemd unit with <strong>no exceptions</strong>: replies returned, then drops for all five private ranges on <code>docker0</code> and <code>br-+</code>. That also shows the unit applies the rules by itself.</li>
+<li><strong>Tunnel:</strong> both self-hosted sites, <code>cms-local.cowise.com.hk</code> and <code>cms-local-staging.cowise.com.hk</code>, still load through the tunnel with the rules in place (owner, 2 December).</li>
+</ul> IPv6 is not covered, because Docker IPv6 is not enabled.</li>
 </ul>
 <h2 id="authorized-changes-to-production-a84-a819-a825">Authorized changes to production (A.8.4, A.8.19, A.8.25)</h2>
 <p><strong>Decision:</strong> the approved release path is <strong><code>npm run deploy -- -c &lt;config&gt;</code> from the owner&#39;s Mac</strong>. Each run leaves an operator record (<code>.audit/privileged-utilities.jsonl</code>) that is matched to the Cloudflare audit log. The protected GitHub release workflow is not adopted.</p>
@@ -197,8 +203,8 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 </ol>
 <p><strong>Still open:</strong></p>
 <ul>
-<li><s>Change the Workers Builds deploy command.</s> Set by the owner on 2 December 2026. It could not be read back: the wrangler login is not allowed to read Workers Builds settings. Confirm the build branch is <code>main</code> only.</li>
-<li>Confirm the next eventuai version carries a commit tag. The last build before the change, version <code>7677d947</code> (07:41:37 UTC, after #39 merged), has none. The next merge to <code>main</code> triggers the first build with the new command.</li>
+<li><s>Change the Workers Builds deploy command.</s> Set by the owner on 2 December 2026. It could not be read back: the wrangler login is not allowed to read Workers Builds settings. The owner confirmed on 2 December that builds run from <code>main</code> only.</li>
+<li><s>Confirm the next eventuai version carries a commit tag.</s> <strong>Confirmed.</strong> After PR #40 merged (<code>e9dfb3a</code>), Workers Builds deployed version <code>d0e6a827</code> at 09:08:42 UTC, tagged <code>e9dfb3a37a9f</code> with message "e9dfb3a37a9f Workers Builds". <code>check-dependencies --deployed</code> now reads which commit eventuai runs. The last untagged version was <code>7677d947</code>.</li>
 <li><code>wrangler.eventuai.toml</code> has no <code>account_id</code> (CB-13). Workers Builds supplies the account. Pinning it would put the account ID in the public repository: decide later.</li>
 </ul>
 <h2 id="cloudflare-staging-deployment-1-december-2026">Cloudflare staging deployment, 1 December 2026</h2>

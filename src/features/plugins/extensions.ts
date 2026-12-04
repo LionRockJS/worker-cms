@@ -147,7 +147,7 @@ registerCoreExtensions({
       WHERE p.id = ? AND p.uuid = ? AND p.url = ? AND p.enabled = 1 AND COALESCE(p.secret, '') = ?
         AND i.manifest_id = ?)`, [registration.id, registration.uuid, plugin.binding, plugin.apiSecret, job.pluginId])]);
     const headers = new Headers();
-    headers.set('x-cms-user', pluginUserHeader(job.user, permissions));
+    headers.set('x-cms-user', pluginUserHeader(job.user, permissions, effectivePermissions(roleMap, job.user.role).has('pii:reveal')));
     setPluginAuthHeaders(headers, plugin.secret, pluginTenantId(env));
     headers.set('x-cms-background-job', '1');
     if (job.contentType) headers.set('content-type', job.contentType);

@@ -409,7 +409,7 @@ describe('the classification screen', () => {
     expect((await adminFetch('/admin/audit/classes', {}, 'editor')).status).toBe(403);
   });
 
-  it('classifies a container and refuses removal until governed declassification exists', async () => {
+  it('classifies a container and removes it only with a reason', async () => {
     const add = await adminFetch('/admin/audit/classes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -419,20 +419,30 @@ describe('the classification screen', () => {
     expect(await env.DB.prepare('SELECT class FROM data_classes WHERE container_key = ?').bind('chart').first())
       .toEqual({ class: 'phi' });
 
-    const row = await env.DB.prepare('SELECT id FROM data_classes WHERE container_key = ?').bind('chart').first<{ id: number }>();
-    const remove = await adminFetch(`/admin/audit/classes/${row?.id}/delete`, {
+    const remove = await adminFetch('/admin/audit/classes/declassify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: '',
+      body: new URLSearchParams({ container_kind: 'page_type', container_key: 'chart', class: 'none' }).toString(),
     });
-    expect(remove.status).toBe(409);
+    expect(unsigned(remove.headers.get('Location'))).toBe('/admin/audit/classes?flash=audit.flash.reason_required');
     expect(await env.DB.prepare('SELECT id FROM data_classes').first()).not.toBeNull();
 
-    // No successful removal is invented for a refused transition.
+    // No removal is invented for a refused transition.
     await expect.poll(async () => (await env.DB.prepare(
       "SELECT action FROM audit_events WHERE action LIKE 'data_class.%' ORDER BY seq",
     ).all<{ action: string }>()).results, { timeout: 2000 })
       .toEqual([{ action: 'data_class.set' }]);
+
+    const reasoned = await adminFetch('/admin/audit/classes/declassify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ container_kind: 'page_type', container_key: 'chart', class: 'none', reason: 'Not health data' }).toString(),
+    });
+    expect(unsigned(reasoned.headers.get('Location'))).toBe('/admin/audit/classes?flash=audit.flash.declassified');
+    expect(await env.DB.prepare('SELECT id FROM data_classes').first()).toBeNull();
+    expect((await env.DB.prepare(
+      "SELECT action FROM audit_events WHERE action LIKE 'data_class.%' ORDER BY seq",
+    ).all<{ action: string }>()).results).toEqual([{ action: 'data_class.set' }, { action: 'data_class.declassify' }]);
   });
 
   it('rejects an unknown container kind rather than storing it', async () => {
