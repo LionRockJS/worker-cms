@@ -250,6 +250,41 @@ To undo it, empty the chain and disable the unit:
 sudo systemctl disable --now cms-docker-egress.service && sudo iptables -F DOCKER-USER
 ```
 
+## Plugins on the same host
+
+A plugin running on the Pi itself (for example cms-plugin-events on plain
+workerd) can be registered as `http://localhost:<port>`, so the CMS calls it
+directly rather than through a public hostname. The CMS still reaches public
+addresses only, apart from the exact `http://localhost:<port>` origins listed in
+`LOCAL_PLUGIN_ROUTES`. This works with `CMS_RUNTIME=workerd` only.
+
+Inside the container, `localhost` is the container itself, so route the port to
+the host. Compose maps `host.docker.internal` to Docker's bridge address on the
+host (usually `172.17.0.1`). The plugin has to listen there, not on
+`127.0.0.1`. For cms-plugin-events, set `HOST` in its `.env`, then rebuild and
+restart it:
+
+```bash
+HOST=172.17.0.1
+```
+
+Let containers through the host firewall to that port only:
+
+```bash
+sudo ufw allow from 172.16.0.0/12 to 172.17.0.1 port 8790 proto tcp
+```
+
+Add the route to `~/worker-cms/.env`, then `docker compose up -d`:
+
+```bash
+LOCAL_PLUGIN_ROUTES=localhost:8790=host.docker.internal:8790
+```
+
+Separate several plugins with commas. Then register (or edit) the plugin in
+Admin → Plugins with the URL `http://localhost:8790`. These connections go from
+the container to the host itself, so the container egress rules above don't
+affect them.
+
 ## Public address with a Cloudflare Tunnel
 
 `cms.local` exists only on your network. Anything outside it cannot reach the

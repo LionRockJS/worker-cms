@@ -125,12 +125,37 @@ export default { async fetch(request, env) {
   return new Response("Scheduled jobs completed\\n");
 } };`, [{ name: "CMS", service: { name: cms } }]) });
 
+// LOCAL_PLUGIN_ROUTES="localhost:8790=host.docker.internal:8790,...": a plugin
+// registered as http://localhost:<port> is served by a process on this host.
+// Only those exact http origins go to the given address; everything else still
+// takes the public-only "internet" network below.
+const localRoutes = {};
+for (const entry of (process.env.LOCAL_PLUGIN_ROUTES ?? "").split(",").map((item) => item.trim()).filter(Boolean)) {
+  const [from, to, extra] = entry.split("=");
+  if (extra !== undefined || !/^localhost:\d{1,5}$/.test(from) || !/^[A-Za-z0-9.-]+:\d{1,5}$/.test(to ?? "")) {
+    throw new Error(`LOCAL_PLUGIN_ROUTES entry "${entry}" must be localhost:<port>=<host>:<port>.`);
+  }
+  const name = `cms:local-plugin:${Object.keys(localRoutes).length}`;
+  services.set(name, { name, external: { address: to, http: {} } });
+  localRoutes[from] = name;
+}
+const outbound = Object.keys(localRoutes).length ? "cms:outbound" : "internet";
+if (outbound === "cms:outbound") {
+  services.set(outbound, { name: outbound, worker: worker(`
+export default { fetch(request, env) {
+  const url = new URL(request.url);
+  const route = url.protocol === "http:" ? ${JSON.stringify(localRoutes)}[url.host] : undefined;
+  return (route ? env[route] : env.INTERNET).fetch(request);
+} };`, [{ name: "INTERNET", service: { name: "internet" } },
+    ...Object.values(localRoutes).map((name) => ({ name, service: { name } }))]) });
+}
+
 // Keep only the services reachable from the standalone sockets. Optional
 // loopback bindings are for Miniflare logging/pretty errors, not storage I/O.
 for (const service of services.values()) {
   if (!service.worker) continue;
   service.worker.bindings = (service.worker.bindings ?? []).filter((binding) => binding.service?.name !== "loopback");
-  if (service.worker.globalOutbound?.name === "outbound:0") service.worker.globalOutbound = { name: "internet" };
+  if (service.worker.globalOutbound?.name === "outbound:0") service.worker.globalOutbound = { name: outbound };
   // The debug JSON omits the inMemory Void union member; spell it out below.
   if (service.worker.durableObjectStorage && !Object.keys(service.worker.durableObjectStorage).length) {
     service.worker.durableObjectStorage = { inMemory: null };

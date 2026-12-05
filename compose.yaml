@@ -26,6 +26,12 @@ services:
     environment:
       BASE_URL: ${BASE_URL:-http://localhost:8787}
       CMS_RUNTIME: ${CMS_RUNTIME:-miniflare}
+      # CMS_RUNTIME=workerd only: plugins on this host, registered as
+      # http://localhost:<port>, e.g. localhost:8790=host.docker.internal:8790.
+      LOCAL_PLUGIN_ROUTES: ${LOCAL_PLUGIN_ROUTES:-}
+    # The host itself, for LOCAL_PLUGIN_ROUTES (Docker's bridge address).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     env_file: cms.env
     volumes:
       - cms-state:/app/.wrangler/state
