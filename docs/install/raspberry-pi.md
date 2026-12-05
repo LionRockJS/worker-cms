@@ -252,38 +252,130 @@ sudo systemctl disable --now cms-docker-egress.service && sudo iptables -F DOCKE
 
 ## Plugins on the same host
 
-A plugin running on the Pi itself (for example cms-plugin-events on plain
-workerd) can be registered as `http://localhost:<port>`, so the CMS calls it
-directly rather than through a public hostname. The CMS still reaches public
-addresses only, apart from the exact `http://localhost:<port>` origins listed in
-`LOCAL_PLUGIN_ROUTES`. This works with `CMS_RUNTIME=workerd` only.
+A plugin can run on the Pi itself, beside the CMS. For example, cms-plugin-events
+runs on plain workerd; its README has a "Self-host next to the CMS" section.
+Register it as `http://localhost:<port>`, and the CMS calls it directly instead of
+going out through Cloudflare and back through the tunnel. The plugin's calls to
+the CMS can stay local too. This works with `CMS_RUNTIME=workerd` only.
 
-Inside the container, `localhost` is the container itself, so route the port to
-the host. Compose maps `host.docker.internal` to Docker's bridge address on the
-host (usually `172.17.0.1`). The plugin has to listen there, not on
-`127.0.0.1`. For cms-plugin-events, set `HOST` in its `.env`, then rebuild and
-restart it:
+The CMS still reaches public addresses only. The one exception is the exact
+`http://localhost:<port>` origins listed in `LOCAL_PLUGIN_ROUTES`;
+`https://localhost:…`, `http://127.0.0.1:…` and other ports stay blocked. Without
+the route, registering `http://localhost:<port>` logs
+`manifest fetch failed … connecting to localhost:<port> is not allowed`.
+
+Inside the container, `localhost` is the container itself. Compose maps
+`host.docker.internal` to Docker's bridge address on the host, `172.17.0.1`, so the
+plugin has to listen there: not on `127.0.0.1`, which the container cannot reach,
+and not on `0.0.0.0`, which would also expose it to your LAN. In the plugin's
+`.env` (cms-plugin-events uses 8790 and 8791 for its cron socket; give each
+further plugin its own pair):
 
 ```bash
 HOST=172.17.0.1
+PORT=8790
+CRON_PORT=8791
+CMS_ORIGIN=https://cms.example.com
+CMS_LOCAL_ADDRESS=127.0.0.1:8787
 ```
 
-Let containers through the host firewall to that port only:
+`CMS_ORIGIN` and `CMS_LOCAL_ADDRESS` send the plugin's calls to the CMS's public
+origin straight to the port the container publishes on the host. Rebuild the
+plugin's config after changing `.env` (`npm run selfhost:build`), then restart it.
+
+**Firewall.** Check whether ufw is on:
 
 ```bash
-sudo ufw allow from 172.16.0.0/12 to 172.17.0.1 port 8790 proto tcp
+sudo ufw status verbose
 ```
 
-Add the route to `~/worker-cms/.env`, then `docker compose up -d`:
+`Status: inactive` needs nothing more. If it is active with
+`Default: deny (incoming)`, let the containers reach that port only:
+
+```bash
+sudo ufw allow from 172.16.0.0/12 to 172.17.0.1 port 8790 proto tcp comment 'CMS containers to events plugin'
+```
+
+If you enable ufw later, allow SSH (`sudo ufw allow OpenSSH`) and every plugin
+port first. The [container egress](#11-container-egress) rules don't affect these
+connections: they go from a container to the host itself, not through it.
+
+**Route.** Add the route to `~/worker-cms/.env`, then recreate the container:
 
 ```bash
 LOCAL_PLUGIN_ROUTES=localhost:8790=host.docker.internal:8790
 ```
 
-Separate several plugins with commas. Then register (or edit) the plugin in
-Admin → Plugins with the URL `http://localhost:8790`. These connections go from
-the container to the host itself, so the container egress rules above don't
-affect them.
+```bash
+cd ~/worker-cms && docker compose up -d
+```
+
+Separate several plugins with commas, for example
+`localhost:8790=host.docker.internal:8790,localhost:8792=host.docker.internal:8792`.
+Do the same in the staging folder's `.env` if staging should reach the plugin too.
+Then register (or edit) the plugin in Admin → Plugins with the URL
+`http://localhost:8790`.
+
+If the plugin was connected from Cloudflare before, copy its tenant record into
+the self-hosted plugin before you change the URL (the plugin README's "Move the
+tenant record" step). Connecting again creates a new signing key, which breaks QR
+codes and links already sent.
+
+**Keep it running.** `172.17.0.1` exists only while Docker runs, so start the
+plugin after Docker. As `/etc/systemd/system/cms-plugin-events.service`:
+
+```ini
+[Unit]
+Description=0xCMS events plugin (workerd)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+User=cowise
+WorkingDirectory=/var/www/worker-cms-plugins/events
+EnvironmentFile=/var/www/worker-cms-plugins/events/.env
+Environment=CRON_SECONDS=0
+ExecStart=/var/www/worker-cms-plugins/events/scripts/workerd.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload && sudo systemctl enable --now cms-plugin-events.service
+```
+
+`EnvironmentFile` passes `CRON_PORT` to `scripts/workerd.sh`, which does not read
+`.env` itself. Set `CRON_SECONDS=60` if the plugin has cron triggers. To free
+memory without a full restart, `sudo systemctl kill -s USR2 cms-plugin-events`
+restarts workerd in place.
+
+**Check.** The first command should print the plugin's manifest; the second,
+from inside the container, `plugin 200`:
+
+```bash
+curl -s http://172.17.0.1:8790/__plugin/manifest | head -c 200; echo
+```
+
+```bash
+cd ~/worker-cms && docker compose exec -T cms node -e "fetch('http://host.docker.internal:8790/__plugin/manifest',{signal:AbortSignal.timeout(5000)}).then(r=>console.log('plugin', r.status)).catch(e=>console.log('plugin FAIL', e.name, e.cause?.code))"
+```
+
+`TimeoutError` means the firewall dropped it; `ECONNREFUSED` means nothing listens
+on `172.17.0.1:8790` (check `HOST`, rebuild, restart). After opening Admin →
+Plugins, this should print nothing:
+
+```bash
+docker logs --since 10m worker-cms-cms-1 2>&1 | grep -E "manifest fetch failed|not allowed"
+```
+
+Only the CMS's own traffic is local. Pages the plugin serves to the public (RSVP
+or check-in pages, third-party webhooks) still need a public hostname, for example
+a tunnel `hostname:` rule pointing at the same port. The plugin's state
+(`.wrangler/state/v3` in its folder) is not part of the CMS snapshots; back it up
+separately.
 
 ## Public address with a Cloudflare Tunnel
 

@@ -582,7 +582,10 @@ cp cms.env.example cms.env && chmod 600 cms.env
 so one image serves any host. Optional compose settings: `CMS_TAG` (image tag,
 default `development`), `CMS_PORT` (host port, default `8787`),
 `CMS_MEMORY_LIMIT` (hard memory cap, default `1g`; past it the CMS is killed
-and restarted) and `CMS_RUNTIME` (below).
+and restarted), `CMS_RUNTIME` (below) and `LOCAL_PLUGIN_ROUTES` (workerd only:
+plugins on the same host registered as `http://localhost:<port>`, for example
+`localhost:8790=host.docker.internal:8790`; see
+[Plugins on the same host](docs/install/raspberry-pi.md#plugins-on-the-same-host)).
 
 **Runtime.** By default (`CMS_RUNTIME=miniflare`) the container runs
 `server.mjs`, which keeps Node and Miniflare resident beside workerd. With
