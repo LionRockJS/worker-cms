@@ -29,6 +29,30 @@ button:has(> .nav-spinner-inline) {
   margin-inline-end: 0.5rem;
 }
 
+/* Preflight strips the native file button to bare text, so "Choose File" reads
+   like a label. Draw it as an upload icon instead (mask, so it takes the theme's
+   indigo); the input keeps its label as the accessible name. */
+input[type="file"] {
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button {
+  display: inline-block;
+  vertical-align: middle;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-inline-end: 0.5rem;
+  font-size: 0;
+  cursor: pointer;
+  background-color: var(--color-indigo-600);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m0-12l4 4m-4-4L8 7M4.5 15.75v3A2.25 2.25 0 006.75 21h10.5a2.25 2.25 0 002.25-2.25v-3'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m0-12l4 4m-4-4L8 7M4.5 15.75v3A2.25 2.25 0 006.75 21h10.5a2.25 2.25 0 002.25-2.25v-3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+input[type="file"]:hover::file-selector-button {
+  background-color: var(--color-indigo-700);
+}
+
 [data-richtext-preview]:empty::before {
   color: var(--color-gray-400);
   content: attr(data-placeholder);
