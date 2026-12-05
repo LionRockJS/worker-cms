@@ -1,5 +1,6 @@
 import type { Tag, Taxonomy } from '../../../../types';
 import { guard, json, type Row } from '../../../db/bounded-mutation';
+import { nextIdSql } from '../../../db/snapshot-id';
 import { abortIf } from '../../../db/transaction-guard';
 import type { AppContext } from '../../../http/context';
 import { assertRegulatedWritesAllowed } from '../../regulated/writes';
@@ -31,6 +32,9 @@ function relatedPages(s:TaxonomySnapshot) {
   return [...s.pageRows.map(p=>({id:p.id,uuid:p.uuid,source:'draft'})),...s.trashRows.map(p=>({id:p.id,uuid:p.uuid,source:'trash'}))];
 }
 function detail<T extends Record<string,unknown>>(value:T):T {json(value);return value;}
+function safeIdGuard(c:AppContext,table:'tags'|'taxonomies',uuid:string) {
+  return abortIf(c.env,`EXISTS (SELECT 1 FROM ${table} WHERE uuid=? AND (typeof(id)<>'integer' OR id<1 OR id>9007199254740991))`,[uuid]);
+}
 export type TagValues=Pick<Tag,'name'|'slug'|'weight'|'taxonomy_slug'|'parent_tag'|'lect'>;
 const VALUE_FIELDS=['name','slug','weight','taxonomy_slug','parent_tag','lect'] as const;
 export class TagParentCycleError extends Error {
@@ -69,13 +73,14 @@ export async function saveTag(c:AppContext,values:TagValues,before?:Tag):Promise
     const args=VALUE_FIELDS.map(field=>field==='lect'&&values.lect!==null?{document:values.lect}:values[field]);
     const write:PlannedWrite=before
       ? {sql:`UPDATE tags SET ${VALUE_FIELDS.map(f=>`${f}=?`).join(',')} WHERE id=?`,args:[...args,before.id]}
-      : {sql:`INSERT INTO tags(uuid,${VALUE_FIELDS.join(',')}) VALUES (?,${VALUE_FIELDS.map(()=>'?').join(',')})`,args:[uuid,...args]};
+      : {sql:`INSERT INTO tags(id,uuid,${VALUE_FIELDS.join(',')}) VALUES (${nextIdSql('tags')},?,${VALUE_FIELDS.map(()=>'?').join(',')})`,args:[uuid,...args]};
     const finalTags=s.tagRows.map(t=>t.id===before?.id?{...t,...values}:t);
     const expect=finalGuards(c,s,finalTags,s.taxRows,s.links,s.trashLinks,before?{}:{tagUuid:uuid});
     if(!before){
       expect.push(abortIf(c.env,`EXISTS (SELECT 1 FROM page_tags WHERE tag_id=(SELECT id FROM tags WHERE uuid=?))
         OR EXISTS (SELECT 1 FROM tags WHERE parent_tag=(SELECT id FROM tags WHERE uuid=?))`,[uuid,uuid]));
       if(s.trash)expect.push(abortIf(c.env,'EXISTS (SELECT 1 FROM trash_page_tags WHERE tag_id=(SELECT id FROM tags WHERE uuid=?))',[uuid]));
+      expect.push(safeIdGuard(c,'tags',uuid));
     }
     expect.push(abortIf(c.env,`NOT EXISTS (SELECT 1 FROM tags WHERE uuid=? AND ${VALUE_FIELDS.map(f=>`${f} IS ?`).join(' AND ')})`,
       [uuid,...VALUE_FIELDS.map(f=>values[f])]));
@@ -134,7 +139,7 @@ export async function saveTaxonomy(c:AppContext,values:Pick<Taxonomy,'name'|'slu
     const sourceFloor=renamed?s.floors.find(f=>f.container_key===before.slug):undefined;
     const writes:PlannedWrite[]=[before
       ? {sql:'UPDATE taxonomies SET name=?,slug=? WHERE id=?',args:[values.name,values.slug,before.id]}
-      : {sql:'INSERT INTO taxonomies(uuid,name,slug) VALUES (?,?,?)',args:[uuid,values.name,values.slug]}];
+      : {sql:`INSERT INTO taxonomies(id,uuid,name,slug) VALUES (${nextIdSql('taxonomies')},?,?,?)`,args:[uuid,values.name,values.slug]}];
     if(moved.length)writes.push({
       sql:'UPDATE tags SET taxonomy_slug=? WHERE id IN (SELECT value FROM json_each(?))',
       args:[values.slug,json(moved)],changes:moved.length,
@@ -144,6 +149,7 @@ export async function saveTaxonomy(c:AppContext,values:Pick<Taxonomy,'name'|'slu
     const expect=finalGuards(c,s,s.tagRows.map(t=>moved.includes(t.id)?{...t,taxonomy_slug:values.slug}:t),taxRows,
       s.links,s.trashLinks,before?{}:{taxonomySlug:values.slug});
     expect.push(abortIf(c.env,'NOT EXISTS (SELECT 1 FROM taxonomies WHERE uuid=? AND name IS ? AND slug IS ?)',[uuid,values.name,values.slug]));
+    if(!before)expect.push(safeIdGuard(c,'taxonomies',uuid));
     if(sourceFloor)expect.push(abortIf(c.env,
       "COALESCE((SELECT level FROM data_class_floors WHERE container_kind='taxonomy' AND container_key=?),0) < ?",[values.slug,sourceFloor.level]));
 
