@@ -5,6 +5,7 @@ import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } fr
 import { clearConfigCache } from '../src/core/content-types/content-config';
 import { restoreTrashedPages } from './trash-fixtures';
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';
+import { cmsConfig } from '../src/cms-config';
 
 // Plugin API — plugin write-back API (/__cms/*). Exercises the real Worker so the
 // global middleware (canonical host, cross-origin exemption, auth) is in play.
@@ -1581,6 +1582,17 @@ describe('Plugin API content-meta, tag ensure, and lookup projections', () => {
     expect(guestPaths).toContain('email');
     expect(guestPaths).toContain('name');
     expect(body.path_specs.guest.find((spec) => spec.path === 'name')?.kind).toBe('localized');
+  });
+
+  it('lists sensitive field paths, never values, for the requested types', async () => {
+    const saved = cmsConfig.sensitiveFields;
+    cmsConfig.sensitiveFields = { guest: { fields: { email: { class: 'pii', kind: 'email' }, 'items[*].id_no': { class: 'phi' } } } };
+    try {
+      const body = await (await cmsApi('GET', '/__cms/content-meta?types=guest')).json() as { sensitive_fields: Record<string, string[]> };
+      expect(body.sensitive_fields).toEqual({ guest: ['email', 'items[*].id_no'] });
+    } finally {
+      cmsConfig.sensitiveFields = saved;
+    }
   });
 
   it('refuses content-meta for a type outside the plugin scope', async () => {
