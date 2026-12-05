@@ -37,7 +37,7 @@ export async function localPluginView(env: Env, plugin: ResolvedPlugin, viewPath
   } catch { return null; }
 }
 
-export const localViewsEnvExample = `# Self-hosted server .env (both server.mjs and server-workerd.mjs)
+export const localViewsEnvExample = `# Self-hosted server .env (read by scripts/build-workerd.mjs)
 PLUGIN_VIEWS_DIR=/srv/cms/plugin-views
 # Enable only after installing the Nginx locations below:
 PLUGIN_VIEWS_NGINX=true`;

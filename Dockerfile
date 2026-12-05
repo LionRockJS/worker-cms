@@ -1,4 +1,4 @@
-# 0xCMS under Miniflare (server.mjs) in one container.
+# 0xCMS on plain workerd in one container.
 #
 #   docker build -t worker-cms .
 #   docker run -d -p 8787:8787 -v cms-state:/app/.wrangler/state \
@@ -10,7 +10,8 @@
 # Two stages: the build stage has the source and every dev dependency and
 # produces dist/ (the Worker bundle and its static assets). The runtime stage
 # keeps dist/, the config, the migrations and Wrangler, which brings Miniflare
-# and workerd. No source code ships in the final image.
+# and workerd. Miniflare only assembles config.capnp at start; workerd serves.
+# No source code ships in the final image.
 
 FROM node:26-slim AS build
 WORKDIR /app
@@ -43,16 +44,17 @@ WORKDIR /app
 RUN chown node:node /app
 USER node
 
-# server.mjs runs the bundle through wrangler. Same versions and integrity
-# hashes as the repo's lockfile; see docker/runtime-lock.mjs.
+# scripts/build-workerd.mjs assembles config.capnp through wrangler. Same
+# versions and integrity hashes as the repo's lockfile; see docker/runtime-lock.mjs.
 COPY --from=build --chown=node:node /runtime/package.json /runtime/package-lock.json ./
 RUN npm ci --no-audit --no-fund && npm cache clean --force
 
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/migrations ./migrations
-COPY --from=build --chown=node:node /app/wrangler.toml /app/cms.features.json /app/server.mjs /app/server-workerd.mjs ./
+COPY --from=build --chown=node:node /app/wrangler.toml /app/cms.features.json ./
 COPY --from=build --chown=node:node /app/tools/local-plugin-views.mjs /app/tools/local-audit-bucket.mjs ./tools/
-COPY --chown=node:node docker/entrypoint.sh docker/workerd.sh docker/resize.mjs docker/
+COPY --chown=node:node scripts/build-workerd.mjs scripts/workerd.sh scripts/
+COPY --chown=node:node docker/entrypoint.sh docker/resize.mjs docker/
 
 ENV WRANGLER_SEND_METRICS=false
 # Worker vars and secrets come from the container environment instead of .dev.vars.

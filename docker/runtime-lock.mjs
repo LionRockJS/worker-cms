@@ -1,11 +1,11 @@
 // Write package.json + package-lock.json for the image's runtime stage.
 //
-// The runtime needs only wrangler (server.mjs runs the bundle through it, and it
-// brings miniflare and workerd), but wrangler is a dev dependency, so
-// `npm ci --omit=dev` would leave it out. This copies wrangler and everything it
-// depends on out of the repo's package-lock.json, keeping the exact versions and
-// integrity hashes the project builds and tests with, so the runtime stage can
-// `npm ci` without a second lockfile to maintain.
+// The runtime needs only wrangler (scripts/build-workerd.mjs assembles
+// config.capnp through it, and it brings miniflare and workerd), but wrangler
+// is a dev dependency, so `npm ci --omit=dev` would leave it out. This copies
+// wrangler and everything it depends on out of the repo's package-lock.json,
+// keeping the exact versions and integrity hashes the project builds and tests
+// with, so the runtime stage can `npm ci` without a second lockfile to maintain.
 //
 //   node docker/runtime-lock.mjs <out-dir>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

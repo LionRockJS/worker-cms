@@ -53,8 +53,8 @@ for manifest resolution and dynamic page requests.
 
 ## Local files (self-hosted)
 
-Both `server.mjs` and `server-workerd.mjs` inject a read-only
-`PLUGIN_LOCAL_VIEWS` disk binding when the server `.env` contains:
+`scripts/build-workerd.mjs` injects a read-only `PLUGIN_LOCAL_VIEWS` disk
+binding into the generated workerd config when the server `.env` contains:
 
 ```dotenv
 PLUGIN_VIEWS_DIR=/srv/cms/plugin-views
@@ -65,7 +65,7 @@ In the Docker image, set `PLUGIN_VIEWS_DIR` (and `PLUGIN_VIEWS_NGINX`) in
 example `- /srv/cms/plugin-views:/srv/cms/plugin-views:ro` under the service's
 `volumes` in `compose.yaml`. Recreate the container to apply it.
 
-Restart the server (or regenerate standalone workerd configuration) and select
+Regenerate the workerd configuration, restart the server, and select
 **Local files** in the plugin setting. The choice is saved as
 `cmsViewSource: "local"`. It is unavailable without the disk binding. The CMS
 streams files directly by default; Nginx is optional. Cloudflare deployments

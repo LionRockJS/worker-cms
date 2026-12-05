@@ -256,7 +256,7 @@ A plugin can run on the Pi itself, beside the CMS. For example, cms-plugin-event
 runs on plain workerd; its README has a "Self-host next to the CMS" section.
 Register it as `http://localhost:<port>`, and the CMS calls it directly instead of
 going out through Cloudflare and back through the tunnel. The plugin's calls to
-the CMS can stay local too. This works with `CMS_RUNTIME=workerd` only.
+the CMS can stay local too.
 
 The CMS still reaches public addresses only. The one exception is the exact
 `http://localhost:<port>` origins listed in `LOCAL_PLUGIN_ROUTES`;
@@ -539,19 +539,19 @@ media; it is in the volume too and needs the full backup above.
 
 ## Memory
 
-The CMS normally uses 300–350 MiB, about 220 MiB of it a Node process that
-runs Miniflare beside workerd. To drop that, set `CMS_RUNTIME=workerd` in
-`.env` and run `docker compose up -d`: Node then only writes a standalone
-workerd config and exits, and the container idles at about 80 MiB. Media
-previews are resized by a small Node thumbnail service (`docker/resize.mjs`,
-15–25 MiB) in place of Miniflare's Images binding. See README "Runtime".
+The CMS runs on plain workerd: at start Node only writes a standalone workerd
+config and exits, and the container idles at about 80 MiB. Media previews are
+resized by a small Node thumbnail service (`docker/resize.mjs`, 15–25 MiB) in
+place of Miniflare's Images binding. See README "Runtime". (The Miniflare
+runtime, which used 300–350 MiB, and its `CMS_RUNTIME` setting are gone; remove
+`CMS_RUNTIME` from `.env` if it is still there.)
 
 Two limits guard against growth:
 
 - `docker/memory-check.sh` restarts the CMS's workerd runtime once the
   container uses 720 MiB, but not within 15 minutes of the last start or
-  restart. It sends `SIGUSR2`, and `server.mjs` swaps in a fresh workerd
-  process while the container and the Node process keep running: the CMS
+  restart. It sends `SIGUSR2`, and `scripts/workerd.sh` swaps in a fresh workerd
+  process while the container keeps running: the CMS
   serves again in about 3 seconds, where a container restart takes about 45 on
   a Pi 4 (it reruns the migrations and reloads Wrangler). Requests in flight
   during those seconds fail; stored data is unaffected. The script measures

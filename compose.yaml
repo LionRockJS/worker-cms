@@ -3,9 +3,8 @@
 # or build it from this checkout instead:
 #   BASE_URL=https://cms.example.com docker compose up -d --build
 # CMS_TAG picks the image tag: development (default), latest (the main branch)
-# or a fixed sha-<commit>. CMS_RUNTIME=workerd serves on plain workerd without
-# Miniflare (about 80 MiB instead of 320 at idle, previews resized by
-# docker/resize.mjs); the default is miniflare.
+# or a fixed sha-<commit>. The CMS serves on plain workerd (about 80 MiB at
+# idle; previews resized by docker/resize.mjs).
 # Secrets (JWT_SECRET, *_CLIENT_SECRET, ...) go in cms.env, which is gitignored:
 #   cp cms.env.example cms.env
 services:
@@ -25,8 +24,7 @@ services:
       - "127.0.0.1:${CMS_PORT:-8787}:8787"
     environment:
       BASE_URL: ${BASE_URL:-http://localhost:8787}
-      CMS_RUNTIME: ${CMS_RUNTIME:-miniflare}
-      # CMS_RUNTIME=workerd only: plugins on this host, registered as
+      # Plugins on this host, registered as
       # http://localhost:<port>, e.g. localhost:8790=host.docker.internal:8790.
       LOCAL_PLUGIN_ROUTES: ${LOCAL_PLUGIN_ROUTES:-}
     # The host itself, for LOCAL_PLUGIN_ROUTES (Docker's bridge address).
