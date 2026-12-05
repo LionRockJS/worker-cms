@@ -14,6 +14,8 @@
     "build:css": "npm run build:css --workspace=assets-source",
     "build:js": "npm run build:js --workspace=assets-source",
     "deploy": "node tools/deploy.mjs",
+    "selfhost:build": "node scripts/build-workerd.mjs",
+    "selfhost": "scripts/workerd.sh",
     "db:migrate": "node tools/migrate-local.mjs",
     "predb:migrate:admin": "npm run build:migrations",
     "db:migrate:admin": "wrangler d1 migrations apply DB --local",

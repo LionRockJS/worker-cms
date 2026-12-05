@@ -1,4 +1,4 @@
-// Shared by the Miniflare launcher and standalone workerd config generator.
+// Used by scripts/build-workerd.mjs, the standalone workerd config generator.
 import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 

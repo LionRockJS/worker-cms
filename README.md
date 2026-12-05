@@ -483,79 +483,74 @@ npm run dev
 
 Visit **http://localhost:8787** → redirects to the login page.
 
-#### Self-hosting on this machine with a public domain
+#### Self-hosting on this machine (workerd)
 
-`server.mjs` runs the same Worker under Miniflare without `wrangler dev`. It reads
-`wrangler.toml` and `.dev.vars` and shares `.wrangler/state` with `npm run dev`:
+`scripts/build-workerd.mjs` builds the bundle and writes a standalone
+`config.capnp` using the installed Miniflare binding implementations, then
+exits. `scripts/workerd.sh` serves that config on plain workerd, with no Node or
+Miniflare process left resident:
 
 ```bash
-node server.mjs --build   # build and bundle, then serve on http://127.0.0.1:8787
-node server.mjs           # serve the last bundle
+npm run selfhost:build   # build and bundle, then write config.capnp
+npm run selfhost         # serve it on http://127.0.0.1:8787
 ```
+
+`node scripts/build-workerd.mjs --no-bundle` rewrites the config from the last
+bundle without rebuilding. The generator reads `wrangler.toml`, `.dev.vars`, and
+`.env` (`HOST` and `PORT`, default `127.0.0.1:8787`; `CRON_PORT`, default
+`8788`; `RESIZE_PORT`, `LOCAL_PLUGIN_ROUTES`, `PLUGIN_VIEWS_DIR`); variables
+already set in the shell win. The config embeds the bundle, bindings, local
+secrets, and absolute file/state paths; it is written with private permissions
+and ignored by Git. Regenerate it after changing code, bindings, secrets, or
+server settings, then restart `scripts/workerd.sh` (`SIGUSR2` restarts workerd
+in place). Keep the installed `node_modules/workerd` package for its binary and
+configuration schema.
+
+D1, R2, Durable Objects, queues, rate limits, and disk-backed views run within
+workerd. State uses `.wrangler/state/v3`, shared with `npm run dev`; stop that
+before running this. Apply the local database migrations with
+`npm run db:migrate` before the first run. Queue messages are held in memory and
+do not survive a restart. Plain workerd has no Images binding: with
+`RESIZE_PORT` set at build time, `IMAGE_RESIZER` is bound to
+[docker/resize.mjs](docker/resize.mjs) on that port, and `scripts/workerd.sh`
+runs it when the same `RESIZE_PORT` is in its environment; without it, media
+previews serve the originals.
+
+Workerd does not fire Wrangler cron triggers itself. The generator adds a
+loopback-only socket on `CRON_PORT` that runs every configured cron handler on
+POST, and `scripts/workerd.sh` POSTs to it every `CRON_SECONDS` (default 300,
+matching the `*/5 * * * *` trigger; `0` turns it off, for example to use the
+system crontab instead). `scripts/workerd.sh` reads `CRON_PORT`, `CRON_SECONDS`
+and `RESIZE_PORT` from its environment, not from `.env`, so under systemd pass
+`.env` as an `EnvironmentFile`.
 
 To serve a public domain from this machine, run `npm run setup -- --local` (or
 answer yes to "Run it on this machine") and enter the https origin, for example
 `https://cms.example.com`. This writes `CANONICAL_ORIGIN` and `OAUTH_REDIRECT_URI`
-to `.dev.vars`. When `CANONICAL_ORIGIN` is not localhost, `server.mjs` rewrites each
-request to that origin, so the Worker behaves as it does on Cloudflare (https,
-`__Host-` cookies, canonical-host and Origin checks). Put a tunnel or reverse proxy
-in front that terminates HTTPS, forwards the domain to `127.0.0.1:8787`, and sends
-the client address as `CF-Connecting-IP`. Cloudflare Tunnel does this already; with
-nginx, add `proxy_set_header CF-Connecting-IP $remote_addr;`. Without it, every
-visitor shares one sign-in rate limit. Keep the port reachable only from the proxy.
+to `.dev.vars`. When `CANONICAL_ORIGIN` is not localhost, the generated config
+rewrites each request to that origin, so the Worker behaves as it does on
+Cloudflare (https, `__Host-` cookies, canonical-host and Origin checks). Put a
+tunnel or reverse proxy in front that terminates HTTPS, forwards the domain to
+`127.0.0.1:8787`, and sends the client address as `CF-Connecting-IP`. Cloudflare
+Tunnel does this already; with nginx, add
+`proxy_set_header CF-Connecting-IP $remote_addr;`. Without it, every visitor
+shares one sign-in rate limit. Keep the port reachable only from the proxy.
 
 For local plugin view files, set `PLUGIN_VIEWS_DIR` in the server `.env` and
-restart. Plugins → Edit → View loading → Local files includes directory and
-Nginx examples. Both launchers support this read-only directory binding; see
-[plugin view loading](docs/plugin-view-loading.md). Nginx delivery is optional:
-set `PLUGIN_VIEWS_NGINX=true` only after installing its internal file location.
-
-#### Standalone workerd
-
-`server-workerd.mjs` generates a standalone `config.capnp` using the installed
-Miniflare binding implementations. Node.js is needed during preparation only;
-the running server is workerd:
-
-```bash
-node server-workerd.mjs --build
-node_modules/.bin/workerd serve --experimental config.capnp
-# Or prepare and launch in one command:
-node server-workerd.mjs --build --serve
-```
-
-It reads `wrangler.toml`, `.dev.vars`, and `.env` like `server.mjs`. `HOST` and
-`PORT` default to `127.0.0.1:8787`; `CRON_PORT` defaults to `8788`. Public
-`CANONICAL_ORIGIN` uses the same HTTPS proxy setup described above. The config
-embeds the bundle, bindings, local secrets, and absolute file/state paths;
-it is generated with private permissions and ignored by Git. Regenerate after
-changing code, bindings, secrets, or server settings. Keep the installed
-`node_modules/workerd` package for its binary and configuration schema.
-
-D1, R2, Durable Objects, queues, rate limits, and disk-backed views run within
-workerd. State uses `.wrangler/state/v3`, shared with the other local servers;
-stop those servers before preparing or running this one. Apply the local
-database migrations with `npm run db:migrate` before the first run. Images
-transforms are omitted, so media previews serve the originals. Queue messages
-are held in memory by the local emulator and do not survive a restart.
-
-Workerd does not automatically fire Wrangler cron triggers. A separate,
-loopback-only socket invokes all configured cron handlers on POST. For the
-current five-minute schedule, add this to the machine's crontab (adjust the port
-if `CRON_PORT` changes):
-
-```cron
-*/5 * * * * curl --fail --silent --show-error -X POST http://127.0.0.1:8788/
-```
+regenerate. Plugins → Edit → View loading → Local files includes directory and
+Nginx examples; see [plugin view loading](docs/plugin-view-loading.md). Nginx
+delivery is optional: set `PLUGIN_VIEWS_NGINX=true` only after installing its
+internal file location.
 
 The generator uses Miniflare's debug configuration export and validates the
 expected service layout; recheck this path when upgrading Miniflare/Wrangler.
 
 #### Docker
 
-The [Dockerfile](Dockerfile) runs `server.mjs` on Node 26 in one container. The
+The [Dockerfile](Dockerfile) runs the CMS on plain workerd in one container. The
 image holds only the built bundle (`dist/`), the migrations, `wrangler.toml`,
-`cms.features.json` and Wrangler (which brings Miniflare and workerd); no source
-code ships in it. A [workflow](.github/workflows/docker.yml) publishes it for
+`cms.features.json`, the self-host scripts and Wrangler (which brings Miniflare
+and workerd); no source code ships in it. A [workflow](.github/workflows/docker.yml) publishes it for
 `linux/amd64` and `linux/arm64` on every push to `development` and `main`,
 once the commit passes CI:
 
@@ -582,19 +577,22 @@ cp cms.env.example cms.env && chmod 600 cms.env
 so one image serves any host. Optional compose settings: `CMS_TAG` (image tag,
 default `development`), `CMS_PORT` (host port, default `8787`),
 `CMS_MEMORY_LIMIT` (hard memory cap, default `1g`; past it the CMS is killed
-and restarted) and `CMS_RUNTIME` (below).
+and restarted) and `LOCAL_PLUGIN_ROUTES` (plugins on the same host registered as `http://localhost:<port>`, for example
+`localhost:8790=host.docker.internal:8790`; see
+[Plugins on the same host](docs/install/raspberry-pi.md#plugins-on-the-same-host)).
 
-**Runtime.** By default (`CMS_RUNTIME=miniflare`) the container runs
-`server.mjs`, which keeps Node and Miniflare resident beside workerd. With
-`CMS_RUNTIME=workerd`, Node only writes a standalone config with
-`server-workerd.mjs` and exits, and [docker/workerd.sh](docker/workerd.sh)
-keeps workerd running without Miniflare. It also runs the scheduled jobs and
-restarts workerd in place on `SIGUSR2`. Plain workerd has no Images binding, so
-[docker/resize.mjs](docker/resize.mjs), a small Node server that loads `sharp`
-on first use, resizes media previews behind the `IMAGE_RESIZER` binding;
-`RESIZE_PORT=0` turns it off, and previews then fall back to the originals, as
-they do whenever the resizer fails. On a Raspberry Pi 4 the container idles at
-about 80 MiB (about 110 MiB once previews have been resized) instead of 320 MiB.
+**Runtime.** At start, Node writes a standalone config with
+[scripts/build-workerd.mjs](scripts/build-workerd.mjs) and exits, and
+[scripts/workerd.sh](scripts/workerd.sh) keeps workerd running without
+Miniflare (see [Self-hosting on this machine](#self-hosting-on-this-machine-workerd)).
+It also runs the scheduled jobs and restarts workerd in place on `SIGUSR2`.
+Plain workerd has no Images binding, so [docker/resize.mjs](docker/resize.mjs),
+a small Node server that loads `sharp` on first use, resizes media previews
+behind the `IMAGE_RESIZER` binding; `RESIZE_PORT=0` turns it off, and previews
+then fall back to the originals, as they do whenever the resizer fails. On a
+Raspberry Pi 4 the container idles at about 80 MiB (about 110 MiB once previews
+have been resized). The `CMS_RUNTIME` setting and the Miniflare runtime
+(`server.mjs`) are gone; a leftover `CMS_RUNTIME` in `.env` is ignored.
 
 In `cms.env`, set `JWT_SECRET` (the container refuses to start without it), then
 uncomment `ENABLED_PROVIDERS` and the credentials for each provider. The file
@@ -625,8 +623,8 @@ docker compose up -d --force-recreate
 On every start the entrypoint applies the D1 migrations to `DB` (and to
 `PUBLISHED_DB` when the `publish` feature is on), then serves. D1, R2, Durable
 Objects and queue state live in the `cms-state` volume (`/app/.wrangler/state`),
-so they survive updates and recreation; back up that volume. `server.mjs` fires
-the `*/N` cron triggers itself.
+so they survive updates and recreation; back up that volume.
+`scripts/workerd.sh` fires the cron triggers every `CRON_SECONDS` (default 300).
 
 **Operations.** Four scripts run on the host, from the checkout:
 
@@ -634,7 +632,7 @@ the `*/N` cron triggers itself.
 | --- | --- |
 | [docker/update.sh](docker/update.sh) | Pulls the checkout and the image, recreates the container only if the image changed, waits until the CMS answers, and prints the commits it moved between |
 | [docker/d1-snapshot.sh](docker/d1-snapshot.sh) | Copies the live D1 databases to standalone SQLite files in a dated folder (`VACUUM INTO`, CMS keeps running) and deletes snapshots older than 30 days; for a nightly cron job |
-| [docker/memory-check.sh](docker/memory-check.sh) | Once the container uses 720 MiB, sends `SIGUSR2`, which makes `server.mjs` replace its workerd runtime in place (serving again in seconds, container kept); at most once per 15 minutes; for a cron job every 5 minutes |
+| [docker/memory-check.sh](docker/memory-check.sh) | Once the container uses 720 MiB, sends `SIGUSR2`, which makes `scripts/workerd.sh` replace its workerd runtime in place (serving again in seconds, container kept); at most once per 15 minutes; for a cron job every 5 minutes |
 | [docker/audit-rules.sh](docker/audit-rules.sh) | Prints auditd rules that record people opening the data volume, the snapshots or `cms.env` on the host; with [docker/audit/](docker/audit/), see [host database access logging](docs/audit/runbooks/host-database-access-logging.md) |
 
 [docs/install/raspberry-pi.md](docs/install/raspberry-pi.md) sets all of this up on a
@@ -1860,15 +1858,15 @@ features on and off.
 │                          #   plus the enabled features'. This is the directory
 │                          #   wrangler uploads — never edit it.
 ├── dictionary/            # OpenCC tables for Chinese search (copied into dist/views)
-├── server.mjs             # Serve the bundle under Miniflare (self-hosting)
-├── server-workerd.mjs     # Generate a standalone workerd config.capnp
+├── scripts/
+│   ├── build-workerd.mjs  # Self-hosting: bundle, then write a standalone config.capnp
+│   └── workerd.sh         # Self-hosting: run workerd, the resizer, cron and restarts
 ├── Dockerfile             # Self-hosting image: dist/ + Wrangler, no source
 ├── compose.yaml           # Runs ghcr.io/lionrockjs/0xcms behind a local proxy
 ├── cms.env.example        # Container secrets template -> cms.env (gitignored)
 ├── docker/
 │   ├── entrypoint.sh      # BASE_URL -> origin settings, migrations, then serve
-│   ├── workerd.sh         # CMS_RUNTIME=workerd: run workerd, the resizer, cron and restarts
-│   ├── resize.mjs         # CMS_RUNTIME=workerd: thumbnail service behind IMAGE_RESIZER
+│   ├── resize.mjs         # Thumbnail service behind IMAGE_RESIZER (self-hosting)
 │   ├── runtime-lock.mjs   # Wrangler's slice of package-lock.json for the image
 │   ├── update.sh          # Host: pull the newest image and restart if it changed
 │   ├── d1-snapshot.sh     # Host (cron): dated D1 snapshots, 30-day retention

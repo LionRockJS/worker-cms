@@ -1,4 +1,4 @@
-// Shared by the Miniflare launcher and standalone workerd config generator.
+// Used by scripts/build-workerd.mjs, the standalone workerd config generator.
 // AUDIT_BUCKET_NAME binds AUDIT_BUCKET to a local R2 bucket of that name, so a
 // self-hosted CMS can turn on the audit archive from cms.env instead of editing
 // the image's wrangler.toml. The bucket is kept under .wrangler/state/v3/r2

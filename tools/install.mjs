@@ -94,10 +94,10 @@ releases go through "npm run deploy".
 
 A local setup runs the CMS on this machine instead of Cloudflare Workers:
 nothing is created in Cloudflare, migrations go to the local D1 state shared by
-"npm run dev", server.mjs, and server-workerd.mjs. Local secrets go to .dev.vars.
+"npm run dev" and "npm run selfhost". Local secrets go to .dev.vars.
 An http://localhost:<port> origin is always local. A public https origin
-(e.g. https://cms.example.com) can be local too, with either server behind a
-tunnel or reverse proxy that forwards that domain to this machine.`);
+(e.g. https://cms.example.com) can be local too, with "npm run selfhost" behind
+a tunnel or reverse proxy that forwards that domain to this machine.`);
   process.exit(0);
 }
 
@@ -930,7 +930,7 @@ async function main() {
   )).replace(/\/$/, '');
   const callback = `${canonicalOrigin}/auth/callback`;
   // "local" means the CMS runs on this machine. A public origin can still be
-  // local: server.mjs serves it behind a tunnel or reverse proxy.
+  // local: scripts/workerd.sh serves it behind a tunnel or reverse proxy.
   const loopback = isLocalOrigin(canonicalOrigin);
   const local = loopback
     || localHosting
@@ -1138,13 +1138,12 @@ patch it by hand before deploying: the code fails closed (sign-in included).
     const port = new URL(canonicalOrigin).port || '80';
     const portSetting = port === '8787' ? '' : `PORT=${port} `;
     console.log(`Start it with: npm run dev${port === '8787' ? '' : ` -- --port ${port}`}`);
-    console.log(`         or: ${portSetting}node server.mjs --build`);
-    console.log(`         or: ${portSetting}${port === '8788' ? 'CRON_PORT=8789 ' : ''}node server-workerd.mjs --build --serve`);
+    const cronSetting = port === '8788' ? 'CRON_PORT=8789 ' : '';
+    console.log(`         or: ${portSetting}${cronSetting}npm run selfhost:build && ${cronSetting}npm run selfhost`);
   } else if (local) {
     const host = new URL(canonicalOrigin).host;
     console.log(`
-Start it with: node server.mjs --build
-           or: node server-workerd.mjs --build --serve
+Start it with: npm run selfhost:build && npm run selfhost
 It listens on http://127.0.0.1:8787 (set PORT/HOST to change). Route ${host}
 to that address with a tunnel or reverse proxy, for example:
   Cloudflare Tunnel  cloudflared tunnel route dns <tunnel> ${host}

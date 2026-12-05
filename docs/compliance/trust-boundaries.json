@@ -197,7 +197,7 @@
         { "file": "src/features/plugins/registry.ts", "contains": "redirect: 'manual'" },
         { "file": "src/features/plugins/registration-form.ts", "contains": "if (isPrivateHost(parsed.hostname))" },
         { "file": "src/features/plugins/registry.ts", "contains": "Plugin URL is not an allowed destination" },
-        { "file": "server-workerd.mjs", "contains": "network: { allow: [\"public\"]" }
+        { "file": "scripts/build-workerd.mjs", "contains": "network: { allow: [\"public\"]" }
       ],
       "tests": [
         { "file": "test/routes.test.ts", "title": "allows HTTPS plugin URLs and only localhost for HTTP plugin URLs" },

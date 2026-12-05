@@ -1,5 +1,5 @@
-// Thumbnail service for CMS_RUNTIME=workerd. Plain workerd has no Images
-// binding (Miniflare's runs on sharp in its Node process), so server-workerd.mjs
+// Thumbnail service for the self-hosted CMS. Plain workerd has no Images
+// binding (Miniflare's runs on sharp in Node), so scripts/build-workerd.mjs
 // binds IMAGE_RESIZER to this server and the media preview route posts images
 // here. It listens on loopback only, loads sharp on the first request, and
 // answers with image/webp or an error status, on which the CMS serves the

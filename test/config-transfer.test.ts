@@ -325,6 +325,26 @@ it('applies at most one batch of changes per request and continues on the next',
   expect((await env.DB.prepare('SELECT COUNT(*) n FROM taxonomies').first<{ n: number }>())!.n).toBe(taxonomies.length);
 });
 
+it('gives imported taxonomies and tags ids above the stored maximum, not the same-second random default', async () => {
+  // The legacy default is (seconds * 100000 + 16 random bits), which collided
+  // within one import batch. A seed far above that range proves the allocator.
+  const floor = 90_000_000_000_000;
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO taxonomies(id, slug, name) VALUES (?, 'seed', 'Seed')").bind(floor),
+    env.DB.prepare("INSERT INTO tags(id, slug, name) VALUES (?, 'seed', 'Seed')").bind(floor),
+  ]);
+  const count = 5;
+  const bundle = { format: '0xcms-config', version: 1, sections: {
+    taxonomies: Array.from({ length: count }, (_, index) => ({ slug: `t-${index}`, name: `Topic ${index}` })),
+    tags: Array.from({ length: count }, (_, index) => ({ slug: `g-${index}`, name: `Tag ${index}`, weight: 1, taxonomy: null, parent: null, lect: null })),
+  } };
+  expect(await (await call('/admin/settings/transfer/apply', applyForm(bundle, ['taxonomies', 'tags']))).text()).toContain(`"applied":${count * 2}`);
+  for (const table of ['taxonomies', 'tags']) {
+    const ids = (await env.DB.prepare(`SELECT id FROM ${table} WHERE slug <> 'seed' ORDER BY id`).all<{ id: number }>()).results.map((row) => row.id);
+    expect(ids).toEqual(Array.from({ length: count }, (_, index) => floor + 1 + index));
+  }
+});
+
 it('rolls back a role and its grants together, then resumes after the committed import prefix', async () => {
   const bundle = { format: '0xcms-config', version: 1, source: 'source-label', sections: {
     taxonomies: [{ slug: 'import-topic', name: 'Imported topic' }],

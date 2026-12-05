@@ -1,21 +1,33 @@
-// Generate a standalone workerd config, optionally build first or serve it.
-// Node/Miniflare are used during preparation only; the final server is workerd.
-import { localPluginViewsOptions } from './tools/local-plugin-views.mjs';
-import { localAuditBucketOptions } from './tools/local-audit-bucket.mjs';
-import { execFileSync, spawn } from "node:child_process";
+// Generate a standalone workerd config (config.capnp) for self-hosting the CMS.
+// This only builds: Node and Miniflare run while generating, then exit;
+// scripts/workerd.sh serves config.capnp on plain workerd.
+//
+//   node scripts/build-workerd.mjs               build and bundle, then write config.capnp
+//   node scripts/build-workerd.mjs --no-bundle   write config.capnp from the last bundle
+//
+// Bindings and vars come from wrangler.toml, secrets from .dev.vars, and HOST /
+// PORT (default 127.0.0.1:8787) / CRON_PORT (default 8788) / RESIZE_PORT /
+// LOCAL_PLUGIN_ROUTES / PLUGIN_VIEWS_DIR from .env; variables already set in the
+// shell win. State lives in .wrangler/state/v3, shared with `npm run dev`. The
+// config embeds secrets and absolute paths: regenerate it after changing any.
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve, join } from "node:path";
-import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { unstable_getMiniflareWorkerOptions, unstable_readConfig } from "wrangler";
+import { localPluginViewsOptions } from '../tools/local-plugin-views.mjs';
+import { localAuditBucketOptions } from '../tools/local-audit-bucket.mjs';
 
+// Paths below are relative to the repo root, wherever this is run from.
+process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 try { process.loadEnvFile(".env"); } catch (error) {
   if (error.code !== "ENOENT") throw error;
 }
 const args = new Set(process.argv.slice(2));
 for (const arg of args) {
-  if (!["--build", "--serve"].includes(arg)) throw new Error(`Unknown argument: ${arg}`);
+  if (arg !== "--no-bundle") throw new Error(`Unknown argument: ${arg}`);
 }
 const host = process.env.HOST ?? "127.0.0.1";
 const port = Number(process.env.PORT ?? 8787);
@@ -25,10 +37,12 @@ if (![port, cronPort].every((n) => Number.isInteger(n) && n > 0 && n < 65536) ||
 }
 const configPath = resolve("config.capnp");
 const bundle = "dist/worker/index.js";
-if (args.has("--build")) {
+// `wrangler deploy --dry-run` runs the [build] command (npm run build) and then
+// bundles src/index.ts the same way a deploy would, without uploading anything.
+if (!args.has("--no-bundle")) {
   execFileSync("node_modules/.bin/wrangler", ["deploy", "--dry-run", "--outdir", "dist/worker", "--config", "wrangler.toml"], { stdio: "inherit" });
 }
-if (!existsSync(bundle)) throw new Error(`No ${bundle}. Run node server-workerd.mjs --build first.`);
+if (!existsSync(bundle)) throw new Error(`No ${bundle}. Run node scripts/build-workerd.mjs without --no-bundle first.`);
 const config = unstable_readConfig({ config: "wrangler.toml" });
 const { workerOptions } = unstable_getMiniflareWorkerOptions("wrangler.toml");
 const localViews = localPluginViewsOptions();
@@ -125,12 +139,37 @@ export default { async fetch(request, env) {
   return new Response("Scheduled jobs completed\\n");
 } };`, [{ name: "CMS", service: { name: cms } }]) });
 
+// LOCAL_PLUGIN_ROUTES="localhost:8790=host.docker.internal:8790,...": a plugin
+// registered as http://localhost:<port> is served by a process on this host.
+// Only those exact http origins go to the given address; everything else still
+// takes the public-only "internet" network below.
+const localRoutes = {};
+for (const entry of (process.env.LOCAL_PLUGIN_ROUTES ?? "").split(",").map((item) => item.trim()).filter(Boolean)) {
+  const [from, to, extra] = entry.split("=");
+  if (extra !== undefined || !/^localhost:\d{1,5}$/.test(from) || !/^[A-Za-z0-9.-]+:\d{1,5}$/.test(to ?? "")) {
+    throw new Error(`LOCAL_PLUGIN_ROUTES entry "${entry}" must be localhost:<port>=<host>:<port>.`);
+  }
+  const name = `cms:local-plugin:${Object.keys(localRoutes).length}`;
+  services.set(name, { name, external: { address: to, http: {} } });
+  localRoutes[from] = name;
+}
+const outbound = Object.keys(localRoutes).length ? "cms:outbound" : "internet";
+if (outbound === "cms:outbound") {
+  services.set(outbound, { name: outbound, worker: worker(`
+export default { fetch(request, env) {
+  const url = new URL(request.url);
+  const route = url.protocol === "http:" ? ${JSON.stringify(localRoutes)}[url.host] : undefined;
+  return (route ? env[route] : env.INTERNET).fetch(request);
+} };`, [{ name: "INTERNET", service: { name: "internet" } },
+    ...Object.values(localRoutes).map((name) => ({ name, service: { name } }))]) });
+}
+
 // Keep only the services reachable from the standalone sockets. Optional
 // loopback bindings are for Miniflare logging/pretty errors, not storage I/O.
 for (const service of services.values()) {
   if (!service.worker) continue;
   service.worker.bindings = (service.worker.bindings ?? []).filter((binding) => binding.service?.name !== "loopback");
-  if (service.worker.globalOutbound?.name === "outbound:0") service.worker.globalOutbound = { name: "internet" };
+  if (service.worker.globalOutbound?.name === "outbound:0") service.worker.globalOutbound = { name: outbound };
   // The debug JSON omits the inMemory Void union member; spell it out below.
   if (service.worker.durableObjectStorage && !Object.keys(service.worker.durableObjectStorage).length) {
     service.worker.durableObjectStorage = { inMemory: null };
@@ -180,20 +219,12 @@ const output = {
 const configTemp = mkdtempSync(join(dirname(configPath), ".cms-workerd-"));
 try {
   const stagedConfig = join(configTemp, "config.capnp");
-  writeFileSync(stagedConfig, `# Generated by server-workerd.mjs; contains local secrets.\nusing Workerd = import "/workerd/workerd.capnp";\nconst config :Workerd.Config = ${capnp(output)};\n`, { flag: "wx", mode: 0o600 });
+  writeFileSync(stagedConfig, `# Generated by scripts/build-workerd.mjs; contains local secrets.\nusing Workerd = import "/workerd/workerd.capnp";\nconst config :Workerd.Config = ${capnp(output)};\n`, { flag: "wx", mode: 0o600 });
   renameSync(stagedConfig, configPath);
 } finally {
   rmSync(configTemp, { recursive: true, force: true });
 }
-console.log(`Generated ${configPath}. Run: node_modules/.bin/workerd serve --experimental config.capnp`);
-console.log(`Cron socket: POST http://127.0.0.1:${cronPort}/ (external scheduler required). ${resizePort
+console.log(`Generated ${configPath}. Run: scripts/workerd.sh (or node_modules/.bin/workerd serve --experimental config.capnp)`);
+console.log(`It serves on ${host}:${port}${publicOrigin ? ` as ${publicOrigin}` : ""}; cron socket POST http://127.0.0.1:${cronPort}/. ${resizePort
   ? `Media previews are resized by the IMAGE_RESIZER service on 127.0.0.1:${resizePort}.`
   : "Images transforms are disabled."}`);
-if (args.has("--serve")) {
-  const require = createRequire(import.meta.url);
-  const workerd = require("workerd");
-  const child = spawn(workerd.default ?? workerd, ["serve", "--experimental", configPath], { stdio: "inherit" });
-  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
-  child.on("error", (error) => { console.error(error); process.exitCode = 1; });
-  child.on("exit", (code, signal) => { process.exitCode = code ?? (signal ? 1 : 0); });
-}

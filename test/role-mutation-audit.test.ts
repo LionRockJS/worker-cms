@@ -134,7 +134,9 @@ it('rolls back role creation on an audit outage and sends only an incomplete coa
   const incident = await (await env.AUDIT_OUTAGE_BUCKET!.get(objects.objects[0].key))!.json<Record<string, unknown>>();
   expect(incident).toMatchObject({ reason: 'health', eventCount: 0, captureComplete: false });
   expect(alerts).toHaveLength(1); expect(alerts[0]).toMatchObject({ reason: 'health', captureComplete: false });
-  expect(JSON.stringify(alerts)).not.toContain(role); expect(JSON.stringify(alerts)).not.toContain('8100');
+  expect(JSON.stringify(alerts)).not.toContain(role);
+  // The random incident UUID and timestamp can contain the digits 8100 by chance.
+  expect(JSON.stringify(alerts.map(({ incidentId: _id, observedAt: _at, ...rest }) => rest))).not.toContain('8100');
 });
 
 it('refuses role creation that would activate pre-existing orphan permissions', async () => {

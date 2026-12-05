@@ -14,6 +14,7 @@ import { ensurePluginTags } from '../tag-ensure-evidence';
 import { ensurePluginTaxonomies } from '../taxonomy-ensure';
 import { advancedSearchPathSpecs } from '../../../core/search/database/search';
 import { pageTypeScopeAllows } from '../page-types';
+import { resolveSensitiveFields } from '../../../core/compliance/field-crypto/sensitive-fields';
 
 export const contentApiRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
@@ -37,6 +38,13 @@ contentApiRoutes.get('/content-meta', async (c) => {
   for (const pageType of types) {
     pathSpecs[pageType] = advancedSearchPathSpecs([pageType], config).map(({ path, kind }) => ({ path, kind }));
   }
+  // Field paths, not values: a plugin masks these for users without PII reveal.
+  const declared = await resolveSensitiveFields(c.env);
+  const sensitiveFields: Record<string, string[]> = {};
+  for (const pageType of types) {
+    const fields = Object.keys(declared[pageType]?.fields ?? {});
+    if (fields.length) sensitiveFields[pageType] = fields;
+  }
 
   return c.json({
     page_types: allTypes,
@@ -44,6 +52,7 @@ contentApiRoutes.get('/content-meta', async (c) => {
     default_language: config.defaultLanguage,
     taxonomies: taxonomy.taxonomies.map(({ name, slug }) => ({ name, slug })),
     path_specs: pathSpecs,
+    sensitive_fields: sensitiveFields,
   });
 });
 
