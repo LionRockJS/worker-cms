@@ -32,8 +32,42 @@ sudo usermod -aG docker "$USER"
 Avahi announces `<hostname>.local` on the network. Log out and back in after
 `usermod`; until then `docker` fails with "permission denied".
 
-Node is not needed on the Pi: the image brings its own. Install it only to run
-repository tools there, such as `npm run apple:client-secret`.
+Node is not needed for the CMS container itself (the image brings its own), but
+install it with `nvm` and `pm2` if you run host-side Node tools (such as
+`npm run apple:client-secret`) or manage self-hosted plugins/services on the Pi.
+
+### Node (nvm) and PM2
+
+Install `nvm` and the current LTS release of Node:
+
+```bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+source ~/.nvm/nvm.sh
+nvm install --lts
+```
+
+Install `pm2` globally and register its systemd startup unit (run the `sudo`
+command that `pm2 startup` prints, then save your process list with `pm2 save`
+once processes are running):
+
+```bash
+npm install -g pm2
+pm2 startup
+```
+
+Delay PM2's startup unit by 30 seconds on boot so the network, clock, and
+Docker bridge are up before managed processes start:
+
+```bash
+sudo systemctl edit pm2-<username>
+```
+
+Add the following override, then save and exit:
+
+```ini
+[Service]
+ExecStartPre=/bin/sleep 30
+```
 
 ## 3. Start Docker after the clock is set
 
