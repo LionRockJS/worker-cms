@@ -91,10 +91,10 @@ lifecycle machinery. Batch lect updates omit live editor Page Sync notifications
 
 | Operation or resource | Limit and behavior |
 | --- | --- |
-| General request body | 5 MiB, unless an exception below applies; oversized bodies return HTTP 413 `body_too_large`. Actual streamed bytes are counted. |
+| General request body | 25 MiB, unless an exception below applies; oversized bodies return HTTP 413 `body_too_large`. Actual streamed bytes are counted. |
 | Enrollment claim body | 4 KiB. |
 | State request body | 72 KiB; the stored JSON value has the smaller 64 KiB limit below. |
-| File upload body | 16 MiB. |
+| File upload body | 25 MiB. |
 | Page list | Default 50 rows, clamped to 1–500; paginate with `offset`. `count=0` skips the total query and returns `total: -1`. |
 | Advanced search | Default 20 rows, clamped to 1–500; `page` starts at 1. |
 | Batched lists | At most 20 queries and a combined requested limit of 500 pages; each query requests 1–500. Oversize returns 413 `batch_too_large`. |

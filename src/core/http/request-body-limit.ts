@@ -7,11 +7,11 @@ export const limitRequestBody = createMiddleware<{ Bindings: Env; Variables: Var
   const path = c.req.path;
   const max = path === '/admin/upload' ? 32 * 1024 * 1024
     : path === '/admin/settings/system/icon-sprite' ? MAX_ICON_SPRITE_BYTES + 8 * 1024
-    : path === '/__cms/files' ? 16 * 1024 * 1024
+    : path === '/__cms/files' ? 25 * 1024 * 1024
     : path.startsWith('/__cms/state/') ? 72 * 1024
     : path === '/__cms/tenant/claim' ? 4096
     : path.startsWith('/auth/') ? 64 * 1024
-    : 5 * 1024 * 1024;
+    : 25 * 1024 * 1024;
   const length = c.req.header('content-length');
   if (length !== undefined && (!/^\d+$/.test(length) || Number(length) > max)) {
     return c.json({ error: 'body_too_large', max_bytes: max }, 413);
