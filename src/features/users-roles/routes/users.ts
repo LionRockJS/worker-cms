@@ -270,9 +270,9 @@ usersRoutes.post('/users/:id/delete', requirePermission('users:manage'), async (
     return c.redirect(`/admin/users?${await notice(c, 'You cannot remove your own user', 'error')}`);
   }
 
-  const user = await c.env.DB.prepare('SELECT id, role FROM users WHERE id = ?')
+  const user = await c.env.DB.prepare('SELECT id, role, login_account_id FROM users WHERE id = ?')
     .bind(id)
-    .first<Pick<User, 'id' | 'role'>>();
+    .first<Pick<User, 'id' | 'role' | 'login_account_id'>>();
   if (!user) return c.notFound();
 
   if (!canManageRoleValue(authorization, user.role)) {
@@ -291,7 +291,7 @@ usersRoutes.post('/users/:id/delete', requirePermission('users:manage'), async (
   }
 
   if (!safeRoleAuditValue(user.role)) return unsafeAccessEvidence(c);
-  const classification = await accessMutationClass(c.env, ['users', 'roles', 'sessions', 'user_oauth_identities']);
+  const classification = await accessMutationClass(c.env, ['users', 'login_accounts', 'roles', 'sessions', 'user_oauth_identities']);
   if (classification === null) return auditUnavailable(c);
   const refusedRead = await flushReadAudit(c);
   if (refusedRead) return refusedRead;
@@ -314,6 +314,10 @@ usersRoutes.post('/users/:id/delete', requirePermission('users:manage'), async (
         .bind(id, user.role, hasAdminRole(user.role) ? 1 : 0, id),
       evidence.write,
       evidence.guard,
+      // An individual login account ends with its only user. After the
+      // evidence, which checks the user delete itself changed a row.
+      c.env.DB.prepare(`DELETE FROM login_accounts WHERE id = ? AND login_mode = 'individual'
+        AND NOT EXISTS (SELECT 1 FROM users WHERE login_account_id = ?)`).bind(user.login_account_id ?? null, user.login_account_id ?? null),
       abortIf(c.env, `EXISTS (SELECT 1 FROM users WHERE id = ?)
           OR EXISTS (SELECT 1 FROM sessions WHERE user_id = ?)
           OR EXISTS (SELECT 1 FROM user_oauth_identities WHERE user_id = ?)

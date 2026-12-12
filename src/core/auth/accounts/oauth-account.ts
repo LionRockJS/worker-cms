@@ -34,7 +34,7 @@ async function accountSnapshot(c: AppContext, userId: number, identity: OAuthAcc
 async function accountClass(c: AppContext) {
   const policy = await resolveDataClasses(c.env, true);
   if (!policy.ok) throw new Error('OAuth account classification unavailable');
-  const classes = ['users', 'user_oauth_identities', 'roles', 'role_permissions', 'sessions']
+  const classes = ['users', 'login_accounts', 'user_oauth_identities', 'roles', 'role_permissions', 'sessions']
     .map(table => classFor(policy, 'table', table));
   return { policy, dataClass: strongestClass(classes) };
 }
@@ -103,7 +103,14 @@ export async function updateOAuthProfile(c: AppContext, userId: number, identity
     { userId: String(userId), roles: before.role, sessionSid: null, via: `oauth:${identity.provider}` }, undefined, policy);
     statements.push(c.env.DB.prepare('UPDATE users SET email = ?, name = ?, avatar_url = ? WHERE id = ?')
       .bind(after.email, after.name, after.avatar_url, userId), audit.write, audit.guard);
+    // An individual login account carries its only user's email.
+    if (fields.includes('email')) {
+      statements.push(c.env.DB.prepare(`UPDATE login_accounts SET email = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE login_mode = 'individual' AND id = (SELECT login_account_id FROM users WHERE id = ?)`).bind(after.email, userId));
+    }
   }
+  statements.push(abortIf(c.env, `EXISTS (SELECT 1 FROM users u JOIN login_accounts a ON a.id = u.login_account_id
+    WHERE u.id = ? AND a.login_mode = 'individual' AND a.email IS NOT u.email)`, [userId]));
   statements.push(snapshotGuard(c, after), identityGuard(c.env, identity, userId, true), classificationPolicyGuard(c.env, policy), selectUser(c, userId));
   return batchUser(await c.env.DB.batch(statements));
 }

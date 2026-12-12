@@ -1361,6 +1361,8 @@ describe('admin routes', () => {
     )
       .bind(2, 'editor-session')
       .run();
+    await env.DB.prepare("INSERT OR IGNORE INTO login_accounts (id, email) SELECT 7702, email FROM users WHERE id = 2").run();
+    await env.DB.prepare('UPDATE users SET login_account_id = 7702 WHERE id = 2').run();
 
     const response = await fetchWorker('/admin/users/2/delete', {
       method: 'POST',
@@ -1372,6 +1374,7 @@ describe('admin routes', () => {
     expect(await env.DB.prepare('SELECT id FROM users WHERE id = ?').bind(2).first()).toBeNull();
     expect(await env.DB.prepare('SELECT id FROM user_oauth_identities WHERE user_id = ?').bind(2).first()).toBeNull();
     expect(await env.DB.prepare('SELECT id FROM sessions WHERE user_id = ?').bind(2).first()).toBeNull();
+    expect(await env.DB.prepare('SELECT id FROM login_accounts WHERE id = 7702').first()).toBeNull();
     expect(await env.DB.prepare('SELECT action, target_type, target_id FROM audit_events WHERE action = ?')
       .bind('user.delete')
       .first()).toEqual({ action: 'user.delete', target_type: 'user', target_id: '2' });

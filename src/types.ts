@@ -80,6 +80,8 @@ export interface User {
   name: string;
   avatar_url: string | null;
   role: string;
+  /** The login account this user signs in through (docs/sub-account-plan.md). */
+  login_account_id?: number | null;
 }
 
 /** The user columns a session is issued for and guarded against

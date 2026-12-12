@@ -39,6 +39,21 @@ CREATE TABLE IF NOT EXISTS users(
     ip_unrestricted INTEGER NOT NULL DEFAULT 0 CHECK(ip_unrestricted IN (0, 1)),
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
+    -- login_account_id and can_manage_profiles are added by
+    -- migrations/0019_login_accounts.sql (SQLite cannot add a column idempotently).
+);
+
+-- 1b. Login accounts – who signs in. Each user (a person) belongs to one;
+--     an 'individual' account has exactly one user, a 'profiles' account
+--     is a family whose members choose their user after sign-in.
+--     See docs/sub-account-plan.md.
+CREATE TABLE IF NOT EXISTS login_accounts(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT UNIQUE NOT NULL,
+    login_mode TEXT NOT NULL DEFAULT 'individual' CHECK(login_mode IN ('individual', 'profiles')),
+    disabled_at DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 -- 2. Sessions – stores hashed refresh tokens for revocation support
