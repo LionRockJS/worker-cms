@@ -1,4 +1,4 @@
-import { legacyPageFilter } from '../../../core/auth/access/page-access';
+import { pluginPageFilter } from '../acting-user';
 // Page read/write for /__cms: list, search, get, create, update, duplicate,
 // publish and delete.
 //
@@ -249,7 +249,7 @@ pagesApiRoutes.get('/pages', async (c) => {
   const lookupIds = idsParam.map((value) => parseInt(value, 10));
 
   const params: unknown[] = [pageType];
-  let where = `WHERE page_type = ? AND ${legacyPageFilter('p.uuid')}`;
+  let where = `WHERE page_type = ? AND ${pluginPageFilter(c, 'p.uuid', 'read')}`;
   if (lookupIds.length || slugsParam.length) {
     // JSON-array binds (not one placeholder per value) keep a 500-entry lookup
     // within D1's 100-bound-parameters-per-query limit.
@@ -450,7 +450,7 @@ pagesApiRoutes.post('/pages/list-batch', async (c) => {
     const sort = LIST_BATCH_SORTS[query.sort];
     // Field and range paths are inlined (keys validated by LECT_FIELD_KEY) so
     // an expression index on them can be used, as in GET /pages.
-    let where = `page_type = ? AND ${legacyPageFilter('pages.uuid')}`;
+    let where = `page_type = ? AND ${pluginPageFilter(c, 'pages.uuid', 'read')}`;
     const whereParams: unknown[] = [query.pageType];
     if (query.ids) {
       where += ' AND id IN (SELECT value FROM json_each(?))';
@@ -610,7 +610,7 @@ pagesApiRoutes.post('/pages/search', async (c) => {
   const operator = advancedSearchOperator(typeof body.operator === 'string' ? body.operator : undefined);
 
   const result = await performAdvancedSearch(c.env.DB, pageTypes, criteria, operator, {
-    access: { sql: legacyPageFilter('p.uuid'), args: [] },
+    access: { sql: pluginPageFilter(c, 'p.uuid', 'read'), args: [] },
     // Plugins read sealed fields in clear, so they may search them too.
     blind: await BlindSearch.forEnv(c.env, true),
     limit,
@@ -647,7 +647,7 @@ pagesApiRoutes.get('/pages/:id', async (c) => {
   const id = asFiniteNumber(c.req.param('id'));
   if (id === null) return c.json({ error: 'invalid_id' }, 400);
 
-  const page = await c.env.DB.prepare(`SELECT * FROM pages WHERE id = ? AND ${legacyPageFilter('pages.uuid')}`).bind(id).first<Page>();
+  const page = await c.env.DB.prepare(`SELECT * FROM pages WHERE id = ? AND ${pluginPageFilter(c, 'pages.uuid', 'read')}`).bind(id).first<Page>();
   if (!page) return c.json({ error: 'not_found' }, 404);
   if (!pageTypeScopeAllows(auth.readableTypes, page.page_type ?? '')) return forbiddenPageType(c, auth, page.page_type ?? '');
   recordPageReads('page.read', [page], { actor: apiActor(c, auth.pluginId) });

@@ -1,5 +1,6 @@
 import { pluginActingToken } from '../acting-user';
-import { legacyPageFilter } from '../../../core/auth/access/page-access';
+import { legacyPageFilter, memberPageFilter } from '../../../core/auth/access/page-access';
+import { isFamilyMember } from '../../../core/auth/accounts/login-account';
 import { fetchPluginView } from '../view-source';
 import { auditPluginDisclosure } from '../disclosure-audit';
 import { limitedBytes } from '../../../core/http/body-limit';
@@ -361,7 +362,10 @@ async function proxyToPlugin(c: AppContext): Promise<Response> {
     const pageId = Number(upstreamResponse.headers.get('x-cms-editor-page-id'));
     let editPresence: { pageId: string; currentUserId: string; userAvatar: string } | null = null;
     if (clientView && Number.isSafeInteger(pageId) && pageId > 0) {
-      const page = await c.env.DB.prepare(`SELECT page_type FROM pages WHERE id = ? AND ${legacyPageFilter('pages.uuid')}`).bind(pageId).first<{ page_type: string }>();
+      // A family member edits only pages their own page access allows.
+      const memberId = Number(c.get('user').sub);
+      const access = await isFamilyMember(c.env, memberId) ? memberPageFilter(memberId, 'write', 'pages.uuid') : legacyPageFilter('pages.uuid');
+      const page = await c.env.DB.prepare(`SELECT page_type FROM pages WHERE id = ? AND ${access}`).bind(pageId).first<{ page_type: string }>();
       if (page && Object.hasOwn(plugin.manifest.contentTypes?.blueprint ?? {}, page.page_type)) {
         const user = c.get('user');
         const canWrite = effectivePermissions(await resolveRolePermissions(c.env), user.role).has('content:write');

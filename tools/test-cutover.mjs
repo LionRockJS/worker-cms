@@ -11,12 +11,13 @@ import { assertReplaceable, copySql, sequenceSql, verifyCutover } from './cutove
 const migrationsDir = fileURLToPath(new URL('../migrations/', import.meta.url));
 const migrationNames = readdirSync(migrationsDir).filter((name) => /^\d{4}_.*\.sql$/.test(name)).sort();
 
-/** A database as it stood before login accounts: strict users, no 0019. */
+/** A database as it stood before login accounts: strict users, no 0019 or 0022. */
 function legacyBaseline(sql) {
   const strict = sql
     .replace(/oauth_id TEXT UNIQUE,/, 'oauth_id TEXT UNIQUE NOT NULL,')
     .replace(/email TEXT NOT NULL,\n/, 'email TEXT UNIQUE NOT NULL,\n')
-    .replace(/CREATE TABLE IF NOT EXISTS login_accounts\([\s\S]*?\n\);\n/, '');
+    .replace(/CREATE TABLE IF NOT EXISTS login_accounts\([\s\S]*?\n\);\n/, '')
+    .replace(/CREATE TRIGGER IF NOT EXISTS family_page_policy_\w+[\s\S]*?\nEND;\n/g, '');
   assert.notEqual(strict, sql);
   assert.doesNotMatch(strict, /CREATE TABLE IF NOT EXISTS login_accounts/);
   return strict;
@@ -27,7 +28,7 @@ function database({ legacy }) {
   db.exec('PRAGMA foreign_keys = ON');
   db.exec('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)');
   for (const name of migrationNames) {
-    if (legacy && name === '0019_login_accounts.sql') continue;
+    if (legacy && ['0019_login_accounts.sql', '0022_family_page_policy.sql'].includes(name)) continue;
     const sql = readFileSync(path.join(migrationsDir, name), 'utf8');
     db.exec(legacy && name === '0001_initial_schema.sql' ? legacyBaseline(sql) : sql);
     db.prepare('INSERT INTO d1_migrations (name) VALUES (?)').run(name);

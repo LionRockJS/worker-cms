@@ -330,6 +330,21 @@ describe('family management', () => {
     await signIn(8101, '640271');
   });
 
+  it('refuses to switch a login to family profiles while one of its users owns a page shared beyond them', async () => {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO login_accounts (id, email) VALUES (8401, 'open@example.invalid')"),
+      env.DB.prepare(`INSERT INTO users (id, oauth_id, email, name, role, login_account_id, can_manage_profiles)
+        VALUES (8401, 'eventuai:open', 'open@example.invalid', 'Open', 'family', 8401, 1)`),
+      env.DB.prepare("INSERT INTO profile_pins (user_id, pin_hash, key_version) VALUES (8401, '" + '0'.repeat(64) + "', 1)"),
+      env.DB.prepare("INSERT INTO page_access_policies (page_uuid, owner_id, mode) VALUES ('fa000000-0000-4000-8000-000000008401', 8401, 644)"),
+    ]);
+    const now = Math.floor(Date.now() / 1000);
+    const admin = `access_token=${await signJWT({ sub: '8900', email: 'admin@example.invalid', name: 'Admin', role: 'admin', type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
+    expect(location(await post('/admin/family/accounts/8401/activate', admin))).toContain('shared with a role or everyone');
+    expect((await env.DB.prepare('SELECT login_mode FROM login_accounts WHERE id = 8401').first<{ login_mode: string }>())?.login_mode).toBe('individual');
+    await env.DB.prepare("DELETE FROM page_access_policies WHERE page_uuid = 'fa000000-0000-4000-8000-000000008401'").run();
+  });
+
   it('lets a site administrator enrol a first manager, who sets a PIN before the switch to profiles revokes earlier sessions', async () => {
     await env.DB.batch([
       env.DB.prepare("INSERT INTO login_accounts (id, email) VALUES (8301, 'parent@example.invalid'), (8302, 'staff@example.invalid')"),

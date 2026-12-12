@@ -15,6 +15,7 @@ import type { BaseTemplateProps } from '../../../core/render/layout-types';
 import { renderView } from '../../../core/render/client-view';
 import { fetchEditorUsers } from '../../../core/auth/accounts/database/user-display';
 import { recordPageReads, recordTableReads } from '../../../core/compliance/audit/access-log';
+import { isFamilyMember } from '../../../core/auth/accounts/login-account';
 
 type Account = { id: number; name: string };
 export const pageAccessRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -97,6 +98,10 @@ pageAccessRoutes.post('/pages/:id/access', async c => {
     return c.text('Invalid page access change.', 400);
   }
   if (!owner) return c.text('Assign an active owner first.', 400);
+  // Enforced for every writer by a trigger; refuse clearly here first.
+  if ((mode % 100 !== 0 || group !== null) && await isFamilyMember(c.env, owner)) {
+    return c.text('A family member\'s page stays private to its owner. Share it by adding an editor.', 400);
+  }
 
   const authority = await captureSelfAuthorization(c.env, c.get('user'));
   if (!authority.allowed) return c.text('Forbidden', 403);

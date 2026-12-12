@@ -1,3 +1,4 @@
+import type { Env } from '../../../types';
 import { coreExtensions } from '../../extensions';
 
 /**
@@ -22,4 +23,10 @@ export function accountAllowsSessionSql(alias = 'u'): string {
   const profiles = profilesAvailable() ? '' : " OR a.login_mode = 'profiles'";
   return `NOT EXISTS (SELECT 1 FROM login_accounts a WHERE a.id = ${alias}.login_account_id
     AND (a.disabled_at IS NOT NULL${profiles}))`;
+}
+
+/** True when the user belongs to a `profiles` (family) login account. */
+export async function isFamilyMember(env: Env, userId: number): Promise<boolean> {
+  return !!await env.DB.prepare(`SELECT 1 FROM users u JOIN login_accounts a ON a.id = u.login_account_id
+    WHERE u.id = ? AND a.login_mode = 'profiles'`).bind(userId).first();
 }

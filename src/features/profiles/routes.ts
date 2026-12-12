@@ -355,6 +355,10 @@ profilesRoutes.post('/family/members/:id/manager', async (c) => {
 profilesRoutes.use('/family/accounts', requirePermission('users:manage'));
 profilesRoutes.use('/family/accounts/*', requirePermission('users:manage'));
 
+/** A page policy a family member may not own: shared with a role or everyone. */
+const OPEN_FAMILY_PAGES = `SELECT 1 FROM page_access_policies acl JOIN users u ON u.id = acl.owner_id
+  WHERE u.login_account_id = ? AND (acl.mode % 100 <> 0 OR acl.group_role IS NOT NULL)`;
+
 interface AccountRow { id: number; email: string; login_mode: string; disabled: number; members: number; managers: number; managers_with_pin: number }
 
 profilesRoutes.get('/family/accounts', async (c) => {
@@ -407,6 +411,9 @@ profilesRoutes.post('/family/accounts/:id/activate', async (c) => {
     AND EXISTS (SELECT 1 FROM users u JOIN profile_pins p ON p.user_id = u.id WHERE u.login_account_id = a.id AND u.can_manage_profiles = 1 AND u.disabled_at IS NULL)`)
     .bind(accountId).first();
   if (!ready || !await familySchemaReady(c.env)) return back(c, 'The family needs an active manager with a PIN first.', 'error', to);
+  if (await c.env.DB.prepare(OPEN_FAMILY_PAGES).bind(accountId).first()) {
+    return back(c, 'A user of this login owns a page shared with a role or everyone. Make it private (mode 600, no group) first.', 'error', to);
+  }
   // Every earlier session ends with the switch, so none can bypass the chooser.
   const revoked = await sessionRevocation(c.env, 'account', accountId);
   const evidence = await familyEvidence(c, { action: 'profile.activate', entityType: 'login_account', entityId: accountId,
@@ -417,6 +424,7 @@ profilesRoutes.post('/family/accounts/:id/activate', async (c) => {
     abortIf(c.env, 'changes() <> 1'),
     abortIf(c.env, `NOT EXISTS (SELECT 1 FROM users u JOIN profile_pins p ON p.user_id = u.id
       WHERE u.login_account_id = ? AND u.can_manage_profiles = 1 AND u.disabled_at IS NULL)`, [accountId]),
+    abortIf(c.env, `EXISTS (${OPEN_FAMILY_PAGES})`, [accountId]),
     ...revoked.statements, evidence.write, evidence.guard,
   ]);
   return back(c, 'Switched to family profiles. Its members now choose themselves after signing in.', 'flash', to);

@@ -360,6 +360,20 @@ CREATE INDEX IF NOT EXISTS idx_audit_mutation_outbox_due ON audit_mutation_outbo
 CREATE INDEX IF NOT EXISTS idx_user_oauth_identities_user_id ON user_oauth_identities(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_previous_refresh ON sessions(previous_refresh_token_hash);
 
+-- A page owned by a family member stays private to that member: group and
+-- others digits 0 and no group role. Share it through page_edit_grants.
+-- Every writer (admin route, plugins, imports) is held to this.
+CREATE TRIGGER IF NOT EXISTS family_page_policy_insert BEFORE INSERT ON page_access_policies
+WHEN (NEW.mode % 100 <> 0 OR NEW.group_role IS NOT NULL) AND EXISTS (SELECT 1 FROM users u
+  JOIN login_accounts a ON a.id = u.login_account_id WHERE u.id = NEW.owner_id AND a.login_mode = 'profiles') BEGIN
+  SELECT RAISE(ABORT, 'family_page_policy');
+END;
+CREATE TRIGGER IF NOT EXISTS family_page_policy_update BEFORE UPDATE ON page_access_policies
+WHEN (NEW.mode % 100 <> 0 OR NEW.group_role IS NOT NULL) AND EXISTS (SELECT 1 FROM users u
+  JOIN login_accounts a ON a.id = u.login_account_id WHERE u.id = NEW.owner_id AND a.login_mode = 'profiles') BEGIN
+  SELECT RAISE(ABORT, 'family_page_policy');
+END;
+
 -- ── Triggers for updated_at column automatic updates ─────────
 CREATE TRIGGER IF NOT EXISTS users_updated_at AFTER UPDATE ON users WHEN old.updated_at < CURRENT_TIMESTAMP BEGIN
     UPDATE users SET updated_at = CURRENT_TIMESTAMP WHERE id = old.id;

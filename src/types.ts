@@ -434,5 +434,5 @@ export interface Variables {
   /** Set by requirePageSync when access came from a plugin sync grant: its expiry in seconds. */
   syncGrantExp?: number;
   /** Set by plugin authentication: the user a /__cms caller acts for, null for none. */
-  actingUser?: { id: number; verified: boolean } | null;
+  actingUser?: { id: number; verified: boolean; member?: boolean } | null;
 }

@@ -14,11 +14,18 @@
 // else. A presented token that fails verification, or a header naming a
 // different user, rejects the request. Without a token the legacy header still
 // counts, recorded as unverified, until PLUGIN_ACTING_USER_STRICT is "true".
+//
+// A member of a family (`profiles`) login account is only ever named by a
+// token: a bare header naming one is refused. Such a call sees and writes only
+// the pages the member's own page access allows (pluginPageFilter), never
+// pages without a policy, and the pages it creates are private to the member.
 
 import type { AppContext } from '../../core/http/context';
 import type { Env } from '../../types';
 import { timingSafeEqualStr } from '../../core/http/crypto';
 import { pluginTenantId } from './proxy';
+import { accountAllowsSessionSql, isFamilyMember } from '../../core/auth/accounts/login-account';
+import { legacyPageFilter, memberPageFilter, type PageUuidColumn } from '../../core/auth/access/page-access';
 
 export const ACTING_TOKEN_TTL_SECONDS = 15 * 60;
 const VERSION = 'v1';
@@ -27,6 +34,8 @@ const SID = /^\d{1,20}$/; // sessions.id, as JWTPayload.sid carries it
 export interface ActingUser {
   id: number;
   verified: boolean;
+  /** A member of a family login account (only ever set when verified). */
+  member?: boolean;
 }
 
 interface TokenClaims {
@@ -90,7 +99,7 @@ export async function verifyActingToken(
   const expected = await signature(env.JWT_SECRET, { ...binding, userId, sid }, exp);
   if (!timingSafeEqualStr(mac, expected)) return null;
   const live = await env.DB.prepare(
-    `SELECT 1 AS ok FROM users u WHERE u.id = ? AND u.disabled_at IS NULL
+    `SELECT 1 AS ok FROM users u WHERE u.id = ? AND u.disabled_at IS NULL AND ${accountAllowsSessionSql('u')}
        AND (? IS NULL OR EXISTS (SELECT 1 FROM sessions s WHERE s.id = ? AND s.user_id = u.id))`,
   ).bind(userId, sid, sid).first<{ ok: number }>();
   return live ? userId : null;
@@ -118,12 +127,29 @@ export async function resolveActingUser(c: AppContext, pluginId: string, tenantI
     if (id === null) return c.json({ error: 'invalid_acting_token' }, 401);
     const asserted = c.req.header('x-acting-user-id');
     if (asserted !== undefined && assertedUserId(c) !== id) return c.json({ error: 'acting_user_conflict' }, 400);
-    c.set('actingUser', { id, verified: true });
+    c.set('actingUser', { id, verified: true, member: await isFamilyMember(c.env, id) });
     return null;
   }
   const asserted = strict(c.env) ? null : assertedUserId(c);
+  if (asserted !== null && await isFamilyMember(c.env, asserted)) return c.json({ error: 'acting_token_required' }, 401);
   c.set('actingUser', asserted === null ? null : { id: asserted, verified: false });
   return null;
+}
+
+/**
+ * The page filter for a plugin API call: a family member's own page access
+ * (pages without a policy excluded), else the pages without a policy, as for
+ * every service call.
+ */
+export function pluginPageFilter(c: AppContext, uuid: PageUuidColumn, action: 'read' | 'write'): string {
+  const acting = c.get('actingUser');
+  return acting?.member ? memberPageFilter(acting.id, action, uuid) : legacyPageFilter(uuid);
+}
+
+/** The family member a plugin call acts for, if any. */
+export function actingFamilyMember(c: AppContext): number | null {
+  const acting = c.get('actingUser');
+  return acting?.member ? acting.id : null;
 }
 
 /** The acting user resolved for this request: a verified token user, or the

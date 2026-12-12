@@ -78,18 +78,20 @@
       "name": "Plugin API (/__cms)",
       "direction": "inbound",
       "counterpart": "Registered plugin Workers",
-      "trust": "The registered plugin id with its current shared secret, then only the page types, scopes and file prefixes the host approved.",
+      "trust": "The registered plugin id with its current shared secret, then only the page types, scopes and file prefixes the host approved. A call for a family member needs a host-signed acting token and sees only that member's page access.",
       "data": ["pages of approved types", "plugin files", "credits", "tenant configuration"],
       "entries": ["public creditApiRoutes", "public pluginApiRoutes", "public pluginTenantRoutes", "public pluginPublishRoutes"],
       "guards": [
         { "file": "src/features/plugins/api/auth.ts", "contains": "export async function authenticatePlugin" },
-        { "file": "src/features/plugins/api/auth.ts", "contains": "export function forbiddenPageType" }
+        { "file": "src/features/plugins/api/auth.ts", "contains": "export function forbiddenPageType" },
+        { "file": "src/features/plugins/acting-user.ts", "contains": "export function pluginPageFilter" }
       ],
       "tests": [
         { "file": "test/cms-api.test.ts", "title": "rejects a wrong shared secret" },
         { "file": "test/cms-api.test.ts", "title": "rejects an unknown plugin id" },
         { "file": "test/security-hardening.test.ts", "title": "rejects manifest access expansion without host approval" },
-        { "file": "test/canary-plugin-secret.test.ts", "title": "answers like a wrong secret, records the canary, and bans the IP from /auth" }
+        { "file": "test/canary-plugin-secret.test.ts", "title": "answers like a wrong secret, records the canary, and bans the IP from /auth" },
+        { "file": "test/plugin-family-pages.test.ts", "title": "lists only the member's own and granted pages, never pages without a policy" }
       ]
     },
     {

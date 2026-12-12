@@ -115,6 +115,13 @@ Build in this order. Each stage is usable and testable before the next starts.
 
 Not built yet: the email notice on the tenth wrong PIN, a sidebar entry for managers (the sidebar is permission-based and managers are a flag), moving provider identities between members, a per-request recheck of the member permission limit after an administrator edits a role, and `audit_events.actor_login_account_id`. A member added by a manager gets their PIN in a second batch; if that batch fails the member exists without a PIN and cannot sign in until a manager resets it.
 
+**As built (stage 3).** The member credential is the existing host-signed acting token ([acting user](../src/features/plugins/acting-user.ts)): it already binds the tenant, plugin, member and session. A token is refused once the member is disabled, the session revoked, or the account disabled. A bare `x-acting-user-id` naming a member of a `profiles` account is refused with `acting_token_required`, even outside strict mode.
+
+- For a call whose token names a family member, the plugin page list, list-batch, search, read, update, delete, duplicate and parent checks use that member's page access (`memberPageFilter`), with pages without a policy excluded. Service calls, hooks and publish deliveries keep `legacyPageFilter`. The plugin editor's live-editing check does the same for a signed-in member.
+- A page a member creates through a plugin gets a policy owned by the member with mode `600`, in the same batch as the page.
+- A trigger refuses any policy owned by a family member with a group or others digit above `0` or a `group_role`, whatever writes it (migration `0022_family_page_policy.sql`). The page access screen says so first. Switching a login to `profiles` is refused while one of its users owns such a page.
+- A write to a page the member cannot see is refused like any service write to a page with a policy (503), not with 404.
+
 3. **Enroll the pilot family.** Verify the intended parent through a trusted enrollment process before sharing the login. Have the parent set their manager PIN and receive their recovery codes privately. Activate profile selection and revoke earlier account sessions together so a pre-enrollment session cannot bypass selection. Create child members with explicit roles.
 4. **Enable Mindmap and expand by plugin.** Ship the host and SDK contract, then enable the reviewed pilot version. If a plugin fails isolation checks, withdraw shared-account access to that plugin while keeping member records, credentials, and ownership intact.
 

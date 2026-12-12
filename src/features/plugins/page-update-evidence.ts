@@ -1,4 +1,4 @@
-import { legacyPageFilter } from '../../core/auth/access/page-access';
+import { pluginPageFilter } from './acting-user';
 import type { AppContext } from '../../core/http/context';
 import type { Page } from '../../types';
 import type { PluginAuth } from './api/types';
@@ -84,7 +84,7 @@ export async function readPluginPageUpdateSources(c: AppContext, authority: Auth
     return unavailable(c, authority?.actor);
   }
   const args = [json(ids)];
-  const where = `id IN (SELECT value FROM json_each(?)) AND ${legacyPageFilter('uuid')}`;
+  const where = `id IN (SELECT value FROM json_each(?)) AND ${pluginPageFilter(c, 'uuid', 'write')}`;
   const selected = `page_id IN (SELECT id FROM pages WHERE ${where})`;
   const mutation = await beginServiceAuditedMutation(c, {
     classify: [],
@@ -202,7 +202,7 @@ export async function commitPluginPageUpdates(c: AppContext, source: Sources, ch
       const check: D1PreparedStatement[] = [];
       if (next.page_id !== before.page_id && next.page_id !== null) {
         if (!Number.isSafeInteger(next.page_id) || next.page_id <= 0) throw new Error('Invalid parent');
-        check.push(abortIf(c.env, `NOT EXISTS(SELECT 1 FROM pages WHERE id=? AND ${legacyPageFilter('pages.uuid')})`, [next.page_id]));
+        check.push(abortIf(c.env, `NOT EXISTS(SELECT 1 FROM pages WHERE id=? AND ${pluginPageFilter(c, 'pages.uuid', 'read')})`, [next.page_id]));
       }
       if (next.slug !== before.slug) {
         check.push(abortIf(c.env, 'EXISTS(SELECT 1 FROM pages WHERE slug=? AND id<>?)', [next.slug, before.id]));
