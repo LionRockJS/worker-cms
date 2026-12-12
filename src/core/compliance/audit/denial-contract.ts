@@ -6,6 +6,7 @@ export const AUTH_DENIAL_REASONS = {
     'unsupported_provider', 'provider_not_configured', 'token_exchange_failed', 'no_id_token', 'invalid_id_token',
     'no_access_token', 'userinfo_not_configured', 'userinfo_failed', 'invalid_userinfo', 'link_session_mismatch',
     'identity_already_linked', 'email_not_allowed', 'identity_not_linked', 'db_error', 'account_disabled', 'profiles_unavailable', 'rate_limited', 'unknown'],
+  'auth.profile': ['challenge_invalid', 'member_unavailable', 'pin_incorrect', 'pin_delayed', 'ip_not_allowed', 'recovery_code_invalid', 'rate_limited', 'unknown'],
   'auth.refresh': ['ip_not_allowed', 'no_refresh_token', 'invalid_refresh_token', 'session_revoked', 'user_not_found', 'rate_limited', 'unknown'],
   'auth.access': ['missing_credentials', 'invalid_credentials', 'canary_credential', 'bait_path', 'unknown'],
 } as const;

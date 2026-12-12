@@ -34,6 +34,7 @@ describe('flattened migration contract', () => {
     expect(names.filter((name) => !/^\d{4}_enable_/.test(name))).toEqual([
       '0001_initial_schema.sql', '0008_page_access.sql', '0013_user_sign_ins.sql', '0014_page_keys.sql', '0015_page_blind_tokens.sql',
       '0016_external_operations.sql', '0017_plugin_approval_proposals.sql', '0018_security_reports.sql', '0019_login_accounts.sql',
+      '0020_session_pin_verification.sql',
     ]);
     expect(names[0]).toBe('0001_initial_schema.sql');
     // The published database has no feature switches, so an additive file there
@@ -49,10 +50,10 @@ describe('flattened migration contract', () => {
   it('creates the complete private schema without transitional tables', async () => {
     expect(await objectNames(env.DB, 'table')).toEqual([
       'admin_jobs', 'audit_archive_intents', 'audit_archive_orphans', 'audit_archive_state', 'audit_events', 'audit_log', 'audit_mutation_outbox', 'audit_seals', 'block_types', 'classification_policy_version', 'credit_ledger', 'credit_subscriptions', 'credit_wallets',
-      'data_class_floors', 'data_classes', 'external_operations', 'locale_messages', 'locales', 'login_accounts', 'media_files', 'page_access_policies', 'page_blind_tokens', 'page_edit_grants', 'page_keys', 'page_sensitivity_floors', 'page_tags', 'page_types',
+      'data_class_floors', 'data_classes', 'external_operations', 'locale_messages', 'locales', 'login_accounts', 'login_challenges', 'media_files', 'page_access_policies', 'page_blind_tokens', 'page_edit_grants', 'page_keys', 'page_sensitivity_floors', 'page_tags', 'page_types',
       'page_versions', 'pages', 'plugin_approval_proposals', 'plugin_asset_approvals', 'plugin_capability_approvals', 'plugin_charge_receipts', 'plugin_credit_ledger', 'plugin_credits',
       'plugin_file_prefix_approvals', 'plugin_identity_approvals', 'plugin_page_type_approvals',
-      'plugin_sequences', 'plugin_state', 'plugins', 'publication_approvals', 'record_holds', 'role_permissions', 'roles', 'security_reports', 'sessions', 'settings',
+      'plugin_sequences', 'plugin_state', 'plugins', 'profile_pins', 'profile_recovery_codes', 'publication_approvals', 'record_holds', 'role_permissions', 'roles', 'security_reports', 'sessions', 'settings',
       'shared_credit_ledger', 'shared_credits', 'submission_erasures', 'tags', 'taxonomies',
       'trash_page_tags', 'trash_page_versions', 'trash_pages',
       'user_oauth_identities', 'user_sign_ins', 'users',

@@ -1,0 +1,14 @@
+{
+  "profiles": {
+    "continue": "Continue",
+    "member": "Member",
+    "member_unavailable": "Choose a member and try again.",
+    "no_members": "No member of this account can sign in yet. Ask a site administrator.",
+    "pin": "PIN",
+    "pin_incorrect": "That PIN is not right.",
+    "unnamed_member": "Member",
+    "wait_minutes": "Try again in {n} minutes",
+    "wait_seconds": "Try again in {n} seconds",
+    "who_is_signing_in": "Who's signing in?"
+  }
+}

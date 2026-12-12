@@ -460,6 +460,12 @@ describe('auth routes', () => {
   });
 
   describe('login accounts', () => {
+    /** Run with the family feature's sign-in hook unregistered, as an install without it. */
+    async function withoutProfiles(run: () => Promise<void>) {
+      const installed = coreExtensions().profileSignIn;
+      registerCoreExtensions({ profileSignIn: undefined });
+      try { await run(); } finally { registerCoreExtensions({ profileSignIn: installed }); }
+    }
     async function accountForUser1(mode: 'individual' | 'profiles', disabled = false) {
       await env.DB.prepare(`INSERT INTO login_accounts (id, email, login_mode, disabled_at)
         SELECT 4401, email, ?, ? FROM users WHERE id = 1`).bind(mode, disabled ? '2026-12-01 00:00:00' : null).run();
@@ -486,30 +492,33 @@ describe('auth routes', () => {
       await noSession(callback);
     });
 
-    it('refuses a family login when the family feature is not installed', async () => {
+    it('refuses a family login when the family feature is not installed', () => withoutProfiles(async () => {
       await accountForUser1('profiles');
       const callback = await completeMockedOAuthLogin();
       expect(callback.headers.get('Location')).toBe('/auth/login?error=profiles_unavailable');
       await noSession(callback);
-    });
+    }));
 
-    it('resolves a family login even when the member who linked the provider is disabled', async () => {
+    it('sends a family login to the member chooser, even when the member who linked the provider is disabled', async () => {
       await accountForUser1('profiles');
       await env.DB.prepare("UPDATE users SET disabled_at = '2026-12-01 00:00:00' WHERE id = 1").run();
       const callback = await completeMockedOAuthLogin();
-      expect(callback.headers.get('Location')).toBe('/auth/login?error=profiles_unavailable');
+      expect(callback.headers.get('Location')).toBe('/auth/profiles');
       await noSession(callback);
     });
 
-    it('ends an existing session once its login account is disabled or becomes a family', async () => {
+    it('ends an existing session once its login account is disabled', async () => {
       await accountForUser1('individual');
       const cookie = await authCookie();
       expect((await fetchWorker('/admin', { headers: { Cookie: cookie } })).status).toBe(200);
       await env.DB.prepare("UPDATE login_accounts SET disabled_at = '2026-12-01 00:00:00' WHERE id = 4401").run();
       expect((await fetchWorker('/admin', { headers: { Cookie: cookie } })).status).not.toBe(200);
-      await env.DB.prepare("UPDATE login_accounts SET disabled_at = NULL, login_mode = 'profiles' WHERE id = 4401").run();
-      expect((await fetchWorker('/admin', { headers: { Cookie: cookie } })).status).not.toBe(200);
     });
+
+    it('ends a family member session when the family feature is not installed', () => withoutProfiles(async () => {
+      await accountForUser1('profiles');
+      expect((await fetchWorker('/admin', { headers: { Cookie: await authCookie() } })).status).not.toBe(200);
+    }));
 
     it('does not register a new user with an email a family account holds', async () => {
       await env.DB.prepare("INSERT INTO login_accounts (id, email, login_mode) VALUES (4402, 'eventuai@example.com', 'profiles')").run();

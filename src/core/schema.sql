@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS sessions(
     -- Last refresh made on behalf of a person. Background keepalives rotate
     -- the token without moving it, so an abandoned tab still goes idle.
     last_activity_at DATETIME,
+    -- pin_verified_at DATETIME is added by migrations/0020_session_pin_verification.sql.
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 

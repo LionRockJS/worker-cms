@@ -310,8 +310,15 @@ async function issueAccessToken(
 }
 
 /** Create the session and durable sign-in evidence before returning tokens. */
+/** How a session was opened without a provider identity: by a family member's
+ * PIN on the chooser, whose challenge is consumed in the same batch. */
+export interface ProfileSessionOpening {
+  /** Statements that must commit with the session, such as consuming the chooser challenge. */
+  statements: D1PreparedStatement[];
+}
+
 export async function createAuthSession(env: Env, user: AuthDbUser, c?: AppContext,
-  identity?: { provider: string; providerUserId: string; oauthId: string }): Promise<IssuedAuthTokens> {
+  identity?: { provider: string; providerUserId: string; oauthId: string }, profile?: ProfileSessionOpening): Promise<IssuedAuthTokens> {
   return sessionOperation(env, async () => {
     if (!safeRoleAuditValue(user.role)) throw new Error('Session role evidence unavailable');
     if (identity && (!['eventuai', 'github', 'google', 'microsoft', 'apple'].includes(identity.provider)
@@ -320,7 +327,7 @@ export async function createAuthSession(env: Env, user: AuthDbUser, c?: AppConte
     const issued = await issueAuthTokens(user, env.JWT_SECRET);
     const hash = await hashToken(issued.refreshJti);
     const envelope = sessionAuditEnvelope(c, 'auth.login', user.id, user.role, null, policy.dataClass,
-      identity ? { provider: identity.provider } : { source: 'internal' });
+      identity ? { provider: identity.provider } : { source: profile ? 'profile-pin' : 'internal' });
     const evidence = sessionAuditEvidence(env, envelope, { requirePreviousChange: true, refreshHash: hash, policy: policy.policy });
     const guard = () => abortIf(env, `NOT EXISTS (SELECT 1 FROM sessions WHERE user_id = ? AND refresh_token_hash = ?
       AND previous_refresh_token_hash IS NULL AND rotated_at IS NULL AND created_at <= CURRENT_TIMESTAMP
@@ -330,7 +337,10 @@ export async function createAuthSession(env: Env, user: AuthDbUser, c?: AppConte
     // Access review (A.5.18): the sign-in time commits with its session and receipt.
     statements.push(env.DB.prepare(`INSERT INTO user_sign_ins (user_id, last_sign_in_at) VALUES (?, CURRENT_TIMESTAMP)
       ON CONFLICT (user_id) DO UPDATE SET last_sign_in_at = excluded.last_sign_in_at`).bind(user.id), abortIf(env, 'changes() <> 1'));
-    statements.push(env.DB.prepare("INSERT INTO sessions (user_id, refresh_token_hash, expires_at) VALUES (?, ?, datetime('now', '+7 days'))").bind(user.id, hash),
+    if (profile) statements.push(...profile.statements);
+    // A PIN entered on the chooser makes this session freshly verified.
+    statements.push(env.DB.prepare(`INSERT INTO sessions (user_id, refresh_token_hash, expires_at, pin_verified_at)
+      VALUES (?, ?, datetime('now', '+7 days'), CASE WHEN ? THEN CURRENT_TIMESTAMP END)`).bind(user.id, hash, profile ? 1 : 0),
       evidence.write, evidence.guard, userSessionGuard(env, user), guard());
     if (identity) statements.push(identityGuard(env, identity, user.id, true));
     statements.push(env.DB.prepare('SELECT id FROM sessions WHERE refresh_token_hash = ?').bind(hash));

@@ -1,0 +1,14 @@
+{
+  "profiles": {
+    "continue": "繼續",
+    "member": "成員",
+    "member_unavailable": "請選擇成員後再試。",
+    "no_members": "此帳戶暫時沒有可以登入的成員。請聯絡網站管理員。",
+    "pin": "PIN 碼",
+    "pin_incorrect": "PIN 碼不正確。",
+    "unnamed_member": "成員",
+    "wait_minutes": "請於 {n} 分鐘後再試",
+    "wait_seconds": "請於 {n} 秒後再試",
+    "who_is_signing_in": "誰要登入？"
+  }
+}

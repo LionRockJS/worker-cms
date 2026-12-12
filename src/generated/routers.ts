@@ -16,6 +16,7 @@ import { pluginAdminRoutes } from '../features/plugins/routes/admin-proxy';
 import { pluginApiRoutes, pluginTenantRoutes } from '../features/plugins/routes/cms-api';
 import { pluginsManageRoutes } from '../features/plugins/routes/manage';
 import { pluginPublishRoutes } from '../features/plugins/routes/publish-api';
+import { profilesPublicRoutes } from '../features/profiles/routes/public';
 import { publishRoutes } from '../features/publish/routes';
 import { blockTypesRoutes, pageTypesRoutes } from '../features/runtime-content-types/routes';
 import { searchRoutes } from '../features/search/routes';
@@ -51,4 +52,5 @@ export const publicRouterEntries: readonly FeatureRouterEntry[] = [
   { id: 'plugins', router: pluginApiRoutes, basePath: '/__cms' },
   { id: 'plugins', router: pluginTenantRoutes, basePath: '/__cms' },
   { id: 'plugins', router: pluginPublishRoutes, basePath: '/__cms' },
+  { id: 'profiles', router: profilesPublicRoutes },
 ];
