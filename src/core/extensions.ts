@@ -297,6 +297,12 @@ export interface CoreExtensions {
    */
   actingUser?(c: AppContext): { id: number; verified: boolean } | null;
   /**
+   * The family-profiles feature (docs/sub-account-plan.md) registers this.
+   * Unregistered, a login account in `profiles` mode cannot sign in, refresh
+   * or use an existing session; individual accounts are unaffected.
+   */
+  profileSignIn?(c: AppContext, account: { id: number; email: string }): Promise<Response>;
+  /**
    * Handle one queue message. Returns true when it was recognised and run,
    * false when it belongs to something else. Unregistered means this Worker
    * has no durable job runner, so a stray message is simply acknowledged.

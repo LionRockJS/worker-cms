@@ -6,9 +6,9 @@ import { BUILD_VERSION } from '../../generated/build-info';
 /** Every reason a redirect to /auth/login?error= may carry. The page shows the
  *  code itself, so anything else in the query is dropped rather than shown. */
 export const LOGIN_ERRORS: ReadonlySet<string> = new Set([
-  'db_error', 'email_not_allowed', 'forbidden', 'identity_already_linked', 'identity_not_linked',
+  'account_disabled', 'db_error', 'email_not_allowed', 'forbidden', 'identity_already_linked', 'identity_not_linked',
   'invalid_id_token', 'invalid_state', 'invalid_userinfo', 'ip_not_allowed', 'link_session_expired',
-  'link_session_mismatch', 'missing_params', 'missing_state', 'no_access_token', 'no_id_token',
+  'link_session_mismatch', 'missing_params', 'missing_state', 'no_access_token', 'no_id_token', 'profiles_unavailable',
   'provider_error', 'provider_not_configured', 'state_mismatch', 'token_exchange_failed',
   'unsupported_provider', 'userinfo_failed', 'userinfo_not_configured',
 ]);

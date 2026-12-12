@@ -26,11 +26,18 @@
 -- scripts/build-migrations.mjs.
 -- ============================================================
 
--- 1. Users – populated on first OAuth login
+-- 1. Users – one per person, populated on first OAuth login. A family
+--    member (docs/sub-account-plan.md) has no OAuth ID of its own, and every
+--    member carries the family login account's email, so neither column is
+--    unique-and-required here: login_accounts.email is the unique address.
+--    Databases created before this keep the old constraints and need the
+--    fresh-database cutover before they can hold families.
 CREATE TABLE IF NOT EXISTS users(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    oauth_id TEXT UNIQUE NOT NULL,
-    email TEXT UNIQUE NOT NULL,
+    -- Legacy primary sign-in key; linked identities live in user_oauth_identities.
+    oauth_id TEXT UNIQUE,
+    -- A copy of the login account's email, kept in step with it.
+    email TEXT NOT NULL,
     name TEXT NOT NULL DEFAULT '',
     avatar_url TEXT,
     -- role: comma-separated list of admin | editor | moderator | viewer
@@ -42,6 +49,8 @@ CREATE TABLE IF NOT EXISTS users(
     -- login_account_id and can_manage_profiles are added by
     -- migrations/0019_login_accounts.sql (SQLite cannot add a column idempotently).
 );
+
+CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 
 -- 1b. Login accounts – who signs in. Each user (a person) belongs to one;
 --     an 'individual' account has exactly one user, a 'profiles' account

@@ -9,9 +9,17 @@ import { sessionAuditEvidence } from '../../compliance/audit/receipts';
 import { abortIf } from '../../db/transaction-guard';
 import { safeRoleAuditValue } from '../../compliance/audit/role-mutation-sql';
 import { identityGuard } from '../accounts/oauth-identity-guard';
-import { sessionOperation, sessionPolicy, sessionUserGuard, sessionSnapshotCondition,
+import { accountAllowsSessionSql } from '../accounts/login-account';
+import { sessionOperation, sessionPolicy, sessionSnapshotCondition,
   SESSION_SNAPSHOT_COLUMNS, removeSessionSnapshots, type SessionSnapshot } from '../../compliance/audit/session-evidence';
 import { ACCESS_TOKEN_TTL, REFRESH_TOKEN_TTL, parseSessionIdleTtl } from '../../compliance/regulated/session-idle';
+
+/** The user's evidence snapshot still holds, and its login account still
+ * allows a session (enabled; `profiles` only with the family feature). */
+function userSessionGuard(env: Env, user: AuthDbUser) {
+  return abortIf(env, `NOT EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND u.email IS ? AND u.name IS ? AND u.role IS ?
+    AND u.disabled_at IS NULL AND ${accountAllowsSessionSql('u')})`, [user.id, user.email, user.name, user.role]);
+}
 
 export { ACCESS_TOKEN_TTL, REFRESH_TOKEN_TTL, parseSessionIdleTtl };
 export type { AuthDbUser };
@@ -107,7 +115,8 @@ export async function rotateAuthSession(env: Env, refreshToken: string,
     const hash = await hashToken(payload.jti);
     const session = await findRefreshSession(env.DB, hash, idleTtl);
     if (!session || String(session.user_id) !== payload.sub) return { ok: false, error: 'session_revoked' };
-    const user = await env.DB.prepare('SELECT id, email, name, role FROM users WHERE disabled_at IS NULL AND id = ?').bind(session.user_id).first<AuthDbUser>();
+    const user = await env.DB.prepare(`SELECT id, email, name, role FROM users u WHERE disabled_at IS NULL AND ${accountAllowsSessionSql('u')} AND id = ?`)
+      .bind(session.user_id).first<AuthDbUser>();
     if (!user) return { ok: false, error: 'user_not_found' };
     if (!await accountIpAllowed(env, user.id, c ? connectingIp(c.req.raw.headers) : null)) return { ok: false, error: 'ip_not_allowed' };
     if (!safeRoleAuditValue(user.role)) throw new Error('Session role evidence unavailable');
@@ -122,7 +131,7 @@ export async function rotateAuthSession(env: Env, refreshToken: string,
       const envelope = sessionAuditEnvelope(c, 'auth.session.grace', user.id, user.role, session.id, policy.dataClass, { source, activity });
       const evidence = sessionAuditEvidence(env, envelope, { policy: policy.policy });
       const guard = () => abortIf(env, `NOT EXISTS (SELECT 1 FROM sessions WHERE ${condition.sql})`, condition.bindings);
-      await env.DB.batch([sessionUserGuard(env, user), guard(), evidence.write, evidence.guard, sessionUserGuard(env, user), guard()]);
+      await env.DB.batch([userSessionGuard(env, user), guard(), evidence.write, evidence.guard, userSessionGuard(env, user), guard()]);
       return { ok: true as const, ...access };
     };
     if (session.is_previous) return graceAccess();
@@ -134,7 +143,7 @@ export async function rotateAuthSession(env: Env, refreshToken: string,
     const evidence = sessionAuditEvidence(env, envelope, { requirePreviousChange: true, policy: policy.policy });
     try {
       await env.DB.batch([
-        sessionUserGuard(env, user),
+        userSessionGuard(env, user),
         // The idle predicate in `condition` is evaluated in this same statement,
         // so concurrent activity cannot revive a session that has already lapsed.
         // MAX keeps an older report from moving the deadline backwards.
@@ -144,7 +153,7 @@ export async function rotateAuthSession(env: Env, refreshToken: string,
             ELSE MAX(COALESCE(last_activity_at, created_at), datetime('now', ?)) END
           WHERE ${snapshot.sql} AND (${condition.sql}) AND refresh_token_hash = ?`)
           .bind(newHash, activityAt, activityAt, ...snapshot.bindings, ...condition.bindings, hash),
-        evidence.write, evidence.guard, sessionUserGuard(env, user),
+        evidence.write, evidence.guard, userSessionGuard(env, user),
         abortIf(env, `NOT EXISTS (SELECT 1 FROM sessions WHERE id = ? AND user_id = ? AND refresh_token_hash = ?
           AND previous_refresh_token_hash = ? AND created_at IS ? AND rotated_at IS NOT NULL AND rotated_at <= CURRENT_TIMESTAMP
           AND expires_at > CURRENT_TIMESTAMP AND expires_at <= MIN(datetime('now', '+7 days'), datetime(created_at, '+30 days')))`,
@@ -272,7 +281,8 @@ async function findRefreshSession(
     `SELECT s.*, u.role,
             CASE WHEN refresh_token_hash = ?1 THEN 0 ELSE 1 END AS is_previous
        FROM sessions s JOIN users u ON u.id = s.user_id
-      WHERE u.disabled_at IS NULL AND s.expires_at > CURRENT_TIMESTAMP AND s.created_at > datetime('now', '-30 days')
+      WHERE u.disabled_at IS NULL AND ${accountAllowsSessionSql('u')}
+        AND s.expires_at > CURRENT_TIMESTAMP AND s.created_at > datetime('now', '-30 days')
         AND COALESCE(s.last_activity_at, s.created_at) > datetime('now', ?2)
         AND (
           refresh_token_hash = ?1
@@ -315,13 +325,13 @@ export async function createAuthSession(env: Env, user: AuthDbUser, c?: AppConte
     const guard = () => abortIf(env, `NOT EXISTS (SELECT 1 FROM sessions WHERE user_id = ? AND refresh_token_hash = ?
       AND previous_refresh_token_hash IS NULL AND rotated_at IS NULL AND created_at <= CURRENT_TIMESTAMP
       AND expires_at > CURRENT_TIMESTAMP AND expires_at <= MIN(datetime('now', '+7 days'), datetime(created_at, '+30 days')))`, [user.id, hash]);
-    const statements = [sessionUserGuard(env, user)];
+    const statements = [userSessionGuard(env, user)];
     if (identity) statements.push(identityGuard(env, identity, user.id, true));
     // Access review (A.5.18): the sign-in time commits with its session and receipt.
     statements.push(env.DB.prepare(`INSERT INTO user_sign_ins (user_id, last_sign_in_at) VALUES (?, CURRENT_TIMESTAMP)
       ON CONFLICT (user_id) DO UPDATE SET last_sign_in_at = excluded.last_sign_in_at`).bind(user.id), abortIf(env, 'changes() <> 1'));
     statements.push(env.DB.prepare("INSERT INTO sessions (user_id, refresh_token_hash, expires_at) VALUES (?, ?, datetime('now', '+7 days'))").bind(user.id, hash),
-      evidence.write, evidence.guard, sessionUserGuard(env, user), guard());
+      evidence.write, evidence.guard, userSessionGuard(env, user), guard());
     if (identity) statements.push(identityGuard(env, identity, user.id, true));
     statements.push(env.DB.prepare('SELECT id FROM sessions WHERE refresh_token_hash = ?').bind(hash));
     const results = await env.DB.batch(statements);
@@ -340,7 +350,8 @@ export async function validateAccessSession(db: D1DatabaseClient, payload: JWTPa
       || payload.exp <= Math.floor(Date.now() / 1000)) return null;
   const user = await db.prepare(
     `SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id
-     WHERE u.disabled_at IS NULL AND s.id = ? AND s.user_id = ? AND s.expires_at > CURRENT_TIMESTAMP AND s.created_at > datetime('now', '-30 days')
+     WHERE u.disabled_at IS NULL AND ${accountAllowsSessionSql('u')}
+       AND s.id = ? AND s.user_id = ? AND s.expires_at > CURRENT_TIMESTAMP AND s.created_at > datetime('now', '-30 days')
        AND COALESCE(s.last_activity_at, s.created_at) > datetime('now', ?)`,
   ).bind(payload.sid, payload.sub, idleCutoff(idleTtl)).first<AuthDbUser>();
   return user ? { ...payload, email: user.email, name: user.name, role: user.role } : null;

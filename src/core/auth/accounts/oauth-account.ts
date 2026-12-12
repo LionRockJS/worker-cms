@@ -23,10 +23,15 @@ interface AccountSnapshot extends AuthDbUser { oauth_id: string; avatar_url: str
 
 export class OAuthIdentityConflictError extends Error {}
 
+/** Another user, or another login account, already has the email ?1 that
+ * user ?2 (alias u) would take. */
+const EMAIL_CLAIMED = `(EXISTS (SELECT 1 FROM users other WHERE other.email = ?1 AND other.id <> u.id)
+  OR EXISTS (SELECT 1 FROM login_accounts other WHERE other.email = ?1 AND other.id IS NOT u.login_account_id))`;
+
 async function accountSnapshot(c: AppContext, userId: number, identity: OAuthAccountIdentity): Promise<AccountSnapshot> {
   const user = await c.env.DB.prepare(`SELECT u.id, u.oauth_id, u.email, u.name, u.role, u.avatar_url,
-    EXISTS (SELECT 1 FROM users other WHERE other.email = ? AND other.id <> u.id) AS email_claimed
-    FROM users u WHERE u.disabled_at IS NULL AND u.id = ?`).bind(identity.email, userId).first<AccountSnapshot>();
+    ${EMAIL_CLAIMED} AS email_claimed
+    FROM users u WHERE u.disabled_at IS NULL AND u.id = ?2`).bind(identity.email, userId).first<AccountSnapshot>();
   if (!user || !safeRoleAuditValue(user.role)) throw new Error('OAuth account state unavailable');
   return user;
 }
@@ -65,7 +70,9 @@ export async function linkOAuthIdentity(c: AppContext, identity: OAuthAccountIde
     .all<{ user_id: number; provider: string; provider_user_id: string; oauth_id: string }>();
   if (existing.results.some(row => row.user_id !== user.id || row.oauth_id !== identity.oauthId
       || row.provider !== identity.provider || row.provider_user_id !== identity.providerUserId)) throw new OAuthIdentityConflictError();
-  const legacyOwnerGuard = () => abortIf(c.env, 'EXISTS (SELECT 1 FROM users WHERE oauth_id = ? AND id <> ?)', [identity.oauthId, user.id]);
+  const legacyOwnerGuard = () => abortIf(c.env, `EXISTS (SELECT 1 FROM users WHERE oauth_id = ? AND id <> ?)
+    OR EXISTS (SELECT 1 FROM users u JOIN login_accounts a ON a.id = u.login_account_id WHERE u.id = ? AND a.login_mode <> 'individual')`,
+  [identity.oauthId, user.id, user.id]);
   const statements = [classificationPolicyGuard(c.env, policy), oauthLinkSessionGuard(c, session), snapshotGuard(c, user), legacyOwnerGuard()];
   if (!existing.results.length) {
     const audit = oauthAccountAuditEvidence(c, { action: 'user.oauth-link', entityType: 'user_oauth_identity',
@@ -95,7 +102,7 @@ export async function updateOAuthProfile(c: AppContext, userId: number, identity
     avatar_url: isOwnAvatar(before.avatar_url) ? before.avatar_url : identity.avatarUrl };
   const fields = (['email', 'name', 'avatar_url'] as const).filter(field => before[field] !== after[field]);
   const statements = [classificationPolicyGuard(c.env, policy), snapshotGuard(c, before), identityGuard(c.env, identity, userId, true),
-    abortIf(c.env, '(SELECT EXISTS (SELECT 1 FROM users WHERE email = ? AND id <> ?)) <> ?',
+    abortIf(c.env, `(SELECT ${EMAIL_CLAIMED} FROM users u WHERE u.id = ?2) IS NOT ?3`,
       [identity.email, userId, before.email_claimed])];
   if (fields.length) {
     const audit = oauthAccountAuditEvidence(c, { action: 'user.oauth-profile', entityType: 'user', entityId: userId,
