@@ -2,7 +2,7 @@
 
 **Proposed for 0xCMS · 12 December 2026**
 
-A customer can share one OAuth login across a family. Each person chooses a **sub-account** after sign-in and unlocks it with their own credential. The CMS uses that person's existing kind of numeric user ID for permissions, record ownership, plugin calls, and audit history. Enable the feature per login account and pilot it with Mindmap.
+A customer can share one OAuth login across a family. After sign-in, parents and children each choose their **sub-account** and unlock it with a personal numeric passcode (PIN). The CMS uses each member's numeric user ID for permissions, record ownership, plugin calls, and audit history. Enable the feature per login account and pilot it with Mindmap.
 
 ## Sign-in and family management
 
