@@ -21,7 +21,8 @@
 //
 // Usage:
 //   node tools/check-upgrade-path.mjs --from <revision> [--db private|published|both]
-// Exit 1 on schema drift or a failed migration. Hazards are reported, not fatal.
+// Exit 1 on schema drift or a failed migration. Hazards, and the deliberate
+// differences listed in KNOWN_DIFFERENCES, are reported, not fatal.
 // ============================================================
 
 import { execFileSync } from 'node:child_process';
@@ -36,6 +37,23 @@ const rootDir = fileURLToPath(new URL('..', import.meta.url));
 const DATABASES = {
   private: { dir: 'migrations' },
   published: { dir: 'migrations/published' },
+};
+
+// Differences a numbered migration deliberately does not close, matched
+// exactly so any other drift on the same objects still fails. Each is
+// resolved another way, named in its reason.
+const KNOWN_DIFFERENCES = {
+  private: new Map([
+    // docs/sub-account-plan.md: a fresh database lets family members share an
+    // email and have no OAuth ID; an older one keeps both constraints (its
+    // unique email already indexes users.email) until the fresh-database
+    // cutover. A users rebuild would cascade through D1's foreign keys.
+    ['column users.oauth_id differs: upgraded {"type":"TEXT","notnull":1,"dflt":null,"pk":0,"hidden":0}, fresh {"type":"TEXT","notnull":0,"dflt":null,"pk":0,"hidden":0}',
+      'users keeps its legacy constraints until the fresh-database cutover (tools/cutover.mjs)'],
+    ['index idx_users_email is missing after upgrade',
+      'users keeps its legacy constraints until the fresh-database cutover (tools/cutover.mjs)'],
+  ]),
+  published: new Map(),
 };
 
 function parseArgs(argv) {
@@ -228,7 +246,15 @@ function drill(kind, from) {
     applyFile(fresh, file, readNow(file));
   }
 
-  return { plan, ...compare(upgraded, snapshot(fresh)), rollback: rollbackFindings(beforeSchema, upgraded) };
+  const { errors, warnings } = compare(upgraded, snapshot(fresh));
+  const known = KNOWN_DIFFERENCES[kind];
+  return {
+    plan,
+    errors: errors.filter(error => !known.has(error)),
+    known: errors.filter(error => known.has(error)).map(error => `${error}: ${known.get(error)}`),
+    warnings,
+    rollback: rollbackFindings(beforeSchema, upgraded),
+  };
 }
 
 function main() {
@@ -248,8 +274,9 @@ function main() {
     }
     console.log(`\n[${kind}] apply, in order:${result.plan.length ? '' : ' nothing'}`);
     for (const file of result.plan) console.log(`  ${file}`);
-    console.log(`[${kind}] schema: ${result.errors.length ? `${result.errors.length} difference(s) from a fresh install` : 'matches a fresh install'}`);
+    console.log(`[${kind}] schema: ${result.errors.length ? `${result.errors.length} difference(s) from a fresh install` : 'matches a fresh install'}${result.known.length ? `, ${result.known.length} known difference(s)` : ''}`);
     for (const error of result.errors) console.log(`  ERROR ${error}`);
+    for (const known of result.known) console.log(`  KNOWN ${known}`);
     for (const warning of result.warnings) console.log(`  REVIEW ${warning}`);
     const { hazards, reviews } = result.rollback;
     console.log(`[${kind}] rollback to ${from.slice(0, 7)}: ${hazards.length} hazard(s), ${reviews.length} trigger(s) to review`);
