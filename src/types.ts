@@ -352,6 +352,9 @@ export interface Env {
   /** "true" ignores a bare x-acting-user-id from plugins: only a host-signed
    *  x-acting-user-token names the acting user (and payer). See plugins/acting-user.ts. */
   PLUGIN_ACTING_USER_STRICT?: string;
+  /** "true" pauses all database writes for maintenance: requests other than
+   *  static assets get 503, scheduled work is skipped, queued jobs are retried. */
+  WRITE_PAUSE?: string;
   /** Queue for CMS-owned admin background jobs, such as long plugin actions. */
   ADMIN_JOBS_QUEUE?: Queue<CmsAdminJobMessage>;
   /** HMAC-SHA256 secret for signing JWTs – set via `wrangler secret put JWT_SECRET` */
