@@ -5,6 +5,8 @@ import worker from '../src/index';
 import type { Env } from '../src/types';
 import { hashPin, pinProblem, retryDelaySeconds } from '../src/features/profiles/pin';
 import { hashToken } from '../src/core/auth/sessions/jwt';
+import { signJWT } from './auth-fixtures';
+import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 
 // Family profiles, stage 2 of docs/sub-account-plan.md: the member chooser.
 // Account 8001 is a family (Alex manages; Sam and Jo are children). Account
@@ -26,15 +28,20 @@ async function fetchWorker(path: string, init: RequestInit = {}): Promise<Respon
 }
 
 async function seedFamilies() {
+  clearRolePermissionsCache();
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO roles (name, label, builtin) VALUES ('family', 'Family', 0)"),
+    env.DB.prepare("INSERT OR IGNORE INTO role_permissions (role, permission) VALUES ('family', 'plugin:access'), ('family', 'mindmap:view')"),
+  ]);
   for (const table of ['audit_mutation_outbox', 'audit_events', 'login_challenges', 'profile_recovery_codes', 'profile_pins', 'sessions', 'user_sign_ins', 'user_oauth_identities', 'users', 'login_accounts']) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   await env.DB.batch([
     env.DB.prepare("INSERT INTO login_accounts (id, email, login_mode) VALUES (8001, 'family@example.invalid', 'profiles'), (8002, 'other@example.invalid', 'profiles')"),
     env.DB.prepare(`INSERT INTO users (id, oauth_id, email, name, role, login_account_id, can_manage_profiles) VALUES
-      (8101, 'eventuai:family-subject', 'family@example.invalid', 'Alex', 'viewer', 8001, 1),
-      (8102, NULL, 'family@example.invalid', 'Sam', 'viewer', 8001, 0),
-      (8103, NULL, 'family@example.invalid', 'Jo', 'viewer', 8001, 0),
+      (8101, 'eventuai:family-subject', 'family@example.invalid', 'Alex', 'family', 8001, 1),
+      (8102, NULL, 'family@example.invalid', 'Sam', 'family', 8001, 0),
+      (8103, NULL, 'family@example.invalid', 'Jo', 'family', 8001, 0),
       (8201, 'eventuai:other-subject', 'other@example.invalid', 'Other', 'viewer', 8002, 1)`),
     env.DB.prepare("INSERT INTO user_oauth_identities (user_id, provider, provider_user_id, oauth_id) VALUES (8101, 'eventuai', 'family-subject', 'eventuai:family-subject')"),
   ]);
@@ -211,5 +218,148 @@ describe('member chooser', () => {
     expect(denials.results.length).toBeGreaterThan(0);
     expect(denials.results[0].outcome).toBe('denied');
     expect(JSON.parse(denials.results[0].detail)).toMatchObject({ reason: 'pin_incorrect' });
+  });
+});
+
+/** Sign a member in through the chooser and return their access cookie. */
+async function signIn(member: number, pin = PINS[member]): Promise<string> {
+  const response = await unlock(await challenge(), member, pin);
+  expect(response.headers.get('Location')).toBe('/admin');
+  return `access_token=${/access_token=([^;]+)/.exec(response.headers.get('Set-Cookie') ?? '')?.[1]}`;
+}
+
+function post(path: string, cookie: string, fields: Record<string, string> = {}) {
+  return fetchWorker(path, { method: 'POST', headers: { Cookie: cookie }, body: new URLSearchParams(fields) });
+}
+
+const location = (response: Response) => decodeURIComponent(response.headers.get('Location') ?? '');
+
+describe('family management', () => {
+  it('needs the manager PIN entered in this same session within five minutes', async () => {
+    const tablet = await signIn(8101);
+    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: tablet } })).text()).toContain('Add a member');
+
+    await env.DB.prepare("UPDATE sessions SET pin_verified_at = datetime('now', '-6 minutes') WHERE user_id = 8101").run();
+    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: tablet } })).text()).toContain('Enter your manager PIN');
+    const refused = await post('/admin/family/members', tablet, { name: 'Kai', role: 'family', pin: '2468', confirm: '2468' });
+    expect(location(refused)).toContain('Enter your PIN to continue');
+
+    // A PIN entered on another device makes only that session fresh.
+    const phone = await signIn(8101);
+    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: phone } })).text()).toContain('Add a member');
+    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: tablet } })).text()).toContain('Enter your manager PIN');
+
+    const verified = await post('/admin/family/verify', tablet, { pin: PINS[8101] });
+    expect(verified.headers.get('Location')).toBe('/admin/family');
+    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: tablet } })).text()).toContain('Add a member');
+  });
+
+  it('is only for managers', async () => {
+    const child = await signIn(8102);
+    expect((await fetchWorker('/admin/family', { headers: { Cookie: child } })).status).toBe(403);
+    expect((await post('/admin/family/members/8103/disable', child)).status).toBe(403);
+  });
+
+  it('adds a member with a family role, and refuses staff roles and short PINs', async () => {
+    const alex = await signIn(8101);
+    expect(location(await post('/admin/family/members', alex, { name: 'Kai', role: 'editor', pin: '2468', confirm: '2468' }))).toContain('not available');
+    expect(location(await post('/admin/family/members', alex, { name: 'Kai', role: 'family', pin: '24', confirm: '24' }))).toContain('too short');
+    expect(location(await post('/admin/family/members', alex, { name: 'Kai', role: 'family', pin: '2468', confirm: '2468' }))).toContain('Kai was added');
+    const kai = await env.DB.prepare("SELECT id, oauth_id, email, login_account_id FROM users WHERE name = 'Kai'").first<{ id: number; oauth_id: string | null; email: string; login_account_id: number }>();
+    expect(kai).toMatchObject({ oauth_id: null, email: 'family@example.invalid', login_account_id: 8001 });
+    await signIn(kai!.id, '2468');
+  });
+
+  it("resets a child's PIN and signs out only that child", async () => {
+    const alex = await signIn(8101);
+    await signIn(8102);
+    await signIn(8103);
+    const reset = await post('/admin/family/members/8102/pin', alex, { pin: '9753', confirm: '9753' });
+    expect(location(reset)).toContain('PIN was reset');
+    expect(await sessionsFor(8102)).toEqual([]);
+    expect(await sessionsFor(8103)).toHaveLength(1);
+    expect((await sessionsFor(8101)).length).toBeGreaterThan(0);
+    expect((await unlock(await challenge(), 8102, PINS[8102])).status).toBe(401);
+    await signIn(8102, '9753');
+    const audit = await env.DB.prepare("SELECT detail FROM audit_events WHERE action = 'profile.pin.reset'").first<{ detail: string }>();
+    expect(JSON.parse(audit!.detail)).toMatchObject({ login_account_id: 8001, manager_reset: false });
+  });
+
+  it('disables a child and ends their sessions, and keeps at least one manager', async () => {
+    const alex = await signIn(8101);
+    await signIn(8102);
+    expect(location(await post('/admin/family/members/8102/disable', alex))).toContain('disabled');
+    expect(await sessionsFor(8102)).toEqual([]);
+    expect((await unlock(await challenge(), 8102, PINS[8102])).status).toBe(401);
+
+    expect(location(await post('/admin/family/members/8103/manager', alex, { action: 'promote', pin: '123456', confirm: '123456' }))).toContain('run like 123456');
+    expect(location(await post('/admin/family/members/8103/manager', alex, { action: 'promote', pin: '730185', confirm: '730185' }))).toContain('now a manager');
+    const jo = await signIn(8103, '730185');
+    expect(location(await post('/admin/family/members/8101/manager', jo, { action: 'demote' }))).toContain('no longer a manager');
+    // Jo is now the only manager and cannot remove that role from themself.
+    expect(location(await post('/admin/family/members/8103/manager', jo, { action: 'demote' }))).toContain('Choose another manager');
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE login_account_id = 8001 AND can_manage_profiles = 1').first<{ n: number }>())?.n).toBe(1);
+  });
+
+  it("shows and clears a child's delay without changing their PIN", async () => {
+    const alex = await signIn(8101);
+    await env.DB.prepare("UPDATE profile_pins SET failed_attempts = 7, next_attempt_at = datetime('now', '+10 minutes') WHERE user_id = 8102").run();
+    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: alex } })).text()).toContain('7 wrong PIN(s)');
+    expect(location(await post('/admin/family/members/8102/clear-delay', alex))).toContain('can try their PIN again');
+    await signIn(8102);
+  });
+
+  it('resets a manager PIN once per recovery code, revoking their sessions, and new codes replace the old', async () => {
+    const alex = await signIn(8101);
+    const first = (await (await post('/admin/family/recovery-codes', alex)).text()).match(/[0-9A-Z]{5}-[0-9A-Z]{5}/g) ?? [];
+    expect(first).toHaveLength(10);
+    const second = (await (await post('/admin/family/recovery-codes', alex)).text()).match(/[0-9A-Z]{5}-[0-9A-Z]{5}/g) ?? [];
+    expect(second).toHaveLength(10);
+
+    const cookie = await challenge();
+    const recover = (code: string, pin = '640271') => fetchWorker('/auth/profiles/recover', { method: 'POST', headers: { Cookie: cookie },
+      body: new URLSearchParams({ member: '8101', code, pin, confirm: pin }) });
+    expect((await recover(first[0])).status).toBe(401);
+    expect((await recover(second[0], '111111')).status).toBe(400);
+    // A child's PIN cannot be used to reset a manager.
+    expect((await recover(PINS[8102])).status).toBe(401);
+    const used = await recover(second[0].toLowerCase().replace('-', ' '));
+    expect(used.headers.get('Location')).toBe('/auth/profiles?reset=1');
+    expect(await sessionsFor(8101)).toEqual([]);
+    expect((await recover(second[0], '582047')).status).toBe(401);
+    await signIn(8101, '640271');
+  });
+
+  it('lets a site administrator enrol a first manager, who sets a PIN before the switch to profiles revokes earlier sessions', async () => {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO login_accounts (id, email) VALUES (8301, 'parent@example.invalid'), (8302, 'staff@example.invalid')"),
+      env.DB.prepare(`INSERT INTO users (id, oauth_id, email, name, role, login_account_id) VALUES
+        (8301, 'eventuai:parent', 'parent@example.invalid', 'Parent', 'family', 8301),
+        (8302, 'eventuai:staff', 'staff@example.invalid', 'Staff', 'editor', 8302)`),
+    ]);
+    const now = Math.floor(Date.now() / 1000);
+    const admin = `access_token=${await signJWT({ sub: '8900', email: 'admin@example.invalid', name: 'Admin', role: 'admin', type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
+    const parent = `access_token=${await signJWT({ sub: '8301', email: 'parent@example.invalid', name: 'Parent', role: 'family', type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
+
+    expect(location(await post('/admin/family/accounts/enroll', admin, { user_id: '8302' }))).toContain('more than a family member');
+    expect((await post('/admin/family/accounts/enroll', parent, { user_id: '8301' })).status).toBe(403);
+    expect(location(await post('/admin/family/accounts/enroll', admin, { user_id: '8301' }))).toContain('Enrolled');
+    expect(location(await post('/admin/family/accounts/8301/activate', admin))).toContain('needs an active manager with a PIN');
+
+    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: parent } })).text()).toContain('Set up family profiles');
+    const codes = await (await post('/admin/family/pin', parent, { pin: '507193', confirm: '507193' })).text();
+    expect(codes.match(/[0-9A-Z]{5}-[0-9A-Z]{5}/g)).toHaveLength(10);
+    expect((await env.DB.prepare('SELECT login_mode FROM login_accounts WHERE id = 8301').first<{ login_mode: string }>())?.login_mode).toBe('individual');
+
+    expect(location(await post('/admin/family/accounts/8301/activate', admin))).toContain('Switched to family profiles');
+    expect((await env.DB.prepare('SELECT login_mode FROM login_accounts WHERE id = 8301').first<{ login_mode: string }>())?.login_mode).toBe('profiles');
+    expect(await sessionsFor(8301)).toEqual([]);
+    expect((await fetchWorker('/admin/family', { headers: { Cookie: parent } })).status).not.toBe(200);
+    await signIn8301();
+
+    async function signIn8301() {
+      const response = await unlock(await challenge(8301), 8301, '507193');
+      expect(response.headers.get('Location')).toBe('/admin');
+    }
   });
 });

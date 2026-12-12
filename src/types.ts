@@ -354,6 +354,8 @@ export interface Env {
   /** "true" ignores a bare x-acting-user-id from plugins: only a host-signed
    *  x-acting-user-token names the acting user (and payer). See plugins/acting-user.ts. */
   PLUGIN_ACTING_USER_STRICT?: string;
+  /** Comma-separated permissions a family member's roles may grant (profiles feature). */
+  PROFILE_MEMBER_PERMISSIONS?: string;
   /** "true" pauses all database writes for maintenance: requests other than
    *  static assets get 503, scheduled work is skipped, queued jobs are retried. */
   WRITE_PAUSE?: string;

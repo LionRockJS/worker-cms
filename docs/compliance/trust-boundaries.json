@@ -32,7 +32,7 @@
       "name": "Sign-in and session refresh",
       "direction": "inbound",
       "counterpart": "Browsers returning from an OAuth identity provider",
-      "trust": "A callback is accepted only with the state and PKCE verifier from the signed oauth_state cookie; identities link by provider subject, not email; attempts are rate limited. A family login reaches only the member chooser: a member signs in with a single-use chooser challenge and their own PIN, and each PIN attempt is counted before it is checked.",
+      "trust": "A callback is accepted only with the state and PKCE verifier from the signed oauth_state cookie; identities link by provider subject, not email; attempts are rate limited. A family login reaches only the member chooser: a member signs in with a single-use chooser challenge and their own PIN, and each PIN or recovery-code attempt is counted before it is checked.",
       "data": ["OAuth codes and tokens", "identity claims", "session cookies", "member PINs"],
       "entries": ["route /auth", "get /login", "public profilesPublicRoutes"],
       "guards": [
@@ -40,7 +40,8 @@
         { "file": "src/routes/auth.ts", "contains": "async function handleOAuthCallback" },
         { "file": "src/routes/auth.ts", "contains": "function isEmailAllowed" },
         { "file": "src/features/profiles/chooser.ts", "contains": "export async function unlockMember" },
-        { "file": "src/features/profiles/chooser.ts", "contains": "RETURNING failed_attempts, pin_hash, key_version" }
+        { "file": "src/features/profiles/chooser.ts", "contains": "RETURNING failed_attempts, pin_hash, key_version" },
+        { "file": "src/features/profiles/chooser.ts", "contains": "export async function redeemRecoveryCode" }
       ],
       "tests": [
         { "file": "test/trust-boundaries.test.ts", "title": "refuses an OAuth callback whose state does not match its cookie, before calling the provider" },
@@ -48,7 +49,8 @@
         { "file": "test/routes.test.ts", "title": "does not sign in an unlinked OAuth identity just because its email matches" },
         { "file": "test/rate-limit.test.ts", "title": "returns 429 with Retry-After when the limiter rejects" },
         { "file": "test/profiles.test.ts", "title": "opens exactly one session when two unlocks race on one challenge" },
-        { "file": "test/profiles.test.ts", "title": "delays a member after five wrong PINs, doubling to a cap, while a sibling unlocks normally" }
+        { "file": "test/profiles.test.ts", "title": "delays a member after five wrong PINs, doubling to a cap, while a sibling unlocks normally" },
+        { "file": "test/profiles.test.ts", "title": "resets a manager PIN once per recovery code, revoking their sessions, and new codes replace the old" }
       ]
     },
     {

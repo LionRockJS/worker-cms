@@ -16,6 +16,7 @@ import { pluginAdminRoutes } from '../features/plugins/routes/admin-proxy';
 import { pluginApiRoutes, pluginTenantRoutes } from '../features/plugins/routes/cms-api';
 import { pluginsManageRoutes } from '../features/plugins/routes/manage';
 import { pluginPublishRoutes } from '../features/plugins/routes/publish-api';
+import { profilesRoutes } from '../features/profiles/routes';
 import { profilesPublicRoutes } from '../features/profiles/routes/public';
 import { publishRoutes } from '../features/publish/routes';
 import { blockTypesRoutes, pageTypesRoutes } from '../features/runtime-content-types/routes';
@@ -35,6 +36,7 @@ export const adminRouterEntries: readonly FeatureRouterEntry[] = [
   { id: 'media', router: mediaUploadRoutes },
   { id: 'plugins', router: pluginAdminRoutes },
   { id: 'plugins', router: pluginsManageRoutes },
+  { id: 'profiles', router: profilesRoutes },
   { id: 'publish', router: publishRoutes },
   { id: 'runtime-content-types', router: blockTypesRoutes },
   { id: 'runtime-content-types', router: pageTypesRoutes },
