@@ -2,11 +2,13 @@
 // and verify it, on local SQLite (node:sqlite) with foreign keys on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { assertReplaceable, copySql, sequenceSql, verifyCutover } from './cutover.mjs';
+import { upgradeClone } from '../docker/family-upgrade.mjs';
 
 const migrationsDir = fileURLToPath(new URL('../migrations/', import.meta.url));
 const migrationNames = readdirSync(migrationsDir).filter((name) => /^\d{4}_.*\.sql$/.test(name)).sort();
@@ -70,6 +72,42 @@ async function cutover(source, destination) {
   await destination.run(await copySql(source, destination));
   await destination.run(await sequenceSql(source));
 }
+
+test('self-hosted cutover replaces only the cloned private DB and refuses a second conversion', async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'cms-family-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const clone = path.join(root, 'clone');
+  const fresh = path.join(root, 'fresh');
+  const dir = 'v3/d1/miniflare-D1DatabaseObject';
+  const privateName = 'a'.repeat(64) + '.sqlite';
+  const published = path.join(clone, dir, 'b'.repeat(64) + '.sqlite');
+  const current = path.join(clone, dir, privateName);
+  const source = seedSource();
+  // Startup has applied the additive migrations, but users still has both
+  // old constraints. The server has a populated login_accounts table.
+  for (const name of ['0019_login_accounts.sql', '0022_family_page_policy.sql']) {
+    source.raw.exec(readFileSync(path.join(migrationsDir, name), 'utf8'));
+    source.raw.prepare('INSERT INTO d1_migrations (name) VALUES (?)').run(name);
+  }
+  const destination = database({ legacy: false });
+  for (const state of [clone, fresh]) mkdirSync(path.join(state, dir), { recursive: true });
+  source.raw.prepare('VACUUM INTO ?').run(current);
+  source.raw.prepare('VACUUM INTO ?').run(published);
+  const before = readFileSync(published);
+  destination.raw.prepare('VACUUM INTO ?').run(path.join(fresh, dir, privateName));
+  await upgradeClone(clone, fresh);
+  assert.deepEqual(readFileSync(published), before);
+  const db = new DatabaseSync(current);
+  try {
+    assert.deepEqual(await verifyCutover(source, { all: sql => db.prepare(sql).all() }), []);
+    db.exec("INSERT INTO users (name, email, login_account_id) VALUES ('Child', 'two@example.invalid', 2)");
+  } finally {
+    db.close();
+    source.raw.close();
+    destination.raw.close();
+  }
+  await assert.rejects(upgradeClone(clone, fresh), /already supports family/);
+});
 
 test('copies an old-shape database into a fresh one, mapping every user to a login account', async () => {
   const source = seedSource();

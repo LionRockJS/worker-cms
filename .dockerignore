@@ -8,6 +8,8 @@ dist
 .env
 *.env
 config.capnp
+.family-upgrade
+compose.override.yaml
 tmp
 .idea
 .claude

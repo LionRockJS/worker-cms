@@ -7,6 +7,8 @@ dist/
 .env
 .dev.vars
 /config.capnp
+/.family-upgrade/
+/compose.override.yaml
 wrangler.production.toml
 wrangler.staging.toml
 # Each clone's own deployment config, created by `npm run setup` from

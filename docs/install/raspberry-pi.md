@@ -507,16 +507,92 @@ build, set `CMS_TAG=sha-<commit>`. Then run the update script, or
 `docker compose up -d` if the image is already pulled. `docker compose up -d --build` builds the image from
 the checkout instead of pulling it.
 
+## Upgrade an existing database for family accounts
+
+Use this one-time procedure when `/admin/family/accounts` asks for a fresh
+database. Ordinary image updates apply the new tables but preserve the original
+constraints on `users.email` and `users.oauth_id`. The upgrade copies the
+complete state volume and rebuilds the private database inside the copy.
+
+These commands assume the standard Linux Compose installation above, Bash,
+`flock` and a running CMS image with the profiles feature and migration 0022.
+Keep the current image tag and configuration throughout the upgrade. Take
+an independent [backup](#backup) first. If the machine hosts several sites,
+run each upgrade from that site's checkout.
+
+### Check while the site is online
+
+```bash
+cd ~/worker-cms
+git pull --ff-only
+bash docker/family-upgrade.sh check
+```
+
+Confirm the printed site URL, image and source volume. The check applies the
+image's private migrations to disposable local storage. Allow space for a full
+volume clone plus the fresh private database and working files. The copy tool
+also holds the SQL for the private data in memory. A custom Compose override
+or bind-mounted state needs a deployment-specific procedure.
+
+### Prepare and activate
+
+Keep traffic and external writers paused until validation is complete. Suspend
+automatic restarts, updates, backups and Docker volume pruning for the maintenance
+window. Run the following command when ready for downtime.
+
+```bash
+bash docker/family-upgrade.sh prepare
+```
+
+The script backs up the configuration under `~/cms-family-config.*`, stops the
+CMS and mounts the original state read-only for copying. It checks the private
+database against the source rows, account mappings, sequences and foreign keys,
+then checks SQLite integrity. The published database, uploads and archived
+audit objects travel with the volume. Verify sealed archives separately if
+enabled. Record both volume names. A failed copy attempts to restart the
+original container. Check `docker compose ps` if interrupted.
+
+**Wait for READY.** The CMS stays stopped until you activate or cancel.
+To cancel, run `docker compose start cms`. After cancellation or a failed
+preparation, move `.family-upgrade` aside before preparing a new copy.
+Keep the recorded volume names so you can identify any unused copies.
+
+```bash
+bash docker/family-upgrade.sh activate
+docker compose logs --tail 30 cms
+```
+
+Activation writes `compose.override.yaml` and recreates the CMS on the verified
+volume. Keep this file for future updates and retain `.family-upgrade` for
+rollback. Sign in, check existing pages, permissions and balances, then open
+`/admin/family/accounts` and confirm that the warning has cleared. Refresh any
+host audit rules or backups that reference the original volume path. Once
+verified, reopen traffic and resume scheduled maintenance.
+
+### Roll back during maintenance
+
+If activation or the initial checks fail, use the original volume while it
+still represents the intended state. Check for writes since activation,
+including background jobs and audit events. Reconcile changes you need to keep
+before rolling back. Both volumes are retained.
+
+```bash
+bash docker/family-upgrade.sh rollback
+docker compose logs --tail 30 cms
+```
+
 ## Backup
 
 All CMS data (databases, uploads, sessions) is in the Docker volume
-`worker-cms_cms-state`; the image holds none of it. Stop the CMS so the
+selected by Compose. Read its current name before stopping the CMS so the
 databases are copied in a consistent state:
 
 ```bash
 cd ~/worker-cms
+volume=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app/.wrangler/state"}}{{.Name}}{{end}}{{end}}' "$(docker compose ps -q cms)")
+test -n "$volume" || exit 1
 docker compose stop
-docker run --rm -u "$(id -u):$(id -g)" -v worker-cms_cms-state:/data:ro -v "$PWD":/backup busybox tar czf /backup/cms-state-$(date +%F).tar.gz -C /data .
+docker run --rm -u "$(id -u):$(id -g)" -v "$volume":/data:ro -v "$PWD":/backup busybox tar czf /backup/cms-state-$(date +%F_%H%M%S).tar.gz -C /data .
 docker compose start
 ```
 
@@ -545,9 +621,12 @@ consistent copy of each database (`VACUUM INTO` on a read-only connection),
 from a throwaway container that mounts the same volume:
 
 ```bash
+cd ~/worker-cms
+volume=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app/.wrangler/state"}}{{.Name}}{{end}}{{end}}' "$(docker compose ps -q cms)")
+test -n "$volume" || exit 1
 mkdir -p ~/cms-snapshot && cd ~/cms-snapshot
 docker run --rm -u "$(id -u):$(id -g)" \
-  -v worker-cms_cms-state:/data -v "$PWD":/out -v ~/worker-cms/docker:/tools:ro \
+  -v "$volume":/data -v "$PWD":/out -v ~/worker-cms/docker:/tools:ro \
   --entrypoint node ghcr.io/lionrockjs/0xcms:development /tools/d1-snapshot.mjs
 ```
 
