@@ -349,6 +349,9 @@ export interface Env {
   /** Decoy x-plugin-secret no real plugin holds. Presenting it to /__cms is
    *  recorded as a canary_credential denial and bans the caller's IP from /auth. */
   CANARY_PLUGIN_SECRET?: string;
+  /** "true" ignores a bare x-acting-user-id from plugins: only a host-signed
+   *  x-acting-user-token names the acting user (and payer). See plugins/acting-user.ts. */
+  PLUGIN_ACTING_USER_STRICT?: string;
   /** Queue for CMS-owned admin background jobs, such as long plugin actions. */
   ADMIN_JOBS_QUEUE?: Queue<CmsAdminJobMessage>;
   /** HMAC-SHA256 secret for signing JWTs – set via `wrangler secret put JWT_SECRET` */
@@ -423,4 +426,6 @@ export interface Variables {
   configImport?: { attempt_id: string; section: string; item: number };
   /** Set by requirePageSync when access came from a plugin sync grant: its expiry in seconds. */
   syncGrantExp?: number;
+  /** Set by plugin authentication: the user a /__cms caller acts for, null for none. */
+  actingUser?: { id: number; verified: boolean } | null;
 }

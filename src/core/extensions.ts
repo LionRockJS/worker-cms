@@ -291,8 +291,11 @@ export interface CoreExtensions {
    * means the endpoint has no way to identify callers and must 404.
    */
   authenticateApiCaller?(c: AppContext): Promise<ApiCallerIdentity | Response>;
-  /** The user a contributor is acting on behalf of, from the request headers. */
-  actingUserId?(c: AppContext): number | null;
+  /**
+   * The user a contributor is acting on behalf of. `verified` is true when a
+   * host-signed token proves it; false for the caller's bare assertion.
+   */
+  actingUser?(c: AppContext): { id: number; verified: boolean } | null;
   /**
    * Handle one queue message. Returns true when it was recognised and run,
    * false when it belongs to something else. Unregistered means this Worker

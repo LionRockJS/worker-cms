@@ -1,3 +1,4 @@
+import { pluginActingToken } from './acting-user';
 import { flushReadAudit } from '../../core/compliance/audit/access-log';
 import { auditPluginDisclosure } from './disclosure-audit';
 // ============================================================
@@ -120,7 +121,7 @@ async function dispatchPluginView(
   const localizedContext = { ...context, uiLocale: uiLocale.code, uiDirection: uiLocale.direction };
   const headers = new Headers({
     'content-type': 'application/json',
-    'x-cms-user': pluginUserHeader(user, await pluginUserPermissions(c.env, plugin.manifest, user.role), await userCan(c, 'pii:reveal')),
+    'x-cms-user': pluginUserHeader(user, await pluginUserPermissions(c.env, plugin.manifest, user.role), await userCan(c, 'pii:reveal'), await pluginActingToken(c.env, plugin.manifest.id, user)),
   });
   setPluginAuthHeaders(headers, plugin.secret, pluginTenantId(c.env));
 

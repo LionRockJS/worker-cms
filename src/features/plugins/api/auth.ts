@@ -13,6 +13,8 @@ import { requestContext } from '../../../core/http/request-context';
 import { pluginReadActor } from './read-audit';
 import { recordAuthDenial } from '../../../core/compliance/audit/denials';
 import { banRequestIp } from '../../../core/security/request/bait-paths';
+import { resolveActingUser } from '../acting-user';
+import { pluginTenantId } from '../proxy';
 
 // ── Auth + scoping ────────────────────────────────────────────────────────────
 
@@ -49,6 +51,8 @@ export async function authenticatePlugin(c: AppContext): Promise<PluginAuth | Re
   if (canary || !timingSafeEqualStr(c.req.header('x-plugin-secret') ?? '', plugin.apiSecret)) {
     return c.json({ error: 'forbidden' }, 403);
   }
+  const refusedActor = await resolveActingUser(c, pluginId, pluginTenantId(c.env));
+  if (refusedActor) return refusedActor;
   const context = requestContext.getStore();
   if (context) context.readActor = pluginReadActor(c, pluginId);
 

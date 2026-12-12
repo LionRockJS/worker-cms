@@ -1,3 +1,4 @@
+import { currentActingUser, pluginActingToken } from './acting-user';
 import { recordOperationOutcome, recordOperationSent, type ExternalOperation } from '../../core/compliance/operations/external-operations';
 import { abortIf } from '../../core/db/transaction-guard';
 import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../core/auth/access/roles';
@@ -34,7 +35,6 @@ import { viewsFor } from './views';
 import { listPlugins } from './store';
 import { authenticatePlugin } from './api/auth';
 import { snapshotPluginCredential } from './evidence-common';
-import { actingUserId } from './api/create';
 import { recordContributorReads } from '../../core/compliance/audit/access-log';
 import { parseSensitiveFields, type SensitiveFieldMap } from '../../core/compliance/field-crypto/sensitive-fields';
 
@@ -147,7 +147,8 @@ registerCoreExtensions({
       WHERE p.id = ? AND p.uuid = ? AND p.url = ? AND p.enabled = 1 AND COALESCE(p.secret, '') = ?
         AND i.manifest_id = ?)`, [registration.id, registration.uuid, plugin.binding, plugin.apiSecret, job.pluginId])]);
     const headers = new Headers();
-    headers.set('x-cms-user', pluginUserHeader(job.user, permissions, effectivePermissions(roleMap, job.user.role).has('pii:reveal')));
+    headers.set('x-cms-user', pluginUserHeader(job.user, permissions, effectivePermissions(roleMap, job.user.role).has('pii:reveal'),
+      await pluginActingToken(env, job.pluginId, job.user, { background: true })));
     setPluginAuthHeaders(headers, plugin.secret, pluginTenantId(env));
     headers.set('x-cms-background-job', '1');
     if (job.contentType) headers.set('content-type', job.contentType);
@@ -266,8 +267,8 @@ registerCoreExtensions({
     };
   },
 
-  actingUserId(c: AppContext): number | null {
-    return actingUserId(c);
+  actingUser(c: AppContext): { id: number; verified: boolean } | null {
+    return currentActingUser(c);
   },
 });
 

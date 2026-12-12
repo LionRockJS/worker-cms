@@ -3,6 +3,7 @@
 // and the registration/credential snapshot that binds a request to the exact
 // registry row and identity pin that authenticated it.
 
+import { currentActingUser } from './acting-user';
 import type { AppContext } from '../../core/http/context';
 import { ServiceMutationUnavailableError } from '../../core/compliance/audit/receipts';
 import type { AuditActor } from '../../core/compliance/audit/types';
@@ -23,9 +24,16 @@ export async function unavailable(c: AppContext, actor?: AuditActor): Promise<ne
   throw new ServiceMutationUnavailableError();
 }
 
-/** The x-acting-user-id header is a plugin's assertion, never verified: record
- * it as such, or flag it when it is not a positive safe integer. */
+/** Record who the plugin acts for. A host-signed token is verified; the bare
+ * x-acting-user-id header is the plugin's assertion: record it as such, or
+ * flag it when it is not a positive safe integer. */
 export function noteActingUser(c: AppContext, detail: Record<string, unknown>): void {
+  const verified = currentActingUser(c);
+  if (verified?.verified) {
+    detail.acting_user_verified = true;
+    detail.acting_user_id = verified.id;
+    return;
+  }
   const asserted = c.req.header('x-acting-user-id');
   if (asserted === undefined) return;
   detail.acting_user_verified = false;

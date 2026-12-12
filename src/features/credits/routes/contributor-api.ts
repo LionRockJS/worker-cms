@@ -62,7 +62,7 @@ async function authenticateCaller(c: AppContext): Promise<ApiCallerIdentity | Re
 
 /** Whose balance the caller is acting against. */
 function actingUserId(c: AppContext): number | null {
-  return coreExtensions().actingUserId?.(c) ?? null;
+  return coreExtensions().actingUser?.(c)?.id ?? null;
 }
 
 function readActor(c: AppContext, callerId: string) {
@@ -360,9 +360,10 @@ function subscriptionJson(row: CreditSubscriptionRow) {
 // Upserts the subscription row the cron sweep bills monthly; nothing is
 // charged here, so a report can never fail on an empty balance. Like metered
 // charges, only manifest-declared keys are accepted and the price comes from
-// host-side configuration. `user_id` in the body (fallback: x-acting-user-id)
-// says whose usage this is — the authenticated plugin is trusted to attribute
-// usage, exactly as it is trusted for metered charges.
+// host-side configuration. `user_id` in the body (fallback: the acting user)
+// says whose usage this is. When a host-signed acting token proves the user,
+// a body user_id must name the same user; under PLUGIN_ACTING_USER_STRICT
+// only the verified user is accepted.
 creditApiRoutes.post('/credits/usage', async (c) => {
   const auth = await authenticateCaller(c);
   if (auth instanceof Response) return auth;
@@ -382,7 +383,10 @@ creditApiRoutes.post('/credits/usage', async (c) => {
   if (credit.def.charge !== 'recurring') return c.json({ error: 'not_recurring' }, 400);
 
   const bodyUserId = Math.trunc(asFiniteNumber(body.user_id) ?? 0);
-  const userId = bodyUserId > 0 ? bodyUserId : actingUserId(c);
+  const acting = coreExtensions().actingUser?.(c) ?? null;
+  if (acting?.verified && bodyUserId > 0 && bodyUserId !== acting.id) return c.json({ error: 'acting_user_conflict' }, 400);
+  const strict = (c.env.PLUGIN_ACTING_USER_STRICT ?? '').trim().toLowerCase() === 'true';
+  const userId = acting?.verified || strict ? acting?.id ?? null : bodyUserId > 0 ? bodyUserId : acting?.id ?? null;
   if (userId === null || userId <= 0) return c.json({ error: 'user_required' }, 400);
 
   const report = await reportSubscriptionUsage(c, auth, { userId, credit, quantity });

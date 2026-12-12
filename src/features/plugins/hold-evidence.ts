@@ -5,6 +5,7 @@
 // someone else placed is left alone. Admins still change or release any hold
 // under Admin → Holds.
 
+import { currentActingUser } from './acting-user';
 import type { AppContext } from '../../core/http/context';
 import { beginServiceAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import type { MutationGroup } from '../../core/compliance/evidence/audited-mutation/contracts';
@@ -61,8 +62,7 @@ async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
   ], actor);
   if (await flushReadAudit(c)) throw new Error('Hold source evidence unavailable');
 
-  const asserted = Number(c.req.header('x-acting-user-id'));
-  const placedBy = Number.isSafeInteger(asserted) && asserted > 0 ? asserted : 0;
+  const placedBy = currentActingUser(c)?.id ?? 0;
   const results: HoldResult[] = [];
   const groups: MutationGroup[] = [];
   const extensions: { id: number; keep_until: string }[] = [];
