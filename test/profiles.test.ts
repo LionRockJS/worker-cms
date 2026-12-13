@@ -254,7 +254,23 @@ function post(path: string, cookie: string, fields: Record<string, string> = {})
 
 const location = (response: Response) => decodeURIComponent(response.headers.get('Location') ?? '');
 
+function subAccountLinks(html: string) {
+  const match = html.match(/<script id="cms-render-payload"[^>]*>(.*?)<\/script>/s);
+  if (!match) throw new Error('Missing admin layout');
+  const items: { href: string; isActive: boolean }[] = JSON.parse(match[1]).layoutData.sidebarSettingsNav;
+  return items.filter(item => item.href.startsWith('/admin/sub-accounts'));
+}
+
 describe('sub-account management', () => {
+  it('shows managers only the member management link and hides both links from ordinary members', async () => {
+    const manager = await signIn(8101);
+    const member = await signIn(8102);
+    const settings = await fetchWorker('/admin/sub-accounts', { headers: { Cookie: manager } });
+    expect(subAccountLinks(await settings.text())).toMatchObject([{ href: '/admin/sub-accounts', isActive: true }]);
+    const profile = await fetchWorker('/admin/profile', { headers: { Cookie: member } });
+    expect(subAccountLinks(await profile.text())).toEqual([]);
+  });
+
   it('redirects old bookmarks and forms to the canonical sub-account URLs', async () => {
     const manager = await signIn(8101);
     const old = await fetchWorker('/admin/family?flash=ok&flash_sig=test', { headers: { Cookie: manager } });
@@ -420,9 +436,15 @@ describe('sub-account management', () => {
     const admin = `access_token=${await signJWT({ sub: '1', email: 'admin@example.invalid', name: 'Admin', role: 'admin', type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
     const setup = await fetchWorker('/admin/sub-accounts/setup', { headers: { Cookie: admin } });
     const html = await setup.text();
+    expect(subAccountLinks(html)).toMatchObject([{ href: '/admin/sub-accounts/setup', isActive: true }]);
     expect(html).toContain('/admin/sub-accounts/setup/enroll');
     expect(html).not.toMatch(/family accounts|verify the parent/i);
     expect(location(await post('/admin/sub-accounts/setup/enroll', admin, { user_id: '1' }))).toContain('/admin/sub-accounts');
+    const enrolled = await fetchWorker('/admin/sub-accounts/setup', { headers: { Cookie: admin } });
+    expect(subAccountLinks(await enrolled.text())).toMatchObject([
+      { href: '/admin/sub-accounts', isActive: false },
+      { href: '/admin/sub-accounts/setup', isActive: true },
+    ]);
     expect(await env.DB.prepare('SELECT role, can_manage_profiles FROM users WHERE id = 1').first())
       .toEqual({ role: 'admin', can_manage_profiles: 1 });
     const pin = '507193';

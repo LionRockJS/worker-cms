@@ -1,11 +1,10 @@
 import { recordTableReads } from '../../../compliance/audit/access-log';
 
-/** Avatar URL for the signed-in user — replaces the avatar lookup duplicated across handlers. */
-export async function fetchUserAvatar(db: D1DatabaseClient, userId: number): Promise<string | null> {
-  const row = await db.prepare('SELECT avatar_url FROM users WHERE id = ?')
+/** Load the current manager grant alongside the avatar on each admin render. */
+export function fetchUserChrome(db: D1DatabaseClient, userId: number) {
+  return db.prepare('SELECT avatar_url, can_manage_profiles FROM users WHERE id = ?')
     .bind(userId)
-    .first<{ avatar_url: string | null }>();
-  return row?.avatar_url ?? null;
+    .first<{ avatar_url: string | null; can_manage_profiles: number }>();
 }
 
 /** Display name for a user id (e.g. the page's `_modifier`); null when missing or unknown. */

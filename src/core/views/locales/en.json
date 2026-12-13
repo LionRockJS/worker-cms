@@ -79,6 +79,8 @@
     "taxonomies": "Taxonomies",
     "trash": "Trash",
     "users": "Users & Credits",
+    "subAccounts": "Sub-accounts",
+    "subAccountSetup": "Sub-account setup",
     "users_without_credits": "Users",
     "securityReport": "Report a concern"
   },
@@ -282,6 +284,8 @@
       "tags_description": "Tag terms shown in the main sidebar.",
       "taxonomies_description": "Taxonomy settings link.",
       "trash_description": "Deleted content review link.",
+      "subAccounts_description": "Manage members, PINs and recovery codes for your shared login.",
+      "subAccountSetup_description": "Enrol managers and activate shared logins.",
       "users_description": "User and credit management link for permitted roles.",
       "labels": "Labels by language",
       "labels_help": "Shown in the selected interface language. Leave blank to use the default label.",

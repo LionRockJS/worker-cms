@@ -182,6 +182,8 @@ describe('sidebar menu items by profile', () => {
   });
 
   it('drops only the entries the dropped feature owns', () => {
+    const withoutProfiles = installedMenuItems((feature) => feature !== 'profiles');
+    expect(withoutProfiles.filter(item => item.href.startsWith('/admin/sub-accounts'))).toEqual([]);
     const keys = installedMenuItems((feature) => feature !== 'users-roles').map((item) => item.key);
     expect(keys).not.toContain('users');
     expect(keys).not.toContain('roles');

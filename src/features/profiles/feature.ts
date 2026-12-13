@@ -10,4 +10,5 @@ import './extensions';
  */
 export const profilesFeature: CmsFeature = {
   id: 'profiles',
+  navKeys: ['subAccounts', 'subAccountSetup'],
 };
