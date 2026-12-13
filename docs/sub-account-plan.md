@@ -131,9 +131,15 @@ Not built yet: the email notice on the tenth wrong PIN, a sidebar entry for mana
 
 New PINs and recovery codes use the current key version. Existing credentials continue to use the version saved with them. Keep older roots until affected PINs have been changed or reset and unused recovery codes have been replaced or consumed.
 
+### Switch to individual account
+
+Open **Settings → Sub-accounts → Switch to individual account** while signed in as the manager who owns the provider login. The owner must be the only member left. Resolve other memberships and preserve their data first. Disabled members still count.
+
+Secure every linked provider account and end any other provider sessions. The CMS cannot verify exclusive control at the provider. Confirm that only you can sign in and enter your current manager PIN. The switch preserves the user, roles, provider identities and content. One transaction clears the manager grant, PIN, recovery codes, CMS sessions and chooser challenges, restores individual mode and records `profile.deactivate`. Sign in again through the provider.
+
 ### Removing the optional sub-account feature
 
-Core enforces account mode even when the chooser and credential code are absent. An installation without the feature denies sign-in, refresh, existing member sessions, and delegated calls for accounts in `profiles` mode. Individual accounts continue to sign in. Restore the feature to resume shared sign-in. To retire a shared login deliberately, an administrator must verify a retained member and their exclusive control of the login, resolve the other memberships and ownership explicitly, and revoke all shared login sessions and challenges before switching to `individual`.
+Core enforces account mode even when the chooser and credential code are absent. An installation without the feature denies sign-in, refresh, existing member sessions, and delegated calls for accounts in `profiles` mode. Individual accounts continue to sign in. Restore the feature to resume shared sign-in or switch back to individual accounts before disabling it.
 
 ## Acceptance tests
 

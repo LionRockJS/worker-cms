@@ -48,7 +48,7 @@ export async function familySchemaReady(env: Env): Promise<boolean> {
   return !uniqueEmail;
 }
 
-export interface Manager { id: number; accountId: number; mode: LoginMode; hasPin: boolean; fresh: boolean; sid: number }
+export interface Manager { id: number; accountId: number; mode: LoginMode; oauthId: string | null; hasPin: boolean; fresh: boolean; sid: number }
 
 const FRESH = `s.pin_verified_at > datetime('now', '-${FRESH_VERIFICATION_SECONDS} seconds')`;
 
@@ -57,11 +57,11 @@ export async function currentManager(c: AppContext): Promise<Manager | null> {
   const user = c.get('user');
   const sid = Number(user.sid);
   if (!Number.isSafeInteger(sid)) return null;
-  const row = await c.env.DB.prepare(`SELECT u.id, u.login_account_id AS accountId, a.login_mode AS mode,
+  const row = await c.env.DB.prepare(`SELECT u.id, u.login_account_id AS accountId, a.login_mode AS mode, u.oauth_id AS oauthId,
       EXISTS (SELECT 1 FROM profile_pins p WHERE p.user_id = u.id) AS hasPin, COALESCE(${FRESH}, 0) AS fresh
     FROM users u JOIN login_accounts a ON a.id = u.login_account_id JOIN sessions s ON s.id = ? AND s.user_id = u.id
     WHERE u.id = ? AND u.can_manage_profiles = 1 AND u.disabled_at IS NULL AND a.disabled_at IS NULL`)
-    .bind(sid, Number(user.sub)).first<{ id: number; accountId: number; mode: LoginMode; hasPin: number; fresh: number }>();
+    .bind(sid, Number(user.sub)).first<{ id: number; accountId: number; mode: LoginMode; oauthId: string | null; hasPin: number; fresh: number }>();
   return row ? { ...row, hasPin: Boolean(row.hasPin), fresh: Boolean(row.fresh), sid } : null;
 }
 

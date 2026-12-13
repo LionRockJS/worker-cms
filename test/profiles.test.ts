@@ -103,18 +103,22 @@ describe('PIN rules', () => {
   });
 });
 
+async function providerSignIn() {
+  const start = await fetchWorker('/auth/start?provider=eventuai');
+  const state = new URL(start.headers.get('Location') ?? '').searchParams.get('state') ?? '';
+  const stateCookie = /oauth_state=([^;]+)/.exec(start.headers.get('Set-Cookie') ?? '')?.[1] ?? '';
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = input.toString();
+    if (url === 'https://id.eventuai.com/oauth/token') return Response.json({ access_token: 'provider-token' });
+    if (url === 'https://id.eventuai.com/oauth/userinfo') return Response.json({ sub: 'family-subject', email: 'family@example.invalid', preferred_username: 'Family' });
+    return new Response('Unexpected fetch', { status: 500 });
+  }));
+  return fetchWorker(`/auth/callback?code=abc&state=${encodeURIComponent(state)}`, { headers: { Cookie: `oauth_state=${stateCookie}` } });
+}
+
 describe('member chooser', () => {
   it('sends a family provider sign-in to the chooser without opening any session', async () => {
-    const start = await fetchWorker('/auth/start?provider=eventuai');
-    const state = new URL(start.headers.get('Location') ?? '').searchParams.get('state') ?? '';
-    const stateCookie = /oauth_state=([^;]+)/.exec(start.headers.get('Set-Cookie') ?? '')?.[1] ?? '';
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString();
-      if (url === 'https://id.eventuai.com/oauth/token') return Response.json({ access_token: 'provider-token' });
-      if (url === 'https://id.eventuai.com/oauth/userinfo') return Response.json({ sub: 'family-subject', email: 'family@example.invalid', preferred_username: 'Family' });
-      return new Response('Unexpected fetch', { status: 500 });
-    }));
-    const callback = await fetchWorker(`/auth/callback?code=abc&state=${encodeURIComponent(state)}`, { headers: { Cookie: `oauth_state=${stateCookie}` } });
+    const callback = await providerSignIn();
     expect(callback.headers.get('Location')).toBe('/auth/profiles');
     const cookie = /profile_challenge=[0-9a-f]{64}/.exec(callback.headers.get('Set-Cookie') ?? '')?.[0];
     expect(cookie).toBeDefined();
@@ -262,6 +266,81 @@ function subAccountLinks(html: string) {
 }
 
 describe('sub-account management', () => {
+  const individual = '/admin/sub-accounts/individual';
+  const confirmSwitch = { pin: PINS[8101], exclusive: 'yes' };
+
+  it('restores individual OAuth sign-in for the sole owner and revokes shared credentials on every device', async () => {
+    await env.DB.prepare('DELETE FROM users WHERE id IN (8102, 8103)').run();
+    const manager = await signIn(8101);
+    await signIn(8101);
+    const pending = await challenge();
+    const panel = await fetchWorker('/admin/sub-accounts', { headers: { Cookie: manager } });
+    expect(await panel.text()).toContain('/admin/sub-accounts/individual');
+    expect(await (await post('/admin/sub-accounts/recovery-codes', manager)).text()).toContain('Recovery codes');
+    expect(location(await post(individual, manager, { pin: PINS[8101] }))).toContain('Confirm');
+    expect(location(await post(individual, manager, { ...confirmSwitch, pin: '000000' }))).toContain('PIN is not right');
+    expect((await pinState(8101))?.failed_attempts).toBe(1);
+    expect(await sessionsFor(8101)).toHaveLength(2);
+
+    const result = await post(individual, manager, confirmSwitch);
+    expect(result.status).toBe(303);
+    expect(location(result)).toBe('/auth/login');
+    expect(result.headers.get('Set-Cookie')).toContain('access_token=;');
+    expect(await sessionsFor(8101)).toEqual([]);
+    expect(await pinState(8101)).toBeNull();
+    expect(await env.DB.prepare('SELECT id FROM profile_recovery_codes WHERE user_id = 8101').first()).toBeNull();
+    expect(await env.DB.prepare('SELECT id FROM login_challenges WHERE login_account_id = 8001').first()).toBeNull();
+    expect((await unlock(pending, 8101, PINS[8101])).headers.get('Location')).toContain('profile_challenge_expired');
+    expect(await env.DB.prepare('SELECT role, can_manage_profiles, login_account_id FROM users WHERE id = 8101').first())
+      .toEqual({ role: 'family', can_manage_profiles: 0, login_account_id: 8001 });
+    expect(await env.DB.prepare("SELECT target_id FROM audit_events WHERE action = 'profile.deactivate'").first('target_id')).toBe('8001');
+    const direct = await providerSignIn();
+    expect(location(direct)).toBe('/admin');
+    expect(direct.headers.get('Set-Cookie')).toContain('access_token=');
+    expect(await sessionsFor(8101)).toHaveLength(1);
+  });
+
+  it('keeps other members including disabled members and denies non-managers', async () => {
+    const manager = await signIn(8101);
+    const member = await signIn(8102);
+    expect((await post(individual, member, confirmSwitch)).status).toBe(403);
+    expect(location(await post(individual, manager, confirmSwitch))).toContain('other members');
+    await env.DB.prepare('UPDATE users SET disabled_at = CURRENT_TIMESTAMP WHERE id IN (8102, 8103)').run();
+    expect(location(await post(individual, manager, confirmSwitch))).toContain('other members');
+    const panel = await fetchWorker('/admin/sub-accounts', { headers: { Cookie: manager } });
+    expect(await panel.text()).not.toContain('/admin/sub-accounts/individual');
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE login_account_id = 8001').first('n')).toBe(3);
+    expect(await env.DB.prepare('SELECT login_mode FROM login_accounts WHERE id = 8001').first('login_mode')).toBe('profiles');
+  });
+
+  it('allows a viewer who owns the login to switch but refuses a manager without a provider', async () => {
+    const signedIn = await unlock(await challenge(8002), 8201, PINS[8201]);
+    const manager = `access_token=${/access_token=([^;]+)/.exec(signedIn.headers.get('Set-Cookie') ?? '')?.[1]}`;
+    const form = { pin: PINS[8201], exclusive: 'yes' };
+    await env.DB.prepare('UPDATE users SET oauth_id = NULL WHERE id = 8201').run();
+    expect((await post(individual, manager, form)).status).toBe(403);
+    await env.DB.prepare("UPDATE users SET oauth_id = 'eventuai:other-subject' WHERE id = 8201").run();
+    expect(location(await post(individual, manager, form))).toBe('/auth/login');
+    expect(await env.DB.prepare('SELECT login_mode FROM login_accounts WHERE id = 8002').first('login_mode')).toBe('individual');
+  });
+
+  it('rolls back the switch if the audit write fails', async () => {
+    await env.DB.prepare('DELETE FROM users WHERE id IN (8102, 8103)').run();
+    const manager = await signIn(8101);
+    const pending = await challenge();
+    await env.DB.prepare(`CREATE TRIGGER reject_switch BEFORE INSERT ON audit_events WHEN NEW.action = 'profile.deactivate'
+      BEGIN SELECT RAISE(IGNORE); END`).run();
+    try {
+      const refused = await post(individual, manager, confirmSwitch);
+      expect(refused.status).toBeGreaterThanOrEqual(400);
+    } finally {
+      await env.DB.prepare('DROP TRIGGER reject_switch').run();
+    }
+    expect(await sessionsFor(8101)).toHaveLength(1);
+    expect((await unlock(pending, 8101, PINS[8101])).headers.get('Location')).toBe('/admin');
+    expect((await fetchWorker('/admin/sub-accounts', { headers: { Cookie: manager } })).status).toBe(200);
+  });
+
   it('shows managers only the member management link and hides both links from ordinary members', async () => {
     const manager = await signIn(8101);
     const member = await signIn(8102);

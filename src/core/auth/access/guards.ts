@@ -20,7 +20,7 @@ function isViewerSafeAdminRoute(path: string): boolean {
     // Sub-account management is a separate grant. The handlers verify the
     // manager and PIN. Site-wide enrolment still needs users:manage.
     || (profilesAvailable() && (
-      /^\/admin\/(?:sub-accounts|family)(?:\/(?:pin|verify|recovery-codes|members))?$/.test(path)
+      /^\/admin\/(?:sub-accounts|family)(?:\/(?:pin|verify|individual|recovery-codes|members))?$/.test(path)
       || path.startsWith('/admin/sub-accounts/members/') || path.startsWith('/admin/family/members/')
     ))
     // Every admin page loads its UI translations before rendering, including

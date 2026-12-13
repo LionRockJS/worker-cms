@@ -19,7 +19,7 @@ import { requirePermission } from '../../core/auth/access/guards';
 import { recordAuthDenial } from '../../core/compliance/audit/denials';
 import { FieldCryptoError, parseKeyring } from '../../core/compliance/field-crypto/keyring';
 import { pinProblem } from './pin';
-import { checkPin, clearFailures } from './chooser';
+import { challengeCookieName, checkPin, clearFailures } from './chooser';
 import {
   assignableRoles, currentManager, familyEvidence, familySchemaReady, knownRoles, listMembers, managerGuard, memberOf,
   memberRoleAllowed, otherManagerGuard, recoveryCodeStatements, sessionRevocation, setPinStatement, type Manager, type Member,
@@ -120,6 +120,21 @@ function memberRows(members: Member[], self: number, roles: string[]) {
   }).join('');
 }
 
+const OTHER_MEMBERS = 'Move or remove all other members before switching, including disabled members. Ask a site administrator to preserve their data first.';
+
+function individualSettings(current: Manager, members: Member[]): string {
+  if (current.mode !== 'profiles' || !current.oauthId) return '';
+  const heading = '<h2 class="mt-6 text-lg font-semibold text-gray-900">Switch to individual account</h2>';
+  if (members.length !== 1) return heading + `<p class="mt-2 text-sm text-gray-700">${OTHER_MEMBERS}</p>`;
+  return heading + `<p class="mt-2 text-sm text-gray-700">You keep your account, roles and data. This signs you out on all devices and removes your PIN and recovery codes.
+    Anyone who can sign in with a linked provider will have direct access to your account. Secure those accounts and end other provider sessions first.</p>
+    <form method="post" action="/admin/sub-accounts/individual" class="mt-4 flex max-w-sm flex-col gap-3">
+      <label class="text-sm"><input type="checkbox" name="exclusive" value="yes" required> Only I can access every linked sign-in.</label>
+      ${PIN_INPUT('pin', 'Current manager PIN')}
+      <button class="${BUTTON}">Switch to individual account</button>
+    </form>`;
+}
+
 subAccounts.get('/', async (c) => {
   const current = await currentManager(c);
   if (!current && await userCan(c, 'users:manage')) return c.redirect('/admin/sub-accounts/setup');
@@ -158,18 +173,61 @@ subAccounts.get('/', async (c) => {
       : '<p class="mt-2 text-sm text-gray-600">No role is limited enough for a sub-account member yet. Ask a site administrator.</p>'}
     <h2 class="mt-6 text-lg font-semibold text-gray-900">Your PIN and recovery codes</h2>
     <form method="post" action="/admin/sub-accounts/pin" class="mt-2 flex max-w-sm flex-col gap-3">${PIN_INPUT('pin', 'New manager PIN')}${PIN_INPUT('confirm', 'New manager PIN again')}<button class="${BUTTON}">Change my PIN</button></form>
-    <form method="post" action="/admin/sub-accounts/recovery-codes" class="mt-4"><button class="${SMALL}">Make new recovery codes</button></form>`);
+    <form method="post" action="/admin/sub-accounts/recovery-codes" class="mt-4"><button class="${SMALL}">Make new recovery codes</button></form>
+    ${individualSettings(current, members)}`);
+});
+
+async function verifyManagerPin(c: AppContext, current: Manager, pin: unknown) {
+  const checked = await checkPin(c, current.id, current.accountId, typeof pin === 'string' ? pin : '');
+  if (!checked.ok) {
+    await recordAuthDenial(c, 'auth.profile', { reason: checked.reason });
+    return back(c, checked.reason === 'pin_delayed' ? `Try again in ${Math.ceil(checked.waitSeconds / 60)} minute(s).` : 'That PIN is not right.', 'error');
+  }
+  return checked;
+}
+
+subAccounts.post('/individual', async (c) => {
+  const current = await requireManager(c, false);
+  if (current instanceof Response) return current;
+  if (current.mode !== 'profiles' || !current.oauthId || !current.hasPin) return c.text('Forbidden', 403);
+  const others = 'SELECT 1 FROM users WHERE login_account_id = ? AND id <> ?';
+  const scope = [current.accountId, current.id];
+  if (await c.env.DB.prepare(others).bind(...scope).first()) return back(c, OTHER_MEMBERS, 'error');
+  const form = await c.req.parseBody();
+  if (form.exclusive !== 'yes') return back(c, 'Confirm that only you can access every linked sign-in.', 'error');
+  const checked = await verifyManagerPin(c, current, form.pin);
+  if (checked instanceof Response) return checked;
+
+  const revoked = await sessionRevocation(c.env, 'account', current.accountId);
+  const evidence = await familyEvidence(c, { action: 'profile.deactivate', entityType: 'login_account', entityId: current.accountId,
+    detail: { revoked_session_ids: revoked.ids } });
+  // A concurrent member addition, PIN reset or provider change cancels the entire switch.
+  await c.env.DB.batch([
+    managerGuard(c.env, current, false),
+    abortIf(c.env, `EXISTS (${others})`, scope),
+    c.env.DB.prepare("UPDATE login_accounts SET login_mode = 'individual', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND login_mode = 'profiles'")
+      .bind(current.accountId),
+    abortIf(c.env, 'changes() <> 1'),
+    c.env.DB.prepare('UPDATE users SET can_manage_profiles = 0 WHERE id = ? AND oauth_id = ?').bind(current.id, current.oauthId),
+    abortIf(c.env, 'changes() <> 1'),
+    c.env.DB.prepare('DELETE FROM profile_pins WHERE user_id = ? AND pin_hash = ?').bind(current.id, checked.pinHash),
+    abortIf(c.env, 'changes() <> 1'),
+    c.env.DB.prepare('DELETE FROM profile_recovery_codes WHERE user_id = ?').bind(current.id),
+    c.env.DB.prepare('DELETE FROM login_challenges WHERE login_account_id = ?').bind(current.accountId),
+    ...revoked.statements, evidence.write, evidence.guard,
+  ]);
+  clearAuthCookie(c, challengeCookieName);
+  clearAuthCookie(c, accessCookieName);
+  clearAuthCookie(c, refreshCookieName);
+  return c.redirect('/auth/login', 303);
 });
 
 subAccounts.post('/verify', async (c) => {
   const current = await requireManager(c, false);
   if (current instanceof Response) return current;
   const form = await c.req.parseBody();
-  const checked = await checkPin(c, current.id, current.accountId, typeof form.pin === 'string' ? form.pin : '');
-  if (!checked.ok) {
-    await recordAuthDenial(c, 'auth.profile', { reason: checked.reason });
-    return back(c, checked.reason === 'pin_delayed' ? `Try again in ${Math.ceil(checked.waitSeconds / 60)} minute(s).` : 'That PIN is not right.', 'error');
-  }
+  const checked = await verifyManagerPin(c, current, form.pin);
+  if (checked instanceof Response) return checked;
   await c.env.DB.batch([
     managerGuard(c.env, current, false),
     clearFailures(c.env, current.id, checked.pinHash),
