@@ -61,10 +61,16 @@ export function hashRecoveryCode(env: Env, userId: number, code: string, version
 
 /** Ten codes of 10 characters from an alphabet without look-alikes, shown once. */
 export function newRecoveryCodes(count = 10): string[] {
-  const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32: 32 symbols, unbiased
+  const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32
+  const alphabetLength = alphabet.length;
+  const maxUnbiased = Math.floor(256 / alphabetLength) * alphabetLength;
   return Array.from({ length: count }, () => {
-    const bytes = crypto.getRandomValues(new Uint8Array(10));
-    const code = [...bytes].map((byte) => alphabet[byte % alphabet.length]).join('');
+    let code = '';
+    while (code.length < 10) {
+      const byte = crypto.getRandomValues(new Uint8Array(1))[0];
+      if (byte >= maxUnbiased) continue;
+      code += alphabet[byte % alphabetLength];
+    }
     return `${code.slice(0, 5)}-${code.slice(5)}`;
   });
 }
