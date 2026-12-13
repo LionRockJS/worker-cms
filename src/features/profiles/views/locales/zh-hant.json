@@ -15,7 +15,7 @@
     "pin_was_reset": "PIN 碼已重設。請用新 PIN 碼登入。",
     "recovery_code": "復原碼",
     "recovery_code_invalid": "此復原碼無效。",
-    "recovery_help": "請使用你私人保存的其中一個復原碼。其他管理者或網站管理員亦可代為重設。",
+    "recovery_help": "請使用你私人保存的復原碼重設 PIN 碼。",
     "reset_manager_pin": "重設管理者 PIN 碼",
     "reset_pin": "重設 PIN 碼",
     "unnamed_member": "成員",

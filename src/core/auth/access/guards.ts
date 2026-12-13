@@ -4,18 +4,25 @@ import type { Env, Permission, Variables } from '../../../types';
 import { recordAuthDenial } from '../../compliance/audit/denials';
 import type { AppContext } from '../../http/context';
 import { jsonError, wantsJsonResponse } from '../../http/error-response';
+import { profilesAvailable } from '../accounts/login-account';
 import { hasReadablePage, pageAllowed, pagePolicy } from './page-access';
 import { effectivePermissions, resolveRolePermissions, splitRoles } from './roles';
 import { readSyncGrant } from './sync-grant';
 
 /** A permission-less signed-in user may reach only their landing page and
- *  self-service profile. Everything else still needs at least one granted
+ *  self-service routes. Everything else still needs at least one granted
  *  capability, followed by the route's own least-privilege check. */
 function isViewerSafeAdminRoute(path: string): boolean {
   return path === '/admin'
     || path === '/admin/'
     || path === '/admin/profile'
     || path.startsWith('/admin/profile/')
+    // Sub-account management is a separate grant. The handlers verify the
+    // manager and PIN. Site-wide enrolment still needs users:manage.
+    || (profilesAvailable() && (
+      /^\/admin\/(?:sub-accounts|family)(?:\/(?:pin|verify|recovery-codes|members))?$/.test(path)
+      || path.startsWith('/admin/sub-accounts/members/') || path.startsWith('/admin/family/members/')
+    ))
     // Every admin page loads its UI translations before rendering, including
     // the viewer landing page and profile. This grants no locale-edit access.
     || /^\/admin\/i18n\/catalog\/[^/]+$/.test(path)

@@ -40,7 +40,7 @@ Field keys are lect paths. `[*]` walks an item array. A field holding a language
 |---|---|---|
 | Page data key | `DB.page_keys`, one row per page and version, stored only wrapped | AES-256-GCM key for every sealed value of one page. The page is the subject of erasure |
 | `kek` roots | `PII_KEYRING` secret, versioned | Wrap page data keys (AES-KW, through HKDF). Never encrypt content |
-| `idx` roots | `PII_KEYRING` secret, versioned | Derive one HMAC key per page type and field for the blind index |
+| `idx` roots | `PII_KEYRING` secret, versioned | Derive blind index keys and a separate HMAC key for sub-account PINs and recovery codes |
 | Publish root | `PII_PUBLISH_KEK` secret | Wraps the copies of page keys placed in the published database for `ciphertext` types |
 
 Each root is 32 random bytes, base64url without padding. Generate one with:
@@ -55,7 +55,7 @@ openssl rand -base64 32 | tr '+/' '-_' | tr -d '='
 {"kek":{"current":1,"keys":{"1":"<root>"}},"idx":{"current":1,"keys":{"1":"<root>"}}}
 ```
 
-Set it with `wrangler secret put PII_KEYRING`, and `PII_PUBLISH_KEK` the same way when any type publishes ciphertext. Roots go through HKDF with a purpose label, so one root never feeds two algorithms, and a published-side key never unwraps a CMS-side one.
+Set it with `wrangler secret put PII_KEYRING`, and `PII_PUBLISH_KEK` the same way when any type publishes ciphertext. HKDF purpose labels separate the derived keys. A published-side key never unwraps a CMS-side one.
 
 In regulated mode, startup fails if any field is declared and `PII_KEYRING` is missing or invalid, if a `ciphertext` type exists without `PII_PUBLISH_KEK`, or if a declaring page type is classified less strictly than its strongest field.
 
@@ -135,7 +135,7 @@ Steps 2–3 keep a cursor in `settings` (`sealed_field_sweep`) tied to a digest 
 | Root | Procedure | Effect |
 |---|---|---|
 | `kek` | Add a new version to `PII_KEYRING` and make it `current`. Wait until no `page_keys` row has the old `kek_kid` (the sweep re-wraps them). Remove the old version | No sealed value is rewritten: values name a page key version, never a kek |
-| `idx` | Add a new version and make it `current`. The old version can be removed straight away: re-indexing works from the opened values, not the old tokens | Pages not yet re-indexed are missing from search until the sweep reaches them |
+| `idx` | Add a new version and make it `current`. Keep older roots while `profile_pins` or unused `profile_recovery_codes` reference their `key_version`. [Change or reset PINs and regenerate recovery codes](sub-account-plan.md#pin-storage-and-key-rotation) to move them to the current version. | Removing a root prematurely makes those PINs and codes unusable. Pages awaiting re-indexing are missing from search until the sweep reaches them. |
 | `PII_PUBLISH_KEK` | No in-place procedure yet. Republish every `ciphertext` page after changing it, and update the published-side Workers at the same time | Published values cannot be opened between the two steps |
 | A page data key | Not exposed. Erasure shreds it; the next value sealed on that page starts a new version | — |
 

@@ -15,7 +15,7 @@
     "pin_was_reset": "Your PIN was reset. Sign in with your new PIN.",
     "recovery_code": "Recovery code",
     "recovery_code_invalid": "That recovery code is not valid.",
-    "recovery_help": "Use one of your private recovery codes. Another manager or a site administrator can also reset it.",
+    "recovery_help": "Use one of your private recovery codes to reset your PIN.",
     "reset_manager_pin": "Reset a manager PIN",
     "reset_pin": "Reset PIN",
     "unnamed_member": "Member",

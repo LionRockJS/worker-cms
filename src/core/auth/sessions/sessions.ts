@@ -310,7 +310,7 @@ async function issueAccessToken(
 }
 
 /** Create the session and durable sign-in evidence before returning tokens. */
-/** How a session was opened without a provider identity: by a family member's
+/** How a session was opened without a provider identity: by a sub-account's
  * PIN on the chooser, whose challenge is consumed in the same batch. */
 export interface ProfileSessionOpening {
   /** Statements that must commit with the session, such as consuming the chooser challenge. */
@@ -333,6 +333,10 @@ export async function createAuthSession(env: Env, user: AuthDbUser, c?: AppConte
       AND previous_refresh_token_hash IS NULL AND rotated_at IS NULL AND created_at <= CURRENT_TIMESTAMP
       AND expires_at > CURRENT_TIMESTAMP AND expires_at <= MIN(datetime('now', '+7 days'), datetime(created_at, '+30 days')))`, [user.id, hash]);
     const statements = [userSessionGuard(env, user)];
+    // Activation can commit between an OAuth callback's account lookup and
+    // this batch. Only a chooser unlock may open a shared-login session.
+    if (!profile) statements.push(abortIf(env, `EXISTS (SELECT 1 FROM users u
+      JOIN login_accounts a ON a.id = u.login_account_id WHERE u.id = ? AND a.login_mode = 'profiles')`, [user.id]));
     if (identity) statements.push(identityGuard(env, identity, user.id, true));
     // Access review (A.5.18): the sign-in time commits with its session and receipt.
     statements.push(env.DB.prepare(`INSERT INTO user_sign_ins (user_id, last_sign_in_at) VALUES (?, CURRENT_TIMESTAMP)

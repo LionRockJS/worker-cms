@@ -193,7 +193,8 @@ export async function redeemRecoveryCode(c: AppContext, challenge: Challenge, ma
     abortIf(env, 'changes() <> 1'),
     memberGuard(env, manager.id, challenge.login_account_id),
     env.DB.prepare(`UPDATE profile_pins SET pin_hash = ?, key_version = ?, failed_attempts = 0, next_attempt_at = NULL, alerted_at = NULL,
-      updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(hash, keyVersion, manager.id),
+      updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND pin_hash = ? AND key_version = ?`)
+      .bind(hash, keyVersion, manager.id, claim.pin_hash, claim.key_version),
     abortIf(env, 'changes() <> 1'),
     abortIf(env, `(SELECT COUNT(*) FROM sessions WHERE user_id = ?) <> ?
       OR EXISTS (SELECT 1 FROM sessions WHERE user_id = ? AND id NOT IN (SELECT value FROM json_each(?)))`, [manager.id, sessions.length, manager.id, JSON.stringify(sessions)]),

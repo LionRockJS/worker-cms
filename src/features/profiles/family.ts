@@ -1,16 +1,16 @@
 import type { AppContext } from '../../core/http/context';
-import type { Env } from '../../types';
+import type { Env, Permission } from '../../types';
 import type { LoginMode } from '../../core/auth/accounts/login-account';
 import { abortIf } from '../../core/db/transaction-guard';
-import { effectivePermissions, resolveRolePermissions, splitRoles } from '../../core/auth/access/roles';
+import { splitRoles } from '../../core/auth/access/roles';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { classFor, strongestClass } from '../../core/compliance/classification/model';
 import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
 import type { AuditEntry } from '../../core/compliance/audit/types';
 import { FRESH_VERIFICATION_SECONDS, hashPin, hashRecoveryCode, newRecoveryCodes } from './pin';
 
-/** Built-in staff roles a family member may never hold. */
-const STAFF_ROLES = new Set(['admin', 'editor', 'moderator']);
+/** Staff roles can be retained on enrolment but never delegated by a manager. */
+const STAFF_ROLES = new Set(['admin', 'editor', 'moderator', 'staff']);
 /** The pilot's member permissions (docs/sub-account-plan.md); PROFILE_MEMBER_PERMISSIONS overrides. */
 const DEFAULT_MEMBER_PERMISSIONS = 'plugin:access,mindmap:view,mindmap:write';
 
@@ -18,23 +18,24 @@ export function memberPermissionLimit(env: Env): Set<string> {
   return new Set((env.PROFILE_MEMBER_PERMISSIONS ?? DEFAULT_MEMBER_PERMISSIONS).split(',').map((value) => value.trim()).filter(Boolean));
 }
 
-/** A role value a family member may hold: known roles only, no staff role, and
- * every effective permission within the member limit. */
-export async function memberRoleAllowed(env: Env, role: string): Promise<boolean> {
+type RoleMap = Map<string, Set<Permission>>;
+
+export function knownRoles(role: string, map: RoleMap): boolean {
   const roles = splitRoles(role);
-  if (!roles.length || roles.some((name) => STAFF_ROLES.has(name))) return false;
-  const map = await resolveRolePermissions(env, true);
-  if (roles.some((name) => !map.has(name))) return false;
-  const limit = memberPermissionLimit(env);
-  return [...effectivePermissions(map, role)].every((permission) => limit.has(permission));
+  return roles.length > 0 && roles.every((name) => map.has(name));
 }
 
-/** Roles a manager may give a member. */
-export async function assignableRoles(env: Env): Promise<string[]> {
-  const map = await resolveRolePermissions(env, true);
-  const names: string[] = [];
-  for (const name of map.keys()) if (await memberRoleAllowed(env, name)) names.push(name);
-  return names.sort();
+/** Every grant in the union must fit the member limit. This also defines
+ * which accounts another manager can control, including PIN resets. */
+export function assignableRoles(env: Env, map: RoleMap): string[] {
+  const limit = memberPermissionLimit(env);
+  return [...map].filter(([name, permissions]) => !STAFF_ROLES.has(name)
+    && [...permissions].every((permission) => limit.has(permission))).map(([name]) => name).sort();
+}
+
+export function memberRoleAllowed(role: string, assignable: string[]): boolean {
+  const roles = splitRoles(role);
+  return roles.length > 0 && roles.every((name) => assignable.includes(name));
 }
 
 /** A database whose users table predates login accounts still has users.email
@@ -51,7 +52,7 @@ export interface Manager { id: number; accountId: number; mode: LoginMode; hasPi
 
 const FRESH = `s.pin_verified_at > datetime('now', '-${FRESH_VERIFICATION_SECONDS} seconds')`;
 
-/** The signed-in user as a manager of their family, with this session's freshness. */
+/** The signed-in user as a manager of their shared login, with this session's freshness. */
 export async function currentManager(c: AppContext): Promise<Manager | null> {
   const user = c.get('user');
   const sid = Number(user.sid);
@@ -128,10 +129,10 @@ export async function recoveryCodeStatements(env: Env, userId: number) {
   return { codes, statements };
 }
 
-/** Audit evidence for a family action by the signed-in user. */
+/** Audit evidence for a sub-account action by the signed-in user. */
 export async function familyEvidence(c: AppContext, entry: AuditEntry) {
   const policy = await resolveDataClasses(c.env, true);
-  if (!policy.ok) throw new Error('Family classification unavailable');
+  if (!policy.ok) throw new Error('Sub-account classification unavailable');
   const dataClass = strongestClass(['users', 'login_accounts', 'profile_pins', 'profile_recovery_codes', 'sessions']
     .map((table) => classFor(policy, 'table', table)));
   return mutationAuditEvidence(c, entry, dataClass, { policy });

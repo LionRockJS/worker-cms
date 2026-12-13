@@ -507,9 +507,9 @@ build, set `CMS_TAG=sha-<commit>`. Then run the update script, or
 `docker compose up -d` if the image is already pulled. `docker compose up -d --build` builds the image from
 the checkout instead of pulling it.
 
-## Upgrade an existing database for family accounts
+## Upgrade an existing database for sub-accounts
 
-Use this one-time procedure when `/admin/family/accounts` asks for a fresh
+Use this one-time procedure when `/admin/sub-accounts/setup` asks for a fresh
 database. Ordinary image updates apply the new tables but preserve the original
 constraints on `users.email` and `users.oauth_id`. The upgrade copies the
 complete state volume and rebuilds the private database inside the copy.
@@ -519,6 +519,10 @@ These commands assume the standard Linux Compose installation above, Bash,
 Keep the current image tag and configuration throughout the upgrade. Take
 an independent [backup](#backup) first. If the machine hosts several sites,
 run each upgrade from that site's checkout.
+
+Before setting any sub-account PINs, configure [`PII_KEYRING`](../field-encryption.md)
+in `cms.env`. If a keyring already exists, preserve it and its older versions.
+Back it up separately from the database. See [PIN storage and key rotation](../sub-account-plan.md#pin-storage-and-key-rotation).
 
 ### Check while the site is online
 
@@ -565,7 +569,7 @@ docker compose logs --tail 30 cms
 Activation writes `compose.override.yaml` and recreates the CMS on the verified
 volume. Keep this file for future updates and retain `.family-upgrade` for
 rollback. Sign in, check existing pages, permissions and balances, then open
-`/admin/family/accounts` and confirm that the warning has cleared. Refresh any
+`/admin/sub-accounts/setup` and confirm that the warning has cleared. Refresh any
 host audit rules or backups that reference the original volume path. Once
 verified, reopen traffic and resume scheduled maintenance.
 

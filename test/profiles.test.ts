@@ -3,8 +3,9 @@ import { createExecutionContext } from 'cloudflare:test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import type { Env } from '../src/types';
-import { hashPin, pinProblem, retryDelaySeconds } from '../src/features/profiles/pin';
+import { hashPin, pinProblem, retryDelaySeconds, hashRecoveryCode } from '../src/features/profiles/pin';
 import { hashToken } from '../src/core/auth/sessions/jwt';
+import { createAuthSession } from '../src/core/auth/sessions/sessions';
 import { signJWT } from './auth-fixtures';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 
@@ -19,12 +20,12 @@ const testEnv = { ...env, PII_KEYRING: KEYRING } as unknown as Env;
 const PINS: Record<number, string> = { 8101: '507193', 8102: '4321', 8103: '8642', 8201: '1357' };
 let ip = 0;
 
-async function fetchWorker(path: string, init: RequestInit = {}): Promise<Response> {
+async function fetchWorker(path: string, init: RequestInit = {}, bindings = testEnv): Promise<Response> {
   const headers = new Headers(init.headers);
   if (!headers.has('Sec-Fetch-Site') && !headers.has('Origin')) headers.set('Sec-Fetch-Site', 'same-origin');
   ip += 1;
   headers.set('CF-Connecting-IP', `10.9.${Math.floor(ip / 250)}.${(ip % 250) + 1}`);
-  return worker.fetch(new IncomingRequest(new URL(path, 'http://localhost'), { redirect: 'manual', ...init, headers }), testEnv, createExecutionContext());
+  return worker.fetch(new IncomingRequest(new URL(path, 'http://localhost'), { redirect: 'manual', ...init, headers }), bindings, createExecutionContext());
 }
 
 async function seedFamilies() {
@@ -94,6 +95,8 @@ describe('PIN rules', () => {
   it('stores a keyed hash that differs per member and per key', async () => {
     const a = await hashPin(testEnv, 1, '4321');
     expect(a.hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(await hashPin(testEnv, 1, '4321')).toEqual(a);
+    expect((await hashRecoveryCode(testEnv, 1, '4321')).hash).not.toBe(a.hash);
     expect((await hashPin(testEnv, 2, '4321')).hash).not.toBe(a.hash);
     const otherKey = { ...testEnv, PII_KEYRING: JSON.stringify({ kek: { current: 1, keys: { 1: root() } }, idx: { current: 1, keys: { 1: root() } } }) };
     expect((await hashPin(otherKey, 1, '4321')).hash).not.toBe(a.hash);
@@ -141,6 +144,23 @@ describe('member chooser', () => {
     const replay = await unlock(cookie, 8103, PINS[8103]);
     expect(replay.headers.get('Location')).toBe('/auth/login?error=profile_challenge_expired');
     expect(await sessionsFor(8103)).toEqual([]);
+  });
+
+  it('keeps the challenge available when session creation fails after PIN verification', async () => {
+    const cookie = await challenge();
+    expect((await unlock(cookie, 8102, '1234')).status).toBe(401);
+    expect((await pinState(8102))?.failed_attempts).toBe(1);
+
+    await env.DB.prepare(`CREATE TRIGGER fail_session BEFORE INSERT ON sessions WHEN NEW.user_id = 8102
+      BEGIN SELECT RAISE(ABORT, 'session refused'); END`).run();
+    try {
+      expect((await unlock(cookie, 8102, PINS[8102])).headers.get('Location')).toBe('/auth/login?error=profile_challenge_expired');
+      expect(await sessionsFor(8102)).toEqual([]);
+    } finally {
+      await env.DB.prepare('DROP TRIGGER fail_session').run();
+    }
+    expect((await unlock(cookie, 8102, PINS[8102])).headers.get('Location')).toBe('/admin');
+    expect((await pinState(8102))?.failed_attempts).toBe(0);
   });
 
   it('opens exactly one session when two unlocks race on one challenge', async () => {
@@ -234,37 +254,51 @@ function post(path: string, cookie: string, fields: Record<string, string> = {})
 
 const location = (response: Response) => decodeURIComponent(response.headers.get('Location') ?? '');
 
-describe('family management', () => {
+describe('sub-account management', () => {
+  it('redirects old bookmarks and forms to the canonical sub-account URLs', async () => {
+    const manager = await signIn(8101);
+    const old = await fetchWorker('/admin/family?flash=ok&flash_sig=test', { headers: { Cookie: manager } });
+    expect(old.status).toBe(302);
+    expect(old.headers.get('Location')).toBe('/admin/sub-accounts?flash=ok&flash_sig=test');
+    for (const path of ['/admin/family/accounts', '/admin/sub-accounts/accounts']) {
+      const setup = await fetchWorker(path, { headers: { Cookie: manager } });
+      expect(setup.headers.get('Location')).toBe('/admin/sub-accounts/setup');
+      const enrol = await post(path + '/enroll', manager, { user_id: '8101' });
+      expect(enrol.status).toBe(307);
+      expect(enrol.headers.get('Location')).toBe('/admin/sub-accounts/setup/enroll');
+      expect((await post(enrol.headers.get('Location')!, manager, { user_id: '8101' })).status).toBe(403);
+    }
+  });
   it('needs the manager PIN entered in this same session within five minutes', async () => {
     const tablet = await signIn(8101);
-    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: tablet } })).text()).toContain('Add a member');
+    expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: tablet } })).text()).toContain('Add a member');
 
     await env.DB.prepare("UPDATE sessions SET pin_verified_at = datetime('now', '-6 minutes') WHERE user_id = 8101").run();
-    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: tablet } })).text()).toContain('Enter your manager PIN');
-    const refused = await post('/admin/family/members', tablet, { name: 'Kai', role: 'family', pin: '2468', confirm: '2468' });
+    expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: tablet } })).text()).toContain('Enter your manager PIN');
+    const refused = await post('/admin/sub-accounts/members', tablet, { name: 'Kai', role: 'family', pin: '2468', confirm: '2468' });
     expect(location(refused)).toContain('Enter your PIN to continue');
 
     // A PIN entered on another device makes only that session fresh.
     const phone = await signIn(8101);
-    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: phone } })).text()).toContain('Add a member');
-    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: tablet } })).text()).toContain('Enter your manager PIN');
+    expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: phone } })).text()).toContain('Add a member');
+    expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: tablet } })).text()).toContain('Enter your manager PIN');
 
-    const verified = await post('/admin/family/verify', tablet, { pin: PINS[8101] });
-    expect(verified.headers.get('Location')).toBe('/admin/family');
-    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: tablet } })).text()).toContain('Add a member');
+    const verified = await post('/admin/sub-accounts/verify', tablet, { pin: PINS[8101] });
+    expect(verified.headers.get('Location')).toBe('/admin/sub-accounts');
+    expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: tablet } })).text()).toContain('Add a member');
   });
 
   it('is only for managers', async () => {
     const child = await signIn(8102);
-    expect((await fetchWorker('/admin/family', { headers: { Cookie: child } })).status).toBe(403);
-    expect((await post('/admin/family/members/8103/disable', child)).status).toBe(403);
+    expect((await fetchWorker('/admin/sub-accounts', { headers: { Cookie: child } })).status).toBe(403);
+    expect((await post('/admin/sub-accounts/members/8103/disable', child)).status).toBe(403);
   });
 
   it('adds a member with a family role, and refuses staff roles and short PINs', async () => {
     const alex = await signIn(8101);
-    expect(location(await post('/admin/family/members', alex, { name: 'Kai', role: 'editor', pin: '2468', confirm: '2468' }))).toContain('not available');
-    expect(location(await post('/admin/family/members', alex, { name: 'Kai', role: 'family', pin: '24', confirm: '24' }))).toContain('too short');
-    expect(location(await post('/admin/family/members', alex, { name: 'Kai', role: 'family', pin: '2468', confirm: '2468' }))).toContain('Kai was added');
+    expect(location(await post('/admin/sub-accounts/members', alex, { name: 'Kai', role: 'editor', pin: '2468', confirm: '2468' }))).toContain('not available');
+    expect(location(await post('/admin/sub-accounts/members', alex, { name: 'Kai', role: 'family', pin: '24', confirm: '24' }))).toContain('too short');
+    expect(location(await post('/admin/sub-accounts/members', alex, { name: 'Kai', role: 'family', pin: '2468', confirm: '2468' }))).toContain('Kai was added');
     const kai = await env.DB.prepare("SELECT id, oauth_id, email, login_account_id FROM users WHERE name = 'Kai'").first<{ id: number; oauth_id: string | null; email: string; login_account_id: number }>();
     expect(kai).toMatchObject({ oauth_id: null, email: 'family@example.invalid', login_account_id: 8001 });
     await signIn(kai!.id, '2468');
@@ -274,7 +308,7 @@ describe('family management', () => {
     const alex = await signIn(8101);
     await signIn(8102);
     await signIn(8103);
-    const reset = await post('/admin/family/members/8102/pin', alex, { pin: '9753', confirm: '9753' });
+    const reset = await post('/admin/sub-accounts/members/8102/pin', alex, { pin: '9753', confirm: '9753' });
     expect(location(reset)).toContain('PIN was reset');
     expect(await sessionsFor(8102)).toEqual([]);
     expect(await sessionsFor(8103)).toHaveLength(1);
@@ -288,32 +322,32 @@ describe('family management', () => {
   it('disables a child and ends their sessions, and keeps at least one manager', async () => {
     const alex = await signIn(8101);
     await signIn(8102);
-    expect(location(await post('/admin/family/members/8102/disable', alex))).toContain('disabled');
+    expect(location(await post('/admin/sub-accounts/members/8102/disable', alex))).toContain('disabled');
     expect(await sessionsFor(8102)).toEqual([]);
     expect((await unlock(await challenge(), 8102, PINS[8102])).status).toBe(401);
 
-    expect(location(await post('/admin/family/members/8103/manager', alex, { action: 'promote', pin: '123456', confirm: '123456' }))).toContain('run like 123456');
-    expect(location(await post('/admin/family/members/8103/manager', alex, { action: 'promote', pin: '730185', confirm: '730185' }))).toContain('now a manager');
+    expect(location(await post('/admin/sub-accounts/members/8103/manager', alex, { action: 'promote', pin: '123456', confirm: '123456' }))).toContain('run like 123456');
+    expect(location(await post('/admin/sub-accounts/members/8103/manager', alex, { action: 'promote', pin: '730185', confirm: '730185' }))).toContain('now a manager');
     const jo = await signIn(8103, '730185');
-    expect(location(await post('/admin/family/members/8101/manager', jo, { action: 'demote' }))).toContain('no longer a manager');
+    expect(location(await post('/admin/sub-accounts/members/8101/manager', jo, { action: 'demote' }))).toContain('no longer a manager');
     // Jo is now the only manager and cannot remove that role from themself.
-    expect(location(await post('/admin/family/members/8103/manager', jo, { action: 'demote' }))).toContain('Choose another manager');
+    expect(location(await post('/admin/sub-accounts/members/8103/manager', jo, { action: 'demote' }))).toContain('Choose another manager');
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE login_account_id = 8001 AND can_manage_profiles = 1').first<{ n: number }>())?.n).toBe(1);
   });
 
   it("shows and clears a child's delay without changing their PIN", async () => {
     const alex = await signIn(8101);
     await env.DB.prepare("UPDATE profile_pins SET failed_attempts = 7, next_attempt_at = datetime('now', '+10 minutes') WHERE user_id = 8102").run();
-    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: alex } })).text()).toContain('7 wrong PIN(s)');
-    expect(location(await post('/admin/family/members/8102/clear-delay', alex))).toContain('can try their PIN again');
+    expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: alex } })).text()).toContain('7 wrong PIN(s)');
+    expect(location(await post('/admin/sub-accounts/members/8102/clear-delay', alex))).toContain('can try their PIN again');
     await signIn(8102);
   });
 
   it('resets a manager PIN once per recovery code, revoking their sessions, and new codes replace the old', async () => {
     const alex = await signIn(8101);
-    const first = (await (await post('/admin/family/recovery-codes', alex)).text()).match(/[0-9A-Z]{5}-[0-9A-Z]{5}/g) ?? [];
+    const first = (await (await post('/admin/sub-accounts/recovery-codes', alex)).text()).match(/[0-9A-Z]{5}-[0-9A-Z]{5}/g) ?? [];
     expect(first).toHaveLength(10);
-    const second = (await (await post('/admin/family/recovery-codes', alex)).text()).match(/[0-9A-Z]{5}-[0-9A-Z]{5}/g) ?? [];
+    const second = (await (await post('/admin/sub-accounts/recovery-codes', alex)).text()).match(/[0-9A-Z]{5}-[0-9A-Z]{5}/g) ?? [];
     expect(second).toHaveLength(10);
 
     const cookie = await challenge();
@@ -340,36 +374,131 @@ describe('family management', () => {
     ]);
     const now = Math.floor(Date.now() / 1000);
     const admin = `access_token=${await signJWT({ sub: '8900', email: 'admin@example.invalid', name: 'Admin', role: 'admin', type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
-    expect(location(await post('/admin/family/accounts/8401/activate', admin))).toContain('shared with a role or everyone');
+    expect(location(await post('/admin/sub-accounts/setup/8401/activate', admin))).toContain('shared with a role or everyone');
     expect((await env.DB.prepare('SELECT login_mode FROM login_accounts WHERE id = 8401').first<{ login_mode: string }>())?.login_mode).toBe('individual');
     await env.DB.prepare("DELETE FROM page_access_policies WHERE page_uuid = 'fa000000-0000-4000-8000-000000008401'").run();
   });
 
-  it('lets a site administrator enrol a first manager, who sets a PIN before the switch to profiles revokes earlier sessions', async () => {
+  it('requires a site administrator to enrol or activate a privileged manager', async () => {
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO login_accounts (id, email) VALUES (8301, 'parent@example.invalid'), (8302, 'staff@example.invalid')"),
+      env.DB.prepare("INSERT INTO roles (name, label, builtin) VALUES ('delegate', 'Delegate', 0)"),
+      env.DB.prepare("INSERT INTO role_permissions (role, permission) VALUES ('delegate', 'users:manage')"),
+      env.DB.prepare("INSERT INTO login_accounts (id, email) VALUES (8402, 'staff@example.invalid')"),
+      env.DB.prepare(`INSERT INTO users (id, oauth_id, email, name, role, login_account_id)
+        VALUES (8402, 'eventuai:staff', 'staff@example.invalid', 'Staff', 'editor', 8402)`),
+    ]);
+    const now = Math.floor(Date.now() / 1000);
+    const delegate = `access_token=${await signJWT({ sub: '8900', email: 'delegate@example.invalid', name: 'Delegate', role: 'delegate', type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
+    expect(location(await post('/admin/sub-accounts/setup/enroll', delegate, { user_id: '8402' }))).toContain('Only a site administrator');
+    expect(await env.DB.prepare('SELECT can_manage_profiles FROM users WHERE id = 8402').first()).toEqual({ can_manage_profiles: 0 });
+    await env.DB.prepare("UPDATE users SET can_manage_profiles = 1 WHERE id = 8402").run();
+    await env.DB.prepare("INSERT INTO profile_pins (user_id, pin_hash, key_version) VALUES (8402, ?, 1)").bind('0'.repeat(64)).run();
+    expect(location(await post('/admin/sub-accounts/setup/8402/activate', delegate))).toContain('Only a site administrator');
+    expect(await env.DB.prepare('SELECT login_mode FROM login_accounts WHERE id = 8402').first()).toEqual({ login_mode: 'individual' });
+  });
+
+  it('keeps individual sign-in available when the manager PIN key is unavailable', async () => {
+    await env.DB.prepare("UPDATE login_accounts SET login_mode = 'individual' WHERE id = 8002").run();
+    await env.DB.prepare("UPDATE users SET role = 'admin' WHERE id = 8201").run();
+    const now = Math.floor(Date.now() / 1000);
+    const admin = `access_token=${await signJWT({ sub: '8201', email: 'other@example.invalid', name: 'Other', role: 'admin', type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
+    const headers = { Cookie: admin };
+    const missing = { ...testEnv, PII_KEYRING: undefined };
+    expect(await (await fetchWorker('/admin/sub-accounts/setup', { headers }, missing)).text()).toContain('PII_KEYRING');
+    const activate = '/admin/sub-accounts/setup/8002/activate';
+    expect(location(await fetchWorker(activate, { method: 'POST', headers }, missing))).toContain('PII_KEYRING');
+    await env.DB.prepare('UPDATE profile_pins SET key_version = 2 WHERE user_id = 8201').run();
+    expect(location(await post(activate, admin))).toContain('matching key version');
+    expect(await env.DB.prepare('SELECT login_mode FROM login_accounts WHERE id = 8002').first('login_mode')).toBe('individual');
+  });
+
+  it('lets administrator 1 manage sub-accounts without sharing the admin role or handing over their PIN', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare("INSERT INTO login_accounts (id, email) VALUES (10, 'admin@example.invalid')").run();
+    await env.DB.prepare(`INSERT INTO users (id, oauth_id, email, name, role, login_account_id)
+      VALUES (1, 'eventuai:admin', 'admin@example.invalid', 'Admin', 'admin', 10)`).run();
+    const admin = `access_token=${await signJWT({ sub: '1', email: 'admin@example.invalid', name: 'Admin', role: 'admin', type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
+    const setup = await fetchWorker('/admin/sub-accounts/setup', { headers: { Cookie: admin } });
+    const html = await setup.text();
+    expect(html).toContain('/admin/sub-accounts/setup/enroll');
+    expect(html).not.toMatch(/family accounts|verify the parent/i);
+    expect(location(await post('/admin/sub-accounts/setup/enroll', admin, { user_id: '1' }))).toContain('/admin/sub-accounts');
+    expect(await env.DB.prepare('SELECT role, can_manage_profiles FROM users WHERE id = 1').first())
+      .toEqual({ role: 'admin', can_manage_profiles: 1 });
+    const pin = '507193';
+    expect(await (await post('/admin/sub-accounts/pin', admin, { pin, confirm: pin })).text()).toContain('Recovery codes');
+    const add = (role: string) => post('/admin/sub-accounts/members', admin, { name: 'Kai', role, pin: '2468', confirm: '2468' });
+    expect(location(await add('admin'))).toContain('not available');
+    expect(location(await add('viewer'))).toContain('Kai was added');
+    const kai = await env.DB.prepare("SELECT id, role FROM users WHERE login_account_id = 10 AND id <> 1").first<{ id: number; role: string }>();
+    expect(kai?.role).toBe('viewer');
+    expect(location(await post('/admin/sub-accounts/setup/10/activate', admin))).toBe('/auth/login');
+    // An OAuth callback that saw individual mode before activation cannot
+    // finish by issuing a direct administrator session after activation.
+    await expect(createAuthSession(testEnv, { id: 1, email: 'admin@example.invalid', name: 'Admin', role: 'admin' },
+      undefined, { provider: 'eventuai', providerUserId: 'admin', oauthId: 'eventuai:admin' })).rejects.toThrow();
+    expect(await sessionsFor(1)).toEqual([]);
+    const signedIn = await unlock(await challenge(10), 1, pin);
+    const manager = `access_token=${/access_token=([^;]+)/.exec(signedIn.headers.get('Set-Cookie') ?? '')?.[1]}`;
+    expect((await fetchWorker('/admin/sub-accounts/setup', { headers: { Cookie: manager } })).status).toBe(200);
+    const promote = await post(`/admin/sub-accounts/members/${kai!.id}/manager`, manager, { action: 'promote', pin: '730185', confirm: '730185' });
+    expect(location(promote)).toContain('now a manager');
+    const second = await unlock(await challenge(10), kai!.id, '730185');
+    const teammate = `access_token=${/access_token=([^;]+)/.exec(second.headers.get('Set-Cookie') ?? '')?.[1]}`;
+    const panel = await fetchWorker('/admin/sub-accounts', { headers: { Cookie: teammate } });
+    expect(panel.status).toBe(200);
+    expect(await panel.text()).not.toContain('/members/1/');
+    for (const action of ['pin', 'disable', 'enable', 'manager', 'clear-delay', 'role']) {
+      expect((await post('/admin/sub-accounts/members/1/' + action, teammate, {
+        action: 'demote', pin: '640271', confirm: '640271', role: 'viewer',
+      })).status).toBe(403);
+    }
+    const legacyReset = await post('/admin/family/members/1/pin', teammate, { pin: '640271', confirm: '640271' });
+    expect(legacyReset.status).toBe(307);
+    expect(legacyReset.headers.get('Location')).toBe('/admin/sub-accounts/members/1/pin');
+    expect((await unlock(await challenge(10), 1, pin)).headers.get('Location')).toBe('/admin');
+  });
+
+  it('protects custom staff permissions even when combined with a member role', async () => {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO roles (name, label, builtin) VALUES ('publisher', 'Publisher', 0)"),
+      env.DB.prepare("INSERT INTO role_permissions (role, permission) VALUES ('publisher', 'content:publish')"),
+      env.DB.prepare("UPDATE users SET role = 'viewer,publisher', can_manage_profiles = 1 WHERE id = 8102"),
+    ]);
+    const alex = await signIn(8101);
+    expect((await post('/admin/sub-accounts/members/8102/pin', alex, { pin: '640271', confirm: '640271' })).status).toBe(403);
+    expect(location(await post('/admin/sub-accounts/members/8103/role', alex, { role: 'viewer,publisher' }))).toContain('not available');
+  });
+
+  it.each(['family', 'viewer', 'editor', 'moderator', 'staff'])('lets a site administrator enrol a %s manager, who sets a PIN before the switch to profiles revokes earlier sessions', async (role) => {
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO roles (name, label, builtin) VALUES ('staff', 'Staff', 0)"),
+      env.DB.prepare("INSERT OR IGNORE INTO role_permissions (role, permission) VALUES ('staff', 'content:write')"),
+      env.DB.prepare("INSERT INTO login_accounts (id, email) VALUES (8301, 'manager@example.invalid')"),
       env.DB.prepare(`INSERT INTO users (id, oauth_id, email, name, role, login_account_id) VALUES
-        (8301, 'eventuai:parent', 'parent@example.invalid', 'Parent', 'family', 8301),
-        (8302, 'eventuai:staff', 'staff@example.invalid', 'Staff', 'editor', 8302)`),
+        (8301, 'eventuai:manager', 'manager@example.invalid', 'Manager', ?, 8301)`).bind(role),
     ]);
     const now = Math.floor(Date.now() / 1000);
     const admin = `access_token=${await signJWT({ sub: '8900', email: 'admin@example.invalid', name: 'Admin', role: 'admin', type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
-    const parent = `access_token=${await signJWT({ sub: '8301', email: 'parent@example.invalid', name: 'Parent', role: 'family', type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
+    const manager = `access_token=${await signJWT({ sub: '8301', email: 'manager@example.invalid', name: 'Manager', role, type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
 
-    expect(location(await post('/admin/family/accounts/enroll', admin, { user_id: '8302' }))).toContain('more than a family member');
-    expect((await post('/admin/family/accounts/enroll', parent, { user_id: '8301' })).status).toBe(403);
-    expect(location(await post('/admin/family/accounts/enroll', admin, { user_id: '8301' }))).toContain('Enrolled');
-    expect(location(await post('/admin/family/accounts/8301/activate', admin))).toContain('needs an active manager with a PIN');
+    expect((await fetchWorker('/admin/sub-accounts/setup/enroll', {
+      method: 'POST', headers: { Cookie: manager, Accept: 'application/json' }, body: new URLSearchParams({ user_id: '8301' }),
+    })).status).toBe(403);
+    expect((await post('/admin/sub-accounts/pin', manager, { pin: '507193', confirm: '507193' })).status).toBe(403);
+    expect(location(await post('/admin/sub-accounts/setup/enroll', admin, { user_id: '8301' }))).toContain('Enrolled');
+    expect(location(await post('/admin/sub-accounts/setup/8301/activate', admin))).toContain('needs an active manager with a PIN');
 
-    expect(await (await fetchWorker('/admin/family', { headers: { Cookie: parent } })).text()).toContain('Set up family profiles');
-    const codes = await (await post('/admin/family/pin', parent, { pin: '507193', confirm: '507193' })).text();
+    expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: manager } })).text()).toContain('Set up sub-accounts');
+    const codes = await (await post('/admin/sub-accounts/pin', manager, { pin: '507193', confirm: '507193' })).text();
     expect(codes.match(/[0-9A-Z]{5}-[0-9A-Z]{5}/g)).toHaveLength(10);
+    expect(location(await post('/admin/sub-accounts/members', manager, { name: 'Kai', role: 'viewer', pin: '2468', confirm: '2468' }))).toContain('Kai was added');
     expect((await env.DB.prepare('SELECT login_mode FROM login_accounts WHERE id = 8301').first<{ login_mode: string }>())?.login_mode).toBe('individual');
 
-    expect(location(await post('/admin/family/accounts/8301/activate', admin))).toContain('Switched to family profiles');
+    expect(location(await post('/admin/sub-accounts/setup/8301/activate', admin))).toContain('Sub-accounts are active');
     expect((await env.DB.prepare('SELECT login_mode FROM login_accounts WHERE id = 8301').first<{ login_mode: string }>())?.login_mode).toBe('profiles');
     expect(await sessionsFor(8301)).toEqual([]);
-    expect((await fetchWorker('/admin/family', { headers: { Cookie: parent } })).status).not.toBe(200);
+    expect((await fetchWorker('/admin/sub-accounts', { headers: { Cookie: manager } })).status).not.toBe(200);
     await signIn8301();
 
     async function signIn8301() {

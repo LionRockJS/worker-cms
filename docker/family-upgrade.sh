@@ -56,7 +56,7 @@ start_volume() {
   local service
   service=$(docker compose ps -q cms)
   [[ -n "$service" && $(mounted_volume "$service") == "$1" ]] || fail 'Check the CMS state mount before reopening traffic.'
-  echo "CMS started on $1. Check docker compose logs --tail 30 cms and /admin/family/accounts."
+  echo "CMS started on $1. Check docker compose logs --tail 30 cms and /admin/sub-accounts/setup."
 }
 
 if [[ "$action" == activate || "$action" == rollback ]]; then

@@ -1,4 +1,4 @@
-// "Who's signing in?" — the member chooser a family login reaches after the
+// "Who's signing in?" — the member chooser a shared login reaches after the
 // provider sign-in (docs/sub-account-plan.md). Mounted at the Worker root,
 // outside the admin stack: the visitor has no CMS session yet, only the
 // chooser challenge cookie.
@@ -101,7 +101,7 @@ async function recoverPage(c: AppContext, managers: FamilyMember[], error?: stri
   const body = `<div class="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 to-blue-100 px-4"><div class="w-full max-w-md">
     <div class="bg-white rounded-2xl shadow-xl p-6 sm:p-8">
       <h1 class="text-2xl font-bold text-gray-900">${escHtml(t('profiles.reset_manager_pin', 'Reset a manager PIN'))}</h1>
-      <p class="mt-2 text-sm text-gray-600">${escHtml(t('profiles.recovery_help', 'Use one of your private recovery codes. Another manager or a site administrator can also reset it.'))}</p>
+      <p class="mt-2 text-sm text-gray-600">${escHtml(t('profiles.recovery_help', 'Use one of your private recovery codes to reset your PIN.'))}</p>
       ${error ? `<div class="mt-4 rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-700" role="alert">${escHtml(error)}</div>` : ''}
       <form method="post" action="/auth/profiles/recover" class="mt-6 flex flex-col gap-3">
         <fieldset class="flex flex-col gap-3"><legend class="sr-only">${escHtml(t('profiles.member', 'Member'))}</legend>${choices}</fieldset>

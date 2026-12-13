@@ -100,7 +100,7 @@ pageAccessRoutes.post('/pages/:id/access', async c => {
   if (!owner) return c.text('Assign an active owner first.', 400);
   // Enforced for every writer by a trigger; refuse clearly here first.
   if ((mode % 100 !== 0 || group !== null) && await isFamilyMember(c.env, owner)) {
-    return c.text('A family member\'s page stays private to its owner. Share it by adding an editor.', 400);
+    return c.text('A page owned by a sub-account stays private to its owner. Share it by adding an editor.', 400);
   }
 
   const authority = await captureSelfAuthorization(c.env, c.get('user'));
