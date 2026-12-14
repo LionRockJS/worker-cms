@@ -1,4 +1,6 @@
-import { legacyPageFilter } from '../../../core/auth/access/page-access';
+import { pluginActingToken } from '../acting-user';
+import { legacyPageFilter, memberPageFilter } from '../../../core/auth/access/page-access';
+import { isFamilyMember } from '../../../core/auth/accounts/login-account';
 import { fetchPluginView } from '../view-source';
 import { auditPluginDisclosure } from '../disclosure-audit';
 import { limitedBytes } from '../../../core/http/body-limit';
@@ -187,7 +189,7 @@ async function servePluginView(c: AppContext): Promise<Response> {
   if (!viewPath.startsWith('/') || viewPath.includes('..')) return c.notFound();
 
   const permissions = await pluginUserPermissions(c.env, plugin.manifest, c.get('user').role);
-  const headers = buildPluginProxyHeaders(c.req.raw.headers, c.get('user'), plugin.secret, pluginTenantId(c.env), permissions, await userCan(c, 'pii:reveal'));
+  const headers = buildPluginProxyHeaders(c.req.raw.headers, c.get('user'), plugin.secret, pluginTenantId(c.env), permissions, await userCan(c, 'pii:reveal'), await pluginActingToken(c.env, plugin.manifest.id, c.get('user')));
   const refused = await auditPluginDisclosure(c, pluginId, 'view', 'plugin.view-disclosure');
   if (refused) return refused;
   const upstreamResponse = await fetchPluginView(c.env, plugin, `${PLUGIN_ORIGIN}${PLUGIN_PREFIX}/admin/views${viewPath}${url.search}`, {
@@ -264,7 +266,7 @@ async function proxyToPlugin(c: AppContext): Promise<Response> {
   const upstream = `${PLUGIN_ORIGIN}${pluginAdminPath}`;
 
   const permissions = await pluginUserPermissions(c.env, plugin.manifest, c.get('user').role);
-  const headers = buildPluginProxyHeaders(c.req.raw.headers, c.get('user'), plugin.secret, pluginTenantId(c.env), permissions, await userCan(c, 'pii:reveal'));
+  const headers = buildPluginProxyHeaders(c.req.raw.headers, c.get('user'), plugin.secret, pluginTenantId(c.env), permissions, await userCan(c, 'pii:reveal'), await pluginActingToken(c.env, plugin.manifest.id, c.get('user')));
   // The user's interface language, so text a plugin builds itself (titles, messages) matches the CMS's.
   headers.set('x-cms-ui-locale', (await resolveUiLocale(c)).code);
 
@@ -360,7 +362,10 @@ async function proxyToPlugin(c: AppContext): Promise<Response> {
     const pageId = Number(upstreamResponse.headers.get('x-cms-editor-page-id'));
     let editPresence: { pageId: string; currentUserId: string; userAvatar: string } | null = null;
     if (clientView && Number.isSafeInteger(pageId) && pageId > 0) {
-      const page = await c.env.DB.prepare(`SELECT page_type FROM pages WHERE id = ? AND ${legacyPageFilter('pages.uuid')}`).bind(pageId).first<{ page_type: string }>();
+      // A family member edits only pages their own page access allows.
+      const memberId = Number(c.get('user').sub);
+      const access = await isFamilyMember(c.env, memberId) ? memberPageFilter(memberId, 'write', 'pages.uuid') : legacyPageFilter('pages.uuid');
+      const page = await c.env.DB.prepare(`SELECT page_type FROM pages WHERE id = ? AND ${access}`).bind(pageId).first<{ page_type: string }>();
       if (page && Object.hasOwn(plugin.manifest.contentTypes?.blueprint ?? {}, page.page_type)) {
         const user = c.get('user');
         const canWrite = effectivePermissions(await resolveRolePermissions(c.env), user.role).has('content:write');

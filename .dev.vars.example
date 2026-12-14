@@ -2,6 +2,11 @@
 # .dev.vars is gitignored and never committed
 
 JWT_SECRET=replace-with-a-random-32-byte-hex-string
+
+# Required for sub-account PINs. Generate two roots as described in docs/field-encryption.md.
+# Keep existing keys across upgrades and back them up separately from the database.
+# PII_KEYRING='{"kek":{"current":1,"keys":{"1":"<root>"}},"idx":{"current":1,"keys":{"1":"<different-root>"}}}'
+
 # Plugin registrations receive separate secrets in Admin -> Plugins. Do not use
 # one shared secret across plugins. PLUGIN_SECRET is only an optional outbound
 # fallback for legacy rows whose dedicated database secret has not been rotated;

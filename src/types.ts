@@ -80,6 +80,8 @@ export interface User {
   name: string;
   avatar_url: string | null;
   role: string;
+  /** The login account this user signs in through (docs/sub-account-plan.md). */
+  login_account_id?: number | null;
 }
 
 /** The user columns a session is issued for and guarded against
@@ -305,6 +307,7 @@ export interface Env {
   VIEW_REVISION?: string;
   MEDIA_BUCKET?: R2Bucket;
   MEDIA_SCANNER?: Fetcher;
+  MAX_UPLOAD_MB?: string | number;
   MEDIA_SCAN_REQUIRED?: string;
   /** Private cache for plugin Liquid/JSON views; enabled per plugin. */
   PLUGIN_VIEWS_BUCKET?: R2Bucket;
@@ -349,6 +352,14 @@ export interface Env {
   /** Decoy x-plugin-secret no real plugin holds. Presenting it to /__cms is
    *  recorded as a canary_credential denial and bans the caller's IP from /auth. */
   CANARY_PLUGIN_SECRET?: string;
+  /** "true" ignores a bare x-acting-user-id from plugins: only a host-signed
+   *  x-acting-user-token names the acting user (and payer). See plugins/acting-user.ts. */
+  PLUGIN_ACTING_USER_STRICT?: string;
+  /** Comma-separated permissions a family member's roles may grant (profiles feature). */
+  PROFILE_MEMBER_PERMISSIONS?: string;
+  /** "true" pauses all database writes for maintenance: requests other than
+   *  static assets get 503, scheduled work is skipped, queued jobs are retried. */
+  WRITE_PAUSE?: string;
   /** Queue for CMS-owned admin background jobs, such as long plugin actions. */
   ADMIN_JOBS_QUEUE?: Queue<CmsAdminJobMessage>;
   /** HMAC-SHA256 secret for signing JWTs – set via `wrangler secret put JWT_SECRET` */
@@ -423,4 +434,6 @@ export interface Variables {
   configImport?: { attempt_id: string; section: string; item: number };
   /** Set by requirePageSync when access came from a plugin sync grant: its expiry in seconds. */
   syncGrantExp?: number;
+  /** Set by plugin authentication: the user a /__cms caller acts for, null for none. */
+  actingUser?: { id: number; verified: boolean; member?: boolean } | null;
 }

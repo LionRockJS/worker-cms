@@ -40,7 +40,7 @@ async function classification(c: AppContext, revocation: boolean) {
   try {
     const policy = await resolveDataClasses(c.env, true);
     if (policy.ok) {
-      const classes = ['users', 'user_oauth_identities', 'roles', 'role_permissions', 'sessions'].map(table => classFor(policy, 'table', table));
+      const classes = ['users', 'login_accounts', 'user_oauth_identities', 'roles', 'role_permissions', 'sessions'].map(table => classFor(policy, 'table', table));
       return { policy, dataClass: strongestClass(classes), unavailable: false };
     }
   } catch { /* Revocation retains conservative private evidence on lookup failure. */ }

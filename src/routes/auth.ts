@@ -34,6 +34,8 @@ import { viewRevision } from '../core/http/view-revision';
 import { buildTranslationCatalog, resolveUiLocale } from '../core/i18n';
 import { LOGIN_ERRORS, loginPage } from '../core/view-models/login';
 import type { Env, Variables, JWTPayload } from '../types';
+import { coreExtensions } from '../core/extensions';
+import type { LoginMode } from '../core/auth/accounts/login-account';
 import type { AppContext } from '../core/http/context';
 import {
   ACCESS_TOKEN_TTL,
@@ -348,6 +350,20 @@ function normalizeUser(provider: string, data: Record<string, unknown>): Normali
   };
 }
 
+interface SignInAccount { id: number; email: string; login_mode: LoginMode; disabled: number }
+
+/** The login account a provider identity signs in to, found through the user
+ * the identity is linked to. A family account is resolved even when that
+ * user is disabled: the family, not the linking member, owns the login. */
+async function findAccountByOAuthIdentity(db: D1DatabaseClient, oauthId: string): Promise<SignInAccount | null> {
+  return db.prepare(
+    `SELECT a.id, a.email, a.login_mode, a.disabled_at IS NOT NULL AS disabled
+       FROM users u JOIN login_accounts a ON a.id = u.login_account_id
+      WHERE u.id = COALESCE((SELECT user_id FROM user_oauth_identities WHERE oauth_id = ?1),
+                            (SELECT id FROM users WHERE oauth_id = ?1))`,
+  ).bind(oauthId).first<SignInAccount>();
+}
+
 async function findUserByOAuthIdentity(db: D1DatabaseClient, oauthId: string): Promise<AuthDbUser | null> {
   const linked = await db.prepare(
     `SELECT u.id, u.email, u.name, u.role
@@ -620,17 +636,34 @@ async function handleOAuthCallback(c: AppContext, params: OAuthCallbackParams): 
     return c.redirect('/auth/login?error=invalid_userinfo');
   }
 
-  const linkedUser = await findUserByOAuthIdentity(c.env.DB, normalized.oauthId);
   const linkUserId = Number(statePayload.link_user_id ?? NaN);
+  const linking = Number.isInteger(linkUserId) && linkUserId > 0;
+  // A family login reaches only the member chooser; it never signs a member
+  // in directly. Without the family feature it does not sign in at all.
+  const account = await findAccountByOAuthIdentity(c.env.DB, normalized.oauthId);
+  if (account?.disabled) return c.redirect('/auth/login?error=account_disabled');
+  if (account?.login_mode === 'profiles') {
+    const profileSignIn = coreExtensions().profileSignIn;
+    if (linking || !profileSignIn) return c.redirect('/auth/login?error=profiles_unavailable');
+    return profileSignIn(c, { id: account.id, email: account.email });
+  }
+
+  const linkedUser = await findUserByOAuthIdentity(c.env.DB, normalized.oauthId);
   let dbUser: AuthDbUser | null = null;
 
-  if (Number.isInteger(linkUserId) && linkUserId > 0) {
+  if (linking) {
     const linkSession = await currentOAuthLinkSession(c);
     if (linkSession?.userId !== linkUserId) {
       return c.redirect('/auth/login?error=link_session_mismatch');
     }
     if (linkedUser && linkedUser.id !== linkUserId) {
       return c.redirect('/auth/login?error=identity_already_linked');
+    }
+    // Family logins change only through family management (a manager with a
+    // fresh PIN), never through a member's own link flow.
+    if (await c.env.DB.prepare(`SELECT 1 FROM users u JOIN login_accounts a ON a.id = u.login_account_id
+      WHERE u.id = ? AND a.login_mode <> 'individual'`).bind(linkUserId).first()) {
+      return c.redirect('/auth/login?error=profiles_unavailable');
     }
     try {
       dbUser = await linkOAuthIdentity(c, normalized, linkSession);
@@ -654,9 +687,13 @@ async function handleOAuthCallback(c: AppContext, params: OAuthCallbackParams): 
       return c.redirect('/auth/login?error=email_not_allowed');
     }
 
-    const existingEmail = await c.env.DB.prepare('SELECT id FROM users WHERE email = ?')
+    // The email may belong to a user, or to a family or disabled login account.
+    // Only a login account left without users is free to register again.
+    const existingEmail = await c.env.DB.prepare(`SELECT 1 AS taken WHERE EXISTS (SELECT 1 FROM users WHERE email = ?1)
+      OR EXISTS (SELECT 1 FROM login_accounts a WHERE a.email = ?1 AND (a.login_mode <> 'individual'
+        OR a.disabled_at IS NOT NULL OR EXISTS (SELECT 1 FROM users u WHERE u.login_account_id = a.id)))`)
       .bind(normalized.email)
-      .first<{ id: number }>();
+      .first<{ taken: number }>();
     if (existingEmail) {
       return c.redirect('/auth/login?error=identity_not_linked');
     }

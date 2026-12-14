@@ -3,6 +3,7 @@
 // Ids/slugs are planned up front. Durable intent precedes the optional credit
 // reservation; pages, history, tags and final receipts share one guarded batch.
 
+import { currentActingUser } from '../acting-user';
 import type { AppContext } from '../../../core/http/context';
 import type { ApiPage, PageInput, PluginAuth, PreparedCreate } from './types';
 import { forbiddenPageTypeBody } from './auth';
@@ -50,11 +51,12 @@ export type BatchCreateResult =
   | { ok: false; status: 400 | 402 | 409; body: Record<string, unknown> };
 
 /**
- * Legacy caller-asserted payer/attribution selector; it is not CMS-user or
- * session proof. Public flows without this selector remain uncharged in v1.
+ * The payer/attribution user for this plugin request: the user a host-signed
+ * x-acting-user-token names, or the legacy asserted x-acting-user-id unless
+ * PLUGIN_ACTING_USER_STRICT is on. Public flows without either stay uncharged.
  */
 export function actingUserId(c: AppContext): number | null {
-  return asFiniteNumber((c.req.header('x-acting-user-id') ?? '').trim() || null);
+  return currentActingUser(c)?.id ?? null;
 }
 export type PrepareCreateResult = { ok: true; input: PreparedCreate } | { ok: false; status: number; error: string; page_type?: string; message?: string };
 

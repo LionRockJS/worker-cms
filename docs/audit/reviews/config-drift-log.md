@@ -24,3 +24,18 @@ Run by Claude Code during the checklist session.
 **Earlier this day:** the 1 December run reported three eventuai variables as drifted (`ENABLED_PROVIDERS`, `SITE_TITLE`, `APPLE_CLIENT_ID`). They were not drift on the live Worker. The local `wrangler.production.toml` was stale against the tracked `wrangler.eventuai.toml`, which the live Worker matches exactly.
 
 **Decision (owner, 2 December 2026):** the tracked file is authoritative. The local copy was re-synced, and the result above is clean.
+
+## 9 December 2026, weekly check
+
+Run by the scheduled task `cms-weekly-vulnerability-audit` at HEAD `afcda27` (`development`).
+
+**Local copy check:** `wrangler.production.toml` matches the tracked `wrangler.eventuai.toml` apart from the `account_id` line and comments.
+
+| Check | `wrangler.production.toml` (eventuai, `worker-cms`) | `wrangler.staging.toml` (`worker-cms-staging`) |
+|---|---|---|
+| Baseline (CB-01 to CB-15) | ok | ok |
+| Separation | ok | ok |
+| Deployed drift | ok, 0 errors | ok, 0 errors |
+| Review notes | CB-14 (workers.dev not disabled), CB-15 (preview URLs not disabled). Accepted in section 4 | CB-14, CB-15. Accepted in section 4 |
+
+No errors, so no decision is needed.

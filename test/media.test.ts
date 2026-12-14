@@ -5,7 +5,7 @@ import { env, exports } from 'cloudflare:workers';
 import { createExecutionContext } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
-import { MAX_UPLOAD_BYTES } from '../src/features/media/security';
+import { DEFAULT_UPLOAD_BYTES, maxUploadBytes } from '../src/core/http/body-limit';
 import type { Env, JWTPayload } from '../src/types';
 import app from '../src/index';
 
@@ -135,8 +135,25 @@ describe('upload validation', () => {
     expect(payload.errors[0].error).toBe('content_type_mismatch');
   });
 
+  it('uses whole MiB and falls back to 25 MiB for invalid settings', () => {
+    for (const value of [undefined, '', '0', '-2', '1.5', '50MB', '999999999999999']) {
+      expect(maxUploadBytes({ MAX_UPLOAD_MB: value })).toBe(25 * 1024 * 1024);
+    }
+    expect(maxUploadBytes({ MAX_UPLOAD_MB: ' 50 ' })).toBe(50 * 1024 * 1024);
+    expect(maxUploadBytes({ MAX_UPLOAD_MB: 40 })).toBe(40 * 1024 * 1024);
+  });
+
+  it.each([0, 1])('enforces the configured per-file limit with %i extra bytes', async extra => {
+    const body = new FormData();
+    body.append('file', new File([new Uint8Array(1024 * 1024 + extra)], 'limit.txt', { type: 'text/plain' }));
+    const response = await app.fetch(new Request('http://localhost/admin/upload', {
+      method: 'POST', body, headers: { Cookie: await authCookie(), 'Sec-Fetch-Site': 'same-origin' },
+    }), { ...env, MAX_UPLOAD_MB: '1' }, createExecutionContext());
+    expect(response.status).toBe(extra ? 413 : 200);
+  });
+
   it('rejects oversize files', async () => {
-    const big = new Uint8Array(MAX_UPLOAD_BYTES + 1);
+    const big = new Uint8Array(DEFAULT_UPLOAD_BYTES + 1);
     big.set(PNG_BYTES);
     const response = await upload(new File([big], 'huge.png', { type: 'image/png' }));
     const payload = await response.json<{ success: boolean; errors: Array<{ error: string }> }>();

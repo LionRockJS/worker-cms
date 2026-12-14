@@ -39,6 +39,18 @@ async function cacheBody(response: Response): Promise<Uint8Array | null> {
   return bytes;
 }
 
+function stableHeaderValue(name: string, value: string): string {
+  if (name !== 'x-cms-user') return value;
+  try {
+    const parsed = JSON.parse(value);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !('acting_token' in parsed)) return value;
+    const { acting_token: _ignored, ...stable } = parsed as Record<string, unknown>;
+    return JSON.stringify(stable);
+  } catch {
+    return value;
+  }
+}
+
 /** Cache static view source only. Callers must authorize access before invoking.
  * Separate public snippet resolution from authenticated browser view requests,
  * and partition authenticated files by the exact forwarded request context.
@@ -59,7 +71,9 @@ export async function fetchPluginView(env: Env, plugin: ResolvedPlugin, url: str
   const path = new URL(url).pathname;
   if (plugin.viewSource !== 'bucket' || !bucket || !revision || !/\.(liquid|json)$/.test(path)) return upstream();
 
-  const context = [...new Headers(init?.headers).entries()].sort(([a], [b]) => a.localeCompare(b));
+  const context = [...new Headers(init?.headers).entries()]
+    .map(([name, value]) => [name, stableHeaderValue(name, value)] as const)
+    .sort(([a], [b]) => a.localeCompare(b));
   const partition = await digest(JSON.stringify([plugin.registration?.uuid, plugin.binding, plugin.secret, context]));
   const key = `plugin-views/${plugin.manifest.id}/${partition}/${encodeURIComponent(revision)}/${await digest(url)}`;
   try {

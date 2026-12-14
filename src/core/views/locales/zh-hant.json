@@ -79,6 +79,8 @@
     "taxonomies": "分類法",
     "trash": "垃圾桶",
     "users": "使用者與點數",
+    "subAccounts": "子帳戶",
+    "subAccountSetup": "子帳戶設定",
     "users_without_credits": "使用者",
     "securityReport": "回報問題"
   },
@@ -282,6 +284,8 @@
       "tags_description": "顯示於主側邊欄的索引詞條。",
       "taxonomies_description": "分類法設定連結。",
       "trash_description": "已刪除內容檢視連結。",
+      "subAccounts_description": "管理共用登入的成員、PIN 碼和復原碼。",
+      "subAccountSetup_description": "登記管理員並啟用共用登入。",
       "users_description": "供獲授權角色使用的使用者及點數管理連結。",
       "labels": "各語言標籤",
       "labels_help": "依所選介面語言顯示。留空即可使用預設標籤。",

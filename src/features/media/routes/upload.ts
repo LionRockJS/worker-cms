@@ -13,6 +13,7 @@ import { classFor } from '../../../core/compliance/classification/model';
 import { inventoried } from '../../../core/compliance/regulated/profile';
 import { scanUpload } from '../../../core/security/upload-scan';
 import { regulatedWritesBlocked } from '../../../core/compliance/regulated/writes';
+import { maxUploadBytes } from '../../../core/http/body-limit';
 import { slugify } from '../../../core/http/slugs';
 import { str } from '../../../core/http/forms';
 import { validateUpload } from '../security';
@@ -37,6 +38,7 @@ mediaUploadRoutes.post('/upload', async (c) => {
   const policy = await resolveDataClasses(c.env, true);
   if (!policy.ok) return c.json({ success: false, error: 'classification_unavailable' }, 503);
 
+  const maxBytes = maxUploadBytes(c.env);
   const form = await c.req.formData();
   const uploadedFiles = [...form.values()].filter((value) => typeof value !== 'string');
   if (uploadedFiles.length > 10) return c.json({ success: false, error: 'too_many_files' }, 413);
@@ -53,7 +55,7 @@ mediaUploadRoutes.post('/upload', async (c) => {
     if (!file.name) continue;
 
     const headerBytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-    const validation = validateUpload(file, headerBytes);
+    const validation = validateUpload(file, headerBytes, maxBytes);
     if (!validation.ok) {
       errors.push({ file: file.name, error: validation.error });
       errorStatus = errorStatus ?? validation.status;

@@ -55,6 +55,24 @@ export function legacyPageFilter(uuid: PageUuidColumn): string {
   return `NOT EXISTS (SELECT 1 FROM page_access_policies acl WHERE acl.page_uuid = ${uuid} AND acl.enabled = 1)`;
 }
 
+/**
+ * pageAccessFilter for a family member acting through a plugin, with pages
+ * without a policy excluded. It needs no bound values, so it can replace
+ * legacyPageFilter in place: the member ID is a checked integer written into
+ * the SQL, and the member's roles are read from `users` inside the query.
+ */
+export function memberPageFilter(memberId: number, action: PageAccessAction, uuid: PageUuidColumn): string {
+  if (!Number.isSafeInteger(memberId) || memberId < 1) throw new Error('Invalid member id');
+  const digit = action === 'read' ? 4 : 6;
+  return `COALESCE((SELECT (
+      CASE WHEN acl.owner_id = ${memberId} THEN acl.mode / 100
+        WHEN acl.group_role IS NOT NULL AND EXISTS (SELECT 1 FROM users mu WHERE mu.id = ${memberId}
+          AND instr(',' || lower(replace(mu.role, ' ', '')) || ',', ',' || acl.group_role || ',') > 0) THEN acl.mode / 10 % 10
+        ELSE acl.mode % 10 END >= ${digit}
+      OR EXISTS (SELECT 1 FROM page_edit_grants g WHERE g.page_uuid = acl.page_uuid AND g.user_id = ${memberId})
+    ) FROM page_access_policies acl WHERE acl.page_uuid = ${uuid} AND acl.enabled = 1), 0)`;
+}
+
 export async function requestPageFilter(
   c: AppContext, action: PageAccessAction, uuid: PageUuidColumn, legacyPermission = `content:${action}` as const,
 ): Promise<PageAccessFilter> {

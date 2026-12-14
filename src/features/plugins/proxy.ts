@@ -54,19 +54,21 @@ export async function pluginUserPermissions(env: Env, manifest: PluginManifest, 
  * The `x-cms-user` header value for a plugin request on behalf of `user`.
  * `pii_reveal` is whether the user holds the host's `pii:reveal`: plugins read
  * sealed fields in clear through /__cms, so they must mask them on screen for
- * a user without it, as the host's own views do.
+ * a user without it, as the host's own views do. `acting_token` is the
+ * host-signed proof of this user that the plugin returns to /__cms as
+ * x-acting-user-token (see acting-user.ts).
  */
-export function pluginUserHeader(user: { sub: string | number; email: string; name: string; role: string }, permissions: string[], piiReveal: boolean): string {
-  return JSON.stringify({ id: user.sub, email: user.email, name: user.name, role: user.role, permissions, pii_reveal: piiReveal });
+export function pluginUserHeader(user: { sub: string | number; email: string; name: string; role: string }, permissions: string[], piiReveal: boolean, actingToken: string | null = null): string {
+  return JSON.stringify({ id: user.sub, email: user.email, name: user.name, role: user.role, permissions, pii_reveal: piiReveal, ...(actingToken ? { acting_token: actingToken } : {}) });
 }
 
-export function buildPluginProxyHeaders(source: Headers, user: JWTPayload, pluginSecret: string, tenantId = '', permissions: string[] = [], piiReveal = false): Headers {
+export function buildPluginProxyHeaders(source: Headers, user: JWTPayload, pluginSecret: string, tenantId = '', permissions: string[] = [], piiReveal = false, actingToken: string | null = null): Headers {
   const headers = new Headers();
   for (const name of FORWARD_HEADERS) {
     const value = source.get(name);
     if (value) headers.set(name, value);
   }
-  headers.set('x-cms-user', pluginUserHeader(user, permissions, piiReveal));
+  headers.set('x-cms-user', pluginUserHeader(user, permissions, piiReveal, actingToken));
   setPluginAuthHeaders(headers, pluginSecret, tenantId);
   return headers;
 }
