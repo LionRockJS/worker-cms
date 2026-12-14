@@ -307,6 +307,7 @@ export interface Env {
   VIEW_REVISION?: string;
   MEDIA_BUCKET?: R2Bucket;
   MEDIA_SCANNER?: Fetcher;
+  MAX_UPLOAD_MB?: string | number;
   MEDIA_SCAN_REQUIRED?: string;
   /** Private cache for plugin Liquid/JSON views; enabled per plugin. */
   PLUGIN_VIEWS_BUCKET?: R2Bucket;

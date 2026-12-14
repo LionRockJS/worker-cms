@@ -1,13 +1,13 @@
 import { createMiddleware } from 'hono/factory';
 import type { Env, Variables } from '../../types';
-import { limitedStream, MAX_ICON_SPRITE_BYTES } from './body-limit';
+import { limitedStream, MAX_ICON_SPRITE_BYTES, maxUploadBytes, MULTIPART_ALLOWANCE_BYTES } from './body-limit';
 
 export const limitRequestBody = createMiddleware<{ Bindings: Env; Variables: Variables }>(async (c, next) => {
   if (!c.req.raw.body) return next();
   const path = c.req.path;
-  const max = path === '/admin/upload' ? 32 * 1024 * 1024
+  const max = path === '/admin/upload' ? maxUploadBytes(c.env) + MULTIPART_ALLOWANCE_BYTES
     : path === '/admin/settings/system/icon-sprite' ? MAX_ICON_SPRITE_BYTES + 8 * 1024
-    : path === '/__cms/files' ? 25 * 1024 * 1024
+    : path === '/__cms/files' ? maxUploadBytes(c.env)
     : path.startsWith('/__cms/state/') ? 72 * 1024
     : path === '/__cms/tenant/claim' ? 4096
     : path.startsWith('/auth/') ? 64 * 1024

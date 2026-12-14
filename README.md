@@ -198,6 +198,18 @@ bucket_name = "worker-cms-media"
 
 `wrangler.example.toml` already contains this binding. If you choose another bucket name, update both the create command and `bucket_name`.
 
+The editor and plugin file API accept up to **25 MiB per file** by default.
+Set `MAX_UPLOAD_MB=50` in `.env` for standalone workerd, `cms.env` for Docker,
+or `.dev.vars` for local Wrangler development. For a deployed Worker, set
+`MAX_UPLOAD_MB = "50"` under `[vars]` in the target Wrangler configuration.
+Restart or redeploy to apply changes. Missing or invalid values fall back to
+25 MiB. Use a positive whole number of MiB.
+
+The editor limits the entire multipart request to the per-file limit plus
+7 MiB. If you raise the limit, check the proxy and hosting limits too.
+The sample nginx config sets `client_max_body_size 30m`. For a 50 MiB file
+limit, use `57m` to allow the full editor request.
+
 This `/admin/upload` endpoint is the signed-in editor workflow: it validates
 browser image uploads and records `media_files` metadata. Plugin Workers use
 the separate authenticated `/__cms/files` API documented below when they need
@@ -643,7 +655,7 @@ certificate for `https://cms.local`.
 Docker's published ports bypass the host firewall. Put an HTTPS proxy on the
 same host in front of it. [docker/nginx/cms.conf](docker/nginx/cms.conf) is a
 working nginx config for `cms.local`: it redirects HTTP to HTTPS, raises the
-body limit for 25 MB media uploads, passes the websocket upgrade the page editor
+body limit for the default 25 MiB media uploads, passes the websocket upgrade the page editor
 uses, and overwrites `CF-Connecting-IP` with the client address so a client
 cannot choose its own (rate limits and the audit log key on it). For another
 host, change `server_name`, the redirect and the certificate paths.
