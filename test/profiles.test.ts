@@ -258,10 +258,28 @@ function post(path: string, cookie: string, fields: Record<string, string> = {})
 
 const location = (response: Response) => decodeURIComponent(response.headers.get('Location') ?? '');
 
-function subAccountLinks(html: string) {
+function adminLayoutData(html: string) {
   const match = html.match(/<script id="cms-render-payload"[^>]*>(.*?)<\/script>/s);
   if (!match) throw new Error('Missing admin layout');
-  const items: { href: string; isActive: boolean }[] = JSON.parse(match[1]).layoutData.sidebarSettingsNav;
+  return JSON.parse(match[1]).layoutData as {
+    body: string;
+    sidebarSettingsNav: { href: string; isActive: boolean }[];
+  };
+}
+
+function displayedRecoveryCodes(html: string): string[] {
+  const { body } = adminLayoutData(html);
+  return Array.from(body.matchAll(/<li\b[^>]*>\s*([0-9A-Z]{5}-[0-9A-Z]{5})\s*<\/li>/g), match => match[1]);
+}
+
+it('ignores code-shaped strings outside recovery code list items', () => {
+  const layoutData = { body: '<ul id="ABCDE-12345"><li class="code">12345-ABCDE</li></ul>' };
+  const html = `<script id="cms-render-payload">${JSON.stringify({ layoutData })}</script>`;
+  expect(displayedRecoveryCodes(html)).toEqual(['12345-ABCDE']);
+});
+
+function subAccountLinks(html: string) {
+  const items = adminLayoutData(html).sidebarSettingsNav;
   return items.filter(item => item.href.startsWith('/admin/sub-accounts'));
 }
 
@@ -440,9 +458,9 @@ describe('sub-account management', () => {
 
   it('resets a manager PIN once per recovery code, revoking their sessions, and new codes replace the old', async () => {
     const alex = await signIn(8101);
-    const first = (await (await post('/admin/sub-accounts/recovery-codes', alex)).text()).match(/[0-9A-Z]{5}-[0-9A-Z]{5}/g) ?? [];
+    const first = displayedRecoveryCodes(await (await post('/admin/sub-accounts/recovery-codes', alex)).text());
     expect(first).toHaveLength(10);
-    const second = (await (await post('/admin/sub-accounts/recovery-codes', alex)).text()).match(/[0-9A-Z]{5}-[0-9A-Z]{5}/g) ?? [];
+    const second = displayedRecoveryCodes(await (await post('/admin/sub-accounts/recovery-codes', alex)).text());
     expect(second).toHaveLength(10);
 
     const cookie = await challenge();
@@ -592,7 +610,7 @@ describe('sub-account management', () => {
 
     expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: manager } })).text()).toContain('Set up sub-accounts');
     const codes = await (await post('/admin/sub-accounts/pin', manager, { pin: '507193', confirm: '507193' })).text();
-    expect(codes.match(/[0-9A-Z]{5}-[0-9A-Z]{5}/g)).toHaveLength(10);
+    expect(displayedRecoveryCodes(codes)).toHaveLength(10);
     expect(location(await post('/admin/sub-accounts/members', manager, { name: 'Kai', role: 'viewer', pin: '2468', confirm: '2468' }))).toContain('Kai was added');
     expect((await env.DB.prepare('SELECT login_mode FROM login_accounts WHERE id = 8301').first<{ login_mode: string }>())?.login_mode).toBe('individual');
 
