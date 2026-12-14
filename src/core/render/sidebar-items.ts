@@ -22,6 +22,7 @@ interface SidebarInputs {
   navItems: ContributedNavItem[];
   userRoles: string[];
   permissions: Set<Permission>;
+  canManageProfiles: boolean;
   showCredits?: boolean;
 }
 
@@ -32,6 +33,7 @@ export function buildSidebarProps({
   navItems,
   userRoles,
   permissions,
+  canManageProfiles,
   showCredits,
 }: SidebarInputs) {
   const menuSettings = sidebarSettings.items;
@@ -68,7 +70,8 @@ export function buildSidebarProps({
     if (key === 'trash') return permissions.has('content:read') || permissions.has('trash:restore') || permissions.has('trash:purge');
     if (key === 'tags' || key === 'taxonomies') return permissions.has('content:read');
     if (key === 'pageTypes' || key === 'blockTypes') return permissions.has('content:read');
-    if (key === 'users') return permissions.has('users:manage');
+    if (key === 'users' || key === 'subAccountSetup') return permissions.has('users:manage');
+    if (key === 'subAccounts') return canManageProfiles;
     if (key === 'roles') return permissions.has('roles:manage');
     if (key === 'plugins') return permissions.has('plugin:manage');
     // Credit summary is read-only and visible to content/plugin operators; only the

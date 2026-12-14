@@ -1,4 +1,5 @@
 import { pageAllowed, pagePolicy } from '../auth/access/page-access';
+import { writesPaused } from '../http/write-pause';
 import { resolveDataClasses } from '../compliance/classification/resolve';
 import { regulatedPages } from '../compliance/regulated/pages';
 import { sessionIdleTtl, validateAccessSession } from '../auth/sessions/sessions';
@@ -394,6 +395,7 @@ export class PageSyncDO implements DurableObject {
     // Long-lived sockets bypass HTTP readiness after upgrade. Recheck here
     // before inbound messages, outbound delivery and the existing idle alarm.
     if (this.env.REGULATED_MODE && this.env.REGULATED_MODE !== 'false') return false;
+    if (writesPaused(this.env)) return false;
     const classes = await resolveDataClasses(this.env);
     if (!classes.ok) return false;
     let page: Page | null = null;

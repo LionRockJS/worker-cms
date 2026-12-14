@@ -1,4 +1,4 @@
-import { legacyPageFilter } from '../../core/auth/access/page-access';
+import { actingFamilyMember, pluginPageFilter } from './acting-user';
 import type { AppContext } from '../../core/http/context';
 import type { Page } from '../../types';
 import type { PreparedCreate } from './api/types';
@@ -252,9 +252,15 @@ export async function commitPluginPageCreates(c: AppContext, source: PluginPageC
     const links: Row[] = [];
     const versions: Array<{ uuid: string; page_id: number; lect: string }> = [];
     const provenance = new Map(copy?.sources.map(pair => [pair.targetUuid, pair]));
+    // A family member's page is private to them from the moment it exists.
+    const member = actingFamilyMember(c);
     const groups: MutationGroup[] = plans.map(plan => {
       const original = provenance.get(plan.uuid);
       const writes: PlannedWrite[] = [];
+      if (member !== null) writes.push({
+        sql: 'INSERT INTO page_access_policies (page_uuid,owner_id,mode) VALUES (?,?,600)',
+        args: [plan.uuid, member],
+      });
       if (original?.floor) writes.push({
         sql: 'INSERT INTO page_sensitivity_floors(uuid,level) VALUES (?,?) ON CONFLICT(uuid) DO UPDATE SET level=MAX(level,excluded.level)',
         args: [plan.uuid, original.floor],
@@ -336,7 +342,9 @@ export async function commitPluginPageCreates(c: AppContext, source: PluginPageC
           const level = Math.max(provenance.get(plan.uuid)?.floor ?? 0, classes.includes('phi') ? 2 : classes.includes('pii') ? 1 : 0);
           checks.push(abortIf(c.env, 'COALESCE((SELECT level FROM page_sensitivity_floors WHERE uuid=?),0)<>? OR (SELECT COUNT(*) FROM pages WHERE slug=?)<>1',
             [plan.uuid, level, plan.slug]));
-          if (plan.parentId !== null) checks.push(abortIf(c.env, `NOT EXISTS(SELECT 1 FROM pages WHERE id=? AND ${legacyPageFilter('pages.uuid')})`, [plan.parentId]));
+          if (member !== null) checks.push(abortIf(c.env,
+            'NOT EXISTS(SELECT 1 FROM page_access_policies WHERE page_uuid=? AND owner_id=? AND enabled=1 AND mode=600 AND group_role IS NULL)', [plan.uuid, member]));
+          if (plan.parentId !== null) checks.push(abortIf(c.env, `NOT EXISTS(SELECT 1 FROM pages WHERE id=? AND ${pluginPageFilter(c, 'pages.uuid', 'read')})`, [plan.parentId]));
         }
         for (const quota of source.quotas) checks.push(abortIf(c.env, `(SELECT COUNT(*) FROM pages p WHERE ${quota.sql})>?`, [...quota.args, quota.limit]));
         for (const [type, previous] of source.typeFloors) {

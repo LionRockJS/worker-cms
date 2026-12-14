@@ -14,6 +14,8 @@ export const SIDEBAR_MENU_ITEMS = [
   { key: 'pageTypes', label: 'Page Types', description: 'Database-defined page type settings link.', href: '/admin/page_types', icon: 'list', group: 'settings', defaultWeight: 20, feature: 'runtime-content-types' },
   { key: 'blockTypes', label: 'Block Types', description: 'Database-defined block settings link.', href: '/admin/block_types', icon: 'blocks', group: 'settings', defaultWeight: 30, feature: 'runtime-content-types' },
   { key: 'users', label: 'Users & Credits', description: 'User and credit management link for permitted roles.', href: '/admin/users', icon: 'users', group: 'settings', defaultWeight: 40, feature: 'users-roles' },
+  { key: 'subAccounts', label: 'Sub-accounts', description: 'Manage members, PINs and recovery codes for your shared login.', href: '/admin/sub-accounts', icon: 'contact-card', group: 'settings', defaultWeight: 42, feature: 'profiles' },
+  { key: 'subAccountSetup', label: 'Sub-account setup', description: 'Enrol managers and activate shared logins.', href: '/admin/sub-accounts/setup', icon: 'settings', group: 'settings', defaultWeight: 44, feature: 'profiles' },
   { key: 'roles', label: 'Roles', description: 'Role and permission management link.', href: '/admin/roles', icon: 'shield-check', group: 'settings', defaultWeight: 50, feature: 'users-roles' },
   { key: 'plugins', label: 'Plugins', description: 'Plugin registry settings link.', href: '/admin/plugins-manage', icon: 'beaker', group: 'settings', defaultWeight: 60, feature: 'plugins' },
   { key: 'credits', label: 'Credit Summary', description: 'Chargeable actions and effective prices across plugins.', href: '/admin/settings/credits', icon: 'coins', group: 'settings', defaultWeight: 65, feature: 'credits' },

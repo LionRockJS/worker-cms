@@ -79,6 +79,8 @@
     "taxonomies": "分类法",
     "trash": "回收站",
     "users": "用户与点数",
+    "subAccounts": "子账户",
+    "subAccountSetup": "子账户设置",
     "users_without_credits": "用户",
     "securityReport": "报告问题"
   },
@@ -282,6 +284,8 @@
       "tags_description": "显示在主侧边栏中的索引词条。",
       "taxonomies_description": "分类法设置链接。",
       "trash_description": "已删除内容查看链接。",
+      "subAccounts_description": "管理共享登录的成员、PIN 码和恢复码。",
+      "subAccountSetup_description": "登记管理员并启用共享登录。",
       "users_description": "供获授权角色使用的用户和点数管理链接。",
       "labels": "各语言标签",
       "labels_help": "依所选界面语言显示。留空即可使用默认标签。",

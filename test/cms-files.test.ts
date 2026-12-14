@@ -57,6 +57,15 @@ afterEach(async () => {
 });
 
 describe('/__cms/files', () => {
+  it('applies the configured upload limit to plugin request bodies', async () => {
+    const response = await app.fetch(new Request(`http://localhost/__cms/files?key=${FILE_PREFIX}large.txt`, {
+      method: 'PUT', body: new Uint8Array(1024 * 1024 + 1),
+      headers: { 'x-plugin-id': PLUGIN_ID, 'x-plugin-secret': PLUGIN_SECRET },
+    }), { ...env, MAX_UPLOAD_MB: '1' }, createExecutionContext());
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({ max_bytes: 1024 * 1024 });
+  });
+
   it('leaves previously stored bytes intact when screening rejects a replacement', async () => {
     const key = `${FILE_PREFIX}existing.txt`;
     const query = `?key=${encodeURIComponent(key)}`;

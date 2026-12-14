@@ -9,7 +9,7 @@
 // `kek` roots never encrypt content. Every page has its own data key
 // (page-keys.ts), wrapped under the kek version current when it was made, so
 // rotating `kek` re-wraps page_keys rows and leaves every sealed value alone.
-// `idx` roots derive the per-field HMAC keys of the blind search index.
+// `idx` roots derive HMAC keys for the blind index, sub-account PINs and recovery codes.
 //
 // PII_PUBLISH_KEK is one 32-byte root, held also by the published-side Workers
 // that may decrypt, for page types that publish ciphertext.
@@ -122,6 +122,17 @@ export function wrappingKey(keyring: Keyring, version: number): Promise<CryptoKe
 /** AES-KW key that wraps page data keys for the published database. */
 export function publishWrappingKey(root: Uint8Array): Promise<CryptoKey> {
   return cached(root, 'publish', () => hkdf(root, '0xcms/publish-key-wrap/v1', { name: 'AES-KW', length: 256 }, ['wrapKey', 'unwrapKey']));
+}
+
+/**
+ * HMAC key for sub-account PINs and recovery codes under one idx version
+ * (docs/sub-account-plan.md). A 4-6 digit PIN has at most a million values,
+ * so this server-side key, never stored in the database, is what keeps a
+ * copied database from being searched for PINs.
+ */
+export function memberPinKey(keyring: Keyring, version: number): Promise<CryptoKey> {
+  const root = versionRoot(keyring.idx, version, 'idx');
+  return cached(root, 'member-pin', () => hkdf(root, '0xcms/member-pin/v1', { name: 'HMAC', hash: 'SHA-256', length: 256 }, ['sign']));
 }
 
 /**

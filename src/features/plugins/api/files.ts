@@ -17,6 +17,7 @@ import { auditReads, auditUnavailable } from '../../../core/compliance/audit/acc
 import type { PendingRead } from '../../../core/compliance/audit/types';
 import { inventoried } from '../../../core/compliance/regulated/profile';
 import { actingUserId } from './create';
+import { maxUploadBytes } from '../../../core/http/body-limit';
 import { scanUpload } from '../../../core/security/upload-scan';
 import { classFor, strongestClass } from '../../../core/compliance/classification/model';
 import { classificationPolicyFailureSql } from '../../../core/compliance/classification/guards';
@@ -28,7 +29,6 @@ export const filesApiRoutes = new Hono<{ Bindings: Env; Variables: Variables }>(
 
 type FilesContext = Context<{ Bindings: Env; Variables: Variables }>;
 
-const MAX_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_PATH_BYTES = 1024;
 const MAX_LIST_LIMIT = 1000;
 const NO_STORE = { 'cache-control': 'no-store' } as const;
@@ -223,13 +223,14 @@ filesApiRoutes.put('/files', async (c) => {
 
   const key = validateKey(c.req.query('key') || '', access.prefixes);
   if (!key) return c.json({ error: 'invalid_key' }, 400, NO_STORE);
+  const maxBytes = maxUploadBytes(c.env);
   const declared = contentLength(c.req.raw);
-  if (declared === -1 || (declared !== null && declared > MAX_FILE_BYTES)) {
-    return c.json({ error: 'file_too_large', max_bytes: MAX_FILE_BYTES }, 413, NO_STORE);
+  if (declared === -1 || (declared !== null && declared > maxBytes)) {
+    return c.json({ error: 'file_too_large', max_bytes: maxBytes }, 413, NO_STORE);
   }
   const bytes = await c.req.arrayBuffer();
-  if (bytes.byteLength > MAX_FILE_BYTES) {
-    return c.json({ error: 'file_too_large', max_bytes: MAX_FILE_BYTES }, 413, NO_STORE);
+  if (bytes.byteLength > maxBytes) {
+    return c.json({ error: 'file_too_large', max_bytes: maxBytes }, 413, NO_STORE);
   }
 
   const policy = await resolveDataClasses(c.env, true);

@@ -48,6 +48,16 @@ describe('plugin view bucket', () => {
     expect(f.calls()).toBe(5);
   });
 
+  it('reuses cached bucket views across rotating acting_token values for the same user', async () => {
+    const f = fixture();
+    const baseUser = { id: '1', email: 'admin@example.com', name: 'Admin', role: 'admin', permissions: [], pii_reveal: false };
+    await fetchPluginView(runtime, f.plugin, url, { headers: { 'x-cms-user': JSON.stringify({ ...baseUser, acting_token: 'v1.1.-.1000.aaa' }) } });
+    await fetchPluginView(runtime, f.plugin, url, { headers: { 'x-cms-user': JSON.stringify({ ...baseUser, acting_token: 'v1.1.-.1001.bbb' }) } });
+    expect(f.calls()).toBe(1);
+    await fetchPluginView(runtime, f.plugin, url, { headers: { 'x-cms-user': JSON.stringify({ ...baseUser, id: '2', acting_token: 'v1.2.-.1001.ccc' }) } });
+    expect(f.calls()).toBe(2);
+  });
+
   it('preserves host mode and missing bucket behavior', async () => {
     const f = fixture();
     f.plugin.viewSource = 'host';

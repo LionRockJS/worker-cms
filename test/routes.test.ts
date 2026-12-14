@@ -459,6 +459,83 @@ describe('auth routes', () => {
       .bind(`${provider}:12345`).first()).toEqual({ user_id: 1 });
   });
 
+  describe('login accounts', () => {
+    /** Run with the family feature's sign-in hook unregistered, as an install without it. */
+    async function withoutProfiles(run: () => Promise<void>) {
+      const installed = coreExtensions().profileSignIn;
+      registerCoreExtensions({ profileSignIn: undefined });
+      try { await run(); } finally { registerCoreExtensions({ profileSignIn: installed }); }
+    }
+    async function accountForUser1(mode: 'individual' | 'profiles', disabled = false) {
+      await env.DB.prepare(`INSERT INTO login_accounts (id, email, login_mode, disabled_at)
+        SELECT 4401, email, ?, ? FROM users WHERE id = 1`).bind(mode, disabled ? '2026-12-01 00:00:00' : null).run();
+      await env.DB.prepare('UPDATE users SET login_account_id = 4401 WHERE id = 1').run();
+      await env.DB.prepare(`INSERT INTO user_oauth_identities (user_id, provider, provider_user_id, oauth_id)
+        VALUES (1, 'eventuai', 'eventuai-user', 'eventuai:eventuai-user')`).run();
+    }
+    async function noSession(callback: Response) {
+      expect(callback.headers.get('Set-Cookie') ?? '').not.toContain('access_token=');
+      expect((await env.DB.prepare('SELECT id FROM sessions').all()).results).toHaveLength(0);
+    }
+
+    it('signs an individual account in as its user', async () => {
+      await accountForUser1('individual');
+      const callback = await completeMockedOAuthLogin();
+      expect(callback.headers.get('Location')).toBe('/admin');
+      expect(await env.DB.prepare('SELECT user_id FROM sessions').first()).toEqual({ user_id: 1 });
+    });
+
+    it('refuses sign-in to a disabled login account', async () => {
+      await accountForUser1('individual', true);
+      const callback = await completeMockedOAuthLogin();
+      expect(callback.headers.get('Location')).toBe('/auth/login?error=account_disabled');
+      await noSession(callback);
+    });
+
+    it('refuses a family login when the family feature is not installed', () => withoutProfiles(async () => {
+      await accountForUser1('profiles');
+      const callback = await completeMockedOAuthLogin();
+      expect(callback.headers.get('Location')).toBe('/auth/login?error=profiles_unavailable');
+      await noSession(callback);
+    }));
+
+    it('sends a family login to the member chooser, even when the member who linked the provider is disabled', async () => {
+      await accountForUser1('profiles');
+      await env.DB.prepare("UPDATE users SET disabled_at = '2026-12-01 00:00:00' WHERE id = 1").run();
+      const callback = await completeMockedOAuthLogin();
+      expect(callback.headers.get('Location')).toBe('/auth/profiles');
+      await noSession(callback);
+    });
+
+    it('ends an existing session once its login account is disabled', async () => {
+      await accountForUser1('individual');
+      const cookie = await authCookie();
+      expect((await fetchWorker('/admin', { headers: { Cookie: cookie } })).status).toBe(200);
+      await env.DB.prepare("UPDATE login_accounts SET disabled_at = '2026-12-01 00:00:00' WHERE id = 4401").run();
+      expect((await fetchWorker('/admin', { headers: { Cookie: cookie } })).status).not.toBe(200);
+    });
+
+    it('ends a family member session when the family feature is not installed', () => withoutProfiles(async () => {
+      await accountForUser1('profiles');
+      expect((await fetchWorker('/admin', { headers: { Cookie: await authCookie() } })).status).not.toBe(200);
+    }));
+
+    it('does not register a new user with an email a family account holds', async () => {
+      await env.DB.prepare("INSERT INTO login_accounts (id, email, login_mode) VALUES (4402, 'eventuai@example.com', 'profiles')").run();
+      const callback = await completeMockedOAuthLogin();
+      expect(callback.headers.get('Location')).toBe('/auth/login?error=identity_not_linked');
+      await noSession(callback);
+    });
+
+    it('registers a new user into a login account left without users', async () => {
+      await env.DB.prepare("INSERT INTO login_accounts (id, email) VALUES (4403, 'eventuai@example.com')").run();
+      const callback = await completeMockedOAuthLogin();
+      expect(callback.headers.get('Location')).toBe('/admin');
+      expect(await env.DB.prepare("SELECT login_account_id FROM users WHERE oauth_id = 'eventuai:eventuai-user'").first())
+        .toEqual({ login_account_id: 4403 });
+    });
+  });
+
   it('does not sign in an unlinked OAuth identity just because its email matches', async () => {
     await env.DB.prepare("UPDATE users SET email = 'eventuai@example.com' WHERE id = 1").run();
 
@@ -1361,6 +1438,8 @@ describe('admin routes', () => {
     )
       .bind(2, 'editor-session')
       .run();
+    await env.DB.prepare("INSERT OR IGNORE INTO login_accounts (id, email) SELECT 7702, email FROM users WHERE id = 2").run();
+    await env.DB.prepare('UPDATE users SET login_account_id = 7702 WHERE id = 2').run();
 
     const response = await fetchWorker('/admin/users/2/delete', {
       method: 'POST',
@@ -1372,6 +1451,7 @@ describe('admin routes', () => {
     expect(await env.DB.prepare('SELECT id FROM users WHERE id = ?').bind(2).first()).toBeNull();
     expect(await env.DB.prepare('SELECT id FROM user_oauth_identities WHERE user_id = ?').bind(2).first()).toBeNull();
     expect(await env.DB.prepare('SELECT id FROM sessions WHERE user_id = ?').bind(2).first()).toBeNull();
+    expect(await env.DB.prepare('SELECT id FROM login_accounts WHERE id = 7702').first()).toBeNull();
     expect(await env.DB.prepare('SELECT action, target_type, target_id FROM audit_events WHERE action = ?')
       .bind('user.delete')
       .first()).toEqual({ action: 'user.delete', target_type: 'user', target_id: '2' });
@@ -4348,6 +4428,7 @@ async function resetData(): Promise<void> {
     'sessions',
     'user_oauth_identities',
     'users',
+    'login_accounts',
     'audit_log',
     'audit_events',
     'data_classes',

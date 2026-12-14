@@ -32,19 +32,25 @@
       "name": "Sign-in and session refresh",
       "direction": "inbound",
       "counterpart": "Browsers returning from an OAuth identity provider",
-      "trust": "A callback is accepted only with the state and PKCE verifier from the signed oauth_state cookie; identities link by provider subject, not email; attempts are rate limited.",
-      "data": ["OAuth codes and tokens", "identity claims", "session cookies"],
-      "entries": ["route /auth", "get /login"],
+      "trust": "A callback is accepted only with the state and PKCE verifier from the signed oauth_state cookie; identities link by provider subject, not email; attempts are rate limited. A family login reaches only the member chooser: a member signs in with a single-use chooser challenge and their own PIN, and each PIN or recovery-code attempt is counted before it is checked.",
+      "data": ["OAuth codes and tokens", "identity claims", "session cookies", "member PINs"],
+      "entries": ["route /auth", "get /login", "public profilesPublicRoutes"],
       "guards": [
         { "file": "src/routes/auth.ts", "contains": "error=state_mismatch" },
         { "file": "src/routes/auth.ts", "contains": "async function handleOAuthCallback" },
-        { "file": "src/routes/auth.ts", "contains": "function isEmailAllowed" }
+        { "file": "src/routes/auth.ts", "contains": "function isEmailAllowed" },
+        { "file": "src/features/profiles/chooser.ts", "contains": "export async function unlockMember" },
+        { "file": "src/features/profiles/chooser.ts", "contains": "RETURNING failed_attempts, pin_hash, key_version" },
+        { "file": "src/features/profiles/chooser.ts", "contains": "export async function redeemRecoveryCode" }
       ],
       "tests": [
         { "file": "test/trust-boundaries.test.ts", "title": "refuses an OAuth callback whose state does not match its cookie, before calling the provider" },
         { "file": "test/features.test.ts", "title": "redirects with an S256 code challenge derived from the verifier in the state cookie" },
         { "file": "test/routes.test.ts", "title": "does not sign in an unlinked OAuth identity just because its email matches" },
-        { "file": "test/rate-limit.test.ts", "title": "returns 429 with Retry-After when the limiter rejects" }
+        { "file": "test/rate-limit.test.ts", "title": "returns 429 with Retry-After when the limiter rejects" },
+        { "file": "test/profiles.test.ts", "title": "opens exactly one session when two unlocks race on one challenge" },
+        { "file": "test/profiles.test.ts", "title": "delays a member after five wrong PINs, doubling to a cap, while a sibling unlocks normally" },
+        { "file": "test/profiles.test.ts", "title": "resets a manager PIN once per recovery code, revoking their sessions, and new codes replace the old" }
       ]
     },
     {
@@ -72,18 +78,20 @@
       "name": "Plugin API (/__cms)",
       "direction": "inbound",
       "counterpart": "Registered plugin Workers",
-      "trust": "The registered plugin id with its current shared secret, then only the page types, scopes and file prefixes the host approved.",
+      "trust": "The registered plugin id with its current shared secret, then only the page types, scopes and file prefixes the host approved. A call for a family member needs a host-signed acting token and sees only that member's page access.",
       "data": ["pages of approved types", "plugin files", "credits", "tenant configuration"],
       "entries": ["public creditApiRoutes", "public pluginApiRoutes", "public pluginTenantRoutes", "public pluginPublishRoutes"],
       "guards": [
         { "file": "src/features/plugins/api/auth.ts", "contains": "export async function authenticatePlugin" },
-        { "file": "src/features/plugins/api/auth.ts", "contains": "export function forbiddenPageType" }
+        { "file": "src/features/plugins/api/auth.ts", "contains": "export function forbiddenPageType" },
+        { "file": "src/features/plugins/acting-user.ts", "contains": "export function pluginPageFilter" }
       ],
       "tests": [
         { "file": "test/cms-api.test.ts", "title": "rejects a wrong shared secret" },
         { "file": "test/cms-api.test.ts", "title": "rejects an unknown plugin id" },
         { "file": "test/security-hardening.test.ts", "title": "rejects manifest access expansion without host approval" },
-        { "file": "test/canary-plugin-secret.test.ts", "title": "answers like a wrong secret, records the canary, and bans the IP from /auth" }
+        { "file": "test/canary-plugin-secret.test.ts", "title": "answers like a wrong secret, records the canary, and bans the IP from /auth" },
+        { "file": "test/plugin-family-pages.test.ts", "title": "lists only the member's own and granted pages, never pages without a policy" }
       ]
     },
     {

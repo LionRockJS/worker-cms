@@ -198,6 +198,18 @@ bucket_name = "worker-cms-media"
 
 `wrangler.example.toml` already contains this binding. If you choose another bucket name, update both the create command and `bucket_name`.
 
+The editor and plugin file API accept up to **25 MiB per file** by default.
+Set `MAX_UPLOAD_MB=50` in `.env` for standalone workerd, `cms.env` for Docker,
+or `.dev.vars` for local Wrangler development. For a deployed Worker, set
+`MAX_UPLOAD_MB = "50"` under `[vars]` in the target Wrangler configuration.
+Restart or redeploy to apply changes. Missing or invalid values fall back to
+25 MiB. Use a positive whole number of MiB.
+
+The editor limits the entire multipart request to the per-file limit plus
+7 MiB. If you raise the limit, check the proxy and hosting limits too.
+The sample nginx config sets `client_max_body_size 30m`. For a 50 MiB file
+limit, use `57m` to allow the full editor request.
+
 This `/admin/upload` endpoint is the signed-in editor workflow: it validates
 browser image uploads and records `media_files` metadata. Plugin Workers use
 the separate authenticated `/__cms/files` API documented below when they need
@@ -643,7 +655,7 @@ certificate for `https://cms.local`.
 Docker's published ports bypass the host firewall. Put an HTTPS proxy on the
 same host in front of it. [docker/nginx/cms.conf](docker/nginx/cms.conf) is a
 working nginx config for `cms.local`: it redirects HTTP to HTTPS, raises the
-body limit for 25 MB media uploads, passes the websocket upgrade the page editor
+body limit for the default 25 MiB media uploads, passes the websocket upgrade the page editor
 uses, and overwrites `CF-Connecting-IP` with the client address so a client
 cannot choose its own (rate limits and the audit log key on it). For another
 host, change `server_name`, the redirect and the certificate paths.
@@ -1438,6 +1450,19 @@ current CMS routes ignore those tables and use `PUBLISHED_DB` instead.
 In **System → Export / import**, select the sections and click **Download settings**. If more records remain, click **Download next part** until **Export complete** appears. Import numbered files in order and finish applying each file before starting the next. Parent tags and fallback languages travel before their dependants.
 
 Each JSON file contains at most 2,000,000 UTF-8 bytes and 64 records. The download link lets you save the most recent file again. A failed request can be retried from the same position. Changing the selection starts a new export. The cursor expires after 24 hours of inactivity. Settings are read live, so keep the source stable during a transfer. If a single record exceeds the byte limit, the screen names the record and its section.
+
+### Sub-account schema naming
+
+Use `family` for the sub-account feature in the database schema. Prefix new
+feature-specific SQL objects with `family_`, following the existing
+`family_page_policy_insert` and `family_page_policy_update` triggers.
+Use **Sub-accounts** in the admin UI.
+
+A family shares one `login_accounts` row with `login_mode = 'profiles'`.
+Each member has a separate `users.id` linked by `users.login_account_id`.
+Keep the existing SQL identifiers and stored values when writing queries.
+See the [sub-account schema](docs/sub-account-plan.md#private-database-schema)
+for the table names and migration details.
 
 ### Feature profiles
 

@@ -8,6 +8,7 @@ import { ContentBatchEvidenceUnavailableError } from './core/compliance/evidence
 import { BodyTooLargeError } from './core/http/body-limit';
 import { limitRequestBody } from './core/http/request-body-limit';
 import { baitPathBan } from './core/security/request/bait-paths';
+import { pauseExempt, writePausedResponse, writesPaused, WRITE_PAUSE_RETRY_SECONDS } from './core/http/write-pause';
 // ============================================================
 // 0xCMS - main entry point
 //
@@ -83,6 +84,11 @@ app.use('*', async (c, next) => {
         c.req.raw
       );
     }
+  }
+
+  // Maintenance write pause: nothing but static files until it is lifted.
+  if (writesPaused(c.env) && !pauseExempt(new URL(c.req.url).pathname)) {
+    return withSensitiveCacheHeaders(withSecurityHeaders(writePausedResponse()), c.req.raw);
   }
 
   // The /__cms plugin write-back API is a server-to-server channel authenticated
@@ -282,6 +288,11 @@ export default {
   // today the jobs feature. With no handler registered a message is simply
   // acknowledged, which is what a build without a durable runner should do.
   async queue(batch: MessageBatch<unknown>, env: WorkerEnv): Promise<void> {
+    // Paused for maintenance: keep every job for later rather than run or drop it.
+    if (writesPaused(env)) {
+      batch.retryAll({ delaySeconds: WRITE_PAUSE_RETRY_SECONDS });
+      return;
+    }
     const sessionEnv = withD1Sessions(env, featureInstalled('publish'));
     await assertRegulatedReady(sessionEnv, featureInstalled('audit'));
     // Reject before claiming jobs or acknowledging a batch, including when the
@@ -295,6 +306,10 @@ export default {
   },
 
   async scheduled(_controller: ScheduledController, env: WorkerEnv, _ctx: ExecutionContext): Promise<void> {
+    if (writesPaused(env)) {
+      console.log(JSON.stringify({ event: 'cms.write-pause', skipped: 'scheduled' }));
+      return;
+    }
     const sessionEnv = withD1Sessions(env, featureInstalled('publish'));
     await maintainSessionHygiene(sessionEnv);
     await drainAuditMutationOutbox(sessionEnv, undefined, 10);

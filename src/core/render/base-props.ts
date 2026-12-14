@@ -1,5 +1,5 @@
 import { featureInstalled, features } from '../../features';
-import { fetchUserAvatar } from '../auth/accounts/database/user-display';
+import { fetchUserChrome } from '../auth/accounts/database/user-display';
 import { userPermissions } from '../auth/access/permissions';
 import { recordTableReads } from '../compliance/audit/access-log';
 import { coreExtensions } from '../extensions';
@@ -27,8 +27,8 @@ export async function buildBaseProps(c: AppContext): Promise<BaseTemplateProps> 
   const fallbackSiteTitle = c.env.SITE_TITLE ?? '0xCMS';
   const requestUrl = new URL(c.req.url);
   const customIcons = loadCustomIconSprite(c.env).then((sprite) => new Set(sprite?.icons));
-  const [userAvatar, navItems, permissions, branding, cmsOnce, uiLocale, systemTimezone, localeState, contributed, sidebarSettings] = await Promise.all([
-    fetchUserAvatar(c.env.DB, userIdFromContext(c)),
+  const [userChrome, navItems, permissions, branding, cmsOnce, uiLocale, systemTimezone, localeState, contributed, sidebarSettings] = await Promise.all([
+    fetchUserChrome(c.env.DB, userIdFromContext(c)),
     coreExtensions().sidebarNav?.(c.env) ?? [],
     userPermissions(c),
     loadAppBrandingSettings(c.env, fallbackSiteTitle, customIcons),
@@ -49,6 +49,7 @@ export async function buildBaseProps(c: AppContext): Promise<BaseTemplateProps> 
     navItems,
     userRoles,
     permissions,
+    canManageProfiles: userChrome?.can_manage_profiles === 1,
     showCredits: contributed.showCredits,
   });
   return {
@@ -58,7 +59,7 @@ export async function buildBaseProps(c: AppContext): Promise<BaseTemplateProps> 
     appFont: branding.appFont,
     userName: user.name,
     userRole: user.role,
-    userAvatar: userAvatar ?? '',
+    userAvatar: userChrome?.avatar_url ?? '',
     currentUserId: String(user.sub),
     pluginNav,
     pluginSettingsNav,

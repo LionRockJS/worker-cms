@@ -8,8 +8,6 @@
 // (html, svg, xml) are rejected outright.
 // ============================================================
 
-export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB
-
 interface AllowedType {
   /** Canonical MIME type stored in R2 and served back. */
   contentType: string;
@@ -55,8 +53,8 @@ export type UploadValidation =
   | { ok: false; error: string; status: 413 | 415 };
 
 /** Validate an upload against size, extension allowlist, MIME consistency and magic bytes. */
-export function validateUpload(file: File, headerBytes: Uint8Array): UploadValidation {
-  if (file.size > MAX_UPLOAD_BYTES) {
+export function validateUpload(file: File, headerBytes: Uint8Array, maxBytes: number): UploadValidation {
+  if (file.size > maxBytes) {
     return { ok: false, error: 'file_too_large', status: 413 };
   }
 

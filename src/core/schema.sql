@@ -7,17 +7,41 @@
 -- scripts/build-migrations.mjs.
 -- ============================================================
 
--- 1. Users – populated on first OAuth login
+-- 1. Users – one per person, populated on first OAuth login. A family
+--    member (docs/sub-account-plan.md) has no OAuth ID of its own, and every
+--    member carries the family login account's email, so neither column is
+--    unique-and-required here: login_accounts.email is the unique address.
+--    Databases created before this keep the old constraints and need the
+--    fresh-database cutover before they can hold families.
 CREATE TABLE IF NOT EXISTS users(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    oauth_id TEXT UNIQUE NOT NULL,
-    email TEXT UNIQUE NOT NULL,
+    -- Legacy primary sign-in key; linked identities live in user_oauth_identities.
+    oauth_id TEXT UNIQUE,
+    -- A copy of the login account's email, kept in step with it.
+    email TEXT NOT NULL,
     name TEXT NOT NULL DEFAULT '',
     avatar_url TEXT,
     -- role: comma-separated list of admin | editor | moderator | viewer
     role TEXT NOT NULL DEFAULT 'viewer',
     disabled_at DATETIME,
     ip_unrestricted INTEGER NOT NULL DEFAULT 0 CHECK(ip_unrestricted IN (0, 1)),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
+    -- login_account_id and can_manage_profiles are added by
+    -- migrations/0019_login_accounts.sql (SQLite cannot add a column idempotently).
+);
+
+CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+
+-- 1b. Login accounts – who signs in. Each user (a person) belongs to one;
+--     an 'individual' account has exactly one user, a 'profiles' account
+--     is a family whose members choose their user after sign-in.
+--     See docs/sub-account-plan.md.
+CREATE TABLE IF NOT EXISTS login_accounts(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT UNIQUE NOT NULL,
+    login_mode TEXT NOT NULL DEFAULT 'individual' CHECK(login_mode IN ('individual', 'profiles')),
+    disabled_at DATETIME,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
@@ -35,6 +59,7 @@ CREATE TABLE IF NOT EXISTS sessions(
     -- Last refresh made on behalf of a person. Background keepalives rotate
     -- the token without moving it, so an abandoned tab still goes idle.
     last_activity_at DATETIME,
+    -- pin_verified_at DATETIME is added by migrations/0020_session_pin_verification.sql.
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
@@ -334,6 +359,20 @@ CREATE TABLE IF NOT EXISTS audit_mutation_outbox (
 CREATE INDEX IF NOT EXISTS idx_audit_mutation_outbox_due ON audit_mutation_outbox (attempts, next_attempt_at);
 CREATE INDEX IF NOT EXISTS idx_user_oauth_identities_user_id ON user_oauth_identities(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_previous_refresh ON sessions(previous_refresh_token_hash);
+
+-- A page owned by a family member stays private to that member: group and
+-- others digits 0 and no group role. Share it through page_edit_grants.
+-- Every writer (admin route, plugins, imports) is held to this.
+CREATE TRIGGER IF NOT EXISTS family_page_policy_insert BEFORE INSERT ON page_access_policies
+WHEN (NEW.mode % 100 <> 0 OR NEW.group_role IS NOT NULL) AND EXISTS (SELECT 1 FROM users u
+  JOIN login_accounts a ON a.id = u.login_account_id WHERE u.id = NEW.owner_id AND a.login_mode = 'profiles') BEGIN
+  SELECT RAISE(ABORT, 'family_page_policy');
+END;
+CREATE TRIGGER IF NOT EXISTS family_page_policy_update BEFORE UPDATE ON page_access_policies
+WHEN (NEW.mode % 100 <> 0 OR NEW.group_role IS NOT NULL) AND EXISTS (SELECT 1 FROM users u
+  JOIN login_accounts a ON a.id = u.login_account_id WHERE u.id = NEW.owner_id AND a.login_mode = 'profiles') BEGIN
+  SELECT RAISE(ABORT, 'family_page_policy');
+END;
 
 -- ── Triggers for updated_at column automatic updates ─────────
 CREATE TRIGGER IF NOT EXISTS users_updated_at AFTER UPDATE ON users WHEN old.updated_at < CURRENT_TIMESTAMP BEGIN
