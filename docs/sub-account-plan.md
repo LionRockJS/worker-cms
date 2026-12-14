@@ -23,7 +23,13 @@ A team can share one email and one OAuth login. Each person chooses their **sub-
 
 ## Private database schema
 
-The current schema requires a unique email and OAuth ID on every user. Sessions, named page grants, and credit records already reference a numeric user ID. Keep that ID as the identity of the person performing an action. The first version assumes each person belongs to one login account. [Core schema](../src/core/schema.sql) · [Credit schema](../src/features/credits/schema.sql)
+**Naming convention.** Use `family` for the sub-account feature in database schema names and **Sub-accounts** in the admin UI. Prefix new SQL objects specific to this feature with `family_`. For example, [migration 0022](../migrations/0022_family_page_policy.sql) defines the triggers `family_page_policy_insert` and `family_page_policy_update`.
+
+Existing identifiers and stored values stay unchanged. A family shares one `login_accounts` row with `login_mode = 'profiles'`. Each member has a distinct `users.id` linked through `users.login_account_id`. Use the member ID for permissions, ownership, and audit history. The [profiles schema](../src/features/profiles/schema.sql) stores member credentials in `profile_pins` and `profile_recovery_codes` and chooser tokens as hashes in `login_challenges`.
+
+### Original schema proposal
+
+The original schema required a unique email and OAuth ID on every user. The proposal below assumes each person belongs to one login account. See the implementation notes below the table for changes to the proposal. [Core schema](../src/core/schema.sql) · [Credit schema](../src/features/credits/schema.sql)
 
 | Table | Proposed change |
 | --- | --- |

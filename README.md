@@ -1439,6 +1439,19 @@ In **System → Export / import**, select the sections and click **Download sett
 
 Each JSON file contains at most 2,000,000 UTF-8 bytes and 64 records. The download link lets you save the most recent file again. A failed request can be retried from the same position. Changing the selection starts a new export. The cursor expires after 24 hours of inactivity. Settings are read live, so keep the source stable during a transfer. If a single record exceeds the byte limit, the screen names the record and its section.
 
+### Sub-account schema naming
+
+Use `family` for the sub-account feature in the database schema. Prefix new
+feature-specific SQL objects with `family_`, following the existing
+`family_page_policy_insert` and `family_page_policy_update` triggers.
+Use **Sub-accounts** in the admin UI.
+
+A family shares one `login_accounts` row with `login_mode = 'profiles'`.
+Each member has a separate `users.id` linked by `users.login_account_id`.
+Keep the existing SQL identifiers and stored values when writing queries.
+See the [sub-account schema](docs/sub-account-plan.md#private-database-schema)
+for the table names and migration details.
+
 ### Feature profiles
 
 `cms.features.json` is the single switch per feature. Editing it and running
