@@ -606,6 +606,14 @@ describe('auth routes', () => {
       .first()).toEqual({ user_id: 2 });
   });
 
+  it('claims the verified email Apple actually shared', async () => {
+    await env.DB.prepare(`INSERT INTO pending_users(batch_id,email,roles,provider)
+      VALUES ('batch','relay@example.com','editor','apple')`).run();
+    const response = await appleCallback({ email: 'relay@example.com', email_verified: 'true' });
+    expect(response.headers.get('Location')).toBe('/admin');
+    expect(await env.DB.prepare("SELECT role FROM users WHERE email = 'relay@example.com'").first('role')).toBe('editor');
+  });
+
   it('handles Apple form_post callbacks using the id_token profile', async () => {
     const start = await fetchWorker('/auth/start?provider=apple');
     const location = new URL(start.headers.get('Location') ?? '');
@@ -1424,6 +1432,16 @@ describe('admin routes', () => {
         deleteAction: '/admin/users/2/delete',
       }),
     ]));
+  });
+
+  it('shows open grants in the administrator panel without exposing provider IDs', async () => {
+    await env.DB.prepare(`INSERT INTO pending_users(batch_id,email,roles,provider,provider_user_id)
+      VALUES ('batch','staff@example.invalid','editor','google','private-subject')`).run();
+    const response = await fetchWorker('/admin/users', { headers: { Cookie: await authCookie() } });
+    const data = bodyData(await response.text());
+    expect(data.provision).toBe(true);
+    expect(data.pending).toEqual([expect.objectContaining({ email: 'staff@example.invalid', pinned: 1 })]);
+    expect(JSON.stringify(data)).not.toContain('private-subject');
   });
 
   it('removes a user with their OAuth identities and sessions', async () => {
@@ -4412,6 +4430,7 @@ async function completeMockedOAuthLogin(): Promise<Response> {
 
 async function resetData(): Promise<void> {
   const adminTables = [
+    'pending_users',
     'page_tags',
     'trash_page_tags',
     'page_versions',

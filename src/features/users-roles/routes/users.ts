@@ -1,3 +1,4 @@
+import { pendingPanel, changePending } from './pending';
 import { notice, readNotice } from '../../../core/http/notice';
 import { auditUnavailable, flushReadAudit, recordTableReads } from '../../../core/compliance/audit/access-log';
 // User administration — list users and assign their roles. Admin-gated
@@ -76,6 +77,8 @@ function providerLabel(provider: string): string {
   return provider.charAt(0).toUpperCase() + provider.slice(1);
 }
 
+usersRoutes.post('/users/pending', changePending);
+
 usersRoutes.get('/users', async (c) => {
   const currentUserId = Number(c.get('user').sub);
   const [users, identities, options, adminCount, creditPanel] = await Promise.all([
@@ -122,7 +125,8 @@ usersRoutes.get('/users', async (c) => {
     }),
     flash: await readNotice(c),
     error: await readNotice(c, 'error'),
-    panels: creditPanel,
+    panels: { ...creditPanel, ...(canRevealPii && hasAdminRole(c.get('user').role)
+      ? { ...await pendingPanel(c), roleNames: options.map(option => option.name).join(', ') } : {}) },
   });
 });
 
