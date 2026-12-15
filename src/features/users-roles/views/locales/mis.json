@@ -13,6 +13,24 @@
     }
   },
   "users": {
+    "pending_title": "Pending users",
+    "pending_intro": "Assign roles on first sign-in. Enter a person or select a CSV instead. Available roles are",
+    "pending_name": "Name (optional)",
+    "pending_roles": "Roles (comma-separated)",
+    "pending_provider": "Provider or CSV default",
+    "pending_any": "Any verified (Google, Apple, GitHub)",
+    "pending_tenant": "Microsoft tenant ID or CSV default",
+    "pending_tenant_bound": "tenant restricted",
+    "pending_id": "Provider ID or Entra object ID",
+    "pending_expires": "Expires at midnight UTC (optional)",
+    "pending_csv": "CSV replaces the single entry. Include email and roles. Optional columns are name, provider, provider_user_id, tenant_id and expires_at. Limit 500 rows.",
+    "pending_upload": "Import pending users",
+    "pending_add": "Add pending users",
+    "pending_identity": "Provider",
+    "pending_expiry": "Expiry",
+    "pending_expired": "Expired",
+    "pending_confirm": "Revoke this pending grant?",
+    "pending_revoke": "Revoke",
     "shared_pool_description": "A site-wide pool that covers spending when a user's own balance runs out. Anyone can donate credits from their profile; users with transfer permission can grant pool credits from a user's edit page."
   },
   "view_strings": {

@@ -38,8 +38,8 @@ function preparedAuditEvidence(env: Env, row: AuditRow, actor: AuditActor, reque
  * any session. The validated provider authenticates the new account; there is
  * no CMS session yet. Do not use this for existing-account identity linking. */
 export function registrationAuditEvidence(c: AppContext, oauthId: string, provider: string,
-  dataClass: AuditRow['dataClass'], policy?: DataClassMap, initialRole = 'viewer'): MutationAuditEvidence {
-  const row = mutationRow({ action: 'user.create', entityType: 'user', detail: { provider, role_after: initialRole } }, dataClass);
+  dataClass: AuditRow['dataClass'], policy?: DataClassMap, initialRole = 'viewer', pendingId?: number): MutationAuditEvidence {
+  const row = mutationRow({ action: 'user.create', entityType: 'user', detail: { provider, role_after: initialRole, ...(pendingId ? { pending_id: pendingId } : {}) } }, dataClass);
   row.targetCount = 1;
   return preparedAuditEvidence(c.env, row,
     { userId: null, roles: initialRole, sessionSid: null, via: `oauth:${provider}` }, auditRequestFrom(c), true, { newUserOAuthId: oauthId }, policy);

@@ -463,6 +463,60 @@ npx wrangler d1 execute cms --remote \
   --command "UPDATE users SET role='admin,viewer' WHERE email='you@example.com'"
 ```
 
+#### Pending users
+
+Apply the admin DB migrations through `0023_pending_users.sql` before updating
+the Worker. With the users-roles feature enabled, administrators can open
+**Admin → Users → Pending users** to reserve roles for a new account, import
+a UTF-8 CSV, or revoke an unclaimed entry. Existing users keep their assigned
+roles. Create custom roles first. Use the role slug, not its display label.
+
+```csv
+email,name,roles,provider,provider_user_id,tenant_id,expires_at
+amy@example.invalid,Amy,staff,microsoft,11111111-1111-4111-8111-111111111111,,
+peter@example.invalid,Peter,"staff,manager",microsoft,22222222-2222-4222-8222-222222222222,33333333-3333-4333-8333-333333333333,
+sam@example.invalid,Sam,editor,google,,,
+dev@example.invalid,Developer,editor,github,12345,,
+```
+
+Only `email` and `roles` are required columns. A blank provider inherits the
+provider selected on the form. Select **Microsoft** for a staff email list
+without a provider column. Upload up to 500 rows / 500 KiB, one record per
+line. Quote commas and double any embedded quotes. An invalid row or duplicate
+rejects the entire batch. Dates use YYYY-MM-DD and expire at 00:00 UTC that day.
+Revoke an expired or incorrect entry before replacing it.
+
+- **Microsoft** supports `MICROSOFT_TENANT = "common"`. Supply the Entra
+  object GUID (Graph user `id`) as `provider_user_id`. Optionally add
+  `tenant_id` to restrict that entry to a specific tenant GUID. Each supplied
+  ID must match signed claims and the profile email must match the entry.
+  For tenant-scoped email matching without object IDs, set
+  `MICROSOFT_PENDING_EMAIL = "true"` and enter the client's tenant GUID once
+  on the import form. The CSV then needs only `email` and `roles` with Microsoft
+  selected. An explicit `tenant_id` on a row overrides the form default.
+  A configured single-tenant GUID remains the default for that deployment.
+  A Microsoft entry with neither ID is rejected. Revoke stale reservations
+  when addresses change or staff leave.
+- **Google** and **Apple** accept a verified email or an exact OpenID `sub`.
+  For Apple, enter the address shared with this app, including a relay address
+  if applicable. Prefer IDs for Google accounts using third-party mailboxes.
+- **GitHub** uses the numeric user ID. Email matching uses the verified primary
+  address from the authenticated emails endpoint with the `user:email` scope.
+- **any** accepts verified Google, Apple or GitHub email only. Select one
+  provider when supplying an ID. All pinned entries require the email to match
+  too. The built-in `admin` role requires a provider ID. Pin sensitive custom
+  roles as well.
+
+The list grants roles. It does not close registration. Normal domain restrictions
+still apply. An unlisted user follows the usual `INITIAL_USER_ROLES` or viewer
+path. A reserved email with the wrong provider, ID or verification state, or
+an expired entry, blocks signup. Revocation releases that reservation.
+A matching entry takes precedence over the deployment's initial role settings.
+The account, linked OAuth identity, pending claim and creation audit evidence
+commit together. Import and revocation are audited. Claimed and revoked records
+remain in the private database for review. Later logins use the linked OAuth
+identity. Manage subsequent access under **Users**.
+
 #### Page access
 
 Open **Page access** from the built-in page editor. For pages with a custom

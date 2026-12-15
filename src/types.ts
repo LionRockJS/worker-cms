@@ -379,6 +379,7 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string;
   MICROSOFT_CLIENT_ID?: string;
   MICROSOFT_TENANT?: string;
+  MICROSOFT_PENDING_EMAIL?: string;
   APPLE_CLIENT_ID?: string;
   EVENTUAI_CLIENT_ID?: string;
   /** Per-provider OAuth client secrets (set via `wrangler secret put`) */

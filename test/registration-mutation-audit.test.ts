@@ -11,7 +11,7 @@ const profile = { sub: 'w4b-new-user', email: 'private-person@example.invalid', 
 
 beforeEach(async () => {
   for (const trigger of triggers) await env.DB.prepare(`DROP TRIGGER IF EXISTS ${trigger}`).run();
-  for (const table of ['sessions', 'user_oauth_identities', 'users', 'audit_events', 'data_classes']) {
+  for (const table of ['pending_users', 'sessions', 'user_oauth_identities', 'users', 'audit_events', 'data_classes']) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   await env.DB.prepare("DELETE FROM roles WHERE name = 'initial-reviewer'").run();
@@ -41,6 +41,9 @@ async function login(overrides: Partial<Env> = {}, provider = 'eventuai', userin
     }
     if (['https://id.eventuai.com/oauth/userinfo', 'https://www.googleapis.com/oauth2/v3/userinfo',
       'https://api.github.com/user', 'https://graph.microsoft.com/oidc/userinfo'].includes(String(input))) return Response.json(userinfo);
+    if (String(input) === 'https://api.github.com/user/emails?per_page=100') {
+      return Response.json([{ primary: true, verified: true, email: profile.email }]);
+    }
     throw new Error('Unexpected external call');
   }));
   try {
@@ -257,4 +260,99 @@ it('sends only a coarse incomplete health incident when registration evidence fa
   for (const value of Object.values(profile).filter(value => typeof value === 'string')) {
     expect(JSON.stringify({ incident, alerts })).not.toContain(value);
   }
+});
+
+async function reserve(provider = 'google', subject = '') {
+  await env.DB.prepare(`INSERT INTO pending_users(batch_id, email, name, roles, provider, provider_user_id)
+    VALUES ('batch', ?, 'Imported', 'editor,moderator', ?, ?)`).bind(profile.email, provider, subject).run();
+}
+
+it('claims a verified address once and preserves subsequent role changes', async () => {
+  await reserve();
+  const google = { ...profile, email: profile.email.toUpperCase(), email_verified: true };
+  expect((await login({}, 'google', google)).headers.get('Location')).toBe('/admin');
+  const grant = await env.DB.prepare('SELECT id, claimed_user_id, claimed_at FROM pending_users').first();
+  expect(grant?.claimed_at).toBeTruthy();
+  expect(await env.DB.prepare('SELECT id, name, role FROM users').first())
+    .toEqual({ id: grant?.claimed_user_id, name: 'Imported', role: 'editor,moderator' });
+  expect(JSON.parse(String((await creationEvents())[0].detail)).pending_id).toBe(grant?.id);
+  await env.DB.prepare("UPDATE users SET role = 'viewer'").run();
+  await login({}, 'google', google);
+  expect(await env.DB.prepare('SELECT role FROM users').first('role')).toBe('viewer');
+});
+
+it('rejects unverified, wrong provider, wrong pinned subject and expired claims', async () => {
+  await reserve();
+  for (const provider of ['google', 'eventuai']) {
+    expect((await login({}, provider)).headers.get('Location')).toContain('identity_not_linked');
+  }
+  await env.DB.prepare("UPDATE pending_users SET provider_user_id = 'different'").run();
+  const verified = { ...profile, email_verified: true };
+  expect((await login({}, 'google', verified)).headers.get('Location')).toContain('identity_not_linked');
+  await env.DB.prepare("UPDATE pending_users SET provider_user_id = '', expires_at = '2020-01-01'").run();
+  expect((await login({}, 'google', verified)).headers.get('Location')).toContain('identity_not_linked');
+  expect(await env.DB.prepare('SELECT id FROM users').first()).toBeNull();
+});
+
+it('rolls back account creation when the pending claim fails', async () => {
+  await reserve('google', profile.sub);
+  await env.DB.prepare('CREATE TRIGGER w4b_registration_fail BEFORE UPDATE ON pending_users BEGIN SELECT RAISE(IGNORE); END').run();
+  await expectNoAccount(await login({}, 'google'));
+  expect(await env.DB.prepare('SELECT claimed_at FROM pending_users').first('claimed_at')).toBeNull();
+});
+
+it('uses the verified private GitHub primary address and keeps it on subsequent sign-ins', async () => {
+  await reserve('any');
+  const github = { id: 123, login: 'synthetic', email: null };
+  for (let i = 0; i < 2; i++) {
+    expect((await login({}, 'github', github)).headers.get('Location')).toBe('/admin');
+    expect(await env.DB.prepare('SELECT email, role FROM users').first()).toEqual({ email: profile.email, role: 'editor,moderator' });
+  }
+});
+async function signedIdToken(payload: Record<string, unknown>, key: CryptoKey, kid: string): Promise<string> {
+  const encode = (value: Record<string, unknown>) => btoa(JSON.stringify(value))
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+  const signingInput = `${encode({ alg: 'RS256', typ: 'JWT', kid })}.${encode(payload)}`;
+  const signature = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(signingInput)));
+  let binary = '';
+  for (const byte of signature) binary += String.fromCharCode(byte);
+  const encodedSignature = btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+  return `${signingInput}.${encodedSignature}`;
+}
+
+it.each(['pinned', 'object-only', 'fallback', 'disabled', 'wrong-id', 'wrong-tenant', 'wrong-sub', 'mismatched-issuer', 'single-tenant'])('checks Microsoft pending grant (%s)', async mode => {
+  const tenant = crypto.randomUUID();
+  const oid = crypto.randomUUID();
+  const overrides = { MICROSOFT_TENANT: mode === 'single-tenant' ? tenant : 'common', MICROSOFT_PENDING_EMAIL: mode === 'disabled' ? 'false' : 'true' };
+  await env.DB.prepare(`INSERT INTO pending_users(batch_id,email,roles,provider,tenant_id,provider_user_id)
+    VALUES ('batch',?,'editor','microsoft',?,?)`).bind(profile.email, mode === 'object-only' ? '' : tenant,
+    ['pinned', 'object-only'].includes(mode) ? oid : mode === 'wrong-id' ? crypto.randomUUID() : '').run();
+  const start = await call('/auth/start?provider=microsoft', '', overrides);
+  const params = new URL(start.headers.get('Location')!).searchParams;
+  const state = params.get('state')!;
+  expect(params.get('nonce')).toBe(state);
+  const cookie = start.headers.get('Set-Cookie')!.match(/(?:__Host-)?oauth_state=([^;]+)/)![1];
+  const keys = await crypto.subtle.generateKey({
+    name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256',
+  }, true, ['sign', 'verify']);
+  const jwk = await crypto.subtle.exportKey('jwk', keys.publicKey);
+  const signingTenant = mode === 'wrong-tenant' ? crypto.randomUUID() : tenant;
+  const base = 'https://login.microsoftonline.com/' + signingTenant;
+  const authority = 'https://login.microsoftonline.com/' + overrides.MICROSOFT_TENANT;
+  expect(start.headers.get('Location')).toContain(authority + '/oauth2/v2.0/authorize');
+  const token = await signedIdToken({ iss: base + '/v2.0', aud: env.MICROSOFT_CLIENT_ID,
+    tid: mode === 'mismatched-issuer' ? crypto.randomUUID() : signingTenant, oid, nonce: state,
+    exp: Math.floor(Date.now() / 1000) + 300, sub: mode === 'wrong-sub' ? 'other' : profile.sub }, keys.privateKey, 'key');
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input) === authority + '/oauth2/v2.0/token') return Response.json({ id_token: token, access_token: 'synthetic' });
+    if (String(input) === base + '/discovery/v2.0/keys' || (mode === 'mismatched-issuer' && String(input).endsWith('/discovery/v2.0/keys'))) return Response.json({ keys: [{ ...jwk, kid: 'key' }] });
+    if (String(input) === 'https://graph.microsoft.com/oidc/userinfo') return Response.json(profile);
+    throw new Error('Unexpected fetch');
+  }));
+  const result = await call('/auth/callback?code=synthetic&state=' + encodeURIComponent(state), 'oauth_state=' + cookie, overrides);
+  const allowed = ['pinned', 'object-only', 'fallback', 'single-tenant'].includes(mode);
+  expect(result.headers.get('Location') === '/admin').toBe(allowed);
+  expect(await env.DB.prepare('SELECT role FROM users').first('role')).toBe(allowed ? 'editor' : null);
 });

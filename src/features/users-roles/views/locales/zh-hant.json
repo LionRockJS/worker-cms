@@ -13,6 +13,24 @@
     }
   },
   "users": {
+    "pending_title": "待註冊用戶",
+    "pending_intro": "首次登入時分配角色。可輸入一位用戶或匯入 CSV。可用角色為",
+    "pending_name": "姓名（選填）",
+    "pending_roles": "角色（以英文逗號分隔）",
+    "pending_provider": "登入服務或 CSV 預設值",
+    "pending_any": "任何已驗證電郵（Google、Apple、GitHub）",
+    "pending_tenant": "Microsoft 租用戶 ID 或 CSV 預設租用戶",
+    "pending_tenant_bound": "限租用戶",
+    "pending_id": "用戶 ID 或 Entra 物件 ID",
+    "pending_expires": "到期日期（UTC 零時，選填）",
+    "pending_csv": "上載 CSV 後忽略單一用戶輸入。必填欄為 email 和 roles，選填欄為 name、provider、provider_user_id、tenant_id 和 expires_at。最多 500 行。",
+    "pending_upload": "匯入待註冊用戶",
+    "pending_add": "新增待註冊用戶",
+    "pending_identity": "登入服務",
+    "pending_expiry": "到期日期",
+    "pending_expired": "已過期",
+    "pending_confirm": "撤銷這項待註冊授權？",
+    "pending_revoke": "撤銷",
     "shared_pool_description": "當使用者個人餘額用盡時，共享池會支付相關費用。任何人都可以在個人資料頁捐贈點數；擁有轉移權限的使用者可以在使用者編輯頁發放共享池點數。"
   },
   "view_strings": {

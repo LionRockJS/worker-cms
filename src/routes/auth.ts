@@ -1,3 +1,4 @@
+import { GUID, PendingMismatch, OPEN_GRANT } from '../core/auth/accounts/pending-users';
 import { adminReturnTo } from '../core/auth/sessions/return-to';
 import { accountIpAllowed } from '../core/auth/access/ip-policy';
 import { connectingIp } from '../core/http/client-ip';
@@ -95,6 +96,8 @@ const PROVIDERS: Record<string, OAuthProvider> = {
 };
 
 interface NormalizedUser {
+  tenantId?: string;
+  objectId?: string;
   provider: string;
   providerUserId: string;
   oauthId: string;
@@ -188,10 +191,10 @@ function decodeBase64UrlBytes(value: string): Uint8Array {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
-interface AppleJwk extends JsonWebKey { kid?: string; alg?: string; use?: string }
-let appleKeyCache: { keys: AppleJwk[]; expires: number } | null = null;
+interface SigningKey extends JsonWebKey { kid?: string; alg?: string; use?: string }
+let appleKeyCache: { keys: SigningKey[]; expires: number } | null = null;
 
-async function appleSigningKeys(): Promise<AppleJwk[]> {
+async function appleSigningKeys(): Promise<SigningKey[]> {
   if (appleKeyCache && appleKeyCache.expires > Date.now()) return appleKeyCache.keys;
   const response = await fetch('https://appleid.apple.com/auth/keys', {
     headers: { Accept: 'application/json' },
@@ -199,15 +202,16 @@ async function appleSigningKeys(): Promise<AppleJwk[]> {
   if (!response.ok) return [];
   const body = await response.json<{ keys?: unknown }>();
   const keys = Array.isArray(body.keys)
-    ? body.keys.filter((key): key is AppleJwk => !!key && typeof key === 'object')
+    ? body.keys.filter((key): key is SigningKey => !!key && typeof key === 'object')
     : [];
   appleKeyCache = { keys, expires: Date.now() + 60 * 60 * 1000 };
   return keys;
 }
 
-async function verifiedAppleIdToken(
+async function verifiedIdToken(
   idToken: string,
   opts: { issuer: string; audience: string; nonce: string },
+  signingKeys: () => Promise<SigningKey[]>,
 ): Promise<Record<string, unknown> | null> {
   try {
     const parts = idToken.split('.');
@@ -216,7 +220,7 @@ async function verifiedAppleIdToken(
     const header = decodeBase64UrlJson(encodedHeader);
     if (header?.alg !== 'RS256' || typeof header.kid !== 'string') return null;
 
-    const jwk = (await appleSigningKeys()).find((key) => key.kid === header.kid && (!key.alg || key.alg === 'RS256'));
+    const jwk = (await signingKeys()).find((key) => key.kid === header.kid && (!key.alg || key.alg === 'RS256'));
     if (!jwk) return null;
     const key = await crypto.subtle.importKey(
       'jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify'],
@@ -506,6 +510,7 @@ authRoutes.get('/start', async (c) => {
   // Logout only clears CMS cookies; without this, an existing Microsoft
   // session signs the user straight back in.
   if (providerName === 'microsoft') {
+    params.set('nonce', state);
     params.set('prompt', 'login');
   }
   // Google and GitHub cannot force re-entering credentials; the account
@@ -596,11 +601,11 @@ async function handleOAuthCallback(c: AppContext, params: OAuthCallbackParams): 
       return c.redirect('/auth/login?error=no_id_token');
     }
     rawUser = providerName === 'apple' && providerConfig.idTokenIssuer
-      ? await verifiedAppleIdToken(idToken, {
+      ? await verifiedIdToken(idToken, {
         issuer: providerConfig.idTokenIssuer,
         audience: credentials.clientId,
         nonce: storedState,
-      })
+      }, appleSigningKeys)
       : idTokenClaims(idToken, {
         issuer: providerConfig.idTokenIssuer,
         audience: credentials.clientId,
@@ -674,12 +679,56 @@ async function handleOAuthCallback(c: AppContext, params: OAuthCallbackParams): 
     }
   } else if (linkedUser) {
     try {
+      if (providerName === 'github' && !rawUser.email) normalized.email = linkedUser.email;
       dbUser = await updateOAuthProfile(c, linkedUser.id, normalized);
     } catch {
       await recordAuditOutage(c.env, 'health', [], undefined, undefined, { captureIncomplete: true });
       return c.json({ error: 'OAuth account change unavailable' }, 503, { 'Cache-Control': 'no-store' });
     }
   } else {
+    // An unverified GUID can only select a key set on Microsoft's fixed host.
+    // Verify signature, issuer, audience, nonce and UserInfo subject before
+    // comparing the tenant and object ID with the individual reservation.
+    if (providerName === 'microsoft' && await c.env.DB.prepare(
+      `SELECT 1 FROM pending_users WHERE ${OPEN_GRANT} AND provider = 'microsoft'
+        AND email = ? LIMIT 1`).bind(normalized.email.trim()).first()) {
+      const idToken = tokenData.id_token ?? '';
+      const tenant = decodeBase64UrlJson(idToken.split('.')[1] ?? '')?.tid;
+      if (typeof tenant !== 'string' || !GUID.test(tenant)) return c.redirect('/auth/login?error=invalid_id_token');
+      const issuer = `https://login.microsoftonline.com/${tenant}/v2.0`;
+      const claims = await verifiedIdToken(idToken, {
+        issuer, audience: credentials.clientId, nonce: storedState,
+      }, async () => {
+        const keys = await fetch(`https://login.microsoftonline.com/${tenant}/discovery/v2.0/keys`);
+        if (!keys.ok) return [];
+        return (await keys.json<{ keys: SigningKey[] }>()).keys;
+      });
+      if (!claims || claims.tid !== tenant || claims.sub !== normalized.providerUserId
+        || typeof claims.oid !== 'string' || !GUID.test(claims.oid)) {
+        return c.redirect('/auth/login?error=invalid_id_token');
+      }
+      normalized.tenantId = tenant.toLowerCase();
+      normalized.objectId = claims.oid.toLowerCase();
+    }
+    // GitHub /user may omit private addresses. Only its authenticated email
+    // endpoint attests verification. Keep the existing profile on later logins.
+    if (providerName === 'github' && await c.env.DB.prepare(
+      `SELECT 1 FROM pending_users WHERE ${OPEN_GRANT} AND provider IN ('github','any') LIMIT 1`).first()) {
+      try {
+        const response = await fetch('https://api.github.com/user/emails?per_page=100', {
+          headers: { Authorization: 'Bearer ' + tokenData.access_token, Accept: 'application/json', 'User-Agent': 'worker-cms/1.0' },
+        });
+        if (!response.ok) throw new Error();
+        const emails = await response.json<Array<{ primary: boolean; verified: boolean; email: string }>>();
+        const primary = emails.find(item => item.primary === true && item.verified === true);
+        if (primary && typeof primary.email === 'string' && primary.email) {
+          normalized.email = primary.email;
+          normalized.emailVerified = true;
+        }
+      } catch {
+        return c.redirect('/auth/login?error=userinfo_failed');
+      }
+    }
     // Optional registration allowlist: when ALLOWED_EMAIL_DOMAINS is set, only
     // matching emails may create a new account. Existing linked users always
     // pass so a config change can never lock out current accounts.
@@ -702,7 +751,8 @@ async function handleOAuthCallback(c: AppContext, params: OAuthCallbackParams): 
     // refresh profile fields, so role changes made in the Users admin stick.
     try {
       dbUser = await registerOAuthUser(c, normalized);
-    } catch {
+    } catch (error) {
+      if (error instanceof PendingMismatch) return c.redirect('/auth/login?error=identity_not_linked');
       // A transport error can obscure a successful commit. Preserve only a
       // coarse incomplete incident; issue no session and do not replay here.
       await recordAuditOutage(c.env, 'health', [], undefined, undefined, { captureIncomplete: true });

@@ -221,11 +221,13 @@
       "name": "Calls to identity providers",
       "direction": "outbound",
       "counterpart": "GitHub, Google, Microsoft, Apple and Eventuai OAuth endpoints",
-      "trust": "Fixed provider URLs only. Provider errors are normalized and not copied into evidence or redirects; Apple ID tokens are signature-checked.",
+      "trust": "Fixed provider URLs only. Provider errors are normalized and not copied into evidence or redirects; Apple and tenant-scoped Microsoft provisioning ID tokens are signature- and nonce-checked. GitHub email grants require a verified primary address.",
       "data": ["authorization codes", "client secrets", "provider access tokens"],
       "entries": ["fetch src/routes/auth.ts"],
       "guards": [
-        { "file": "src/routes/auth.ts", "contains": "async function verifiedAppleIdToken" },
+        { "file": "src/routes/auth.ts", "contains": "async function verifiedIdToken" },
+        { "file": "src/routes/auth.ts", "contains": "claims.tid !== tenant" },
+        { "file": "src/routes/auth.ts", "contains": "item.primary === true && item.verified === true" },
         { "file": "src/routes/auth.ts", "contains": "function getProviderConfig" }
       ],
       "tests": [

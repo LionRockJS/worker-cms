@@ -20,7 +20,7 @@ beforeEach(async () => {
   for (const name of ['w4b_audit_fail', 'w4b_grant_fail', 'w4b_user_ignore', 'w4b_role_ignore']) {
     await env.DB.prepare(`DROP TRIGGER IF EXISTS ${name}`).run();
   }
-  for (const table of ['audit_events', 'data_classes', 'role_permissions', 'roles', 'users']) {
+  for (const table of ['pending_users', 'audit_events', 'data_classes', 'role_permissions', 'roles', 'users']) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   const old = await env.AUDIT_OUTAGE_BUCKET!.list({ prefix: 'audit-outages/' });
@@ -419,4 +419,80 @@ it('records user deletion without copying the email into durable evidence', asyn
   expect(rows[0]).toMatchObject({ action: 'user.delete', data_class: 'pii', target_id: '8101' });
   expect(JSON.parse(rows[0].detail)).toEqual({ classification_policy_version: expect.any(Number), role_before: 'editor' });
   expect(JSON.stringify(rows)).not.toContain('@example.invalid');
+});
+
+it('prevents a delegated user manager from reserving roles', async () => {
+  await seedRole(role, 'Delegated manager', ['users:manage', 'content:read']);
+  await seedUser(8101, role);
+  const now = Math.floor(Date.now() / 1000);
+  cookie = 'access_token=' + await signJWT({
+    sub: '8101', name: 'Delegated manager', email: 'person-8101@example.invalid',
+    role, type: 'access', iat: now, exp: now + 900,
+  }, env.JWT_SECRET);
+  expect((await call('/admin/users/pending', [['email', 'staff@example.invalid'], ['roles', 'editor']])).status).toBe(403);
+  expect(await env.DB.prepare('SELECT id FROM pending_users').first()).toBeNull();
+});
+
+it('reserves and revokes a custom role with administrative evidence', async () => {
+  await seedRole();
+  const path = '/admin/users/pending';
+  const grant: Array<[string, string]> = [['email', 'Staff@example.invalid'], ['roles', role], ['provider', 'google']];
+  expect((await call(path, grant)).status).toBe(302);
+  const row = await env.DB.prepare('SELECT id, email, roles FROM pending_users').first();
+  expect(row).toMatchObject({ email: 'staff@example.invalid', roles: role });
+  expect((await call(path, grant)).headers.get('Location')).toContain('error=');
+  expect((await call('/admin/roles/' + role + '/delete')).status).toBe(409);
+  expect((await call(path, [['revoke', String(row!.id)]])).status).toBe(302);
+  expect(await env.DB.prepare('SELECT revoked_at FROM pending_users').first('revoked_at')).toBeTruthy();
+  expect((await env.DB.prepare("SELECT action FROM audit_events WHERE event_class = 'admin' AND target_type = 'pending_users' ORDER BY seq").all()).results)
+    .toEqual([{ action: 'user.pending-import' }, { action: 'user.pending-revoke' }]);
+});
+
+it('imports quoted CSV in one transaction and rejects a mixed invalid batch', async () => {
+  async function upload(csv: string) {
+    const body = new FormData();
+    body.append('csv', new File([csv], 'pending.csv', { type: 'text/csv' }));
+    return worker.fetch(new Request('https://cms.example.com/admin/users/pending', {
+      method: 'POST', body, headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' },
+    }), { ...env, REGULATED_MODE: undefined, CANONICAL_ORIGIN: 'https://cms.example.com' }, createExecutionContext());
+  }
+  const first = 'email,name,roles,provider\r\none@example.invalid,"One, Staff","editor,moderator",any\r\n';
+  const second = 'two@example.invalid,Two,viewer,apple';
+  expect((await upload(first + second.replace('viewer', 'admin'))).headers.get('Location')).toContain('error=');
+  expect(await env.DB.prepare('SELECT id FROM pending_users').first()).toBeNull();
+  expect((await upload(first + second)).headers.get('Location')).toContain('flash=');
+  expect((await env.DB.prepare('SELECT name, roles FROM pending_users ORDER BY email').all()).results)
+    .toEqual([{ name: 'One, Staff', roles: 'editor,moderator' }, { name: 'Two', roles: 'viewer' }]);
+});
+
+it('rolls back pending grants when audit insertion fails', async () => {
+  await failAudit('user.pending-import', true);
+  expect((await call('/admin/users/pending', [['email', 'staff@example.invalid'], ['roles', 'viewer']])).status).toBe(503);
+  expect(await env.DB.prepare('SELECT id FROM pending_users').first()).toBeNull();
+});
+
+it('accepts Microsoft object IDs under common and rejects unrestricted email grants', async () => {
+  const path = '/admin/users/pending';
+  const fields: Array<[string, string]> = [['email', 'staff@example.invalid'], ['roles', 'viewer'], ['provider', 'microsoft']];
+  expect((await call(path, fields)).headers.get('Location')).toContain('error=');
+  const oid = crypto.randomUUID();
+  expect((await call(path, [...fields, ['provider_user_id', oid]])).headers.get('Location')).toContain('flash=');
+  expect(await env.DB.prepare('SELECT tenant_id, provider_user_id FROM pending_users').first())
+    .toEqual({ tenant_id: '', provider_user_id: oid });
+});
+
+it('stores tenant restrictions per CSV row under the common Microsoft authority', async () => {
+  const tenants = [crypto.randomUUID(), crypto.randomUUID()];
+  const body = new FormData();
+  body.append('provider', 'microsoft');
+  body.append('tenant_id', tenants[0]);
+  body.append('csv', new File(['email,roles,tenant_id\n' +
+    `person0@example.invalid,editor,\nperson1@example.invalid,editor,${tenants[1]}`], 'staff.csv'));
+  const response = await worker.fetch(new Request('https://cms.example.com/admin/users/pending', {
+    method: 'POST', body, headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' },
+  }), { ...env, MICROSOFT_TENANT: 'common', MICROSOFT_PENDING_EMAIL: 'true',
+    REGULATED_MODE: undefined, CANONICAL_ORIGIN: 'https://cms.example.com' }, createExecutionContext());
+  expect(response.headers.get('Location')).toContain('flash=');
+  expect((await env.DB.prepare('SELECT tenant_id FROM pending_users ORDER BY email').all()).results)
+    .toEqual(tenants.map(tenant_id => ({ tenant_id })));
 });

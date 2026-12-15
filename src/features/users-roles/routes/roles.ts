@@ -154,6 +154,10 @@ rolesRoutes.post('/roles/:name/delete', async (c) => {
     return c.text('Forbidden: cannot remove a more privileged role', 403);
   }
   if (!safeRoleAuditValue(name)) return unsafeAccessEvidence(c);
+  if (await c.env.DB.prepare(`SELECT 1 FROM pending_users WHERE revoked_at IS NULL AND claimed_at IS NULL
+      AND instr(',' || roles || ',', ',' || ? || ',') > 0`).bind(name).first()) {
+    return c.text('Revoke pending user grants for this role before deleting it.', 409);
+  }
   const classification = await accessMutationClass(c.env, ['roles', 'role_permissions', 'users']);
   if (classification === null) return auditUnavailable(c);
   const refusedRead = await flushReadAudit(c);

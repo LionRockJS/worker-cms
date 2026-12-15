@@ -9,7 +9,7 @@ import type { AuditActor, AuditEntry, AuditEnvelope, AuditRequest, AuditRow, Eve
 /** Entity types whose changes are configuration rather than content. They get
  *  the longer `admin_config` retention: low volume, high forensic value. */
 const ADMIN_ENTITY_TYPES = new Set([
-  'user', 'user_oauth_identity', 'role', 'plugin', 'settings', 'locale', 'shared_credits', 'page_type', 'block_type',
+  'user', 'pending_users', 'user_oauth_identity', 'role', 'plugin', 'settings', 'locale', 'shared_credits', 'page_type', 'block_type',
   // Reading the audit log is itself an administrative act and is kept as long.
   'audit', 'plugin_state', 'plugin_sequence',
 ]);

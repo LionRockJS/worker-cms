@@ -225,6 +225,8 @@ export async function deleteCustomRole(env: Env, name: string, evidence: RoleDel
   await env.DB.batch([
     authorization.guard(),
     roleSnapshotGuard(env, name, evidence.before),
+    abortIf(env, `EXISTS (SELECT 1 FROM pending_users WHERE revoked_at IS NULL AND claimed_at IS NULL
+      AND instr(',' || roles || ',', ',' || ? || ',') > 0)`, [name]),
     // Legacy role lists can contain identifying free text; fail before copying
     // any such value into an audit row, including on a concurrent change.
     abortIf(env, `EXISTS (SELECT 1 FROM users AS u WHERE ${USER_HAS_ROLE_SQL} AND ${UNSAFE_USER_ROLE_SQL})`, [name]),
