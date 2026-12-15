@@ -28,7 +28,7 @@
     <label class="block text-sm text-gray-700">
       <input name="trusted_ui" type="checkbox" value="1"{% if trustedUi %} checked{% endif %}>
       {{ "plugins.security.trusted_ui" | t }}
-      <span class="block text-xs text-gray-500 mt-1">{{ "plugins.security.trusted_ui_help" | t }}</span>
+      <span data-explanation class="block text-xs text-gray-500 mt-1">{{ "plugins.security.trusted_ui_help" | t }}</span>
     </label>
     <label class="block">
       <span class="block text-sm font-medium text-gray-700 mb-1">{{ "plugins.form.view_source" | t }}</span>

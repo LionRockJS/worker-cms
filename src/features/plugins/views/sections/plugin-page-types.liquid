@@ -7,7 +7,7 @@
     <form method="post" action="{{ taxonomyAction }}" class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
       <div>
         <h3 class="font-semibold">{{ "view_strings.sections_plugin_page_types.create_taxonomies" | t }}</h3>
-        <p class="text-sm text-gray-600">{{ "view_strings.sections_plugin_page_types.create_taxonomies_help" | t }}</p>
+        <p data-explanation class="text-sm text-gray-600">{{ "view_strings.sections_plugin_page_types.create_taxonomies_help" | t }}</p>
         <span class="text-xs">{% if taxonomyApproved %}{{ "view_strings.sections_plugin_page_types.status_approved" | t }}{% else %}{{ "view_strings.sections_plugin_page_types.status_not_approved" | t }}{% endif %}</span>
       </div>
       <button type="submit" class="rounded-md border border-gray-300 px-3 py-2 text-sm font-semibold">{% if taxonomyApproved %}{{ "view_strings.sections_plugin_page_types.revoke" | t }}{% else %}{{ "view_strings.sections_plugin_page_types.approve" | t }}{% endif %}</button>

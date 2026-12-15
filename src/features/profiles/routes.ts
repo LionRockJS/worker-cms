@@ -126,7 +126,7 @@ function individualSettings(current: Manager, members: Member[]): string {
   if (current.mode !== 'profiles' || !current.oauthId) return '';
   const heading = '<h2 class="mt-6 text-lg font-semibold text-gray-900">Switch to individual account</h2>';
   if (members.length !== 1) return heading + `<p class="mt-2 text-sm text-gray-700">${OTHER_MEMBERS}</p>`;
-  return heading + `<p class="mt-2 text-sm text-gray-700">You keep your account, roles and data. This signs you out on all devices and removes your PIN and recovery codes.
+  return heading + `<p data-explanation class="mt-2 text-sm text-gray-700">You keep your account, roles and data. This signs you out on all devices and removes your PIN and recovery codes.
     Anyone who can sign in with a linked provider will have direct access to your account. Secure those accounts and end other provider sessions first.</p>
     <form method="post" action="/admin/sub-accounts/individual" class="mt-4 flex max-w-sm flex-col gap-3">
       <label class="text-sm"><input type="checkbox" name="exclusive" value="yes" required> Only I can access every linked sign-in.</label>
@@ -144,13 +144,13 @@ subAccounts.get('/', async (c) => {
   }
   const flash = message(await readNotice(c), 'flash') + message(await readNotice(c, 'error'), 'error');
   if (!current.hasPin) {
-    return page(c, 'Set up sub-accounts', `${flash}<p class="mt-4 text-sm text-gray-700">Choose your manager PIN: at least 6 digits,
+    return page(c, 'Set up sub-accounts', `${flash}<p data-explanation class="mt-4 text-sm text-gray-700">Choose your manager PIN: at least 6 digits,
       not a run like 123456 and not one repeated digit. You will then get recovery codes to keep privately.</p>
       <form method="post" action="/admin/sub-accounts/pin" class="mt-4 flex max-w-sm flex-col gap-3">${PIN_INPUT('pin', 'Manager PIN')}${PIN_INPUT('confirm', 'Manager PIN again')}
       <button class="${BUTTON}">Save PIN</button></form>`);
   }
   if (!current.fresh) {
-    return page(c, 'Sub-accounts', `${flash}<p class="mt-4 text-sm text-gray-700">Enter your manager PIN to manage sub-accounts.</p>
+    return page(c, 'Sub-accounts', `${flash}<p data-explanation class="mt-4 text-sm text-gray-700">Enter your manager PIN to manage sub-accounts.</p>
       <form method="post" action="/admin/sub-accounts/verify" class="mt-4 flex max-w-sm flex-col gap-3">${PIN_INPUT('pin', 'Manager PIN')}
       <button class="${BUTTON}">Continue</button></form>`);
   }
@@ -468,8 +468,8 @@ subAccounts.get('/setup', async (c) => {
   return page(c, 'Sub-account setup', `${flash}${keyringWarning}${ready ? '' : '<p class="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">This database predates login accounts. Run the fresh-database cutover before enrolling managers.</p>'}
     <ul class="mt-4">${rows || '<li class="py-3 text-sm text-gray-600">No shared logins yet.</li>'}</ul>
     <h2 class="mt-6 text-lg font-semibold text-gray-900">Enrol the first manager</h2>
-    <p class="mt-1 text-sm text-gray-600">A team can share one email and sign-in. Each person chooses their own sub-account and enters a private PIN. Staff and administrators keep their existing roles. New members get only the roles you assign to them.</p>
-    <p class="mt-1 text-sm text-gray-600">Verify the first manager and enter their user ID. They must set a PIN under <a class="text-indigo-700 underline" href="/admin/sub-accounts">Sub-accounts</a> and save their recovery codes. Activate sub-accounts before sharing the login. Activation signs everyone out.</p>
+    <p data-explanation class="mt-1 text-sm text-gray-600">A team can share one email and sign-in. Each person chooses their own sub-account and enters a private PIN. Staff and administrators keep their existing roles. New members get only the roles you assign to them.</p>
+    <p data-explanation class="mt-1 text-sm text-gray-600">Verify the first manager and enter their user ID. They must set a PIN under <a class="text-indigo-700 underline" href="/admin/sub-accounts">Sub-accounts</a> and save their recovery codes. Activate sub-accounts before sharing the login. Activation signs everyone out.</p>
     <form method="post" action="/admin/sub-accounts/setup/enroll" class="mt-2 flex max-w-sm flex-col gap-3">
       <label class="flex flex-col gap-1 text-sm font-medium text-gray-700">User ID<input name="user_id" inputmode="numeric" required class="${INPUT}"></label>
       <button class="${BUTTON}">Enrol as sub-account manager</button></form>`);

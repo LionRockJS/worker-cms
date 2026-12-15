@@ -178,7 +178,7 @@
   {% feature_fragment credits/profile-wallets %}
   <section class="mt-4 rounded-xl border border-red-200 bg-white p-5 shadow-sm sm:p-6">
     <h3 class="text-lg font-semibold text-gray-900">{{ "profile.disable_account" | t }}</h3>
-    <p class="mt-2 text-sm text-gray-500">{{ "profile.disable_description" | t }}</p>
+    <p data-explanation class="mt-2 text-sm text-gray-500">{{ "profile.disable_description" | t }}</p>
     <form method="post" action="/admin/profile/disable" class="mt-4" data-confirm="{{ "profile.disable_confirm" | t }}">
       <label class="flex items-center gap-2 text-sm text-gray-700">
         <input type="checkbox" name="confirm" value="disable" required>
