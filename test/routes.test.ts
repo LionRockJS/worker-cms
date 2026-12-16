@@ -133,6 +133,13 @@ describe('app shell routes', () => {
       fetchWorker('/assets/admin.css'),
     ]);
 
+    for (const response of [login, admin]) {
+      expect(response.headers.get('Cross-Origin-Opener-Policy')).toBe('same-origin-allow-popups');
+      expect(response.headers.get('Cross-Origin-Resource-Policy')).toBe('same-origin');
+      expect(response.headers.get('Cross-Origin-Embedder-Policy-Report-Only')).toBe('require-corp');
+      expect(response.headers.has('Cross-Origin-Embedder-Policy')).toBe(false);
+    }
+    expect(asset.headers.has('Cross-Origin-Resource-Policy')).toBe(false);
     expect(login.headers.get('Cache-Control')).toBe('no-store');
     expect(admin.headers.get('Cache-Control')).toBe('no-store');
     expect(asset.headers.get('Cache-Control')).toBe('public, max-age=86400');

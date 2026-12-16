@@ -141,6 +141,11 @@ simple = { limit = 30, period = 60 }
 [vars]
 # Optional per-file limit in whole MiB for editor and plugin uploads (default 25).
 # MAX_UPLOAD_MB = "50"
+
+# Optional /.well-known/security.txt. Replace both examples and renew before expiry.
+# Use a monitored mailto: or HTTPS contact and a future UTC timestamp.
+# SECURITY_TXT_CONTACT="mailto:security@example.org"
+# SECURITY_TXT_EXPIRES="2027-06-01T00:00:00Z"
 # MEDIA_SCAN_REQUIRED = "true"
 # PUBLISH_APPROVALS_REQUIRED = "true"
 # PLUGINS is a deprecated service-binding-era setting and is intentionally unset.

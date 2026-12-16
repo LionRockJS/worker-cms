@@ -124,6 +124,22 @@ Without it the audit log keeps growing and `/admin/audit/review` reports
 "Events waiting with nowhere to go". Pick the name once; changing it later
 starts an empty bucket and the earlier seals no longer verify.
 
+### Optional vulnerability disclosure contact
+
+To publish `/.well-known/security.txt`, set both values in `cms.env` (or under
+`[vars]` in the deployed Wrangler configuration). Replace the examples with
+a monitored mailto URI or HTTPS reporting URL and a future UTC timestamp.
+
+```ini
+SECURITY_TXT_CONTACT="mailto:security@example.org"
+SECURITY_TXT_EXPIRES="2027-06-01T00:00:00Z"
+```
+
+Renew before expiry. Missing, invalid or expired settings return 404.
+After changing an existing installation, run `docker compose up -d` with
+the same deployment settings and check the public URL with
+`curl -i https://cms.example.org/.well-known/security.txt`.
+
 ## 6. HTTPS and nginx
 
 ```bash

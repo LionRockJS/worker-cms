@@ -7,6 +7,7 @@ import { PageLifecycleUnavailableError } from './core/pages/trash-lifecycle';
 import { ContentBatchEvidenceUnavailableError } from './core/compliance/evidence/pages/batch';
 import { BodyTooLargeError } from './core/http/body-limit';
 import { limitRequestBody } from './core/http/request-body-limit';
+import { securityTxt } from './core/security/request/security-txt';
 import { baitPathBan } from './core/security/request/bait-paths';
 import { pauseExempt, writePausedResponse, writesPaused, WRITE_PAUSE_RETRY_SECONDS } from './core/http/write-pause';
 // ============================================================
@@ -25,7 +26,7 @@ import { publicRouters } from './features/routers';
 import { runFeatureMonitoringWork, runFeatureScheduledWork } from './features/services';
 import { errorPage } from './core/render/errors';
 import { canonicalHostResponse, rejectCrossOriginMutation } from './core/security/request/origin';
-import { withSensitiveCacheHeaders, withSecurityHeaders } from './core/security/request/response-headers';
+import { withRouteHeaders, withSecurityHeaders } from './core/security/request/response-headers';
 import { accessLog, auditUnavailable, ReadAuditUnavailableError } from './core/compliance/audit/access-log';
 import { assertRegulatedReady } from './core/compliance/regulated/profile';
 import { assertRegulatedWritesAllowed, isPluginApprovalRevocation, regulatedRequestWriteBlocked, RegulatedWritesUnavailableError } from './core/compliance/regulated/writes';
@@ -63,7 +64,7 @@ app.use('*', async (c, next) => {
       console.error(`JWT_SECRET is missing or shorter than ${MIN_JWT_SECRET_LENGTH} characters`);
     }
     if (!isLocalHost(new URL(c.req.url).hostname)) {
-      return withSensitiveCacheHeaders(
+      return withRouteHeaders(
         withSecurityHeaders(new Response('Server misconfigured', { status: 500 })),
         c.req.raw,
       );
@@ -79,7 +80,7 @@ app.use('*', async (c, next) => {
       canonicalOrigin,
     );
     if (canonicalResponse) {
-      return withSensitiveCacheHeaders(
+      return withRouteHeaders(
         withSecurityHeaders(canonicalResponse), 
         c.req.raw
       );
@@ -88,7 +89,7 @@ app.use('*', async (c, next) => {
 
   // Maintenance write pause: nothing but static files until it is lifted.
   if (writesPaused(c.env) && !pauseExempt(new URL(c.req.url).pathname)) {
-    return withSensitiveCacheHeaders(withSecurityHeaders(writePausedResponse()), c.req.raw);
+    return withRouteHeaders(withSecurityHeaders(writePausedResponse()), c.req.raw);
   }
 
   // The /__cms plugin write-back API is a server-to-server channel authenticated
@@ -99,7 +100,7 @@ app.use('*', async (c, next) => {
   if (!path.startsWith('/__cms/') && !(path === '/auth/callback' && c.req.method === 'POST')) {
     const crossOriginMutation = rejectCrossOriginMutation(c.req.raw, canonicalOrigin ? [canonicalOrigin] : []);
     if (crossOriginMutation) {
-      return withSensitiveCacheHeaders(
+      return withRouteHeaders(
         withSecurityHeaders(crossOriginMutation),
         c.req.raw
       );
@@ -108,7 +109,7 @@ app.use('*', async (c, next) => {
 
   const cspNonce = generateCspNonce();
   await requestContext.run({ cspNonce, auditRequest:auditRequestFrom(c) }, () => next());
-  c.res = withSensitiveCacheHeaders(
+  c.res = withRouteHeaders(
     withSecurityHeaders(c.res, cspNonce, { adminDocument: path === '/admin' || path.startsWith('/admin/') }),
     c.req.raw
   );
@@ -215,6 +216,8 @@ app.get('/assets/*', async (c) => {
   headers.set('Cache-Control', 'public, max-age=86400');
   return new Response(response.body, { status: response.status, headers });
 });
+
+app.get('/.well-known/security.txt', (c) => securityTxt(c.env));
 
 // ── Login shortcut ────────────────────────────────────────────────────────────
 

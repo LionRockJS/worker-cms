@@ -305,6 +305,8 @@ export interface Env {
   CF_VERSION_METADATA?: WorkerVersionMetadata;
   /** Optional manual fallback for local/dev environments without version metadata. */
   VIEW_REVISION?: string;
+  SECURITY_TXT_CONTACT?: string;
+  SECURITY_TXT_EXPIRES?: string;
   MEDIA_BUCKET?: R2Bucket;
   MEDIA_SCANNER?: Fetcher;
   MAX_UPLOAD_MB?: string | number;
