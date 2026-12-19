@@ -122,13 +122,19 @@
         "W12"
       ],
       "closure": "Approved label scheme with tested propagation and handling guidance",
-      "source": "not-assessed",
-      "external": "not-evidenced",
+      "source": "partial",
+      "external": "partial",
       "effective": false,
       "owner": "Colin Leung",
       "reviewer": "@kohanajs",
       "nextReview": "2027-03-01",
       "evidence": [
+        "docs/audit/evidence/content/classification-labels.md",
+        "src/core/compliance/classification/labels.ts",
+        "test/access-log.test.ts",
+        "test/config-transfer.test.ts",
+        "test/media-regulated.test.ts",
+        "test/cms-files.test.ts",
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/plans/p0-manual-acceptance-2026-10-31.md",
         "docs/audit/workstreams/w12-privacy-retention-deletion.md"
@@ -249,7 +255,7 @@
         "W10"
       ],
       "closure": "Owned supplier inventory, risk assessments and scheduled/triggered reviews",
-      "source": "not-evidenced",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -258,7 +264,10 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w8-inventory-and-register.md",
-        "docs/audit/workstreams/w10-supplier-cloud-governance.md"
+        "docs/audit/workstreams/w10-supplier-cloud-governance.md",
+        "docs/compliance/supplier-register.json",
+        "docs/audit/decisions/2026-12-01-section-5-suppliers.html",
+        "tools/check-plugin-agreements.mjs"
       ]
     },
     {
@@ -269,7 +278,7 @@
         "W10"
       ],
       "closure": "Executed applicable security terms and recorded obligations/coverage",
-      "source": "not-evidenced",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -277,7 +286,10 @@
       "nextReview": "2027-03-01",
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
-        "docs/audit/workstreams/w10-supplier-cloud-governance.md"
+        "docs/audit/workstreams/w10-supplier-cloud-governance.md",
+        "docs/compliance/supplier-register.json",
+        "docs/audit/decisions/2026-12-01-section-5-suppliers.html",
+        "tools/check-plugin-agreements.mjs"
       ]
     },
     {
@@ -1154,7 +1166,7 @@
         "W14"
       ],
       "closure": "Approved application-security requirements linked to acceptance evidence",
-      "source": "not-assessed",
+      "source": "partial",
       "external": "not-evidenced",
       "effective": false,
       "owner": "Colin Leung",
@@ -1163,7 +1175,10 @@
       "evidence": [
         "docs/audit/reviews/iso-27001-coverage-review-2026-11-03.md",
         "docs/audit/workstreams/w7-release-acceptance.md",
-        "docs/audit/workstreams/w14-secure-development.md"
+        "docs/audit/workstreams/w14-secure-development.md",
+        "docs/compliance/security-requirements.json",
+        "tools/check-requirements.mjs",
+        "docs/audit/decisions/2026-12-01-section-6-release-acceptance.html"
       ]
     },
     {

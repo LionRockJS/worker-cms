@@ -1,12 +1,13 @@
 # W10 — supplier and cloud governance
 
-Record for W10 in [the compliance plan](../plans/compliance-implementation-plan-2026-10-30.md): supplier inventory and risk assessments; executed security agreements (and BAAs where PHI is involved); a cloud shared-responsibility matrix; approved configurations; and an exit, export and deletion plan with periodic review ownership. Started 3 November 2026. **The repository side and one local exit drill are done. No agreement, assessment or review has been recorded, so A.5.19, A.5.20 and A.5.23 stay open.**
+Record for W10 in [the compliance plan](../plans/compliance-implementation-plan-2026-10-30.md): supplier inventory and risk assessments; executed security agreements (and BAAs where PHI is involved); a cloud shared-responsibility matrix; approved configurations; and an exit, export and deletion plan with periodic review ownership. Started 3 November 2026. A.5.19, A.5.20 and A.5.23 remain open pending deployment evidence and review.
 
 ## What is in the repository
 
 | File | What it is |
 |---|---|
-| [docs/compliance/supplier-register.json](../../compliance/supplier-register.json) | 9 supplier relationships: Cloudflare; five sign-in providers; GitHub as source host and CI; the npm registry; registered plugin Workers. Each records services used, data shared, a PHI note, agreement and assessment status, an exit route and an owner. Two agreements are marked `not-required` with a reason (the in-house Eventuai provider and the public npm registry). The other seven are `not-evidenced` |
+| [docs/compliance/supplier-register.json](../../compliance/supplier-register.json) | Supplier relationships, risk assessments, agreement references, review dates and exit routes. The plugin category covers multiple possible operators. |
+| [tools/check-plugin-agreements.mjs](../../../tools/check-plugin-agreements.mjs) | Checks registration coverage against a restricted review file for one deployment. |
 | [tools/check-inventory.mjs](../../../tools/check-inventory.mjs) | Now also fails if an inventoried supplier has no register entry, if an entry points at no supplier, or if an agreement or assessment is recorded without a reference or date |
 | [tools/check-export.mjs](../../../tools/check-export.mjs) | Exit drill: loads a `wrangler d1 export` file into stock SQLite and checks integrity, foreign keys and schema, then counts rows. `npm run check:export -- --file <export.sql>` |
 
@@ -78,7 +79,7 @@ This shows the export format is portable and complete for schema. It doesn't sho
 
 **Still open:**
 
-- The Alibaba Cloud and third-party plugin agreements.
+- The current register records Alibaba Cloud terms since the December decision. Verify the scope of those terms and collect the individual third-party plugin agreements.
 - Cloud-service assurance reports.
 
 1. **Procurement or legal records each agreement:** a DPA or terms with Cloudflare and with the sign-in providers in use, and a BAA wherever PHI is held. Put the reference in the register entry. An unresolved required agreement stays open; it isn't "covered".
@@ -91,3 +92,31 @@ This shows the export format is portable and complete for schema. It doesn't sho
    - reconcile row counts with the source;
    - copy one R2 bucket;
    - record how long each step takes.
+
+## Reconcile plugin operators for each deployment
+
+Keep both JSON files in restricted storage. Record the deployment, release, extraction time and reviewer alongside the result. For a deployment with plugins installed, capture every registration from the private database, including disabled ones.
+
+```sql
+SELECT uuid, url FROM plugins ORDER BY uuid
+```
+
+Save the rows as the `plugins` array in a snapshot such as `{"deployment":"staging","plugins":[{"uuid":"one","url":"https://example.org"}]}`. Confirm the row count against the database. Only use an empty list after confirming zero registrations.
+
+Prepare a separate review file using the same deployment name. Verify the hosting account from ownership records. Under the [section 5 decision](../decisions/2026-12-01-section-5-suppliers.html), use `in-house` for Workers in the Cowise Idea Lab account and `third-party` for others. Both require an operator and ownership reference. Third parties also need an agreement reference.
+
+```json
+{
+  "deployment": "staging",
+  "plugins": [{
+    "uuid": "one",
+    "url": "https://example.org",
+    "operator": "Example",
+    "ownershipRef": "record-1",
+    "party": "third-party",
+    "agreementRef": "record-2"
+  }]
+}
+```
+
+Run `node tools/check-plugin-agreements.mjs snapshot.json review.json` with the restricted file paths. Resolve any missing or duplicate rows and re-review changed destinations. A pass checks correspondence and reference presence only. Independently verify the operator, terms, data coverage and dates before sign-off. Repeat when registrations change and at quarterly review.

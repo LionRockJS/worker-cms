@@ -66,7 +66,7 @@ async function exportBundle(sections = ALL): Promise<Record<string, any>> {
   for (const id of sections) form.append('sections', id);
   const response = await call('/admin/settings/transfer/export', form);
   expect(response.status).toBe(200);
-  expect(response.headers.get('Content-Disposition')).toMatch(/^attachment; filename="cms-settings-\d{4}-\d{2}-\d{2}\.json"$/);
+  expect(response.headers.get('Content-Disposition')).toMatch(/^attachment; filename="(?:PII-|PHI-)?cms-settings-\d{4}-\d{2}-\d{2}\.json"$/);
   return response.json();
 }
 
@@ -115,8 +115,11 @@ it('exports settings without plugin secrets or CMS-owned plugin flags, as an exp
   await seed();
   // Reads are audited for classified containers only.
   await env.DB.prepare("INSERT INTO data_classes(container_kind, container_key, class) VALUES ('table', 'plugins', 'pii')").run();
-  const bundle = await exportBundle();
-  expect(bundle).toMatchObject({ format: '0xcms-config', version: 1, source: expect.any(String) });
+  const response = await call('/admin/settings/transfer/export', new URLSearchParams(ALL.map(id => ['sections', id])));
+  expect(response.headers.get('X-CMS-Classification')).toBe('PII');
+  expect(response.headers.get('Content-Disposition')).toContain('PII-cms-settings-');
+  const bundle = await response.json<Record<string, any>>();
+  expect(bundle).toMatchObject({ classification: 'PII', format: '0xcms-config', version: 1, source: expect.any(String) });
   expect(bundle.sections.plugins).toEqual([{ url: 'https://events.example.com', label: 'Events', enabled: false, sortOrder: 4, config: { region: 'hk' } }]);
   expect(JSON.stringify(bundle)).not.toContain('source-secret');
   expect(bundle.sections.page_types).toEqual([{ slug: 'story', name: 'Story', blueprint: ['title', 'body'], weight: 7, blockLists: ['quote'], taxonomyLists: ['topic'] }]);
@@ -209,6 +212,7 @@ it('imports numbered parts in order with a parent and child on opposite sides of
   await env.DB.prepare('UPDATE tags SET parent_tag=102 WHERE id=101').run();
   const sections = ['taxonomies', 'tags'];
   await env.DB.prepare("INSERT INTO taxonomies(slug,name) VALUES ('topic','Topics')").run();
+  await env.DB.prepare("INSERT INTO data_classes(container_kind, container_key, class) VALUES ('taxonomy', 'topic', 'phi')").run();
   const description = '新'.repeat(350_000);
   await env.DB.prepare("UPDATE tags SET taxonomy_slug='topic', lect=?").bind(JSON.stringify({ description: { en: description } })).run();
   const first = await call('/admin/settings/transfer/export', new URLSearchParams(sections.map(id => ['sections', id])));
@@ -220,7 +224,12 @@ it('imports numbered parts in order with a parent and child on opposite sides of
   const second = await resume(cursor);
   expect(second.headers.get('Content-Disposition')).toContain('-part-002.json');
   expect(second.headers.get('X-Next-Cursor')).toBeNull();
+  for (const response of [first, second]) {
+    expect(response.headers.get('X-CMS-Classification')).toBe('PHI');
+    expect(response.headers.get('Content-Disposition')).toContain('PHI-cms-settings-');
+  }
   const parts = [await first.text(), await second.text()];
+  for (const part of parts) expect(JSON.parse(part).classification).toBe('PHI');
   expect(await (await resume(cursor)).text()).toBe(parts[1]);
   expect(JSON.parse(parts[0]).sections.tags.map((row: any) => row.slug)).toEqual(['parent']);
   expect(JSON.parse(parts[1]).sections.tags).toMatchObject([{ slug: 'child', parent: 'parent' }]);

@@ -5,6 +5,7 @@ import { renderView } from '../../core/render/client-view';
 export interface ContentListMediaItem {
   key: string;
   mediaHref: string;
+  classification?: string;
   size: string;
   uploadedAt: string;
   linkedPages: Array<{

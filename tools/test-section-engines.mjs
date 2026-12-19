@@ -147,3 +147,23 @@ test('plugin JSON loads only its own approved section assets on first use', asyn
   await assert.rejects(render(['other']), /requires asset approval/);
   assert.equal(scripts.length, 5);
 });
+
+test('the final client layout retains the server classification banner only when present', () => {
+  for (const label of [null, 'PII', 'PHI']) {
+    const banner = label && { textContent: label };
+    const content = { nodes: ['layout'], querySelectorAll: () => [], prepend(node) { this.nodes.unshift(node); } };
+    const document = {
+      getElementById: () => null,
+      documentElement: { attributes: [] },
+      body: { attributes: [], replaceChildren(fragment) { this.nodes = fragment.nodes; } },
+      createElement: () => ({ content }),
+      querySelector: selector => selector === 'body > [data-cms-classification]' ? banner : null,
+    };
+    class DOMParser {
+      parseFromString() { return { ...document, querySelectorAll: () => [] }; }
+    }
+    const context = createContext({ document, DOMParser, window: { WorkerCmsImages: { scan() {} } } });
+    runInContext(asset('client-render.js').toString().replace('  main();', '  replaceDocument("");'), context);
+    assert.deepEqual(document.body.nodes, banner ? [banner, 'layout'] : ['layout']);
+  }
+});

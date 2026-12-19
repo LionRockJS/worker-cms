@@ -15,8 +15,9 @@ export class OversizedConfigRecord extends Error {
 
 export async function exportConfigPart(c: AppContext, selected: ConfigTransferSection[], start: ExportPosition | undefined, exportedAt: string) {
   const sections: Record<string, unknown[]> = {};
-  const bundle = { format: CONFIG_TRANSFER_FORMAT, version: CONFIG_TRANSFER_VERSION, exportedAt,
+  const bundle = { classification: 'none', format: CONFIG_TRANSFER_FORMAT, version: CONFIG_TRANSFER_VERSION, exportedAt,
     source: c.env.CANONICAL_ORIGIN || new URL(c.req.url).origin, sections };
+  // The default reserves enough bytes for either PII or PHI.
   let bytes = configBundleBytes(JSON.stringify(bundle));
   let count = 0;
   let next: ExportPosition | undefined;
@@ -40,5 +41,5 @@ export async function exportConfigPart(c: AppContext, selected: ConfigTransferSe
     }
     if (next) break;
   }
-  return { body: JSON.stringify(bundle), next };
+  return { bundle, next };
 }

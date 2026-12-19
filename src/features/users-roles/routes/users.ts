@@ -1,6 +1,7 @@
 import { pendingPanel, changePending } from './pending';
 import { notice, readNotice } from '../../../core/http/notice';
-import { auditUnavailable, flushReadAudit, recordTableReads } from '../../../core/compliance/audit/access-log';
+import { classificationLabel, includeClassification } from '../../../core/compliance/classification/labels';
+import { auditUnavailable, flushReadAudit, recordMetadataReads, recordTableReads } from '../../../core/compliance/audit/access-log';
 // User administration — list users and assign their roles. Admin-gated
 // (users:manage). Users are created by OAuth login, not here.
 
@@ -27,8 +28,8 @@ export const usersRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 usersRoutes.use('/users', requirePermission('users:manage'));
 usersRoutes.use('/users/*', requirePermission('users:manage'));
 
-interface UserListRow extends User {
-  oauth_id: string;
+interface UserListRow extends Pick<User, 'id' | 'name' | 'email' | 'role'> {
+  oauth_id: string | null;
 }
 
 interface UserIdentityProviderRow {
@@ -62,7 +63,8 @@ function canManageRoleValue(authorization: AccessAuthorization, role: string): b
   return [...targetPermissions].every(permission => authorization.permissions.has(permission));
 }
 
-function providerFromOAuthId(oauthId: string): string {
+function providerFromOAuthId(oauthId: string | null): string {
+  if (!oauthId) return '';
   const index = oauthId.indexOf(':');
   return index === -1 ? 'legacy' : oauthId.slice(0, index);
 }
@@ -94,6 +96,7 @@ usersRoutes.get('/users', async (c) => {
     featureAdminScreenProps(c, { screen: 'users' }),
   ]);
   recordTableReads('user.list', 'users', users.results.map(user => user.id));
+  recordMetadataReads('user.list', 'user_oauth_identities', identities.results.map(row => row.user_id), 'user_identity_set');
   // Names and email addresses are personal data whether or not this screen is
   // the one being audited. Reveal is a deliberate grant; serving the values in
   // clear is recorded as its own disclosure.
@@ -139,7 +142,7 @@ function csvField(value: string | number | null): string {
 }
 
 interface AccessReviewRow {
-  id: number; name: string; email: string; role: string; oauth_id: string; created_at: string;
+  id: number; name: string; email: string; role: string; oauth_id: string | null; created_at: string;
   disabled_at: string | null; ip_unrestricted: number; last_sign_in_at: string | null;
   active_sessions: number; last_session_activity: string | null;
 }
@@ -156,7 +159,10 @@ usersRoutes.get('/users/access-review.csv', async (c) => {
     c.env.DB.prepare('SELECT user_id, provider FROM user_oauth_identities ORDER BY user_id, created_at, id').all<UserIdentityProviderRow>(),
   ]);
   const ids = users.results.map(user => user.id);
+  includeClassification('pii');
   recordTableReads('user.access-review', 'users', ids);
+  recordMetadataReads('user.access-review', 'user_oauth_identities', identities.results.map(row => row.user_id), 'user_identity_set');
+  recordMetadataReads('user.access-review', 'sessions', ids, 'user_session_summary');
   recordTableReads('user.access-review', 'user_sign_ins', ids);
   const canRevealPii = await userCan(c, 'pii:reveal');
   if (canRevealPii) recordTableReads('user.pii-reveal', 'users', ids);
@@ -169,8 +175,9 @@ usersRoutes.get('/users/access-review.csv', async (c) => {
     if (!list.includes(identity.provider)) list.push(identity.provider);
     providers.set(identity.user_id, list);
   }
+  const label = classificationLabel() ?? 'PII';
   const header = ['id', 'name', 'email', 'roles', 'sign_in_methods', 'status', 'ip_unrestricted', 'created_at',
-    'last_sign_in_at', 'active_sessions', 'last_session_activity'];
+    'last_sign_in_at', 'active_sessions', 'last_session_activity', 'classification'];
   const lines = [header.map(csvField).join(',')];
   for (const user of users.results) {
     const methods = providers.get(user.id) ?? [];
@@ -188,12 +195,13 @@ usersRoutes.get('/users/access-review.csv', async (c) => {
       user.last_sign_in_at,
       user.active_sessions,
       user.last_session_activity,
+      label,
     ].map(csvField).join(','));
   }
   const date = new Date().toISOString().slice(0, 10);
   return new Response(`${lines.join('\r\n')}\r\n`, { headers: {
     'Content-Type': 'text/csv; charset=utf-8',
-    'Content-Disposition': `attachment; filename="access-review-${date}.csv"`,
+    'Content-Disposition': `attachment; filename="${label}-access-review-${date}.csv"`,
     'Cache-Control': 'no-store',
   } });
 });

@@ -709,6 +709,10 @@
       if (script.type !== 'application/json') script.remove();
     });
     window.WorkerCmsImages.scan(body.content);
+    // The Worker adds the strongest audited label after preparing the payload.
+    // Keep that trusted node when replacing the bootstrap body with the layout.
+    const label = document.querySelector('body > [data-cms-classification]');
+    if (label) body.content.prepend(label);
     document.body.replaceChildren(body.content);
     executeScripts(parsed);
   }
