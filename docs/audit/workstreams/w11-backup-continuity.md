@@ -71,12 +71,12 @@ This proves the restore check, not a production restore. Recovery time at real s
 
 ## Restoring
 
-1. **Stop writes.** The CMS has no maintenance switch, so this means removing the route or deploying a holding Worker. Otherwise writes made during the restore are lost or land on top of it. **Finding:** there is no emergency read-only mode.
+1. **Stop writes.** Set `WRITE_PAUSE = "true"` and deploy. Otherwise writes made during the restore are lost or land on top of it. The pause refuses reads too, with 503. **Finding:** there is still no emergency read-only mode.
 2. **D1 within the Time Travel window:**
    1. `wrangler d1 time-travel info <db> --timestamp <before the incident>`, and record the bookmark it prints.
    2. `wrangler d1 time-travel restore <db> --bookmark <bookmark>`, and record the bookmark it returns for undoing the restore.
    3. Do the same for the published database if it was affected.
-3. **D1 from an independent copy:** create a new database, then `wrangler d1 execute <db> --remote --file <export.sql>`.
+3. **D1 from an independent copy:** create a new database, then run `node tools/split-export.mjs --file <export.sql> --out <split.sql>` and `wrangler d1 execute <db> --remote --file <split.sql>`. Without the split, D1 refuses any row over 100 kB with `SQLITE_TOOBIG`. The split file holds the same personal data as the export: delete both together.
 4. **R2:** copy objects back with any S3-compatible client that keeps object metadata. **The copy must keep `cmsPrivate`:** media uploaded under a classified prefix carries `cmsPrivate: 1` in R2 custom metadata, which the public route honours alongside the classification table. Copying to a plain file system drops it. After a restore, `HEAD` one known private object and confirm the marker is there.
 5. **Re-apply erasures (W12):** a restored published database can hold submissions that were erased after the backup was taken. If the private database wasn't restored to an earlier point, run `UPDATE submission_erasures SET erased_at = NULL` on it, so cron deletes them again. Ingest never re-mirrors them meanwhile.
 6. **Check before reopening:** export the restored database and run the drill tool against the restored bucket copies.
@@ -99,7 +99,7 @@ Audit-store outages were already covered by W4 (fail-closed reads and mutation e
 
 A timed D1 restore of eventuai production into throwaway databases passed: 76,788 rows verified, done in 110 s. Two findings:
 
-- Rows over 100 kB need a split step before a D1 import (`admin_jobs` bodies).
+- Rows over 100 kB need a split step before a D1 import (`admin_jobs` bodies). [tools/split-export.mjs](../../../tools/split-export.mjs) does this since 19 December 2026; it was checked against a local D1 database, not yet in a production-size drill.
 - eventuai's schema is many releases behind the current code.
 
 The drill copies were deleted the same day.
@@ -108,4 +108,4 @@ The drill copies were deleted the same day.
 2. ~~The operations owner chooses where independent copies live~~ A dedicated on-premises NAS, daily, 30 daily plus 12 month-end copies. Record the NAS encryption and key custody.
 3. **Automate the copy:** scheduled D1 exports plus an R2 copy that keeps metadata, run with a token limited to read.
 4. **Run a staged restore** from a production copy into isolated resources. Run the drill tool on it, time each step against the RTO, and record the result and owner.
-5. **Build the emergency read-only mode** (decided 1 December 2026). Until it exists, a restore means taking the CMS offline.
+5. **Build the emergency read-only mode** (decided 1 December 2026). Until it exists, a restore means taking the CMS offline with `WRITE_PAUSE`.

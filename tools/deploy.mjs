@@ -84,14 +84,19 @@ function gatedDeploy() {
 
   // npm test runs the build (pretest), then the profile, boundary, generated,
   // inventory and requirements checks, then the whole suite. The build stamps
-  // src/generated/build-info.ts with this commit; that is the one file it may change.
-  run('node', ['--no-warnings', 'tools/check-config.mjs', ...configArgs(passthrough), '--quiet']);
-  run('npm', ['run', 'type-check']);
-  run('npm', ['test']);
-  run('node', ['--no-warnings', 'tools/check-schema.mjs', ...configArgs(passthrough)]);
+  // src/generated/build-info.ts with this commit; that is the one file it may
+  // change, and the tree was clean, so restoring it lets the next deploy start.
+  try {
+    run('node', ['--no-warnings', 'tools/check-config.mjs', ...configArgs(passthrough), '--quiet']);
+    run('npm', ['run', 'type-check']);
+    run('npm', ['test']);
+    run('node', ['--no-warnings', 'tools/check-schema.mjs', ...configArgs(passthrough)]);
 
-  run('npx', ['wrangler', 'deploy', '--tag', commit, '--message', `${commit} ${subject}`, ...passthrough]);
-  console.log(`\nDeployed ${commit}. Record it with the approval for this release; roll back with \`npx wrangler rollback <version-id>\`.`);
+    run('npx', ['wrangler', 'deploy', '--tag', commit, '--message', `${commit} ${subject}`, ...passthrough]);
+    console.log(`\nDeployed ${commit}. Record it with the approval for this release; roll back with \`npx wrangler rollback <version-id>\`.`);
+  } finally {
+    git('restore', '--', 'src/generated/build-info.ts');
+  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

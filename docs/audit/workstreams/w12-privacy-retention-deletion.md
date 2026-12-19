@@ -65,6 +65,8 @@ Both settings are off until a data owner sets a period ([wrangler.example.toml](
 | `TRASH_RETENTION_DAYS` | The trash offers **Purge expired**. It removes pages in trash longer than the period, except held ones, and the audit event records `retention_days`. An administrator runs it: purge needs a signed-in user's authority and evidence, so cron never purges content. |
 | `JOB_RETENTION_DAYS` | Cron clears the request body and user snapshot of admin jobs finished (`done` or `failed`) longer ago. The rest of the row stays as the record that the job ran. The [retention writer](../../../src/features/jobs/services.ts) commits the clear and its receipt together through the audited mutation runner. |
 
+One period is fixed in code, because it is approved for every deployment: cron deletes `external_operations` records that ended (`done` or `resolved`) more than 365 days ago. The [operation retention writer](../../../src/core/compliance/evidence/operation-retention.ts) commits the deletion with a receipt (`operation.retention-prune`) naming each record. It keeps `withheld` records, which the approved rule does not name, and any record that an older open operation at the same destination still needs for reconciliation.
+
 ### 4. Erasure by key destruction
 
 *Added 1 December 2026, commit `6a1d61b`.* Pages whose type declares encrypted fields ([field encryption](../../field-encryption.md)) can be erased per person without deleting the page. Settings → **Data Erasure** finds the pages holding a value through the blind index and destroys their keys.

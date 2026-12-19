@@ -39,6 +39,7 @@ import { viewRevision } from './core/http/view-revision';
 import type { Env, Variables, WorkerEnv } from './types';
 import { drainAuditMutationOutbox } from './core/compliance/audit/audit-mutation-outbox';
 import { markInterruptedOperations } from './core/compliance/operations/external-operations';
+import { pruneFinishedOperations } from './core/compliance/evidence/operation-retention';
 import { backlogMetrics, overBudget } from './core/compliance/operations/backlog';
 import { pruneWithoutArchive } from './core/compliance/audit/audit-retention';
 import { SessionEvidenceUnavailableError } from './core/compliance/audit/session-evidence';
@@ -339,6 +340,12 @@ export default {
       if (sweep) console.log(`sealed-field sweep: ${sweep.step} read ${sweep.read}, changed ${sweep.changed}`);
     } catch (error) {
       console.error('sealed-field sweep failed', error);
+    }
+    try {
+      const operations = await pruneFinishedOperations(sessionEnv);
+      if (operations) console.log(`operation retention: pruned ${operations} finished record(s)`);
+    } catch (error) {
+      console.error('operation retention failed', error);
     }
     for (const featureWork of await runFeatureScheduledWork(sessionEnv)) {
       console.log(featureWork);

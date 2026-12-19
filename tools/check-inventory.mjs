@@ -6,7 +6,8 @@
 // wrangler.example.toml, or a D1 table in either baseline has no inventory
 // entry, or when an entry no longer exists in source. It also validates the
 // shape of docs/compliance/control-register.json, and checks that every inventoried
-// supplier has an entry in docs/compliance/supplier-register.json (W10). Adding a resource therefore
+// supplier has an entry in docs/compliance/supplier-register.json (W10), and that the regulated
+// runbook tells an operator to declare every private table. Adding a resource therefore
 // forces the inventory change into the same commit — the update process the
 // standard asks to be demonstrated.
 //
@@ -109,6 +110,16 @@ function checkInventory(errors) {
     const listed = new Set(inventory.assets.filter((a) => a.kind === 'table' && a.store === store).map((a) => a.table));
     for (const table of tables) if (!listed.has(table)) errors.push(`inventory: ${store}.${table} has no inventory entry`);
     for (const table of listed) if (!tables.has(table)) errors.push(`inventory: ${store}.${table} is inventoried but missing from the full schema`);
+  }
+
+  // A regulated install withholds reads of an undeclared table, so the runbook names them all.
+  const runbook = read('docs/audit/runbooks/regulated-profile.md');
+  const start = runbook.indexOf('### Metadata source inventory');
+  const section = runbook.slice(start, runbook.indexOf('\n## ', start));
+  for (const { kind, store, table } of inventory.assets) {
+    if (kind === 'table' && store === 'DB' && !section.includes(`\`table:${table}\``)) {
+      errors.push(`runbook: regulated-profile.md does not list table:${table} under "Metadata source inventory"`);
+    }
   }
   return { inventory, bindingAssets };
 }
