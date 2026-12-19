@@ -31,11 +31,11 @@ export async function advancePluginSequence(c: AppContext, authority: Authority,
     await auditBackgroundReads(c.env, [{ action: 'plugin.sequence-mutation-source-read', kind: 'table', key: 'plugin_sequences', targetType: 'plugin_sequence', ids: [keyFingerprint], count: 1, minimumClass: dataClass === 'none' ? undefined : dataClass }], actor);
     // Only choose the refusal path here. The authoritative cap and numerical
     // checks run inside the batch, including a race for the last namespace slot.
-    const quota = await c.env.DB.prepare('SELECT NOT EXISTS(SELECT 1 FROM plugin_sequences WHERE plugin_id=? AND key=?) AND (SELECT COUNT(*) FROM plugin_sequences WHERE plugin_id=?)>=? AS at_limit').bind(pluginId, key, pluginId, MAX_SEQUENCES_PER_PLUGIN).first<{ at_limit: number }>();
-    if (!quota || await flushReadAudit(c)) throw new Error('Sequence source evidence unavailable');
-    const entry = { action: 'plugin.sequence.advance', entityType: 'plugin_sequence', entityId: `${uuid}:sequence:${keyFingerprint}`, detail };
     const atCap = 'NOT EXISTS(SELECT 1 FROM plugin_sequences WHERE plugin_id=? AND key=?) AND (SELECT COUNT(*) FROM plugin_sequences WHERE plugin_id=?)>=?';
     const capArgs = [pluginId, key, pluginId, MAX_SEQUENCES_PER_PLUGIN];
+    const quota = await c.env.DB.prepare(`SELECT ${atCap} AS at_limit`).bind(...capArgs).first<{ at_limit: number }>();
+    if (!quota || await flushReadAudit(c)) throw new Error('Sequence source evidence unavailable');
+    const entry = { action: 'plugin.sequence.advance', entityType: 'plugin_sequence', entityId: `${uuid}:sequence:${keyFingerprint}`, detail };
     if (quota.at_limit) {
       const refusal = serviceMutationAuditEvidence(c.env, { ...entry, outcome: 'denied', detail: { ...detail, reason: 'sequence_key_limit', max_sequences: MAX_SEQUENCES_PER_PLUGIN } }, actor, dataClass, policy, c);
       await c.env.DB.batch([...authority.check(), abortIf(c.env, `NOT (${atCap})`, capArgs), refusal.write, refusal.guard,

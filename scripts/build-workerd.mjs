@@ -38,7 +38,7 @@ if (![port, cronPort].every((n) => Number.isInteger(n) && n > 0 && n < 65536) ||
 const configPath = resolve("config.capnp");
 const bundle = "dist/worker/index.js";
 // `wrangler deploy --dry-run` runs the [build] command (npm run build) and then
-// bundles src/index.ts the same way a deploy would, without uploading anything.
+// bundles the generated Worker entry the same way a deploy would, without uploading anything.
 if (!args.has("--no-bundle")) {
   execFileSync("node_modules/.bin/wrangler", ["deploy", "--dry-run", "--outdir", "dist/worker", "--config", "wrangler.toml"], { stdio: "inherit" });
 }

@@ -143,7 +143,8 @@ function main() {
     // Compile from the checked-out entry, but use the same binding and target
     // configuration that will accompany the frozen bundle.
     const sourceConfig = path.join(release, 'wrangler-build.json');
-    write(sourceConfig, { ...config, main: path.join(root, 'src/index.ts'),
+    run(['tools/build-worker.mjs']);
+    write(sourceConfig, { ...config, main: path.join(root, 'dist/compact/index.js'), minify: true, keep_names: false,
       assets: { ...config.assets, directory: path.join(root, 'dist/views') } });
     run([wrangler, 'deploy', '--config', sourceConfig, '--dry-run', '--outdir', path.join(artifact, 'worker'),
       '--no-upload-source-maps', '--no-autoconfig', '--tag', commit]);

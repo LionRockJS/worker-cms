@@ -18,15 +18,22 @@ import type { AuditActor, AuditEntry, AuditEnvelope, AuditRequest, AuditRow, Exa
 /** Neutral failure for authenticated services/background mutation producers. */
 export class ServiceMutationUnavailableError extends Error {constructor(){super('Service mutation evidence unavailable');}}
 
+// Match every column, including NULLs. A missing projected result must
+// never match a receipt whose detail was rewritten to NULL.
+function missingReceipt(expressions?: string[], policy?: DataClassMap, projected = false): string {
+  const matches = AUDIT_COLUMNS.map((column, index) => `${column} IS ${expressions ? expressions[index] : '?'}`).join(' AND ');
+  const missing = `NOT EXISTS (SELECT 1 FROM audit_events WHERE ${matches}${projected ? ' AND detail IS NOT NULL' : ''})`;
+  return policy ? `${missing} OR (${classificationPolicyFailureSql(policy)})` : missing;
+}
+
 function preparedAuditEvidence(env: Env, row: AuditRow, actor: AuditActor, request: AuditRequest,
   requirePreviousChange = false, lookup?: AuditLookup, policy?: DataClassMap): ExactMutationAuditEvidence {
   if (policy) row = { ...row, detail: { ...row.detail, classification_policy_version: policy.version } };
   const prepared = { ...row, eventId: row.eventId ?? crypto.randomUUID(), occurredAt: row.occurredAt ?? new Date().toISOString() };
   const { values: expected, expressions } = auditParameters(prepared, actor, request, lookup);
-  const matches = AUDIT_COLUMNS.map((column, index) => `${column} IS ${expressions[index]}`).join(' AND ');
   // A zero-row insert, or a trigger that removes/rewrites the new row, must
   // roll back the business mutation without depending on a table constraint.
-  const missing = `NOT EXISTS (SELECT 1 FROM audit_events WHERE ${matches})${policy ? ` OR (${classificationPolicyFailureSql(policy)})` : ''}`;
+  const missing = missingReceipt(expressions, policy);
   return {
     write: insertAuditStatement(env, prepared, actor, request, requirePreviousChange, lookup),
     guard: abortIf(env, `changes() <> 1 OR ${missing}`, expected),
@@ -91,14 +98,12 @@ export function servicePlannedMutationAuditEvidence(env: Env, entry: AuditEntry,
   const request = auditRequestFrom(context), projected = projection(row.eventId);
   function parameters(part: typeof projected.write) {
     const { values, expressions } = auditParameters(row, actor, request);
-    expressions[20] = `json_patch(?, (${part.sql}))`;
+    expressions[AUDIT_COLUMNS.indexOf('detail')] = `json_patch(?, (${part.sql}))`;
     return { expressions, values: [...values, ...part.bindings] };
   }
   function verify(part: typeof projected.write, changed: boolean) {
     const { expressions, values } = parameters(part);
-    const matches = AUDIT_COLUMNS.map((column, index) => `${column} IS ${expressions[index]}`).join(' AND ');
-    // A missing projection/result must never match a receipt rewritten to NULL.
-    return abortIf(env, `${changed ? 'changes()<>1 OR ' : ''}NOT EXISTS (SELECT 1 FROM audit_events WHERE ${matches} AND detail IS NOT NULL) OR (${classificationPolicyFailureSql(policy)})`, values);
+    return abortIf(env, `${changed ? 'changes()<>1 OR ' : ''}${missingReceipt(expressions, policy, true)}`, values);
   }
   const { expressions, values } = parameters(projected.write);
   return { eventId: row.eventId, write: env.DB.prepare(`${INSERT_COLUMNS} VALUES (${expressions.join(', ')})`).bind(...values),
@@ -125,7 +130,6 @@ export function sessionAuditEvidence(env: Env, envelope: AuditEnvelope, options:
 export function auditDeliveryEvidence(env: Env, envelope: AuditEnvelope): MutationAuditEvidence {
   const { row, actor, request } = envelope;
   if (!row.eventId || !row.occurredAt) throw new Error('Stable audit delivery identity required');
-  const matches = AUDIT_COLUMNS.map(column => `${column} IS ?`).join(' AND ');
   return { write: insertAuditStatement(env, row, actor, request),
-    guard: abortIf(env, `NOT EXISTS (SELECT 1 FROM audit_events WHERE ${matches})`, auditValues(row, actor, request)) };
+    guard: abortIf(env, missingReceipt(), auditValues(row, actor, request)) };
 }

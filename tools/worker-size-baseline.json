@@ -1,6 +1,6 @@
 {
   "commit": "0bee7c6",
-  "lock": "45eee8a3ce50a4f28f771973fd0088600c6761bea57fdf10c214d4d14d77d2bb",
+  "dependencies": "b0d5afa65d5928c6b74f687acca89597c5d52d190d7d52b9b9370ebe0ef4dfa4",
   "profiles": {
     "audit,collaboration,credits,i18n,jobs,media,plugin-pointer-indexes,plugins,profiles,publish,runtime-content-types,search,trash,users-roles": {
       "worker": 1151721,

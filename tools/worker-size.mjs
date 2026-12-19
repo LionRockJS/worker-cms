@@ -27,10 +27,12 @@ try {
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   const { outputs } = JSON.parse(readFileSync(meta));
-  const [file, entry] = Object.entries(outputs).find(([, output]) => output.entryPoint === 'src/index.ts');
+  const [file, entry] = Object.entries(outputs).find(([, output]) => output.entryPoint === 'dist/compact/index.js');
   const worker = readFileSync(file);
   const groups = new Map();
-  for (const [path, input] of Object.entries(entry.inputs)) {
+  const inputs = JSON.parse(readFileSync('dist/compact/inputs.json'));
+  for (const [path, input] of Object.entries({ ...inputs, ...entry.inputs })) {
+    if (path === entry.entryPoint) continue;
     const key = group(path);
     groups.set(key, (groups.get(key) ?? 0) + input.bytesInOutput);
   }
@@ -38,18 +40,26 @@ try {
     .filter(item => item.isFile()).reduce((sum, item) => sum + statSync(join(item.parentPath, item.name)).size, 0);
   const profile = readManifest();
   const enabled = Object.keys(profile).filter(key => profile[key]).sort().join(',');
-  const lock = createHash('sha256').update(readFileSync('package-lock.json')).digest('hex');
+  // Direct vs transitive dev dependency labels do not change the installed code.
+  const { packages } = JSON.parse(readFileSync('package-lock.json'));
+  const dependencies = Object.keys(packages).sort().map(path => [path, packages[path].version, packages[path].integrity]);
+  const lock = createHash('sha256').update(JSON.stringify(dependencies)).digest('hex');
   const baseline = JSON.parse(readFileSync('tools/worker-size-baseline.json'));
-  const previous = baseline.lock === lock && baseline.profiles[enabled];
+  const previous = baseline.dependencies === lock && baseline.profiles[enabled];
   console.log('Enabled:', enabled);
-  console.log(previous ? 'Byte deltas from ' + baseline.commit : 'No matching feature profile and lockfile baseline');
+  console.log(previous ? 'Byte deltas from ' + baseline.commit : 'No matching feature profile and dependency baseline');
   const sizes = { worker: worker.length, gzip: gzipSync(worker).length, views };
   for (const [key, size] of Object.entries(sizes)) {
     const delta = previous && size - previous[key];
     console.log(key, size, 'bytes', previous ? `(${delta > 0 ? '+' : ''}${delta})` : '');
   }
-  console.log('Minified bytes by input group, excluding bundle overhead');
+  console.log('Application groups before string packing and dependencies after bundling (non-additive)');
   for (const [name, size] of [...groups].sort((a, b) => b[1] - a[1])) console.log(String(size).padStart(8), name);
+  if (process.argv.includes('--smoke')) {
+    const { smokeWorker } = await import('./smoke-worker.mjs');
+    await smokeWorker(worker);
+    console.log('Bundled Worker smoke test passed.');
+  }
 } finally {
   rmSync(out, { recursive: true, force: true });
 }

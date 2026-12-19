@@ -42,11 +42,16 @@ export function noteActingUser(c: AppContext, detail: Record<string, unknown>): 
   else detail.acting_user_unrecordable = true;
 }
 
+export function requirePluginRegistration(auth: PluginAuth) {
+  const registration = auth.plugin.registration;
+  if (!registration || !Number.isSafeInteger(registration.id) || registration.id <= 0) throw new Error('Missing registration identity');
+  return registration;
+}
+
 /** Snapshot the registry row and identity pin behind `auth` and prove they
  * still carry the credential that authenticated this request. Throws if not. */
 export async function snapshotPluginCredential(c: AppContext, auth: PluginAuth) {
-  const registration = auth.plugin.registration;
-  if (!registration || !Number.isSafeInteger(registration.id) || registration.id <= 0) throw new Error('Missing registration identity');
+  const registration = requirePluginRegistration(auth);
   const rows = await snapshot<Row>(c, 'plugins', REGISTRY, 'id=?', [registration.id]);
   const pins = await snapshot<Row>(c, 'plugin_identity_approvals', IDENTITY, 'plugin_row_id=?', [registration.id]);
   const row = rows[0];
