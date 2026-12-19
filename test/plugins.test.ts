@@ -2002,6 +2002,32 @@ describe('plugin admin proxy', () => {
       expect.objectContaining({ prefix: 'uploads/', approved: false, conflict: false }),
     ]);
 
+    const editor = await signJWT({
+      sub: '4501', email: 'editor@example.invalid', name: 'Editor', role: 'editor',
+      type: 'access', exp: now + 900, iat: now,
+    }, env.JWT_SECRET);
+    const denied = await worker.fetch('http://localhost/admin/plugins-manage/45/files/approve', {
+      method: 'POST', headers: { ...headers, Cookie: `access_token=${editor}` },
+      body: new URLSearchParams({ prefix: 'uploads/' }),
+    });
+    expect(denied.status).toBe(403);
+
+    for (const [path, field, message] of [
+      ['files', 'prefix', 'Unknown file prefix'],
+      ['assets', 'path', 'Unknown asset path'],
+      ['page-types', 'page_type', 'Unknown page type access'],
+    ]) {
+      const invalid = await worker.fetch(`http://localhost/admin/plugins-manage/45/${path}/approve`, {
+        method: 'POST', headers, body: new URLSearchParams({ [field]: 'undeclared', access: 'write' }),
+      });
+      expect(invalid.status).toBe(400);
+      expect(await invalid.text()).toBe(message);
+    }
+    const missing = await worker.fetch('http://localhost/admin/plugins-manage/999999/assets/approve-all', {
+      method: 'POST', headers,
+    });
+    expect(missing.status).toBe(404);
+
     const approveResponse = await worker.fetch(new Request('http://localhost/admin/plugins-manage/45/files/approve', {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' },

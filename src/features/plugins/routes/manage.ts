@@ -616,30 +616,28 @@ pluginsManageRoutes.get('/plugins-manage/:id/assets', async (c) => {
   });
 });
 
-pluginsManageRoutes.post('/plugins-manage/:id/assets/approve-all', async (c) => {
-  const id = Number(c.req.param('id'));
-  const result = await mutatePluginApproval(c, {id, action:'plugin.asset.approve_all'});
-  if (result === 'missing' || result === 'unreachable') return c.notFound();
-  return c.redirect(`/admin/plugins-manage/${id}/assets?flash=${result}`);
-});
+// Keep each route and its action explicit. Bulk approvals have no form body.
+function approvalHandler(action: PluginApprovalChange['action'], section: 'assets' | 'files' | 'page-types', field?: 'path' | 'prefix' | 'page_type') {
+  return async (c: AppContext) => {
+    const id = Number(c.req.param('id'));
+    const change: PluginApprovalChange = { id, action };
+    if (field) {
+      const form = await c.req.formData();
+      change.key = str(form.get(field));
+      if (field === 'page_type') change.access = str(form.get('access'));
+    }
+    const result = await mutatePluginApproval(c, change);
+    if (result === 'missing' || result === 'unreachable') return c.notFound();
+    if (result === 'invalid' && (field || section === 'page-types')) {
+      return c.text(section === 'assets' ? 'Unknown asset path' : section === 'files' ? 'Unknown file prefix' : 'Unknown page type access', 400);
+    }
+    return c.redirect(`/admin/plugins-manage/${id}/${section}?flash=${result}`);
+  };
+}
 
-pluginsManageRoutes.post('/plugins-manage/:id/assets/approve', async (c) => {
-  const id = Number(c.req.param('id'));
-  const form = await c.req.formData();
-  const result = await mutatePluginApproval(c, {id, action:'plugin.asset.approve', key:str(form.get('path'))});
-  if (result === 'missing' || result === 'unreachable') return c.notFound();
-  if (result === 'invalid') return c.text('Unknown asset path', 400);
-  return c.redirect(`/admin/plugins-manage/${id}/assets?flash=${result}`);
-});
-
-pluginsManageRoutes.post('/plugins-manage/:id/assets/revoke', async (c) => {
-  const id = Number(c.req.param('id'));
-  const form = await c.req.formData();
-  const result = await mutatePluginApproval(c, {id, action:'plugin.asset.revoke', key:str(form.get('path'))});
-  if (result === 'missing' || result === 'unreachable') return c.notFound();
-  if (result === 'invalid') return c.text('Unknown asset path', 400);
-  return c.redirect(`/admin/plugins-manage/${id}/assets?flash=${result}`);
-});
+pluginsManageRoutes.post('/plugins-manage/:id/assets/approve-all', approvalHandler('plugin.asset.approve_all', 'assets'));
+pluginsManageRoutes.post('/plugins-manage/:id/assets/approve', approvalHandler('plugin.asset.approve', 'assets', 'path'));
+pluginsManageRoutes.post('/plugins-manage/:id/assets/revoke', approvalHandler('plugin.asset.revoke', 'assets', 'path'));
 
 // ── File-prefix approvals ─────────────────────────────────────────────────
 // A manifest only declares candidate host-storage namespaces. Approval is
@@ -691,23 +689,8 @@ pluginsManageRoutes.get('/plugins-manage/:id/files', async (c) => {
   });
 });
 
-pluginsManageRoutes.post('/plugins-manage/:id/files/approve', async (c) => {
-  const id = Number(c.req.param('id'));
-  const form = await c.req.formData();
-  const result = await mutatePluginApproval(c, {id, action:'plugin.file_prefix.approve', key:str(form.get('prefix'))});
-  if (result === 'missing' || result === 'unreachable') return c.notFound();
-  if (result === 'invalid') return c.text('Unknown file prefix', 400);
-  return c.redirect(`/admin/plugins-manage/${id}/files?flash=${result}`);
-});
-
-pluginsManageRoutes.post('/plugins-manage/:id/files/revoke', async (c) => {
-  const id = Number(c.req.param('id'));
-  const form = await c.req.formData();
-  const result = await mutatePluginApproval(c, {id, action:'plugin.file_prefix.revoke', key:str(form.get('prefix'))});
-  if (result === 'missing' || result === 'unreachable') return c.notFound();
-  if (result === 'invalid') return c.text('Unknown file prefix', 400);
-  return c.redirect(`/admin/plugins-manage/${id}/files?flash=${result}`);
-});
+pluginsManageRoutes.post('/plugins-manage/:id/files/approve', approvalHandler('plugin.file_prefix.approve', 'files', 'prefix'));
+pluginsManageRoutes.post('/plugins-manage/:id/files/revoke', approvalHandler('plugin.file_prefix.revoke', 'files', 'prefix'));
 
 // ── Quota limits ───────────────────────────────────────────────────────────
 // A plugin's manifest only *declares* which limits exist (PluginManifest.
@@ -967,31 +950,9 @@ pluginsManageRoutes.post('/plugins-manage/:id/capabilities/taxonomy-create/:deci
   return c.redirect(`/admin/plugins-manage/${id}/page-types?flash=${result}`);
 });
 
-pluginsManageRoutes.post('/plugins-manage/:id/page-types/approve-all', async (c) => {
-  const id = Number(c.req.param('id'));
-  const result = await mutatePluginApproval(c, {id, action:'plugin.page_type.approve_all'});
-  if (result === 'missing' || result === 'unreachable') return c.notFound();
-  if (result === 'invalid') return c.text('Unknown page type access', 400);
-  return c.redirect(`/admin/plugins-manage/${id}/page-types?flash=${result}`);
-});
-
-pluginsManageRoutes.post('/plugins-manage/:id/page-types/approve', async (c) => {
-  const id = Number(c.req.param('id'));
-  const form = await c.req.formData();
-  const result = await mutatePluginApproval(c, {id, action:'plugin.page_type.approve', key:str(form.get('page_type')), access:str(form.get('access'))});
-  if (result === 'missing' || result === 'unreachable') return c.notFound();
-  if (result === 'invalid') return c.text('Unknown page type access', 400);
-  return c.redirect(`/admin/plugins-manage/${id}/page-types?flash=${result}`);
-});
-
-pluginsManageRoutes.post('/plugins-manage/:id/page-types/revoke', async (c) => {
-  const id = Number(c.req.param('id'));
-  const form = await c.req.formData();
-  const result = await mutatePluginApproval(c, {id, action:'plugin.page_type.revoke', key:str(form.get('page_type')), access:str(form.get('access'))});
-  if (result === 'missing' || result === 'unreachable') return c.notFound();
-  if (result === 'invalid') return c.text('Unknown page type access', 400);
-  return c.redirect(`/admin/plugins-manage/${id}/page-types?flash=${result}`);
-});
+pluginsManageRoutes.post('/plugins-manage/:id/page-types/approve-all', approvalHandler('plugin.page_type.approve_all', 'page-types'));
+pluginsManageRoutes.post('/plugins-manage/:id/page-types/approve', approvalHandler('plugin.page_type.approve', 'page-types', 'page_type'));
+pluginsManageRoutes.post('/plugins-manage/:id/page-types/revoke', approvalHandler('plugin.page_type.revoke', 'page-types', 'page_type'));
 
 /** After any registry mutation, drop the plugin-list, manifest, and merged-config caches. */
 function invalidate(): void {

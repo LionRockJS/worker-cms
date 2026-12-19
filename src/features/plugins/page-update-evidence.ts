@@ -1,3 +1,4 @@
+import { PAGE, TAG, APPROVAL, FLOOR, LINK } from './page-evidence-columns';
 import { pluginPageFilter } from './acting-user';
 import type { AppContext } from '../../core/http/context';
 import type { Page } from '../../types';
@@ -21,13 +22,8 @@ import { REGISTRY, IDENTITY, unavailable, noteActingUser } from './evidence-comm
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
 import { reindexAfterWrite } from '../../core/search/blind-index';
 
-const APPROVAL = ['id','created_at','updated_at','plugin_id','page_type','access','approved_by'];
-const PAGE = ['id','uuid','created_at','updated_at','name','slug','weight','start','end','timezone','page_type','lect','page_id','creator','editors'];
 const CONTENT = ['name','slug','weight','start','end','timezone','page_type','lect','page_id','creator','editors'] as const;
-const LINK = ['id','uuid','created_at','updated_at','page_id','tag_id','weight'];
 const HISTORY = ['id','uuid','created_at','updated_at','page_id','action'];
-const TAG = ['id','uuid','taxonomy_slug'];
-const FLOOR = ['uuid','level'];
 const brand = Symbol('plugin-page-mutation-authority');
 /** Capture before reading the body. Blueprint declarations and wildcard
  * delegation remain requests: current exact write approvals are required. */

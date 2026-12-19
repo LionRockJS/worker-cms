@@ -1,3 +1,4 @@
+import { PAGE, TAG, LINK } from './page-evidence-columns';
 import { pluginPageFilter } from './acting-user';
 import type { AppContext } from '../../core/http/context';
 import type { Page } from '../../types';
@@ -25,9 +26,6 @@ import { emitPluginHooks } from './api/hooks';
 import { reservePageCreates, type FeatureReservation } from '../services';
 
 const BATCH=100,MAX_COPIES=1000;
-const PAGE=['id','uuid','created_at','updated_at','name','slug','weight','start','end','timezone','page_type','lect','page_id','creator','editors'];
-const LINK=['id','uuid','created_at','updated_at','page_id','tag_id','weight'];
-const TAG=['id','uuid','taxonomy_slug'];
 
 /** A single bounded read set includes the 1,001st look-ahead row. Guards
  * exclude this operation's own clone UUIDs, so inherited selectors cannot

@@ -258,10 +258,14 @@ function post(path: string, cookie: string, fields: Record<string, string> = {})
 
 const location = (response: Response) => decodeURIComponent(response.headers.get('Location') ?? '');
 
-function adminLayoutData(html: string) {
+function adminPayload(html: string) {
   const match = html.match(/<script id="cms-render-payload"[^>]*>(.*?)<\/script>/s);
   if (!match) throw new Error('Missing admin layout');
-  return JSON.parse(match[1]).layoutData as {
+  return JSON.parse(match[1]);
+}
+
+function adminLayoutData(html: string) {
+  return adminPayload(html).layoutData as {
     body: string;
     sidebarSettingsNav: { href: string; isActive: boolean }[];
   };
@@ -384,7 +388,7 @@ describe('sub-account management', () => {
   });
   it('needs the manager PIN entered in this same session within five minutes', async () => {
     const tablet = await signIn(8101);
-    expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: tablet } })).text()).toContain('Add a member');
+    expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: tablet } })).text()).toContain('/sections/sub-accounts.liquid');
 
     await env.DB.prepare("UPDATE sessions SET pin_verified_at = datetime('now', '-6 minutes') WHERE user_id = 8101").run();
     expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: tablet } })).text()).toContain('Enter your manager PIN');
@@ -393,12 +397,12 @@ describe('sub-account management', () => {
 
     // A PIN entered on another device makes only that session fresh.
     const phone = await signIn(8101);
-    expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: phone } })).text()).toContain('Add a member');
+    expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: phone } })).text()).toContain('/sections/sub-accounts.liquid');
     expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: tablet } })).text()).toContain('Enter your manager PIN');
 
     const verified = await post('/admin/sub-accounts/verify', tablet, { pin: PINS[8101] });
     expect(verified.headers.get('Location')).toBe('/admin/sub-accounts');
-    expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: tablet } })).text()).toContain('Add a member');
+    expect(await (await fetchWorker('/admin/sub-accounts', { headers: { Cookie: tablet } })).text()).toContain('/sections/sub-accounts.liquid');
   });
 
   it('is only for managers', async () => {
@@ -566,7 +570,7 @@ describe('sub-account management', () => {
     const teammate = `access_token=${/access_token=([^;]+)/.exec(second.headers.get('Set-Cookie') ?? '')?.[1]}`;
     const panel = await fetchWorker('/admin/sub-accounts', { headers: { Cookie: teammate } });
     expect(panel.status).toBe(200);
-    expect(await panel.text()).not.toContain('/members/1/');
+    expect(adminPayload(await panel.text()).bodyView.data.members).toContainEqual(expect.objectContaining({ role: 'admin', base: null }));
     for (const action of ['pin', 'disable', 'enable', 'manager', 'clear-delay', 'role']) {
       expect((await post('/admin/sub-accounts/members/1/' + action, teammate, {
         action: 'demote', pin: '640271', confirm: '640271', role: 'viewer',

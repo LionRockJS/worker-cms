@@ -6,6 +6,7 @@
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../types';
 import type { AppContext } from '../../core/http/context';
+import { renderView } from '../../core/render/client-view';
 import { renderPage } from '../../core/render/chrome';
 import { adminLayout } from '../../core/render/admin-layout';
 import { escHtml } from '../../core/render/html';
@@ -91,49 +92,7 @@ async function requireManager(c: AppContext, fresh = true): Promise<Manager | Re
   return current;
 }
 
-function memberRows(members: Member[], self: number, roles: string[]) {
-  const roleOptions = (current: string) => roles.map((role) => `<option value="${escHtml(role)}"${role === current ? ' selected' : ''}>${escHtml(role)}</option>`).join('');
-  return members.map((member) => {
-    const base = `/admin/sub-accounts/members/${member.id}`;
-    const status = [member.disabled ? 'Disabled' : 'Active', member.can_manage_profiles ? 'Manager' : '',
-      member.has_pin ? '' : 'No PIN', member.wait_seconds ? `Waiting ${Math.ceil(member.wait_seconds / 60)} min` : '',
-      member.failed_attempts ? `${member.failed_attempts} wrong PIN(s)` : '', member.alerted ? 'Alert: 10 wrong PINs' : '']
-      .filter(Boolean).join(' · ');
-    const form = (action: string, label: string, extra = '') => `<form method="post" action="${base}/${action}" class="inline-flex items-end gap-2">${extra}<button class="${SMALL}">${escHtml(label)}</button></form>`;
-    const protectedAccount = member.id !== self && !memberRoleAllowed(member.role, roles);
-    const actions = protectedAccount ? '<span class="text-xs text-gray-500">Only this person can manage their privileged sub-account.</span>' : [
-      member.id !== self && !member.disabled ? form('disable', 'Disable') : '',
-      member.disabled ? form('enable', 'Enable') : '',
-      member.failed_attempts || member.wait_seconds ? form('clear-delay', 'Clear delay') : '',
-      `<details class="mt-2"><summary class="cursor-pointer text-xs text-indigo-700">Reset PIN</summary>
-        <form method="post" action="${base}/pin" class="mt-2 flex flex-col gap-2">${PIN_INPUT('pin', 'New PIN')}${PIN_INPUT('confirm', 'New PIN again')}<button class="${SMALL}">Reset PIN</button></form></details>`,
-      member.can_manage_profiles
-        ? (member.id !== self ? form('manager', 'Remove manager', '<input type="hidden" name="action" value="demote">') : '')
-        : `<details class="mt-2"><summary class="cursor-pointer text-xs text-indigo-700">Make manager</summary>
-          <form method="post" action="${base}/manager" class="mt-2 flex flex-col gap-2"><input type="hidden" name="action" value="promote">
-          ${PIN_INPUT('pin', 'Their new manager PIN (6+ digits)')}${PIN_INPUT('confirm', 'Again')}<button class="${SMALL}">Make manager</button></form></details>`,
-      member.can_manage_profiles ? '' : `<form method="post" action="${base}/role" class="mt-2 inline-flex gap-2"><select name="role" class="${INPUT}">${roleOptions(member.role)}</select><button class="${SMALL}">Set role</button></form>`,
-    ].filter(Boolean).join(' ');
-    return `<li class="border-b border-gray-100 py-3"><div class="font-semibold text-gray-900">${escHtml(member.name || 'Member')}
-      <span class="ml-2 text-xs font-normal text-gray-500">${escHtml(member.role)}</span></div>
-      <div class="text-xs text-gray-500">${escHtml(status)}</div><div class="mt-2 flex flex-wrap items-start gap-2">${actions}</div></li>`;
-  }).join('');
-}
-
 const OTHER_MEMBERS = 'Move or remove all other members before switching, including disabled members. Ask a site administrator to preserve their data first.';
-
-function individualSettings(current: Manager, members: Member[]): string {
-  if (current.mode !== 'profiles' || !current.oauthId) return '';
-  const heading = '<h2 class="mt-6 text-lg font-semibold text-gray-900">Switch to individual account</h2>';
-  if (members.length !== 1) return heading + `<p class="mt-2 text-sm text-gray-700">${OTHER_MEMBERS}</p>`;
-  return heading + `<p data-explanation class="mt-2 text-sm text-gray-700">You keep your account, roles and data. This signs you out on all devices and removes your PIN and recovery codes.
-    Anyone who can sign in with a linked provider will have direct access to your account. Secure those accounts and end other provider sessions first.</p>
-    <form method="post" action="/admin/sub-accounts/individual" class="mt-4 flex max-w-sm flex-col gap-3">
-      <label class="text-sm"><input type="checkbox" name="exclusive" value="yes" required> Only I can access every linked sign-in.</label>
-      ${PIN_INPUT('pin', 'Current manager PIN')}
-      <button class="${BUTTON}">Switch to individual account</button>
-    </form>`;
-}
 
 subAccounts.get('/', async (c) => {
   const current = await currentManager(c);
@@ -142,15 +101,16 @@ subAccounts.get('/', async (c) => {
   if (!pinKeyVersions(c.env).length) {
     return page(c, 'Sub-accounts', message('PIN storage is unavailable. Ask the site administrator to check the keyring.', 'error'), 409);
   }
-  const flash = message(await readNotice(c), 'flash') + message(await readNotice(c, 'error'), 'error');
+  const [noticeText, error] = await Promise.all([readNotice(c), readNotice(c, 'error')]);
+  const flash = () => message(noticeText, 'flash') + message(error, 'error');
   if (!current.hasPin) {
-    return page(c, 'Set up sub-accounts', `${flash}<p data-explanation class="mt-4 text-sm text-gray-700">Choose your manager PIN: at least 6 digits,
+    return page(c, 'Set up sub-accounts', `${flash()}<p data-explanation class="mt-4 text-sm text-gray-700">Choose your manager PIN: at least 6 digits,
       not a run like 123456 and not one repeated digit. You will then get recovery codes to keep privately.</p>
       <form method="post" action="/admin/sub-accounts/pin" class="mt-4 flex max-w-sm flex-col gap-3">${PIN_INPUT('pin', 'Manager PIN')}${PIN_INPUT('confirm', 'Manager PIN again')}
       <button class="${BUTTON}">Save PIN</button></form>`);
   }
   if (!current.fresh) {
-    return page(c, 'Sub-accounts', `${flash}<p data-explanation class="mt-4 text-sm text-gray-700">Enter your manager PIN to manage sub-accounts.</p>
+    return page(c, 'Sub-accounts', `${flash()}<p data-explanation class="mt-4 text-sm text-gray-700">Enter your manager PIN to manage sub-accounts.</p>
       <form method="post" action="/admin/sub-accounts/verify" class="mt-4 flex max-w-sm flex-col gap-3">${PIN_INPUT('pin', 'Manager PIN')}
       <button class="${BUTTON}">Continue</button></form>`);
   }
@@ -158,23 +118,28 @@ subAccounts.get('/', async (c) => {
     listMembers(c.env, current.accountId), resolveRolePermissions(c.env, true), userCan(c, 'users:manage'),
   ]);
   const roles = assignableRoles(c.env, map);
-  const waiting = current.mode === 'individual'
-    ? `<p class="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Keep this login private until sub-accounts are active. ${canActivate
-      ? '<a class="underline" href="/admin/sub-accounts/setup">Go to activation</a>'
-      : 'Ask a site administrator to activate sub-accounts.'}</p>`
-    : '';
-  return page(c, 'Sub-accounts', `${flash}${waiting}
-    <h2 class="mt-6 text-lg font-semibold text-gray-900">Members</h2><ul>${memberRows(members, current.id, roles)}</ul>
-    <h2 class="mt-6 text-lg font-semibold text-gray-900">Add a member</h2>
-    ${roles.length ? `<form method="post" action="/admin/sub-accounts/members" class="mt-2 flex max-w-sm flex-col gap-3">
-      <label class="flex flex-col gap-1 text-sm font-medium text-gray-700">Name<input name="name" maxlength="80" required class="${INPUT}"></label>
-      <label class="flex flex-col gap-1 text-sm font-medium text-gray-700">Role<select name="role" class="${INPUT}">${roles.map((role) => `<option>${escHtml(role)}</option>`).join('')}</select></label>
-      ${PIN_INPUT('pin', 'Their PIN (4+ digits)')}${PIN_INPUT('confirm', 'Their PIN again')}<button class="${BUTTON}">Add member</button></form>`
-      : '<p class="mt-2 text-sm text-gray-600">No role is limited enough for a sub-account member yet. Ask a site administrator.</p>'}
-    <h2 class="mt-6 text-lg font-semibold text-gray-900">Your PIN and recovery codes</h2>
-    <form method="post" action="/admin/sub-accounts/pin" class="mt-2 flex max-w-sm flex-col gap-3">${PIN_INPUT('pin', 'New manager PIN')}${PIN_INPUT('confirm', 'New manager PIN again')}<button class="${BUTTON}">Change my PIN</button></form>
-    <form method="post" action="/admin/sub-accounts/recovery-codes" class="mt-4"><button class="${SMALL}">Make new recovery codes</button></form>
-    ${individualSettings(current, members)}`);
+  const canSwitch = current.mode === 'profiles' && !!current.oauthId;
+  return renderPage(c, async (views, props) => adminLayout(views, props, {
+    title: 'Sub-accounts',
+    body: await renderView(views, '/sections/sub-accounts.liquid', {
+      noticeText, error, roles, canActivate, waiting: current.mode === 'individual',
+      switchAction: canSwitch && members.length === 1 ? '/admin/sub-accounts/individual' : null,
+      switchWarning: canSwitch && members.length !== 1 ? OTHER_MEMBERS : null,
+      members: members.map(member => {
+        const self = member.id === current.id;
+        const status = [member.disabled ? 'Disabled' : 'Active', member.can_manage_profiles ? 'Manager' : '',
+          member.has_pin ? '' : 'No PIN', member.wait_seconds ? `Waiting ${Math.ceil(member.wait_seconds / 60)} min` : '',
+          member.failed_attempts ? `${member.failed_attempts} wrong PIN(s)` : '', member.alerted ? 'Alert: 10 wrong PINs' : '']
+          .filter(Boolean).join(' · ');
+        return {
+          name: member.name || 'Member', role: member.role, status,
+          base: self || memberRoleAllowed(member.role, roles) ? `/admin/sub-accounts/members/${member.id}` : null,
+          self, manager: !!member.can_manage_profiles, disabled: !!member.disabled,
+          clearDelay: !!(member.failed_attempts || member.wait_seconds),
+        };
+      }),
+    }),
+  }), {});
 });
 
 async function verifyManagerPin(c: AppContext, current: Manager, pin: unknown) {

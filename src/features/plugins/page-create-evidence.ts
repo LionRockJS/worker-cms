@@ -1,3 +1,4 @@
+import { PAGE, TAG, APPROVAL, FLOOR } from './page-evidence-columns';
 import { actingFamilyMember, pluginPageFilter } from './acting-user';
 import type { AppContext } from '../../core/http/context';
 import type { Page } from '../../types';
@@ -20,13 +21,9 @@ import { REGISTRY, IDENTITY, noteActingUser } from './evidence-common';
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
 import { reindexAfterWrite } from '../../core/search/blind-index';
 
-const APPROVAL=['id','created_at','updated_at','plugin_id','page_type','access','approved_by'];
 const SETTING=['key','value','created_at','updated_at'];
 const SETTINGS="key LIKE 'plugin.limits.%' OR key LIKE 'plugin.credits.%'";
-const TAG=['id','uuid','taxonomy_slug'];
 const PARENT=['id','uuid','page_type'];
-const FLOOR=['uuid','level'];
-const PAGE=['id','uuid','created_at','updated_at','name','slug','weight','start','end','timezone','page_type','lect','page_id','creator','editors'];
 const LINK=['uuid','created_at','updated_at','page_id','tag_id','weight'];
 type Class='none'|'pii'|'phi';
 export interface PluginPageCreate extends Omit<PreparedCreate,'id'>{id:number;uuid:string;slug:string}

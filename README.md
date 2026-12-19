@@ -1670,6 +1670,10 @@ regenerate and bundle each single-feature-off profile and the all-off profile
 in a temporary workspace and exercise requests against each Worker. The all-off
 Worker is also tested against the retained full schema.
 
+Run `npm run size` for a local Wrangler dry run of the current profile. CI
+prints the same [Worker size report](docs/worker-size-plan.md), including
+minified bytes by feature, gzip size and separate view asset totals.
+
 `locales` and `locale_messages` are **core**, not a fragment: the admin chrome
 resolves the viewer's locale on every render, so the CMS cannot serve a page
 without them. The optional part is the `i18n` *code* feature — the screens for
