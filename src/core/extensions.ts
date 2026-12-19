@@ -220,6 +220,10 @@ export interface PageEventPage {
 }
 
 export interface CoreExtensions {
+  collaboration?: {
+    assets: readonly string[];
+    notify(env: Env, pageId: number, action: 'saved' | 'access-changed'): Promise<void>;
+  };
   /**
    * Publish targets beyond the built-in d1/r2 adapters. The plugin platform
    * contributes one per plugin whose manifest declares `publishTarget`.

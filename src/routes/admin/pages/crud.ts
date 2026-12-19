@@ -48,7 +48,6 @@ import type { AppContext } from '../../../core/http/context';
 import { languageFromRequest, uiTranslator } from '../../../core/i18n';
 import { requirePermission } from '../../../core/auth/access/guards';
 import { userCan } from '../../../core/auth/access/permissions';
-import { notifyPageSaved } from '../../../core/durable-objects/page-sync-client';
 import { contextActor } from '../../../core/compliance/audit/envelope';
 import { recordPageReads } from '../../../core/compliance/audit/access-log';
 import {
@@ -629,7 +628,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
       try {
         await saveDraftContent(c, { ...page, lect: rawLect }, undefined, page, undefined, 'raw-edit');
       } catch (error) { return contentMutationUnavailable(c, error); }
-      await notifyPageSaved(c.env, pageId);
+      await coreExtensions().collaboration?.notify(c.env, pageId, 'saved');
       announcePageEvent(c, 'update', { id: pageId, uuid: page.uuid, page_type: page.page_type, name: page.name, slug: page.slug }, { durableEvidence: true });
       const returnToParam = backHref !== '/admin' ? `&return_to=${encodeURIComponent(backHref)}` : '';
       const nativeParam = preferNativeEditor(c) ? '&native=1' : '';
@@ -709,7 +708,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     await saveDraftContent(c,{name,slug:uniqueSlug,weight:weightVal,start:startVal,end:endVal,timezone:timezoneVal,
       page_type:pageTypeVal,lect:lectVal,page_id:await resolveParentPageId(c.env.DB,pageIdVal),creator:page.creator,editors:editorsVal},form.getAll('tag_ids'),page,undefined,action || 'update');
   } catch (error) { return contentMutationUnavailable(c,error); }
-  await notifyPageSaved(c.env, pageId);
+  await coreExtensions().collaboration?.notify(c.env, pageId, 'saved');
 
   // Preserve where the editor returns to (e.g. a plugin dashboard) across saves,
   // so the back arrow / Cancel button still point there after a save reload.

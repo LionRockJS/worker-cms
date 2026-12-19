@@ -354,5 +354,5 @@ export default {
     }
   },
 };
-export { PageSyncDO } from './core/durable-objects/page-sync';
+export { PageSyncDO } from './generated/page-sync';
 export { FormOnceDO } from './core/durable-objects/form-once';

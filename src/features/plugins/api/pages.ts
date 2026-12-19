@@ -53,7 +53,7 @@ import { pageTypeScopeAllows } from '../page-types';
 import { publication } from '../../services';
 import { deletePluginPages } from '../page-delete-evidence';
 import { duplicatePluginPages } from '../page-duplicate-evidence';
-import { notifyPageSaved } from '../../../core/durable-objects/page-sync-client';
+import { coreExtensions } from '../../../core/extensions';
 import { capturePluginPageMutationAuthority, readPluginPageUpdateSources, commitPluginPageUpdates, type PluginPageUpdate, type PluginPageUpdateDenial } from '../page-update-evidence';
 import { BlindSearch } from '../../../core/search/blind-index';
 
@@ -833,7 +833,7 @@ async function updatePage(c: AppContext): Promise<Response> {
     end: 'end' in body ? (typeof body.end === 'string' ? body.end : null) : page.end,
     timezone: 'timezone' in body ? (typeof body.timezone === 'string' ? body.timezone : null) : page.timezone, page_id: parentId };
   const [saved] = await commitPluginPageUpdates(c, source, [{ before: page, next, tags, action: versionAction(body.version_action, 'update') }]);
-  await notifyPageSaved(c.env, id);
+  await coreExtensions().collaboration?.notify(c.env, id, 'saved');
   emitPluginHooks(c, 'update', [{ id, uuid: page.uuid, page_type: pageType, name, slug }], auth.pluginId, { evidenceCommitted: true, actor: authority.actor });
   recordPageReads('page.update-result', [saved], { actor: authority.actor });
   return c.json({ page: serializePage((await openPluginPages(c.env, [saved]))[0]) });

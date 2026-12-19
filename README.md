@@ -1556,6 +1556,7 @@ A feature may own code, tables, or both.
 | Feature | Owns |
 |---|---|
 | `plugins` | The plugin platform: registry, hooks, proxy, manage UI, `/__cms` API — plus `plugins`, `plugin_asset_approvals`, `plugin_file_prefix_approvals`, `plugin_page_type_approvals`, `plugin_state` (+4 indexes) |
+| `collaboration` | Live page editing and presence for native and plugin editors. Enabled by default. |
 | `credits` | Metered billing (credits and diamonds) and the credit summary screen — plus `credit_wallets`, `credit_ledger`, `shared_credits`, `shared_credit_ledger`, `credit_subscriptions` (+4 indexes) |
 | `publish` | Publish and withdraw pages, read live status, mirror tags, ingest public submissions, and retry source erasures. Owns the published D1 baseline and the private `submission_erasures` table. |
 | `search` | The advanced-search screen and bulk actions (code only; the query builder is core) |
@@ -1572,6 +1573,16 @@ After editing `cms.features.json`:
 ```bash
 npm run build
 ```
+
+#### Editing without collaboration
+
+Set `"collaboration": false` in `cms.features.json` and run `npm run build`.
+The Worker drops the sync and presence routes, Yjs and lib0. The view build
+omits the live editor scripts and presence bar. Ordinary page edits and saves
+remain available. Save outstanding shared edits before switching profiles.
+The existing `PAGE_SYNC` binding and SQLite migration stay in place with an
+inactive `PageSyncDO`. Switching back to `true` and rebuilding restores live
+editing without a migration.
 
 #### Internal DMS build
 

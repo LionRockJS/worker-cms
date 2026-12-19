@@ -139,8 +139,8 @@
       "data": ["draft page edits", "presence"],
       "entries": ["durable-object PageSyncDO"],
       "guards": [
-        { "file": "src/routes/admin/api.ts", "contains": "return c.text('Forbidden origin', 403)" },
-        { "file": "src/routes/admin/api.ts", "contains": "Regulated live sync unavailable" }
+        { "file": "src/features/collaboration/routes.ts", "contains": "return c.text('Forbidden origin', 403)" },
+        { "file": "src/features/collaboration/routes.ts", "contains": "Regulated live sync unavailable" }
       ],
       "tests": [
         { "file": "test/security-hardening.test.ts", "title": "rejects a WebSocket handshake from a sibling origin" }

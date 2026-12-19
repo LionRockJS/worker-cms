@@ -1,3 +1,4 @@
+import { coreExtensions } from '../../core/extensions';
 import { pluginActingToken } from './acting-user';
 import { flushReadAudit } from '../../core/compliance/audit/access-log';
 import { auditPluginDisclosure } from './disclosure-audit';
@@ -164,11 +165,11 @@ async function dispatchPluginView(
 
   const title = decodeTitle(upstream.headers.get('x-cms-title')) || fallbackTitle;
   const base = await buildBaseProps(c);
-  const editPresence = pluginEditPresence(endpoint, context, base);
+  const editPresence = coreExtensions().collaboration ? pluginEditPresence(endpoint, context, base) : null;
   const body = clientView
     ? pluginClientView(
         clientView.viewPath,
-        editPresence ? { ...clientView.data, cmsEditPresence: editPresence } : clientView.data,
+        { ...clientView.data, cmsEditPresence: editPresence },
         `/admin/plugins/${plugin.manifest.id}/views`,
         pluginViewRevision(plugin.manifest),
         plugin.manifest.i18n === true,

@@ -340,3 +340,12 @@ test('settings export advances after a download and retries a failed next part',
   listeners.change();
   assert.equal(file.hidden, true);
 });
+
+test('collaboration owns the presence bar and the only live editor client', () => {
+  for (const collaboration of [true, false]) {
+    const views = assembleViews({ collaboration });
+    assert.equal(views.has('assets/editor-sync.js'), collaboration);
+    assert.equal(views.get('sections/editor.liquid').toString().includes('id="presence-bar"'), collaboration);
+    assert.doesNotMatch(views.get('assets/editor.js').toString(), /\/api\/(presence|sync)\//);
+  }
+});

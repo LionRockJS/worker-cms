@@ -361,7 +361,7 @@ async function proxyToPlugin(c: AppContext): Promise<Response> {
     // Identity and content permissions remain host-controlled.
     const pageId = Number(upstreamResponse.headers.get('x-cms-editor-page-id'));
     let editPresence: { pageId: string; currentUserId: string; userAvatar: string } | null = null;
-    if (clientView && Number.isSafeInteger(pageId) && pageId > 0) {
+    if (coreExtensions().collaboration && clientView && Number.isSafeInteger(pageId) && pageId > 0) {
       // A family member edits only pages their own page access allows.
       const memberId = Number(c.get('user').sub);
       const access = await isFamilyMember(c.env, memberId) ? memberPageFilter(memberId, 'write', 'pages.uuid') : legacyPageFilter('pages.uuid');
