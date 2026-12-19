@@ -39,9 +39,17 @@ export function advancedSearchOperator(value: string | null | undefined): Advanc
   return operator === 'OR' || operator === 'NOT' ? operator : 'AND';
 }
 
+const SORT_COLUMNS = ['id', 'name', 'slug', 'weight', 'created_at', 'updated_at'];
+
 export function advancedSearchSort(value: string | null | undefined): string {
   const sort = strParam(value);
-  return ['id', 'name', 'slug', 'weight', 'created_at', 'updated_at'].includes(sort) ? sort : 'updated_at';
+  return SORT_COLUMNS.includes(sort) ? sort : 'updated_at';
+}
+
+/** A declared, unsealed blueprint field to sort by (a repeated item sorts by its first row), or null. */
+export function advancedSearchSortPath(value: unknown, pageTypes: string[], config: CmsConfig, sealed: Record<string, { fields: Record<string, unknown> }>): string | null {
+  if (typeof value !== 'string' || SORT_COLUMNS.includes(value) || pageTypes.some((type) => Object.hasOwn(sealed[type]?.fields ?? {}, value))) return null;
+  return advancedSearchPathOptions(pageTypes, config).includes(value) ? value.replaceAll('[*]', '[0]') : null;
 }
 
 export function advancedSearchOrder(value: string | null | undefined): 'ASC' | 'DESC' {
@@ -222,6 +230,8 @@ export async function performAdvancedSearch(
     limit: number;
     page: number;
     sort: string;
+    /** Sorts by this lect path instead of `sort`; see advancedSearchSortPath. */
+    sortPath?: string | null;
     order: 'ASC' | 'DESC';
     access?: PageAccessFilter;
     /** Searches sealed fields through the blind index; without it they match only their ciphertext. */
@@ -234,13 +244,17 @@ export async function performAdvancedSearch(
   const currentPage = Math.min(options.page, totalPages);
   const currentOffset = (currentPage - 1) * options.limit;
 
+  // json_each reads a plain value and a { language: value } field alike.
+  const orderSql = options.sortPath
+    ? `(SELECT lower(trim(field.value)) FROM json_each(p.lect, ?) field WHERE trim(field.value) <> '' LIMIT 1) ${options.order} NULLS LAST`
+    : `${options.sort} ${options.order}`;
   const pages = await db.prepare(
     `SELECT * FROM pages p
      WHERE ${whereSql}
-     ORDER BY ${options.sort} ${options.order}, id DESC
+     ORDER BY ${orderSql}, p.id DESC
      LIMIT ? OFFSET ?`,
   )
-    .bind(...baseParams, options.limit, currentOffset)
+    .bind(...baseParams, ...(options.sortPath ? [sqliteJsonPath(options.sortPath)] : []), options.limit, currentOffset)
     .all<Page>();
 
   return {

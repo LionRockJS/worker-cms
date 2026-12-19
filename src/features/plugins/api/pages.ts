@@ -42,10 +42,11 @@ import {
 import { createPages } from './create';
 import { emitPluginHooks } from './hooks';
 import { chineseSearchPattern } from '../../../core/search/chinese';
-import { advancedSearchOperator, advancedSearchOrder, advancedSearchSort, performAdvancedSearch } from '../../../core/search/database/search';
+import { advancedSearchOperator, advancedSearchOrder, advancedSearchSort, advancedSearchSortPath, performAdvancedSearch } from '../../../core/search/database/search';
 import { blueprintToLect } from '../../../core/pages/lect/blueprint';
 import { mergeLects, safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
+import { resolveSensitiveFields } from '../../../core/compliance/field-crypto/sensitive-fields';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
 import { ensureUniqueDraftSlug } from '../../../core/pages/database/page-queries';
 import { slugify } from '../../../core/http/slugs';
@@ -608,14 +609,17 @@ pagesApiRoutes.post('/pages/search', async (c) => {
   const sort = advancedSearchSort(typeof body.sort === 'string' ? body.sort : undefined);
   const order = advancedSearchOrder(typeof body.order === 'string' ? body.order : undefined);
   const operator = advancedSearchOperator(typeof body.operator === 'string' ? body.operator : undefined);
+  // `sealed: false` asks on behalf of someone who may not see sealed fields.
+  const sealed = body.sealed !== false;
 
   const result = await performAdvancedSearch(c.env.DB, pageTypes, criteria, operator, {
     access: { sql: pluginPageFilter(c, 'p.uuid', 'read'), args: [] },
     // Plugins read sealed fields in clear, so they may search them too.
-    blind: await BlindSearch.forEnv(c.env, true),
+    blind: await BlindSearch.forEnv(c.env, sealed),
     limit,
     page,
     sort,
+    sortPath: advancedSearchSortPath(body.sort, pageTypes, config, await resolveSensitiveFields(c.env)),
     order,
   });
 
@@ -636,6 +640,7 @@ pagesApiRoutes.post('/pages/search', async (c) => {
     offset: (result.pagination.currentPage - 1) * result.pagination.limit,
     pagination: result.pagination,
     page_types: pageTypes,
+    sealed,
   });
 });
 

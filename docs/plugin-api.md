@@ -71,7 +71,7 @@ All paths below are relative to `/__cms`. JSON requests should send
 | --- | --- |
 | `GET /pages` | List one required `page_type`, with `limit`/`offset`, text query `q`, parent `page_id`, pointer, scalar, range and ID/slug filters. Optional `fields` projection, `include_tags=1`, `include_live_status=1` and `count=0`. |
 | `POST /pages/list-batch` | Body `{ queries: [...] }`. Multiple keyed type lists, each with `key`, `page_type`, `limit`, `sort`, `order`; optional scalar/range/ID filters and taxonomy grouping via `group_by`. |
-| `POST /pages/search` | Structured criteria across readable types, AND/OR matching, sorting, page-based pagination and optional `include_tags: true`. Use `GET /content-meta` for searchable paths. |
+| `POST /pages/search` | Structured criteria across readable types, AND/OR matching, sorting, page-based pagination and optional `include_tags: true`. `sort` takes a page column or an unsealed blueprint path (`position[*].organization_name` sorts by the first row, blanks last). `sealed: false` leaves sealed fields out of the search for a user without PII reveal; the response repeats the `sealed` value used. Use `GET /content-meta` for searchable paths. |
 | `GET /pages/:id` | Read a scoped draft page with parsed `lect`. |
 | `POST /pages` | Create a page with required `page_type`; supports name, slug, structured `lect`, parent, scheduling, weight and tag IDs. |
 | `POST /pages/batch` | Body `{ pages: [...] }`. Create pages across writable types; returns `created`, indexed `errors` and `count`. |
@@ -82,7 +82,7 @@ All paths below are relative to `/__cms`. JSON requests should send
 | `DELETE /pages/:id` | Move a scoped page to trash and attempt publication withdrawal separately. |
 | `DELETE /pages/batch` | Body `{ ids: [...] }`. Trash a bounded set of scoped pages. |
 | `DELETE /pages/children` | Select by `page_type` and `parent_page_id` or pointer filters. Returns `trashed` and `done`; repeat while `done` is false. Published copies are not withdrawn by this endpoint. |
-| `GET /content-meta` | Readable page types, languages, default language, taxonomy names/slugs, searchable `path_specs` and `sensitive_fields` (PII/PHI lect paths per type, e.g. `email[*].email`); optional `types` filter. |
+| `GET /content-meta` | Readable page types, languages, default language, taxonomy names/slugs, searchable `path_specs` and `sensitive_fields` (PII/PHI lect paths per type, e.g. `email[*].email`); optional `types` filter. `tags=<taxonomy slug>,…` adds the `tags` of those taxonomies (`id`, `name`, `taxonomy_slug`). |
 | `POST /taxonomies/ensure` | Body `{ names: [name, ...] }`. Returns `{ taxonomies: [{ name, slug }, ...] }` for up to 100 names. Declare `"capabilities": ["taxonomy:create"]` in the manifest and approve **Create taxonomies** under **Plugins → Page types**. Existing taxonomies are reused by exact name. |
 | `POST /tags/ensure` | Body `{ tags: [{ taxonomy, name }, ...] }`. Find or create tags by taxonomy slug and name; requires write scope. |
 | `GET /limits` | Effective declared quotas and usage. Supply `page_id` for parent usage or `pointer_value` for pointer usage; otherwise scoped usage is `null`. |

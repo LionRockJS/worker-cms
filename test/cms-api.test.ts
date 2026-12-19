@@ -982,6 +982,21 @@ describe('Plugin API create / read / list / update / delete', () => {
     expect(body.pages[0].name).toBe('Tagged Confirmed');
   });
 
+  it('sorts a search by a blueprint field, ignoring case and with blanks last', async () => {
+    for (const [name, last_name] of [['One', { en: 'beta' }], ['Two', { mis: 'Alpha' }], ['Three', ''], ['Four', { en: 'Gamma' }]] as const) {
+      await cmsApi('POST', '/__cms/pages', { page_type: 'guest', name, lect: { last_name } });
+    }
+    const names = async (sort: string, order: string) => {
+      const response = await cmsApi('POST', '/__cms/pages/search', { page_type: 'guest', criteria: [], sort, order });
+      return (await response.json() as { pages: Array<{ name: string }> }).pages.map((page) => page.name);
+    };
+    expect(await names('last_name', 'ASC')).toEqual(['Two', 'One', 'Four', 'Three']);
+    expect(await names('last_name', 'DESC')).toEqual(['Four', 'One', 'Two', 'Three']);
+    // Anything that is not a declared field keeps the default order.
+    const fallback = await cmsApi('POST', '/__cms/pages/search', { page_type: 'guest', criteria: [], sort: "name') --" });
+    expect(fallback.status).toBe(200);
+  });
+
   it('rejects listing a type the plugin neither owns nor may read', async () => {
     const res = await cmsApi('GET', '/__cms/pages?page_type=article');
     expect(res.status).toBe(403);
@@ -1582,6 +1597,14 @@ describe('Plugin API content-meta, tag ensure, and lookup projections', () => {
     expect(guestPaths).toContain('email');
     expect(guestPaths).toContain('name');
     expect(body.path_specs.guest.find((spec) => spec.path === 'name')?.kind).toBe('localized');
+  });
+
+  it('lists the tags of requested taxonomies only', async () => {
+    await env.DB.prepare("INSERT INTO taxonomies(name,slug) VALUES ('Topic','topic')").run();
+    await env.DB.prepare("INSERT INTO tags(name,slug,taxonomy_slug) VALUES ('Sport','sport-tag','topic')").run();
+    const body = await (await cmsApi('GET', '/__cms/content-meta?types=guest&tags=topic')).json() as { tags: unknown[] };
+    expect(body.tags).toEqual([{ id: expect.any(Number), name: 'Sport', taxonomy_slug: 'topic' }]);
+    expect(await (await cmsApi('GET', '/__cms/content-meta?types=guest')).json()).not.toHaveProperty('tags');
   });
 
   it('lists sensitive field paths, never values, for the requested types', async () => {

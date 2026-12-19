@@ -177,4 +177,13 @@ describe('plugin search and filters', () => {
     const found = await (await call('POST', '/pages/search', { page_type: 'guest', criteria: [{ path: 'email', term: 'example.org' }] })).json<{ pages: Array<{ name: string }> }>();
     expect(names(found)).toEqual(['bob']);
   });
+  it('leaves sealed fields out when the plugin asks on behalf of someone who may not see them', async () => {
+    const search = async (body: object) => (await call('POST', '/pages/search', { page_type: 'guest', criteria: [{ term: 'example.org' }], ...body })).json<{ pages: Array<{ name: string }>; sealed: boolean }>();
+    expect(names(await search({}))).toEqual(['bob']);
+    const hidden = await search({ sealed: false });
+    expect(hidden.pages).toEqual([]);
+    expect(hidden.sealed).toBe(false);
+    // Sorting by a sealed field would order by ciphertext, so it is ignored.
+    expect((await call('POST', '/pages/search', { page_type: 'guest', criteria: [], sort: 'email' })).status).toBe(200);
+  });
 });

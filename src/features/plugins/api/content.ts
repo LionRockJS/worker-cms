@@ -1,4 +1,4 @@
-import { recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
+import { recordTagReads, recordTaxonomyReads } from '../../../core/compliance/audit/access-log';
 import { actingUserId } from './create';
 // Content metadata and tag provisioning: what a plugin needs to build an
 // import UI (page types, blueprint fields, taxonomies) plus tag upsert.
@@ -33,7 +33,12 @@ contentApiRoutes.get('/content-meta', async (c) => {
 
   const taxonomy = await editorTaxonomy(c.env.DB);
   const userId = actingUserId(c);
-  recordTaxonomyReads('taxonomy.plugin-meta', taxonomy.taxonomies, { userId: userId === null ? null : String(userId), roles: null, sessionSid: null, via: auth.pluginId });
+  const actor = { userId: userId === null ? null : String(userId), roles: null, sessionSid: null, via: auth.pluginId };
+  recordTaxonomyReads('taxonomy.plugin-meta', taxonomy.taxonomies, actor);
+  // Tag lists can be long, so only the taxonomies asked for are returned.
+  const tagTaxonomies = stringList(c.req.query('tags'));
+  const tags = taxonomy.tags.filter((tag) => tagTaxonomies.includes(tag.taxonomy_slug ?? ''));
+  recordTagReads('tag.plugin-meta', tags, actor);
   const pathSpecs: Record<string, Array<{ path: string; kind: string }>> = {};
   for (const pageType of types) {
     pathSpecs[pageType] = advancedSearchPathSpecs([pageType], config).map(({ path, kind }) => ({ path, kind }));
@@ -53,6 +58,7 @@ contentApiRoutes.get('/content-meta', async (c) => {
     taxonomies: taxonomy.taxonomies.map(({ name, slug }) => ({ name, slug })),
     path_specs: pathSpecs,
     sensitive_fields: sensitiveFields,
+    ...(tagTaxonomies.length ? { tags: tags.map(({ id, name, taxonomy_slug }) => ({ id, name, taxonomy_slug })) } : {}),
   });
 });
 
