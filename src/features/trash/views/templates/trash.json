@@ -4,8 +4,24 @@
       "type": "page-header",
       "settings": {
         "title": "{{ 'view_strings.sections_trash.trash' | t }}",
-        "description": "{{ pageCountLabel }}"
-      }
+        "description": "{{ pageCountLabel }}",
+        "backHref": "/admin",
+        "backLabel": "{{ 'view_strings.sections_trash.back_to_pages' | t }}"
+      },
+      "blocks": {
+        "holds": {
+          "type": "link",
+          "settings": {
+            "show": "{% if canHold %}yes{% else %}no{% endif %}",
+            "label": "{{ 'trash.holds' | t }}",
+            "href": "/admin/holds",
+            "icon": "lock-closed"
+          }
+        }
+      },
+      "block_order": [
+        "holds"
+      ]
     },
     "content": {
       "type": "trash"
