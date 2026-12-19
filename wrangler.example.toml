@@ -1,9 +1,8 @@
 name = "worker-cms"
-main = "dist/compact/index.js"
+main = "src/index.ts"
 compatibility_date = "2026-07-14"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
-# npm run build prepares the application. Wrangler bundles its dependencies.
 # Export names still resolve Durable Object bindings. Measure with npm run size.
 keep_names = false
 minify = true

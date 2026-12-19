@@ -29,8 +29,6 @@ const assembledLocale = (features: Record<string, boolean>) =>
 export default defineConfig({
   plugins: [
     cloudflareTest(async () => ({
-      // Source tests and plugin fixtures must share the same module instances.
-      main: './src/index.ts',
       // Allow an isolated local-only fixture when deployment configuration or
       // developer secrets should not be loaded into the test runtime.
       // tools/isolate-tests.mjs refuses deployment configs and remote bindings.
