@@ -17,7 +17,7 @@ beforeEach(async()=>{
   await env.DB.prepare("INSERT INTO page_tags(id,uuid,page_id,tag_id,weight) VALUES (12040,'link-uuid',12010,12030,7)").run();
 });
 afterEach(async()=>{await env.DB.prepare(`DROP TRIGGER IF EXISTS ${trigger}`).run();});
-const paths={add:'/admin/api/page/12010/tag/12031',remove:'/admin/api/page_tag/12040',removeAlias:'/admin/api/page/remove/page_tag/12040'};
+const paths={add:'/admin/api/page/12010/tag/12031',remove:'/admin/api/page_tag/12040'};
 type Operation=keyof typeof paths;
 async function request(path:string,method='POST',overrides:Partial<Env>={},headers:Record<string,string>={}) {
   const ctx=createExecutionContext();counter++;
@@ -70,11 +70,17 @@ for(const op of Object.keys(paths) as Operation[]) {
 it('preserves duplicate-add response without timestamp or mutation receipt',async()=>{
   const before=await state();const response=await request('/admin/api/page/12010/tag/12030');expect(response.status).toBe(200);expect(await response.json()).toEqual({type:'ADD_PAGE_TAG',payload:{success:false,message:'tag exist',id:12040}});expect(await state()).toEqual(before);expect(await events()).toEqual([]);
 });
-it.each(['/admin/api/page_tag/99999','/admin/api/page/remove/page_tag/99999'])('preserves missing-delete success for %s without a receipt',async path=>{const before=await state();const response=await request(path,'DELETE');expect(response.status).toBe(200);expect(await response.json()).toEqual({type:'DELETE_PAGE_TAG',payload:{success:true,id:99999}});expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
+it('rejects the retired delete path without removing a link',async()=>{
+  const before=await state();
+  expect((await request('/admin/api/page/remove/page_tag/12040','DELETE')).status).toBe(404);
+  expect(await state()).toEqual(before);
+  expect(await events()).toEqual([]);
+});
+it('preserves missing-delete success without a receipt',async()=>{const before=await state();const response=await request('/admin/api/page_tag/99999','DELETE');expect(response.status).toBe(200);expect(await response.json()).toEqual({type:'DELETE_PAGE_TAG',payload:{success:true,id:99999}});expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it.each(['/admin/api/page/99999/tag/12030','/admin/api/page/12010/tag/99999'])('refuses missing add target %s',async path=>{const before=await state();expect((await request(path)).status).toBe(404);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it.each(['0','-1','12x','1.5','9007199254740992'])('rejects invalid association identity %s',async id=>{expect((await request(`/admin/api/page/${id}/tag/12030`)).status).toBe(400);expect((await request(`/admin/api/page/12010/tag/${id}`)).status).toBe(400);expect((await request(`/admin/api/page_tag/${id}`,'DELETE')).status).toBe(400);expect(await events()).toEqual([]);});
 it('deletes only the selected link, preserving legacy duplicates and their weights',async()=>{
-  await env.DB.prepare("INSERT INTO page_tags(id,uuid,page_id,tag_id,weight) VALUES (12041,'duplicate-link',12010,12030,9)").run();expect((await call('removeAlias')).status).toBe(200);expect((await env.DB.prepare('SELECT id,uuid,weight FROM page_tags').all()).results).toEqual([{id:12041,uuid:'duplicate-link',weight:9}]);const detail=JSON.parse(String((await events())[0].detail));expect(detail.links_before).toHaveLength(2);expect(detail.links_after).toHaveLength(1);
+  await env.DB.prepare("INSERT INTO page_tags(id,uuid,page_id,tag_id,weight) VALUES (12041,'duplicate-link',12010,12030,9)").run();expect((await call('remove')).status).toBe(200);expect((await env.DB.prepare('SELECT id,uuid,weight FROM page_tags').all()).results).toEqual([{id:12041,uuid:'duplicate-link',weight:9}]);const detail=JSON.parse(String((await events())[0].detail));expect(detail.links_before).toHaveLength(2);expect(detail.links_after).toHaveLength(1);
 });
 it('retains taxonomy sensitivity after removing its last association',async()=>{await classify('taxonomy','clinical');expect((await call('remove')).status).toBe(200);expect((await events())[0].data_class).toBe('phi');expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid='page-uuid'").first()).toEqual({level:2});});
 it('raises the page floor when adding a protected taxonomy',async()=>{await classify('taxonomy','other');expect((await call('add')).status).toBe(200);expect((await events())[0].data_class).toBe('phi');expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid='page-uuid'").first()).toEqual({level:2});});
@@ -98,7 +104,7 @@ it('retains the full association manifest beyond 200 rows',async()=>{
 });
 it('refuses association snapshots above the row budget',async()=>{await env.DB.prepare("INSERT INTO page_tags(id,uuid,page_id,tag_id) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<5001) SELECT 20000+i,'over-link-'||i,12010,12030 FROM n").run();const before=await state();expect((await call('remove')).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it('refuses an orphan legacy link rather than inventing page attribution',async()=>{await env.DB.prepare('UPDATE page_tags SET page_id=NULL WHERE id=12040').run();const before=await state();expect((await call('remove')).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
-it('requires content write permission',async()=>{cookie=`access_token=${await signJWT({sub:'12001',name:'Viewer',email:'viewer@example.invalid',role:'viewer',type:'access',exp:Math.floor(Date.now()/1000)+900},env.JWT_SECRET)}`;const before=await state();expect((await call('add')).status).toBe(403);expect((await call('removeAlias')).status).toBe(403);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
+it('requires content write permission',async()=>{cookie=`access_token=${await signJWT({sub:'12001',name:'Viewer',email:'viewer@example.invalid',role:'viewer',type:'access',exp:Math.floor(Date.now()/1000)+900},env.JWT_SECRET)}`;const before=await state();expect((await call('add')).status).toBe(403);expect((await call('remove')).status).toBe(403);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it('fails closed when protected metadata read evidence cannot be written',async()=>{await classify();const before=await state();await env.DB.prepare(`CREATE TRIGGER ${trigger} BEFORE INSERT ON audit_events WHEN NEW.action='page.tag-association-read' BEGIN SELECT RAISE(ABORT,'synthetic'); END`).run();expect((await call('add')).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it('uses transaction time when execution crosses a timestamp second',async()=>{const DB=race(async()=>{await new Promise(resolve=>setTimeout(resolve,1100));});expect((await call('add',{DB})).status).toBe(200);expect(await events()).toHaveLength(1);});
 it('refuses an association when page write access is revoked during the change',async()=>{

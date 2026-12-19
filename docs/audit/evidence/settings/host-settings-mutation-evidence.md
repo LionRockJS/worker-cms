@@ -1,5 +1,7 @@
 # Durable host system settings evidence
 
+> The menu redirect described below has since been retired. Use `POST /admin/settings/system` to save settings.
+
 Local W4b continuation after `d373fdf`, 2 November 2026. `POST /admin/settings/system` now uses a guarded core transaction instead of independent preference writes and a best-effort audit event. This covers five fixed host keys; it does not turn the generic settings store into an audited writer for every feature.
 
 | Host preference | Fixed storage key |

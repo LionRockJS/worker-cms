@@ -10,7 +10,6 @@ import { safeParseLect } from '../../core/pages/lect/storage';
 import type { Env, Variables, Tag, Taxonomy } from '../../types';
 import { num } from '../../core/http/forms';
 import { requirePageListing, requirePermission } from '../../core/auth/access/guards';
-import type { AppContext } from '../../core/http/context';
 import { resolveCmsConfig } from '../../core/content-types/content-config';
 
 export const apiRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -161,8 +160,6 @@ apiRoutes.get('/api/pages/:type', requirePageListing, async (c) => {
   recordPageReads('page.lookup', pages.results, { queryFingerprint: await queryFingerprint(query) });
   return c.json(pages.results.map((page) => ({
     id: page.id,
-    // `page` retained for backward compatibility with earlier callers.
-    page: page.id,
     name: page.name,
     slug: page.slug,
     label: `/${page.slug}`,
@@ -203,12 +200,9 @@ apiRoutes.post('/api/page/:pageId/tag/:tagId', async (c) => {
   return c.json({type:'ADD_PAGE_TAG',payload:result.created?{success:true,id:result.id}:{success:false,message:'tag exist',id:result.id}});
 });
 
-apiRoutes.delete('/api/page/remove/page_tag/:id', async (c) => deletePageTagApi(c));
-apiRoutes.delete('/api/page_tag/:id', async (c) => deletePageTagApi(c));
-
-async function deletePageTagApi(c: AppContext) {
+apiRoutes.delete('/api/page_tag/:id', async (c) => {
   const id=associationId(c.req.param('id'));
   if(id===null)return c.json({error:'invalid_association_id'},400);
   if (!await mutateHostPageTag(c,{action:'remove',id})) return c.notFound();
   return c.json({type:'DELETE_PAGE_TAG',payload:{success:true,id}});
-}
+});

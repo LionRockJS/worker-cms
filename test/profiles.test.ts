@@ -372,19 +372,9 @@ describe('sub-account management', () => {
     expect(subAccountLinks(await profile.text())).toEqual([]);
   });
 
-  it('redirects old bookmarks and forms to the canonical sub-account URLs', async () => {
+  it('requires user management permission to enrol an account', async () => {
     const manager = await signIn(8101);
-    const old = await fetchWorker('/admin/family?flash=ok&flash_sig=test', { headers: { Cookie: manager } });
-    expect(old.status).toBe(302);
-    expect(old.headers.get('Location')).toBe('/admin/sub-accounts?flash=ok&flash_sig=test');
-    for (const path of ['/admin/family/accounts', '/admin/sub-accounts/accounts']) {
-      const setup = await fetchWorker(path, { headers: { Cookie: manager } });
-      expect(setup.headers.get('Location')).toBe('/admin/sub-accounts/setup');
-      const enrol = await post(path + '/enroll', manager, { user_id: '8101' });
-      expect(enrol.status).toBe(307);
-      expect(enrol.headers.get('Location')).toBe('/admin/sub-accounts/setup/enroll');
-      expect((await post(enrol.headers.get('Location')!, manager, { user_id: '8101' })).status).toBe(403);
-    }
+    expect((await post('/admin/sub-accounts/setup/enroll', manager, { user_id: '8101' })).status).toBe(403);
   });
   it('needs the manager PIN entered in this same session within five minutes', async () => {
     const tablet = await signIn(8101);
@@ -535,6 +525,10 @@ describe('sub-account management', () => {
     await env.DB.prepare(`INSERT INTO users (id, oauth_id, email, name, role, login_account_id)
       VALUES (1, 'eventuai:admin', 'admin@example.invalid', 'Admin', 'admin', 10)`).run();
     const admin = `access_token=${await signJWT({ sub: '1', email: 'admin@example.invalid', name: 'Admin', role: 'admin', type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
+    for (const path of ['/admin/family', '/admin/family/accounts', '/admin/sub-accounts/accounts']) {
+      expect((await fetchWorker(path, { headers: { Cookie: admin } })).status).toBe(404);
+      expect((await post(path + '/enroll', admin, { user_id: '1' })).status).toBe(404);
+    }
     const setup = await fetchWorker('/admin/sub-accounts/setup', { headers: { Cookie: admin } });
     const html = await setup.text();
     expect(subAccountLinks(html)).toMatchObject([{ href: '/admin/sub-accounts/setup', isActive: true }]);
@@ -576,9 +570,6 @@ describe('sub-account management', () => {
         action: 'demote', pin: '640271', confirm: '640271', role: 'viewer',
       })).status).toBe(403);
     }
-    const legacyReset = await post('/admin/family/members/1/pin', teammate, { pin: '640271', confirm: '640271' });
-    expect(legacyReset.status).toBe(307);
-    expect(legacyReset.headers.get('Location')).toBe('/admin/sub-accounts/members/1/pin');
     expect((await unlock(await challenge(10), 1, pin)).headers.get('Location')).toBe('/admin');
   });
 

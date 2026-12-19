@@ -526,11 +526,3 @@ subAccounts.post('/setup/:id/activate', async (c) => {
 
 export const profilesRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 profilesRoutes.route('/sub-accounts', subAccounts);
-
-// Preserve signed notices on bookmarks and the method and body of old forms.
-// The destination handles authorization and all mutations.
-profilesRoutes.on(['GET', 'POST'], ['/family', '/family/*', '/sub-accounts/accounts', '/sub-accounts/accounts/*'], (c) => {
-  const { pathname, search } = new URL(c.req.url);
-  const suffix = pathname.replace(/^\/admin\/(?:family|sub-accounts)/, '').replace(/^\/accounts(?=\/|$)/, '/setup');
-  return c.redirect(`/admin/sub-accounts${suffix}${search}`, c.req.method === 'POST' ? 307 : 302);
-});
