@@ -66,6 +66,12 @@ export interface PageCreateCandidate {
   lect?: unknown;
 }
 
+/** An approved script, pinned to its content hash, that runs in the built-in editor. */
+export interface EditorScript {
+  src: string;
+  integrity: string;
+}
+
 /** Data a plugin-owned editor view is rendered from. */
 export interface EditViewContext {
   /** 'new' for the create form, 'edit' for an existing page. */
@@ -283,6 +289,8 @@ export interface CoreExtensions {
    * means core should render its own editor.
    */
   pageEditView?(c: AppContext, context: EditViewContext): Promise<Response | null>;
+  /** Approved scripts the owner of this page type adds to core's own editor. */
+  pageEditorScripts?(env: Env, pageType: string): Promise<EditorScript[]>;
   /** As pageEditView, for the read-only view. */
   pageReadView?(c: AppContext, context: ReadViewContext): Promise<Response | null>;
   /** Permissions declared outside the built-in set, for the role editor. */

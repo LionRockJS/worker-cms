@@ -17,6 +17,7 @@ import {
   type ContributedPermission,
   type ImportExportHrefs,
   type ApiCallerIdentity,
+  type EditorScript,
   type EditViewContext,
   type PageCreateCandidate,
   type ReadViewContext,
@@ -30,7 +31,7 @@ import { pluginTenantId, pluginUserHeader, pluginUserPermissions, setPluginAuthH
 import { deliverHooks } from './hooks';
 import { checkCreateLimits, createCandidate, effectiveLimitsForPlugin, limitViolationMessage } from './limits';
 import { importExportHrefs } from './import-export';
-import { pluginEditView, pluginNewView, pluginReadView } from './edit-view';
+import { pluginEditorScripts, pluginEditView, pluginNewView, pluginReadView } from './edit-view';
 import { viewsFor } from './views';
 import { listPlugins } from './store';
 import { authenticatePlugin } from './api/auth';
@@ -226,6 +227,10 @@ registerCoreExtensions({
     return context.mode === 'new'
       ? pluginNewView(c, context.pageType, context)
       : pluginEditView(c, context.pageType, context);
+  },
+
+  async pageEditorScripts(env: Env, pageType: string): Promise<EditorScript[]> {
+    return pluginEditorScripts(env, pageType);
   },
 
   async pageReadView(c: AppContext, context: ReadViewContext): Promise<Response | null> {

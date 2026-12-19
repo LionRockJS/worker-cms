@@ -1561,6 +1561,55 @@ describe('plugin admin proxy', () => {
     }
   });
 
+  it('loads approved editor scripts in the built-in editor for page types the plugin owns', async () => {
+    testEnv.PLUGIN_SECRET = 'server-secret';
+    const url = 'https://plugin-editor-scripts.local';
+    await env.DB.prepare('INSERT INTO plugins (label, url, enabled) VALUES (?, ?, 1)').bind('Events', url).run();
+    const manifest = {
+      ...EVENTS_MANIFEST,
+      assets: [
+        { path: '/assets/warn.js', editorTypes: ['event', 'default'] },
+        { path: '/assets/pending.js', editorTypes: ['event'] },
+        { path: '/assets/page-only.js' },
+      ],
+    };
+    const integrity = await computeIntegrity(new TextEncoder().encode('console.log("warn")').buffer);
+    await approveAsset(env.DB, 'events', '/assets/warn.js', integrity, 'admin@example.com');
+    await approveAsset(env.DB, 'events', '/assets/page-only.js', integrity, 'admin@example.com');
+    __injectPluginFetcher(url, {
+      fetch: async (input: RequestInfo | URL): Promise<Response> => {
+        const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        return new URL(u).pathname === '/__plugin/manifest' ? Response.json(manifest) : new Response('nf', { status: 404 });
+      },
+    } as unknown as Fetcher);
+    const now = Math.floor(Date.now() / 1000);
+    const token = await signJWT({
+      sub: '1', email: 'admin@example.com', name: 'Admin User', role: 'admin',
+      type: 'access', exp: now + 900, iat: now,
+    }, env.JWT_SECRET);
+    const scripts = async (path: string) => {
+      const response = await worker.fetch(new Request(`http://localhost${path}`, {
+        headers: { Cookie: `access_token=${token}`, 'Sec-Fetch-Site': 'same-origin' },
+      }));
+      expect(response.status).toBe(200);
+      return renderPayload(await response.text()).layoutData.editorScripts;
+    };
+
+    const approved = [{ src: `/admin/plugins/events/assets/warn.js?r=${encodeURIComponent(integrity)}`, integrity }];
+    expect(await scripts('/admin/pages/new?page_type=event')).toEqual(approved);
+    // "default" belongs to the CMS, so a plugin cannot add scripts to it.
+    expect(await scripts('/admin/pages/new?page_type=default')).toEqual([]);
+    expect(await scripts('/admin/pages/new?page_type=event&native=1')).toEqual([]);
+
+    const pageId = (await env.DB.prepare('INSERT INTO pages (name, slug, weight, page_type, lect) VALUES (?, ?, ?, ?, ?) RETURNING id')
+      .bind('Gala', 'gala-scripts', 5, 'event', '{}').first<{ id: number }>())!.id;
+    try {
+      expect(await scripts(`/admin/pages/${pageId}/edit`)).toEqual(approved);
+    } finally {
+      await env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(pageId).run();
+    }
+  });
+
   it('renders an event page read view from the plugin and falls back when it declines', async () => {
     testEnv.PLUGIN_SECRET = 'server-secret';
     const url = 'https://plugin-readview.local';

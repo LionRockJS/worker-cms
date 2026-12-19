@@ -197,7 +197,13 @@ export interface PluginManifest {
    * client-render.js will let it survive sanitization. Path is relative to the
    * plugin's own origin, e.g. "/assets/js/kiosk.js". See utils/plugin-assets.ts.
    */
-  assets?: Array<{ path: string; label?: string }>;
+  assets?: Array<{
+    path: string;
+    label?: string;
+    /** Page types whose built-in editor also runs this approved `.js` file. Only
+     *  types in the plugin's own approved blueprint count. */
+    editorTypes?: string[];
+  }>;
   /**
    * Quota definitions this plugin exposes for admin configuration. The plugin
    * only *declares* which limits exist (key, counting scope, optional target

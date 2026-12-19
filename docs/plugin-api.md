@@ -41,6 +41,21 @@ the enrollment". Later plugin-to-CMS calls need the same reachability. Give
 such a host a public address, for example with a Cloudflare Tunnel
 ([Raspberry Pi guide](install/raspberry-pi.md#public-address-with-a-cloudflare-tunnel)).
 
+## Scripts in the built-in editor
+
+A plugin can add behavior to the CMS editor without replacing it through
+`editViews`. Declare the script in `assets` with the page types it serves:
+
+```json
+"assets": [{ "path": "/assets/contact-duplicates.js", "label": "Duplicate warning", "editorTypes": ["contact"] }]
+```
+
+The host loads it on the create and edit screens only when the plugin has
+trusted UI, its approved blueprint owns the page type, and an administrator has
+approved the file. The approved content hash is enforced, so a changed file
+stops loading until it is approved again. `?native=1` opens the editor without
+these scripts. The editor must remain usable when a script does not load.
+
 ## Portable registration settings
 
 A plugin can declare top-level registration config fields in its public manifest, for example `"portableConfigFields": ["region", "displayLanguage"]`. The host transfers the complete JSON value of each named field, including any nested values. Choose fields whose contents are safe to copy to another CMS. An absent or malformed list, an unavailable manifest, or a conflicting pinned plugin identity yields an empty config export.

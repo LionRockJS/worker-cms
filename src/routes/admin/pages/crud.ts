@@ -59,6 +59,7 @@ import {
   preferNativeEditor,
   structuredEditorProps,
   withNativeFlag,
+  pageEditorScripts,
 } from './editor';
 
 
@@ -117,6 +118,7 @@ pageCrudRoutes.get('/pages/new', requirePermission('content:write'), async (c) =
   recordTagReads('tag.editor-options', taxonomy.tags);
   recordTaxonomyReads('taxonomy.editor-options', taxonomy.taxonomies);
   return renderPage(c, editorPage, {
+    editorScripts: await pageEditorScripts(c, pageType),
     parentPages: [],
     tags: taxonomy.tags,
     taxonomies: taxonomy.taxonomies,
@@ -205,6 +207,7 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
     recordTagReads('tag.editor-options', taxonomy.tags);
     recordTaxonomyReads('taxonomy.editor-options', taxonomy.taxonomies);
     return renderPage(c, editorPage, {
+      editorScripts: await pageEditorScripts(c, pageType),
       parentPages,
       tags: taxonomy.tags,
       taxonomies: taxonomy.taxonomies,
@@ -509,6 +512,7 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
   ]);
 
   return renderPage(c, editorPage, {
+    editorScripts: await pageEditorScripts(c, pageType),
     page: { ...page, lect: stringifyLect(lect) },
     creatorName: creatorName ?? undefined,
     pageAccessHref: manageAccess ? `/admin/pages/${pageId}/access` : '',
@@ -659,6 +663,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     // validation error doesn't silently revert their selection.
     const formEditors = access?.enabled ? page.editors : editorsFromForm(form);
     return renderPage(c, editorPage, {
+      editorScripts: await pageEditorScripts(c, pageType),
       page: { ...page, editors: formEditors },
       showLegacyEditors: !access?.enabled,
       canPublishPage: canPublish,

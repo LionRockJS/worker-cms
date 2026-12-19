@@ -630,6 +630,8 @@
   {% for asset in clientAssets %}<script src="{{ asset }}{{ assetRevisionQuery }}" nonce="{{ nonce }}" defer></script>
   {% endfor %}
   {% if admin %}<script src="/assets/session-keepalive.js{{ assetRevisionQuery }}" nonce="{{ nonce }}" defer></script>{% endif %}
+  {% for script in editorScripts %}<script src="{{ script.src }}" integrity="{{ script.integrity }}" nonce="{{ nonce }}" defer></script>
+  {% endfor %}
 </head>
 <body class="h-full overflow-x-hidden">
   {{ content_for_layout }}

@@ -25,9 +25,10 @@ import { auditPluginDisclosure } from './disclosure-audit';
 // ============================================================
 
 import type { AppContext } from '../../core/http/context';
-import type { EditViewContext, ReadViewContext } from '../../core/extensions';
-import type { ResolvedPlugin } from './types';
-import { pluginForEditView, pluginForNewView, pluginForReadView, PLUGIN_ORIGIN, PLUGIN_PREFIX } from './registry';
+import type { EditorScript, EditViewContext, ReadViewContext } from '../../core/extensions';
+import type { Env } from '../../types';
+import { pluginTrustLevel, type ResolvedPlugin } from './types';
+import { getPlugins, pluginForEditView, pluginForNewView, pluginForReadView, PLUGIN_ORIGIN, PLUGIN_PREFIX } from './registry';
 import { adminLayout } from '../../core/render/admin-layout';
 import { escHtml } from '../../core/render/html';
 import type { ApprovedPluginAssets } from '../../core/render/layout-types';
@@ -203,6 +204,23 @@ async function approvedAssetsFor(
       revision: pluginRevision || approval.integrity,
     }));
   return entries.length ? { [manifest.id]: entries } : {};
+}
+
+/** Approved scripts for the built-in editor, from trusted plugins that own the page type. */
+export async function pluginEditorScripts(env: Env, pageType: string): Promise<EditorScript[]> {
+  const scripts: EditorScript[] = [];
+  for (const { manifest } of await getPlugins(env)) {
+    if (pluginTrustLevel(manifest) !== 'trusted-ui' || !Object.hasOwn(manifest.contentTypes?.blueprint ?? {}, pageType)) continue;
+    const paths = new Set((manifest.assets ?? [])
+      .filter((asset) => asset.path.endsWith('.js') && asset.editorTypes?.includes(pageType))
+      .map((asset) => asset.path));
+    if (!paths.size) continue;
+    const revision = pluginWorkerRevision(manifest);
+    for (const { path, integrity } of await listApprovals(env.DB, manifest.id)) {
+      if (paths.has(path)) scripts.push({ src: `/admin/plugins/${manifest.id}${path}?r=${encodeURIComponent(revision || integrity)}`, integrity });
+    }
+  }
+  return scripts;
 }
 
 interface PluginEditPresence {

@@ -1,4 +1,5 @@
 import type { RenderedView } from './client-view';
+import type { EditorScript } from '../extensions';
 
 export interface SidebarNavItem {
   label: string;
@@ -144,4 +145,6 @@ export interface LayoutOptions extends NavFlags {
   approvedPluginAssets?: ApprovedPluginAssets;
   /** Load CMS-owned Yjs and presence/sync assets in the rendered editor document. */
   editorSync?: boolean;
+  /** Approved, hash-pinned scripts the page type's owner adds to the built-in editor. */
+  editorScripts?: EditorScript[];
 }
