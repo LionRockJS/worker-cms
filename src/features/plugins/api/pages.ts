@@ -313,7 +313,11 @@ pagesApiRoutes.get('/pages', async (c) => {
   // Identity projections also need the lect to recognize contact records.
   const select = fields ? [...new Set(['id', 'uuid', ...(fields.some(key => ['name', 'slug', 'lect'].includes(key)) ? ['page_type', 'lect'] : []), ...fields])].join(', ') : '*';
   const [rows, totalRow] = await Promise.all([
-    c.env.DB.prepare(`SELECT ${select} FROM pages p ${where} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`)
+    // Ids first: sorting whole rows would read every skipped page's lect, so each
+    // step further into a long list would cost more than the last.
+    c.env.DB.prepare(`SELECT ${select} FROM pages WHERE id IN (
+        SELECT id FROM pages p ${where} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?
+      ) ORDER BY updated_at DESC, id DESC`)
       .bind(...params, limit, offset)
       .all<Page>(),
     skipCount
