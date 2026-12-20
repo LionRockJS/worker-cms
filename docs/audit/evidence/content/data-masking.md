@@ -142,6 +142,15 @@ The live manifest returned HTTP 200 and the unauthenticated dashboard returned H
 
 The [purchase-order verification report](purchase-order-routing.md) records the deployed fix, threshold tests and remaining restoration conditions.
 
+## Verified CMS routing on 20 December 2026 UTC
+
+Enterprise Form deployed to eventuai.local with Worker SHA-256 `964a0602012d7e693da762366b1909c286245c5785d38f9a6dd544f4c6f55fc9`. The operator verifier now supports `--groups`. The private `VERIFIED_ROUTING_GROUPS` binding is separate from historical approval grants. See Enterprise Form's `docs/verified-routing.md` for issuance and revocation.
+
+- Type checking and 633 local tests passed. On the host, 99 tests passed in an isolated tree with synthetic data. A linked purchase request and order test exercised a masked buyer, permission removal before submission, retained draft ownership and successful authorized submission against a mock CMS.
+- Before and after restart the compiled Worker passed in-memory checks using read-only copies of the deleted purchase order, staff onboarding and staff off-boarding definitions. Synthetic procurement members could start an order. Wrong group, tenant, missing duty, absent grant, expiry and removal failed. CFO and CEO fallback steps required the correct approver and denied self-approval. HR and IT could act only for their own checklist teams. The earlier missing-approver and threshold regression checks also passed.
+- The running manifest returned HTTP 200 and exposed both group match fields and the requester ID field. Anonymous dashboard access returned 403. Signed-in Chrome showed empty Forms and dashboard views. No live user received a grant, no live orders were submitted and no template was restored.
+- All 11 groups remain empty. Before restoration, verify owner-approved members and department heads, exercise real restricted accounts through the CMS proxy, and confirm the new attributes survive masked reads and writes. Department option matching and order closure are outside this change. Keep A.8.11 partial.
+
 ## Remaining review
 
 No existing page-type or capability approval explicitly authorizes disclosure by classification. No plugin has been granted new access. Plugins relying on cleartext contact details, header identity strings, hook titles or slugs, or searches over sealed fields need compatibility review. Masked snapshots cannot distinguish concurrent edits that change only hidden values.
