@@ -168,6 +168,34 @@ For every combination the intended head could view the form, see the pending ste
 
 No live grants, approvals or membership changes were made. All 21 options still lack heads, all 11 groups are empty and seven definitions remain deleted. Before restoration, obtain reviewed assignments and exercise actual restricted accounts through the CMS proxy, including persistence of assignment snapshots. A.8.11 remains partial.
 
+## Restricted-user browser verification for routing on 20 December 2026 UTC
+
+**Keep all seven templates deleted.** Authorization controls behaved as expected in the isolated checks. The Procedure section exposed synthetic routing addresses in 98 of 100 authorized detail views with `pii_reveal: false`. All 84 department views and 14 group views displayed at least one fixture address. The two completed notification views omitted the procedure. The test demonstrates a disclosure path. It does not establish that real addresses were disclosed on the live site.
+
+### Scope and method
+
+The host loaded Enterprise Form bundle `b5c505fd6ea8edafee0124460b67278b38109cac3554734ab3a05247acee4fc9` and read the seven deleted definitions and configured option values from eventuai.local in a read-only transaction. The test used a separate in-memory CMS, synthetic grants, masked non-admin identities and fixture addresses. The plugin resolved routes and handled admin GET requests. The plugin's Liquid test renderer produced HTML for each identity separately. Chrome displayed the results in batches over a loopback SSH tunnel with scripts and submissions disabled. Counts refer to rendered views. The test did not exercise live sign-in, the CMS proxy, client scripts, stored writes, outbound mail or approval submission.
+
+### Results
+
+- The 35 dashboards covered 21 heads, 11 routing groups and three negative controls. Each head saw exactly the four expected pending items for their department. The three negative controls had no fixture links. All 97 unrelated direct form requests showed Form not found with no action buttons or fixture addresses.
+- The second pass used only approve duty for approval steps and request duty for checklists and completed notices. The same 100 views were checked with an unrelated or insufficient duty and again after removing the configured addresses while retaining the grants. Each negative pass denied all 100 views. After removal the Procurement purchase-order editor also returned HTTP 403.
+
+| Restricted identity | Visible outcome at minimum duty |
+|---|---|
+| All 21 department heads | Approve enabled on each of petty cash, e-procurement, goods received and payment request, 84 views total |
+| CFO and CEO | Approve on their respective e-procurement and payment steps, four views |
+| AGM PM, CIO, COO and GM | Approve on the selected payment step, four views |
+| HR and Finance | Complete review for petty cash and payment processing respectively |
+| HR and IT | Only their own team checklist on onboarding and offboarding, four views |
+| HR team and Procurement | Completed procurement appeared as a notification. Only Procurement saw Create purchase order. |
+
+The purchase-order editor opened for Procurement. HR team, an unrelated account and a Procurement member lacking request duty received HTTP 403. Order closure was outside this check. The two test listeners were stopped and the live manifest returned HTTP 200. No live records, memberships, assignments or templates changed.
+
+### Required remediation before restoration
+
+Enterprise Form `src/pages.ts` sends chain and flow data to the detail view. In `src/flow.ts`, `formChain` joins assignee and reviewer addresses into strings, and `views/snippets/chain.liquid` displays those strings. Restrict the data sent to the browser and check alternate flow views and reviewer fields. Repeat the permission and masking tests through the CMS proxy with restricted sessions. Obtain owner-approved assignments for all enabled groups and department options before activating workflows.
+
 ## Procedure masking fix and local proxy verification on 20 December 2026 UTC
 
 **Deployed to eventuai.local. The live restricted-user check is still outstanding.** It was deployed from the Enterprise Form working tree on base `60c437d`, and later committed with the masking changes below as `701d25a`. Keep all seven templates deleted.
