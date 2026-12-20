@@ -1,5 +1,5 @@
 import { PAGE, TAG, APPROVAL, FLOOR } from './page-evidence-columns';
-import { actingFamilyMember, pluginPageFilter } from './acting-user';
+import { actingFamilyMember, pluginPageFilter, sharedDefinitionAdminSql, SHARED_DEFINITION_TYPE } from './acting-user';
 import type { AppContext } from '../../core/http/context';
 import type { Page } from '../../types';
 import type { PreparedCreate } from './api/types';
@@ -249,14 +249,16 @@ export async function commitPluginPageCreates(c: AppContext, source: PluginPageC
     const links: Row[] = [];
     const versions: Array<{ uuid: string; page_id: number; lect: string }> = [];
     const provenance = new Map(copy?.sources.map(pair => [pair.targetUuid, pair]));
-    // A family member's page is private to them from the moment it exists.
+    // Never turn a copy of a private record into a shared definition.
+    const admin = copy ? null : sharedDefinitionAdminSql(c);
+    const shared = (plan: PluginPageCreate) => plan.pageType === SHARED_DEFINITION_TYPE ? admin : null;
     const member = actingFamilyMember(c);
     const groups: MutationGroup[] = plans.map(plan => {
       const original = provenance.get(plan.uuid);
       const writes: PlannedWrite[] = [];
       if (member !== null) writes.push({
-        sql: 'INSERT INTO page_access_policies (page_uuid,owner_id,mode) VALUES (?,?,600)',
-        args: [plan.uuid, member],
+        sql: `INSERT INTO page_access_policies (page_uuid,owner_id,mode) SELECT ?,?,600 WHERE NOT (${shared(plan) ?? '0'})`,
+        args: [plan.uuid, member], changes: shared(plan) ? 'zero-or-one' : 1,
       });
       if (original?.floor) writes.push({
         sql: 'INSERT INTO page_sensitivity_floors(uuid,level) VALUES (?,?) ON CONFLICT(uuid) DO UPDATE SET level=MAX(level,excluded.level)',
@@ -340,7 +342,9 @@ export async function commitPluginPageCreates(c: AppContext, source: PluginPageC
           checks.push(abortIf(c.env, 'COALESCE((SELECT level FROM page_sensitivity_floors WHERE uuid=?),0)<>? OR (SELECT COUNT(*) FROM pages WHERE slug=?)<>1',
             [plan.uuid, level, plan.slug]));
           if (member !== null) checks.push(abortIf(c.env,
-            'NOT EXISTS(SELECT 1 FROM page_access_policies WHERE page_uuid=? AND owner_id=? AND enabled=1 AND mode=600 AND group_role IS NULL)', [plan.uuid, member]));
+            `CASE WHEN ${shared(plan) ?? '0'} THEN EXISTS(SELECT 1 FROM page_access_policies WHERE page_uuid=?)
+             ELSE NOT EXISTS(SELECT 1 FROM page_access_policies WHERE page_uuid=? AND owner_id=? AND enabled=1 AND mode=600 AND group_role IS NULL) END`,
+            [plan.uuid, plan.uuid, member]));
           if (plan.parentId !== null) checks.push(abortIf(c.env, `NOT EXISTS(SELECT 1 FROM pages WHERE id=? AND ${pluginPageFilter(c, 'pages.uuid', 'read')})`, [plan.parentId]));
         }
         for (const quota of source.quotas) checks.push(abortIf(c.env, `(SELECT COUNT(*) FROM pages p WHERE ${quota.sql})>?`, [...quota.args, quota.limit]));

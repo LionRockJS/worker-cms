@@ -21,13 +21,16 @@ const PAGE = { legacy: 8651, sam: 8652, jo: 8653, shared: 8654 };
 
 const MANIFEST = { id: PLUGIN_ID, name: 'Mindmap', version: '1.0.0', contentTypes: { blueprint: { mindmap: ['name:text/title'] } } };
 
-async function registerPlugin(): Promise<void> {
+const ENTERPRISE_FORM = { ...MANIFEST, id: 'enterprise-form', name: 'Enterprise Form',
+  contentTypes: { blueprint: { eform_definition: ['name:text/title'], eform: ['name:text/title'] } } };
+
+async function registerPlugin(manifest: typeof MANIFEST | typeof ENTERPRISE_FORM = MANIFEST): Promise<void> {
   const url = `https://plugin-${crypto.randomUUID()}.local`;
   await env.DB.prepare('INSERT INTO plugins (label, url, enabled, secret) VALUES (?, ?, 1, ?)').bind('Mindmap', url, PLUGIN_SECRET).run();
   __injectPluginFetcher(url, {
     fetch: async (input: RequestInfo | URL): Promise<Response> => {
       const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (new URL(href).pathname === '/__plugin/manifest') return Response.json(MANIFEST);
+      if (new URL(href).pathname === '/__plugin/manifest') return Response.json(manifest);
       return new Response('nf', { status: 404 });
     },
   } as unknown as Fetcher);
@@ -58,7 +61,7 @@ beforeEach(async () => {
   for (const table of ['page_edit_grants', 'page_access_policies']) await env.DB.prepare(`DELETE FROM ${table}`).run();
   await env.DB.batch([
     env.DB.prepare('DELETE FROM plugins'),
-    env.DB.prepare("DELETE FROM pages WHERE page_type = 'mindmap'"),
+    env.DB.prepare("DELETE FROM pages WHERE page_type IN ('mindmap','eform_definition','eform')"),
     env.DB.prepare('DELETE FROM users WHERE login_account_id = 8600'),
     env.DB.prepare('DELETE FROM login_accounts WHERE id = 8600'),
   ]);
@@ -87,6 +90,37 @@ afterEach(() => {
 });
 
 describe('plugin calls for a family member', () => {
+  it('limits shared definition management to verified Enterprise Form administrators', async () => {
+    const plugin = ENTERPRISE_FORM.id;
+    await registerPlugin(ENTERPRISE_FORM);
+    await env.DB.prepare("UPDATE users SET role='viewer, admin' WHERE id=?").bind(SAM).run();
+    expect(await listed({ 'x-acting-user-token': await token(SAM) })).toEqual([PAGE.sam, PAGE.shared]);
+    await env.DB.prepare("UPDATE pages SET page_type='eform_definition' WHERE id IN (?,?)")
+      .bind(PAGE.legacy, PAGE.jo).run();
+    await env.DB.prepare("INSERT INTO pages (name, slug, page_type) VALUES ('Submission', 'shared-submission', 'eform')").run();
+    const signed = async (id: number) => ({
+      'x-plugin-id': plugin, 'x-acting-user-id': String(id),
+      'x-acting-user-token': (await signActingToken(env, { tenantId: pluginTenantId(env), pluginId: plugin, userId: id }))!,
+    });
+    const admin = await signed(SAM);
+    const path = '/__cms/pages/' + PAGE.legacy;
+    const list = async (type: string) => (await cmsApi('GET', '/__cms/pages?fields=id&page_type=' + type, undefined, admin)).json();
+    expect(await list('eform_definition')).toMatchObject({ total: 1, pages: [{ id: PAGE.legacy }] });
+    expect(await list('eform')).toMatchObject({ total: 0, pages: [] });
+    expect((await cmsApi('DELETE', path, undefined, { 'x-plugin-id': plugin, 'x-acting-user-id': String(SAM) })).status).toBe(401);
+    expect((await cmsApi('DELETE', path, undefined, await signed(JO))).status).toBe(404);
+    expect((await cmsApi('DELETE', '/__cms/pages/' + PAGE.jo, undefined, admin)).status).toBe(404);
+    expect((await cmsApi('GET', path, undefined, admin)).status).toBe(200);
+    expect((await cmsApi('PUT', path, { name: 'Updated' }, admin)).status).toBe(200);
+    expect((await cmsApi('DELETE', path, undefined, admin)).status).toBe(200);
+    const created = await cmsApi('POST', '/__cms/pages', { page_type: 'eform_definition', name: 'Shared' }, admin);
+    expect(created.status).toBe(201);
+    const { page } = await created.json() as { page: { id: number } };
+    expect((await cmsApi('GET', '/__cms/pages/' + page.id, undefined, { 'x-plugin-id': plugin })).status).toBe(200);
+    await env.DB.prepare("UPDATE users SET role='viewer' WHERE id=?").bind(SAM).run();
+    expect((await cmsApi('DELETE', '/__cms/pages/' + page.id, undefined, admin)).status).toBe(404);
+  });
+
   it("lists only the member's own and granted pages, never pages without a policy", async () => {
     expect(await listed({ 'x-acting-user-token': await token(SAM) })).toEqual([PAGE.sam, PAGE.shared]);
     expect(await listed({ 'x-acting-user-token': await token(JO) })).toEqual([PAGE.jo, PAGE.shared]);
