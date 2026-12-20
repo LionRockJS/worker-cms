@@ -389,7 +389,8 @@ describe('Plugin API create / read / list / update / delete', () => {
     expect(createRes.status).toBe(201);
     const created = (await createRes.json() as { page: { id: number; slug: string; page_type: string } }).page;
     expect(created.page_type).toBe('guest');
-    expect(created.slug).toBe('ada-lovelace');
+    expect(created.slug).toBe('***');
+    expect(await env.DB.prepare('SELECT slug FROM pages WHERE id=?').bind(created.id).first('slug')).toBe('ada-lovelace');
 
     // A create version was minted as the page's newest snapshot.
     const version = await env.DB.prepare(
@@ -400,7 +401,7 @@ describe('Plugin API create / read / list / update / delete', () => {
     const readRes = await cmsApi('GET', `/__cms/pages/${created.id}`);
     expect(readRes.status).toBe(200);
     const read = (await readRes.json() as { page: { lect: Record<string, unknown> } }).page;
-    expect((read.lect.name as { en: string }).en).toBe('Ada Lovelace');
+    expect((read.lect.name as { en: string }).en).toBe('***');
     expect(read.lect['@status']).toBe('confirmed');
   });
 
@@ -604,15 +605,16 @@ describe('Plugin API create / read / list / update / delete', () => {
 
     const traditional = await (await cmsApi('GET', '/__cms/pages?page_type=guest&q=%E8%98%87')).json() as { total: number; pages: Array<{ name: string }> };
     expect(traditional.total).toBe(1);
-    expect(traditional.pages[0].name).toBe('Su Sheng');
+    expect(traditional.pages[0].name).toBe('***');
+    expect(JSON.stringify(traditional)).not.toMatch(/Su Sheng|苏生|su@example/);
 
     const simplified = await (await cmsApi('GET', '/__cms/pages?page_type=guest&q=%E8%8B%8F')).json() as { total: number; pages: Array<{ name: string }> };
     expect(simplified.total).toBe(1);
-    expect(simplified.pages[0].name).toBe('Su Sheng');
+    expect(simplified.pages[0].name).toBe('***');
 
     const regional = await cmsApi('GET', `/__cms/pages?page_type=guest&q=${encodeURIComponent('裏綫')}`);
     expect(regional.status).toBe(200);
-    expect(await regional.json()).toMatchObject({ total: 1, pages: [{ name: 'Su Sheng' }] });
+    expect(await regional.json()).toMatchObject({ total: 1, pages: [{ name: '***' }] });
   });
 
   it('filters search results by multiple pointer values', async () => {
@@ -984,11 +986,11 @@ describe('Plugin API create / read / list / update / delete', () => {
 
   it('sorts a search by a blueprint field, ignoring case and with blanks last', async () => {
     for (const [name, last_name] of [['One', { en: 'beta' }], ['Two', { mis: 'Alpha' }], ['Three', ''], ['Four', { en: 'Gamma' }]] as const) {
-      await cmsApi('POST', '/__cms/pages', { page_type: 'guest', name, lect: { last_name } });
+      await cmsApi('POST', '/__cms/pages', { page_type: 'guest', name, lect: { last_name, marker: name } });
     }
     const names = async (sort: string, order: string) => {
       const response = await cmsApi('POST', '/__cms/pages/search', { page_type: 'guest', criteria: [], sort, order });
-      return (await response.json() as { pages: Array<{ name: string }> }).pages.map((page) => page.name);
+      return (await response.json() as { pages: Array<{ lect: { marker: string } }> }).pages.map((page) => page.lect.marker);
     };
     expect(await names('last_name', 'ASC')).toEqual(['Two', 'One', 'Four', 'Three']);
     expect(await names('last_name', 'DESC')).toEqual(['Four', 'One', 'Two', 'Three']);
@@ -1035,7 +1037,7 @@ describe('Plugin API create / read / list / update / delete', () => {
     // Read is allowed (contact is a declared readType)…
     const readRes = await cmsApi('GET', `/__cms/pages/${contact!.id}`);
     expect(readRes.status).toBe(200);
-    expect((await readRes.json() as { page: { name: string } }).page.name).toBe('Ada Lovelace');
+    expect((await readRes.json() as { page: { name: string } }).page.name).toBe('***');
 
     const listRes = await cmsApi('GET', '/__cms/pages?page_type=contact');
     expect(listRes.status).toBe(200);
@@ -1068,7 +1070,7 @@ describe('Plugin API create / read / list / update / delete', () => {
     expect(allowed.status).toBe(200);
     const body = await allowed.json() as { total: number; pages: Array<{ name: string }> };
     expect(body.total).toBe(1);
-    expect(body.pages[0].name).toBe('Ada Lovelace');
+    expect(body.pages[0].name).toBe('***');
   });
 
   it('partial-updates a page and mints an update version', async () => {
@@ -1084,7 +1086,8 @@ describe('Plugin API create / read / list / update / delete', () => {
     const updated = (await updateRes.json() as { page: { lect: Record<string, unknown> } }).page;
     // Changed field applied, untouched field preserved (partial merge).
     expect(updated.lect['@status']).toBe('confirmed');
-    expect((updated.lect.name as { en: string }).en).toBe('Edith');
+    expect((updated.lect.name as { en: string }).en).toBe('***');
+    expect(await env.DB.prepare("SELECT json_extract(lect,'$.name.en') AS value FROM pages WHERE id=?").bind(created.id).first('value')).toBe('Edith');
 
     // Both a create and an update version exist (order-independent: the time-based
     // version id has a random component, so same-second inserts aren't ordered).
@@ -1431,7 +1434,7 @@ describe('Plugin API batch writes', () => {
       expect(clone.lect._pointers.event).toBe('99');               // repointed
       expect(clone.lect._pointers.mail_list).toBe(String(targetList.id));
       expect(clone.lect.checkin).toBeUndefined();                  // dropped
-      expect(String(clone.lect.email)).toContain('@x.com');        // identity carried over
+      expect(clone.lect.email).toBe('***');
     }
 
     // The source guests are untouched.

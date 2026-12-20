@@ -131,6 +131,8 @@
       "evidence": [
         "docs/audit/evidence/content/classification-labels.md",
         "src/core/compliance/classification/labels.ts",
+        "src/core/views/assets/client-render.js",
+        "tools/test-section-engines.mjs",
         "test/access-log.test.ts",
         "test/config-transfer.test.ts",
         "test/media-regulated.test.ts",
@@ -852,7 +854,7 @@
       ],
       "closure": "Approved masking policy and no original values delivered to unauthorized users",
       "source": "partial",
-      "external": "not-evidenced",
+      "external": "partial",
       "effective": false,
       "owner": "Colin Leung",
       "reviewer": "@kohanajs",
@@ -863,7 +865,9 @@
         "docs/audit/plans/w4b-remaining-scope-2026-11-02.md",
         "docs/audit/workstreams/w9-identity-access-crypto.md",
         "docs/audit/workstreams/w12-privacy-retention-deletion.md",
-        "docs/field-encryption.md"
+        "docs/field-encryption.md",
+        "docs/audit/decisions/2026-12-01-blocking-decisions.html",
+        "docs/audit/evidence/content/data-masking.md"
       ]
     },
     {

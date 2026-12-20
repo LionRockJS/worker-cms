@@ -1,3 +1,4 @@
+import { MASK, maskLectContactFields } from '../../../core/render/privacy';
 import { pluginPageFilter } from '../acting-user';
 // Page read/write for /__cms: list, search, get, create, update, duplicate,
 // publish and delete.
@@ -68,15 +69,10 @@ const TAXONOMY_TOKEN = /^[a-z][a-z0-9_-]{0,63}$/;
 const LECT_FIELD_KEY = /^[a-z][a-z0-9_]{0,63}$/;
 const NUMERIC_BOUND = /^-?\d+(\.\d+)?$/;
 
-/**
- * An equality filter on a sealed field compares exact blind-index tokens, since
- * the stored value is ciphertext. A sealed field without exact search matches
- * nothing. Null when the field is not sealed for this page type.
- */
-async function sealedFieldFilter(env: Env, pageType: string, field: string, values: string[], alias: string): Promise<{ sql: string; params: unknown[] } | null> {
-  const blind = await BlindSearch.forEnv(env, true);
-  if (!pageType || !blind.declaringTypes([pageType], field).length) return null;
-  return await blind.exactCondition(pageType, field, values, alias) ?? { sql: '0', params: [] };
+// With no classification grant, a sealed equality filter must match nothing.
+async function sealedFieldFilter(env: Env, pageType: string, field: string): Promise<{ sql: string; params: unknown[] } | null> {
+  const blind = await BlindSearch.forEnv(env, false);
+  return pageType && blind.declaringTypes([pageType], field).length ? { sql: '0', params: [] } : null;
 }
 
 function rangeBound(value: string): string | number {
@@ -282,7 +278,7 @@ pagesApiRoutes.get('/pages', async (c) => {
     }
     params.push(...pointerValues);
   }
-  const sealedFilter = fieldKey ? await sealedFieldFilter(c.env, pageType, fieldKey, fieldValues, 'p.') : null;
+  const sealedFilter = fieldKey ? await sealedFieldFilter(c.env, pageType, fieldKey) : null;
   if (sealedFilter) {
     where += ` AND ${sealedFilter.sql}`;
     params.push(...sealedFilter.params);
@@ -314,8 +310,8 @@ pagesApiRoutes.get('/pages', async (c) => {
   // paginating with offset only need the total once, on the first page.
   const skipCount = c.req.query('count') === '0';
 
-  // Opening a sealed lect needs the page's type as well as its UUID.
-  const select = fields ? [...new Set(['id', 'uuid', ...(fields.includes('lect') ? ['page_type'] : []), ...fields])].join(', ') : '*';
+  // Identity projections also need the lect to recognize contact records.
+  const select = fields ? [...new Set(['id', 'uuid', ...(fields.some(key => ['name', 'slug', 'lect'].includes(key)) ? ['page_type', 'lect'] : []), ...fields])].join(', ') : '*';
   const [rows, totalRow] = await Promise.all([
     c.env.DB.prepare(`SELECT ${select} FROM pages p ${where} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`)
       .bind(...params, limit, offset)
@@ -446,7 +442,7 @@ pagesApiRoutes.post('/pages/list-batch', async (c) => {
   if (!queries.length) return c.json({ pages_by_type: {} });
 
   const sealedFilters = await Promise.all(queries.map((query) => query.field
-    ? sealedFieldFilter(c.env, query.pageType, query.field.key, query.field.values, 'pages.') : null));
+    ? sealedFieldFilter(c.env, query.pageType, query.field.key) : null));
   const results = await c.env.DB.batch<PageResourceRow>(queries.map((query, queryIndex) => {
     const sort = LIST_BATCH_SORTS[query.sort];
     // Field and range paths are inlined (keys validated by LECT_FIELD_KEY) so
@@ -551,7 +547,7 @@ function pageResourceCollection(
         parent_tag: row.resource_tag_parent_tag ?? null,
         created_at: row.resource_tag_created_at ?? '',
         updated_at: row.resource_tag_updated_at ?? '',
-        lect: safeParseLect(row.resource_tag_lect),
+        lect: maskLectContactFields(safeParseLect(row.resource_tag_lect)).lect,
       });
     }
     const pageIds = groupedPageIds.get(tagId) ?? [];
@@ -609,12 +605,11 @@ pagesApiRoutes.post('/pages/search', async (c) => {
   const sort = advancedSearchSort(typeof body.sort === 'string' ? body.sort : undefined);
   const order = advancedSearchOrder(typeof body.order === 'string' ? body.order : undefined);
   const operator = advancedSearchOperator(typeof body.operator === 'string' ? body.operator : undefined);
-  // `sealed: false` asks on behalf of someone who may not see sealed fields.
-  const sealed = body.sealed !== false;
+  // A caller-supplied flag cannot grant access to the blind index.
+  const sealed = false;
 
   const result = await performAdvancedSearch(c.env.DB, pageTypes, criteria, operator, {
     access: { sql: pluginPageFilter(c, 'p.uuid', 'read'), args: [] },
-    // Plugins read sealed fields in clear, so they may search them too.
     blind: await BlindSearch.forEnv(c.env, sealed),
     limit,
     page,
@@ -814,7 +809,7 @@ async function updatePage(c: AppContext): Promise<Response> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'invalid_body' }, 400);
   if (Object.hasOwn(body, 'if_lect')) {
     if (!body.if_lect || typeof body.if_lect !== 'object' || Array.isArray(body.if_lect)) return c.json({ error: 'invalid_if_lect' }, 400);
-    // The plugin's snapshot is what it read: sealed fields in clear, parsed.
+    // The plugin's snapshot is what it read: the masked projection.
     const [current] = await openPluginPages(c.env, [page]);
     if (stringifyLect(safeParseLect(current.lect)) !== stringifyLect(coerceLect(body.if_lect))) {
       await commitPluginPageUpdates(c, source, [], [{ page, reason: 'version_precondition' }]);
@@ -830,8 +825,8 @@ async function updatePage(c: AppContext): Promise<Response> {
   if (parentId !== null && (!Number.isSafeInteger(parentId) || parentId <= 0)) return c.json({ error: 'invalid_page_id' }, 400);
   const config = await resolveCmsConfig(c.env);
   const pageType = page.page_type ?? 'default';
-  const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim() : page.name;
-  const slug = typeof body.slug === 'string' && body.slug.trim() ? await ensureUniqueDraftSlug(c.env.DB, slugify(body.slug), id) : page.slug;
+  const name = typeof body.name === 'string' && body.name.trim() && body.name.trim() !== MASK ? body.name.trim() : page.name;
+  const slug = typeof body.slug === 'string' && body.slug.trim() && body.slug.trim() !== MASK ? await ensureUniqueDraftSlug(c.env.DB, slugify(body.slug), id) : page.slug;
   const merged = 'lect' in body ? mergeLects(mergeLects(blueprintToLect(pageType, config.blueprint, config.defaultLanguage), safeParseLect(page.lect)), coerceLect(body.lect)) : safeParseLect(page.lect);
   const next: Page = { ...page, name, slug, lect: stringifyLect(withDraftMetadata(merged, 0)), weight: asFiniteNumber(body.weight) ?? page.weight,
     start: 'start' in body ? (typeof body.start === 'string' ? body.start : null) : page.start,

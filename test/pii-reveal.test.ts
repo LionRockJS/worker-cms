@@ -13,7 +13,7 @@ import type { JWTPayload } from '../src/types';
 const worker = (exports as unknown as { default: Fetcher }).default;
 let ip = 0;
 
-async function visit(path: string, role: string): Promise<Response> {
+async function visit(path: string, role: string, form?: Record<string, string>): Promise<Response> {
   const now = Math.floor(Date.now() / 1000);
   const token = await signJWT({
     sub: '1', email: 'admin@example.com', name: 'Admin User', role,
@@ -21,7 +21,7 @@ async function visit(path: string, role: string): Promise<Response> {
   } as JWTPayload, env.JWT_SECRET);
   ip += 1;
   return worker.fetch(new Request(`http://localhost${path}`, {
-    redirect: 'manual',
+    redirect: 'manual', method: form ? 'POST' : 'GET', body: form && new URLSearchParams(form),
     headers: { Cookie: `access_token=${token}`, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.8.0.${ip % 250 + 1}` },
   }));
 }
@@ -160,4 +160,44 @@ describe('dashboard list withholds a contact page name', () => {
 
     expect(body).toContain('Johnathan Smithson');
   });
+});
+
+it('withholds access review CSV identities unless reveal was granted', async () => {
+  await seedRole('privacy-steward', ['users:manage']);
+  for (const role of ['privacy-steward', 'admin']) {
+    const res = await visit('/admin/users/access-review.csv', role);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toContain('no-store');
+    const csv = await res.text();
+    expect(csv.includes('patient.zero@hospital.example')).toBe(role === 'admin');
+    expect(csv.includes('Johnathan Smithson')).toBe(role === 'admin');
+  }
+});
+
+it('protects editor drafts, previews, validation errors and round trips', async () => {
+  const role = 'restricted-editor';
+  await seedRole(role, ['content:read', 'content:write']);
+  const row = await env.DB.prepare(`INSERT INTO pages (name,slug,page_type,lect)
+    VALUES ('Private Person','private-person','default',?) RETURNING id`)
+    .bind(JSON.stringify({ email: { mis: 'draft@example.invalid' }, items: [{ phone: '888776655' }] })).first<{id:number}>();
+  const path = '/admin/pages/' + row!.id;
+  const version = await env.DB.prepare('INSERT INTO page_versions (page_id,lect) VALUES (?,?) RETURNING id')
+    .bind(row!.id, JSON.stringify({ email: { mis: 'history@example.invalid' } })).first<{id:number}>();
+  for (const suffix of ['/edit','/read','/edit?version=' + version!.id]) {
+    const res = await visit(path + suffix, role);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toContain('no-store');
+    expect(await res.text()).not.toMatch(/Private Person|private-person|draft@example|history@example|888776655/);
+  }
+  const invalid = await visit(path, role, { name: '', slug: '***' });
+  expect(invalid.status).toBe(422);
+  expect(await invalid.text()).not.toMatch(/Private Person|private-person|draft@example|history@example|888776655/);
+  const save = (email: string) => visit(path, role, { name: '***', slug: '***', '.email|mis': email, '.items[0]@phone': '***', action: 'update' });
+  for (const email of ['***', 'replacement@example.invalid']) {
+    expect((await save(email)).status).toBe(302);
+    const stored = await env.DB.prepare('SELECT name, slug, lect FROM pages WHERE id=?').bind(row!.id).first<{name:string;slug:string;lect:string}>();
+    expect(stored).toMatchObject({ name: 'Private Person', slug: 'private-person' });
+    expect(stored!.lect).toContain(email === '***' ? 'draft@example.invalid' : email);
+    expect(stored!.lect).toContain('888776655');
+  }
 });

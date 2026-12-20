@@ -79,11 +79,11 @@ enc:1:<page key version>:<base64url(iv ‖ ciphertext ‖ tag)>
 
 | Path | Behaviour |
 |---|---|
-| Admin create, edit, version restore | Sealed before the audited write. A writer without `pii:reveal` was shown masks, so the stored values are kept rather than overwritten with them |
-| Plugin API create, update, duplicate | Plugins read and write in clear; the host seals. A duplicate is re-sealed under the new page's own key |
+| Admin create, edit, version restore | Sealed before the audited write. For a writer without `pii:reveal`, an unchanged `***` preserves the existing value. A complete replacement is sealed |
+| Plugin API create, update, duplicate | The host seals complete replacements and preserves echoed masks on update. A duplicate is re-sealed under the new page's own key |
 | Submission ingest, publish pull | The draft copy is sealed |
 | Admin read and edit views, version previews and diffs | Opened for `pii:reveal`, else shown as `***`. Opening is recorded as a `page.pii-reveal` read |
-| Plugin API responses | Opened. A plugin that shows them on its own admin pages masks them when `x-cms-user.pii_reveal` is false |
+| Plugin API responses | Masked as `***` even for page-type owners. No current plugin approval grants cleartext access by classification |
 | Find and replace | Never edits a sealed value |
 
 If `PII_KEYRING` is missing when a declared type is written, the write fails with 503 and nothing is stored.
@@ -98,8 +98,8 @@ Declared fields with `search` other than `none` are indexed in `DB.page_blind_to
 | `G\|abc` | Trigrams of each Latin or digit word; a word of 1–2 characters is indexed whole (`W\|ab`) |
 | `U\|陳`, `G\|大文` | Han characters as single characters and pairs, folded across Traditional and Simplified, only for values containing Chinese |
 
-- **Who can search:** admin advanced search, bulk actions and plugin search match declared fields by token. A searcher without `pii:reveal` matches nothing in a declared field, so search cannot confirm a value exists. Plugins may search what they may read.
-- **Plugin filters:** `field_key` filters on a sealed field compare exact tokens.
+- **Who can search:** admin advanced search and bulk actions match declared fields by token. A searcher without `pii:reveal` matches nothing in a declared field, so search cannot confirm a value exists. Plugin searches omit sealed matches even when the caller requests them.
+- **Plugin filters:** `field_key` filters on a sealed field return no matches.
 - **False positives:** an n-gram match ignores the order of grams, so it can include extra pages. An exact match cannot.
 - **Rebuilds:** the index is rebuilt from the stored page after each committed write. A failed rebuild costs search recall, never data, and the background sweep repairs it.
 

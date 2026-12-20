@@ -235,8 +235,8 @@ describe('deliverHook', () => {
     expect(plugin.hookCalls).toHaveLength(1);
     expect(plugin.hookCalls[0].event).toBe('publish');
     expect(plugin.hookCalls[0].headers.get('x-plugin-secret')).toBe('s');
-    expect(plugin.hookCalls[0].body?.page).toMatchObject({ id: 5, slug: 'x' });
-    expect(plugin.hookCalls[0].body?.user).toMatchObject({ id: '7', role: 'admin' });
+    expect(plugin.hookCalls[0].body?.page).toEqual({ id: 5 });
+    expect(plugin.hookCalls[0].body?.user).toMatchObject({ id: '7', role: 'admin', name: '***', email: '***' });
     // W4b R4: the hook is an external operation, identified to the plugin.
     const operationId = plugin.hookCalls[0].headers.get('x-cms-operation-id');
     expect(await env.DB.prepare('SELECT kind, destination, state FROM external_operations WHERE id = ?').bind(operationId).first())
@@ -559,7 +559,7 @@ describe('plugin admin proxy', () => {
     expect(forwarded.get('cookie')).toBeNull();
     expect(forwarded.get('x-plugin-secret')).toBe('server-secret');
     // x-cms-user must be the server-derived identity, not the client header.
-    expect(JSON.parse(forwarded.get('x-cms-user') ?? '{}')).toMatchObject({ id: '1', email: 'admin@example.com' });
+    expect(JSON.parse(forwarded.get('x-cms-user') ?? '{}')).toMatchObject({ id: '1', email: '***', name: '***' });
   });
 
   it('passes plugin redirects back to the browser instead of following them internally', async () => {
@@ -780,7 +780,7 @@ describe('plugin admin proxy', () => {
     expect(captured[0].body).toBe('scope=lists');
     expect(captured[0].headers.get('x-plugin-secret')).toBe('server-secret');
     expect(captured[0].headers.get('x-cms-background-job')).toBe('1');
-    expect(JSON.parse(captured[0].headers.get('x-cms-user') ?? '{}')).toMatchObject({ id: '1', email: 'admin@example.com' });
+    expect(JSON.parse(captured[0].headers.get('x-cms-user') ?? '{}')).toMatchObject({ id: '1', email: '***', name: '***' });
     const job = await env.DB.prepare('SELECT status, attempts, result_status, result_location FROM admin_jobs WHERE id = ?')
       .bind(sent[0].jobId)
       .first<{ status: string; attempts: number; result_status: number; result_location: string }>();

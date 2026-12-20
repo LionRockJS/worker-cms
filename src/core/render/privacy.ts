@@ -1,3 +1,4 @@
+import type { BlueprintEntry } from '../../cms-config';
 // ============================================================
 
 import type { Lect } from '../pages/lect/model';
@@ -21,7 +22,7 @@ import type { Lect } from '../pages/lect/model';
 
 export type PrivateFieldKind = 'name' | 'email' | 'phone' | 'contact';
 
-const MASK = '***';
+export const MASK = '***';
 
 /** Keeps enough shape to tell two rows apart without disclosing the value. */
 function maskToken(value: string): string {
@@ -53,16 +54,16 @@ export function maskPrivateValue(value: string | null | undefined, kind: Private
   return text.split(/([\s·]+)/).map(part => (/^[\s·]+$/.test(part) ? part : maskToken(part))).join('');
 }
 
-/** Masks recognizable contact fields in a read-only lect, including language
+/** Masks recognizable contact fields in a lect, including language
  * maps, nested items, blocks and pointers. Free text has no field-level policy. */
 export function maskLectContactFields(lect: Lect): { lect: Lect; hasContactFields: boolean } {
   let hasContactFields = false;
   function visit(value: unknown, privateField = false): unknown {
     if (Array.isArray(value)) return value.map(item => visit(item, privateField));
     if (value && typeof value === 'object') {
+      const contactRecord = Object.keys(value).some(isContactKey);
       return Object.fromEntries(Object.entries(value).map(([key, item]) => {
-        const name = key.toLowerCase().replace(/[^a-z0-9]/g, '');
-        const contact = /email|phone/.test(name) || /^(mobile|fax|firstname|lastname|fullname|contactname)$/.test(name);
+        const contact = isContactKey(key) || (contactRecord && isNameKey(key));
         return [key, visit(item, privateField || contact)];
       }));
     }
@@ -71,4 +72,42 @@ export function maskLectContactFields(lect: Lect): { lect: Lect; hasContactField
     return MASK;
   }
   return { lect: visit(lect) as Lect, hasContactFields };
+}
+
+export function pageTypeHasPrivacyFields(entries: BlueprintEntry[] | undefined): boolean {
+  return (entries ?? []).some((entry) => {
+    if (typeof entry === 'string') {
+      const name = entry.replace(/^[*@]/, '').split(':')[0].toLowerCase();
+      return name.includes('email') || name.includes('phone') || name === 'mobile' || name === 'fax';
+    }
+    return Object.values(entry).some(pageTypeHasPrivacyFields);
+  });
+}
+
+function isNameKey(key: string): boolean {
+  return /(^|_)name$/i.test(key);
+}
+
+function isContactKey(key: string): boolean {
+  const name = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return /email|phone/.test(name) || /^(mobile|fax|firstname|lastname|fullname|contactname)$/.test(name);
+}
+
+/** Resolve contact masks against the same record before applying structural edits. */
+export function retainMaskedContacts(next: Lect, previous: Lect): Lect {
+  function visit(value: unknown, before: unknown, contact: boolean): unknown {
+    if (Array.isArray(value)) {
+      const items = Array.isArray(before) ? before : [];
+      return value.map((item, i) => visit(item, item?._id
+        ? items.find(old => old?._id === item._id) : items[i], contact));
+    }
+    if (value && typeof value === 'object') {
+      const stored = before && typeof before === 'object' ? before as Record<string, unknown> : {};
+      const contactRecord = Object.keys(stored).some(isContactKey);
+      return Object.fromEntries(Object.entries(value).map(([key, child]) =>
+        [key, visit(child, Object.hasOwn(stored, key) ? stored[key] : undefined, contact || isContactKey(key) || (contactRecord && isNameKey(key)))]));
+    }
+    return contact && value === MASK ? before : value;
+  }
+  return visit(next, previous, false) as Lect;
 }

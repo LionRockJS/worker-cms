@@ -3,7 +3,8 @@
 
 import type { Page } from '../../../types';
 import type { ApiPage, ApiPageTag, AdvancedSearchInput } from './types';
-import { safeParseLect } from '../../../core/pages/lect/storage';
+import { MASK, maskLectContactFields } from '../../../core/render/privacy';
+import { safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import type { Lect } from '../../../core/pages/lect/model';
 import type { AdvancedSearchCriterion } from '../../../core/search/database/search';
 import type { Env } from '../../../types';
@@ -11,19 +12,17 @@ import { LectFieldCrypto } from '../../../core/compliance/field-crypto/lect-fiel
 
 // ── Serialization ─────────────────────────────────────────────────────────────
 
-/**
- * Plugins read declared lect fields in clear, as they did before the fields
- * were sealed; their read scope was already checked. Open rows before
- * serializing them. Rows of undeclared types are returned as they are.
- */
+/** Page-type scope alone never authorizes cleartext. There is currently no
+ * independently approved classification grant, so no decryption is needed. */
 export async function openPluginPages<T extends Pick<Page, 'uuid' | 'page_type' | 'lect'>>(env: Env, rows: T[]): Promise<T[]> {
   if (!rows.length) return rows;
   const fields = await LectFieldCrypto.forEnv(env);
-  if (!rows.some((row) => fields.declaration(row.page_type))) return rows;
-  await fields.preload(rows);
-  return Promise.all(rows.map(async (row) => fields.declaration(row.page_type)
-    ? { ...row, lect: (await fields.open({ pageType: row.page_type, pageUuid: row.uuid, lect: row.lect }, true)).lect }
-    : row));
+  return Promise.all(rows.map(async row => {
+    const viewed = await fields.open({ pageType: row.page_type, pageUuid: row.uuid, lect: row.lect }, false);
+    const contacts = maskLectContactFields(safeParseLect(viewed.lect));
+    if (contacts.hasContactFields) return { ...row, name: MASK, slug: MASK, lect: stringifyLect(contacts.lect) };
+    return viewed.sensitive ? { ...row, lect: viewed.lect } : row;
+  }));
 }
 
 export function serializePage(page: Page): ApiPage {

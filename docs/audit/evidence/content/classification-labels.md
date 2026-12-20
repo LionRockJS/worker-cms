@@ -21,7 +21,7 @@ Classified responses on these paths carry `X-CMS-Classification`. Labels depend 
 
 ## External test on eventuai.local
 
-On 19 December 2026 UTC, Codex ran the patched build twice on the host in disposable Docker containers with networking disabled, loopback HTTP, fresh migrations, a temporary signing key and synthetic fixtures. No live volumes, sign-in credentials or records were used. The checks inspected HTTP responses and rendered HTML source. Browser rendering, saved files on a client device and the live reverse proxy still require acceptance.
+On 19 December 2026 UTC, Codex ran the patched build twice on the host in disposable Docker containers with networking disabled, loopback HTTP, fresh migrations, a temporary signing key and synthetic fixtures. No live volumes, sign-in credentials or records were used. The checks inspected HTTP responses and rendered HTML source. The live browser checks below cover the rendered screens, saved files and reverse proxy.
 
 | Identifier | Value |
 |---|---|
@@ -40,12 +40,32 @@ On 19 December 2026 UTC, Codex ran the patched build twice on the host in dispos
 | Authenticated PHI text download | 200, PHI header and attachment filename, unchanged sample text. Anonymous request returned 404 |
 | PII image | 200, PII header and inline filename prefix |
 
-## Live deployment acceptance pending
+## Live browser acceptance on eventuai.local
 
-On 19 December 2026 UTC, the eventuai.local login page reported base revision `09c2301`. The authenticated profile showed no PII banner, Users returned HTTP 500, Files showed an empty bucket and the transfer screen loaded. The running revision could not be tied to the uncommitted changes. No live export or classified download was verified. The server logged a null `indexOf` error. The patch handles a missing legacy OAuth ID on the Users and CSV routes. Confirm the original failure is resolved after rollout.
+Codex tested the signed-in CMS through Chrome over HTTPS on 19 December 2026 UTC. The pre-deployment Profile had no label and Users returned HTTP 500. The first rollout fixed Users, but Chrome removed the banner when the client replaced the bootstrap document. The corrected renderer carries the server-provided node into the final layout. The regression test in `tools/test-section-engines.mjs` checks PII, PHI and absence of a label. All four tests in that file passed.
 
-1. Record the deployed revision or artifact digest, environment, date and tester. Confirm the Users route works and use synthetic accounts and media.
-2. Check Profile and Users for PII. Open a mixed PII and PHI page and verify PHI wins. Compare a page with no classified reads.
-3. Save an access review and a classified multipart settings export. Check the response header, saved names, CSV column and JSON field after reopening each file.
-4. Upload approved synthetic fixtures to classified prefixes. Check Files, R2 metadata, download headers, saved names and unchanged bytes. Verify anonymous PHI access is denied. Repeat for enabled plugin file integrations.
-5. Keep redacted results and any exceptions in the restricted evidence store. Link the evidence reference and obtain independent review before changing effectiveness.
+The final deployment started at 18:44 UTC. On 20 December UTC the running Docker image and both asset hashes still matched. The image was assembled from the tested artifacts on base `09c2301`, with the renderer fix layered on top. The classification source was subsequently committed in `403cfe7`. The login revision alone cannot identify the deployed patch.
+
+| Deployment identifier | Value |
+|---|---|
+| Compose image | `local/worker-cms:a513-689a7ad05ab3-r2` |
+| Image ID | `sha256:d90db34d7f05f5d0e0c2c022fba21e753e18f7de06a6b7cf59b0db71026e2c93` |
+| Worker SHA-256 | `689a7ad05ab3508fc5e79f9efde8ede8d17223a158f745fb91454a310d930e02` |
+| Client renderer SHA-256 | `53c042218349af616ce2a47067bfca1bdf2ded5c1f48e25484d3a005870e8929` |
+
+| Browser check | Result |
+|---|---|
+| Profile and Users | PII remained visible after client rendering. The Users screen and its CSV download opened successfully. |
+| Settings transfer | The initial selection screen showed no label. The classified import result showed PHI. |
+| Access review | Chrome saved `PII-access-review-2026-12-19.csv`. Both rows contained PII in the classification column. The CSV was checked on the first rollout. The second rollout changed only the renderer. |
+| Tags only | Chrome saved `PHI-cms-settings-2026-12-19-part-001.json` and `-002.json`. Both reopened with top-level PHI. Parts held 64 and 1 records. The 65 names, slugs and taxonomy references matched the synthetic input exactly. |
+| Files | PHI banner on the mixed list with separate PHI and PII row labels. The PHI link used authenticated media delivery. |
+| Saved attachments | Both filenames began with the expected class. Reopened files matched the 35-byte PHI and 29-byte PII synthetic originals byte for byte. |
+| Anonymous requests over HTTPS | PHI returned 404. PII returned 200 with the PII filename and classification header, consistent with the public PII media policy. |
+| Audit evidence | Classified export, file listing and file read events were present for the synthetic keys. Read counts include export lookahead. |
+
+The approved synthetic fixtures remain on the local instance for review. The taxonomy and page type use `a513-synthetic-689a7ad`. No page was saved. The taxonomy has 65 tags. Pages that load these tag options can display PHI even with no page records. Both text files were classified by exact key after upload, so this exercise verified the read policy for existing files. New-upload R2 metadata is covered by the automated media tests. The saved access-review CSV contains account details and must stay out of the repository.
+
+## Independent review
+
+The host browser checks passed. The only approved plugin file prefix belonged to `enterprise-form` and had no matching plugin or media classification. Classified plugin delivery has automated coverage only. Separately generated plugin exports, direct bucket access and backfilling old object metadata remain outside this browser result. The owner and independent reviewer should confirm applicability and handling of these paths, review the evidence above and record the decision before marking the control effective.

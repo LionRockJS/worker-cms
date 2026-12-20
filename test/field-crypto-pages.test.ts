@@ -172,6 +172,13 @@ describe('admin pages', () => {
     expect((await open()).name.mis).toBe('new confidential body');
   });
 
+  it('seals a complete replacement from a restricted writer', async () => {
+    await save('first body');
+    expect((await save('replacement body', 'writer')).status).toBe(302);
+    expect((await open()).name.mis).toBe('replacement body');
+    expect(await stored()).not.toContain('replacement body');
+  });
+
   it('restores an older sealed version', async () => {
     await save('first body');
     await save('second body');
@@ -257,25 +264,25 @@ describe('plugin API', () => {
   });
   afterEach(() => { clearConfigCache(); clearManifestCache(); __clearInjectedFetchers(); });
 
-  it('seals what a plugin writes and gives it back in clear', async () => {
+  it('seals plugin writes and withholds originals even with page write approval', async () => {
     const created = await call('POST', '/pages', { page_type: 'guest', name: 'Guest', lect: { status: 'invited', email: 'guest@example.com' } });
     expect(created.status).toBe(201);
     const { page } = await created.json<{ page: { id: number; lect: { email: string } } }>();
-    expect(page.lect.email).toBe('guest@example.com');
+    expect(page.lect.email).toBe(SEALED_MASK);
     const lect = await storedGuest(page.id);
     expect(lect).not.toContain('guest@example.com');
     expect(lect).toContain('"status":"invited"');
 
     const read = await (await call('GET', `/pages/${page.id}`)).json<{ page: { lect: { email: string } } }>();
-    expect(read.page.lect.email).toBe('guest@example.com');
+    expect(read.page.lect.email).toBe(SEALED_MASK);
     const listed = await (await call('GET', '/pages?page_type=guest&fields=lect')).json<{ pages: Array<{ lect: { email: string } }> }>();
-    expect(listed.pages[0].lect.email).toBe('guest@example.com');
+    expect(listed.pages[0].lect.email).toBe(SEALED_MASK);
 
     const before = JSON.parse(lect).email;
-    expect((await call('PUT', `/pages/${page.id}`, { lect: { status: 'attending' } })).status).toBe(200);
+    expect((await call('PUT', `/pages/${page.id}`, { lect: { status: 'attending', email: SEALED_MASK } })).status).toBe(200);
     expect(JSON.parse(await storedGuest(page.id)).email).toBe(before);
     const updated = await call('PUT', `/pages/${page.id}`, { lect: { email: 'new@example.com' } });
-    expect((await updated.json<{ page: { lect: { email: string } } }>()).page.lect.email).toBe('new@example.com');
+    expect((await updated.json<{ page: { lect: { email: string } } }>()).page.lect.email).toBe(SEALED_MASK);
     expect(await storedGuest(page.id)).not.toContain('new@example.com');
   });
 
@@ -288,6 +295,6 @@ describe('plugin API', () => {
     expect(stale.status).toBe(409);
     const fresh = await call('PUT', `/pages/${page.id}`, { lect: { status: 'attending' }, if_lect: read.page.lect });
     expect(fresh.status).toBe(200);
-    expect((await fresh.json<{ page: { lect: { status: string; email: string } } }>()).page.lect).toMatchObject({ status: 'attending', email: 'guest@example.com' });
+    expect((await fresh.json<{ page: { lect: { status: string; email: string } } }>()).page.lect).toMatchObject({ status: 'attending', email: SEALED_MASK });
   });
 });

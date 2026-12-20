@@ -479,3 +479,18 @@ it('rejects a file that is not a settings bundle', async () => {
   form.set('bundle', new File(['{"format":"something-else"}'], 'x.json'));
   expect((await call('/admin/settings/transfer/preview', form)).status).toBe(400);
 });
+
+it('masks nested contacts in JSON exports unless the exporter holds reveal', async () => {
+  await seed();
+  await env.DB.prepare("INSERT INTO role_permissions(role, permission) VALUES ('reviewer', 'menu:manage')").run();
+  clearRolePermissionsCache();
+  await env.DB.prepare('UPDATE tags SET lect=?').bind(JSON.stringify({ items: [{ mobile: '5551234567' }] })).run();
+  for (const role of ['reviewer', 'admin']) {
+    const res = await call('/admin/settings/transfer/export', new URLSearchParams({ sections: 'tags' }), role);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toContain('no-store');
+    const body = await res.text();
+    expect(body.includes('5551234567')).toBe(role === 'admin');
+    if (role === 'reviewer') expect(body).toContain('***');
+  }
+});

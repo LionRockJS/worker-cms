@@ -36,7 +36,7 @@ export interface SealInput {
   previous?: string | null;
   /** The page a copy was made from: its sealed values are re-sealed for this page. */
   sourceUuid?: string;
-  /** The writer cannot see declared values, so they keep their stored values. */
+  /** A mask posted by a restricted writer preserves the previous value. */
   keepPrevious?: boolean;
 }
 
@@ -279,7 +279,7 @@ export class LectFieldCrypto {
     for (const field of Object.keys(declaration.fields)) {
       next = await mapPath(next, previous, field.split('.'), async (value, before, lang) => {
         const context: FieldContext = { pageUuid: input.pageUuid, field, lang };
-        if (input.keepPrevious && before !== undefined) return before;
+        if (input.keepPrevious && value === SEALED_MASK && before !== undefined) return before;
         if (isSealed(value) && input.sourceUuid && input.sourceUuid !== input.pageUuid) {
           const copied = await this.#tryOpen({ ...context, pageUuid: input.sourceUuid }, value);
           if (copied !== undefined) return sealValue(this.keys, context, copied);

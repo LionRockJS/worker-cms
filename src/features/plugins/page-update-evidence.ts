@@ -1,3 +1,5 @@
+import { retainMaskedContacts } from '../../core/render/privacy';
+import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { PAGE, TAG, APPROVAL, FLOOR, LINK } from './page-evidence-columns';
 import { pluginPageFilter } from './acting-user';
 import type { AppContext } from '../../core/http/context';
@@ -114,17 +116,16 @@ type Sources = Awaited<ReturnType<typeof readPluginPageUpdateSources>>;
 export interface PluginPageUpdate { before: Page; next: Page; action: string; tags?: number[] }
 export interface PluginPageUpdateDenial { page: Page; reason: 'forbidden_page_type'|'version_precondition' }
 
-/**
- * Plugins read declared fields in clear and write them back in clear; they are
- * sealed here against the stored lect, so unchanged values keep their
- * ciphertext and a restored value from the page's own history is accepted.
- */
+/** Preserve echoed masks and seal complete replacements. */
 async function sealUpdates(c: AppContext, changes: PluginPageUpdate[]): Promise<void> {
   if (!changes.length) return;
+  for (const { next, before } of changes) {
+    if (next.lect?.includes('***')) next.lect = stringifyLect(retainMaskedContacts(safeParseLect(next.lect), safeParseLect(before.lect)));
+  }
   const fields = await LectFieldCrypto.forEnv(c.env);
   if (!changes.some(change => fields.declaration(change.next.page_type))) return;
   const sealed = await fields.sealMany(changes.map(({ before, next }) => ({
-    pageType: next.page_type, pageUuid: before.uuid, lect: next.lect, previous: before.lect,
+    pageType: next.page_type, pageUuid: before.uuid, lect: next.lect, previous: before.lect, keepPrevious: true,
   })));
   changes.forEach((change, index) => { change.next = { ...change.next, lect: sealed[index] }; });
 }
