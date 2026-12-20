@@ -151,6 +151,23 @@ Enterprise Form deployed to eventuai.local with Worker SHA-256 `964a0602012d7e69
 - The running manifest returned HTTP 200 and exposed both group match fields and the requester ID field. Anonymous dashboard access returned 403. Signed-in Chrome showed empty Forms and dashboard views. No live user received a grant, no live orders were submitted and no template was restored.
 - All 11 groups remain empty. Before restoration, verify owner-approved members and department heads, exercise real restricted accounts through the CMS proxy, and confirm the new attributes survive masked reads and writes. Department option matching and order closure are outside this change. Keep A.8.11 partial.
 
+## Verified department heads on 20 December 2026 UTC
+
+The Enterprise Form Worker on eventuai.local has SHA-256 `b5c505fd6ea8edafee0124460b67278b38109cac3554734ab3a05247acee4fc9`. The operator verifier accepts reviewed departments and groups together with `--routing`. Group-only reviews no longer require historical form metadata. Department grants depend on the tenant, exact option value, configured address and verified CMS ID. The approved account must still have the approve duty, match the assignment snapshot and remain a head for that option. See the Enterprise Form runbook `docs/verified-routing.md`.
+
+Type checking and 638 local tests passed. Six isolated host suites passed all 122 tests. Tests covered shared addresses, profile-selected heads, staff choices, removal and decision history. The following checks ran against the compiled Worker before and after restart with network fetch disabled. They used read-only copies of the four deleted definitions and all 21 stored option values. A temporary SQLite fixture supplied 21 synthetic individual identities and OAuth links. Supporting groups were populated only in memory.
+
+| Deleted template | Department checks passed |
+|---|---|
+| Petty cash reimbursement | 21 of 21 |
+| E-procurement | 21 of 21 |
+| Goods received note | 21 of 21 |
+| Payment request | 21 of 21 |
+
+For every combination the intended head could view the form, see the pending step and pass the decision check. Another department, absent or expired grants, removed membership, missing duty and another tenant failed all three checks. Self-approval was refused. Empty department lists produced routing errors. The initial deployment check rolled back when the test fixture omitted Finance. An isolated comparison confirmed that payment requests independently require Finance. Both complete runs then passed with the corrected fixture. The manifest returned HTTP 200 and the unauthenticated dashboard returned HTTP 403.
+
+No live grants, approvals or membership changes were made. All 21 options still lack heads, all 11 groups are empty and seven definitions remain deleted. Before restoration, obtain reviewed assignments and exercise actual restricted accounts through the CMS proxy, including persistence of assignment snapshots. A.8.11 remains partial.
+
 ## Remaining review
 
 No existing page-type or capability approval explicitly authorizes disclosure by classification. No plugin has been granted new access. Plugins relying on cleartext contact details, header identity strings, hook titles or slugs, or searches over sealed fields need compatibility review. Masked snapshots cannot distinguish concurrent edits that change only hidden values.

@@ -199,7 +199,7 @@ iso_plan = {
  'A.8.8': ('owner', 'Track the open tooling finding against the approved 30-day fix window.'),
  'A.8.9': ('owner', 'Run the approved drift check weekly and at release. Review the cowise configuration.'),
  'A.8.10': ('owner', 'Approve retention; run the lifecycle on staging.'),
- 'A.8.11': ('code', 'Verify ownership or reassign historical email-only approvals before import. Purchase-order fallback and synthetic CMS group routing checks passed on eventuai.local. Hold seven deleted templates pending verified membership for 11 groups and 21 department options and restricted-user routing tests. Review tenant fields, unsealed searches and masked imports before independent acceptance.'),
+ 'A.8.11': ('code', 'Verify ownership or reassign historical email-only approvals before import. Purchase-order fallback, group routing and 84 synthetic department-head checks passed on eventuai.local. Hold seven deleted templates pending verified membership for 11 groups and 21 department options and restricted-user routing tests. Review tenant fields, unsealed searches and masked imports before independent acceptance.'),
  'A.8.12': ('deploy', 'Negative disclosure tests against the deployed approvals.'),
  'A.8.13': ('code', 'Schedule daily D1 exports and R2 copies to the dedicated on-premises NAS with a read-only backup token. Preserve R2 metadata and retain 30 daily copies plus 12 month-end copies.'),
  'A.8.14': ('owner', 'Collect provider redundancy evidence; run the R6 fault scenarios on staging.'),
