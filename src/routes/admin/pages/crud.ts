@@ -42,7 +42,7 @@ import {
 } from '../../../core/pages/database/page-queries';
 import { fetchEditorUsers, fetchUserName } from '../../../core/auth/accounts/database/user-display';
 import { renderPage } from '../../../core/render/chrome';
-import { MASK, retainMaskedContacts, maskLectContactFields, maskPrivateValue, pageTypeHasPrivacyFields } from '../../../core/render/privacy';
+import { MASK, isMasked, retainMaskedContacts, maskLectContactFields, maskPrivateValue, pageTypeHasPrivacyFields } from '../../../core/render/privacy';
 import { LectFieldCrypto } from '../../../core/compliance/field-crypto/lect-fields';
 import type { AppContext } from '../../../core/http/context';
 import { languageFromRequest, uiTranslator } from '../../../core/i18n';
@@ -370,7 +370,7 @@ async function openViewedLects(
   const declaration = fields.declaration(page.page_type);
   const open = async (stored: string | null) => {
     const result = await fields.open({ pageType: page.page_type, pageUuid: page.uuid, lect: stored }, canReveal);
-    const contacts = maskLectContactFields(safeParseLect(result.lect));
+    const contacts = maskLectContactFields(safeParseLect(result.lect), true);
     return {
       lect: !canReveal && contacts.hasContactFields ? stringifyLect(contacts.lect) : result.lect,
       sensitive: result.sensitive || contacts.hasContactFields,
@@ -408,7 +408,7 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
   const canReveal = await userCan(c, 'pii:reveal');
   const viewed = await openViewedLects(c, page, data, canReveal);
   const originalLect = lectForPage(config, pageType, viewed.lect);
-  const masked = maskLectContactFields(originalLect);
+  const masked = maskLectContactFields(originalLect, true);
   const hideContact = !canReveal && (masked.hasContactFields || pageTypeHasPrivacyFields(config.blueprint[pageType]));
   const lect = hideContact ? masked.lect : originalLect;
   const name = hideContact ? maskPrivateValue(page.name, 'name') : page.name;
@@ -530,7 +530,7 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
 
   return renderPage(c, editorPage, {
     editorScripts: privateEditor ? [] : await pageEditorScripts(c, pageType),
-    page: { ...page, name: hideContact ? MASK : page.name, slug: hideContact ? MASK : page.slug, lect: stringifyLect(lect) },
+    page: { ...page, name: hideContact ? maskPrivateValue(page.name, 'name') : page.name, slug: hideContact ? MASK : page.slug, lect: stringifyLect(lect) },
     creatorName: creatorName ?? undefined,
     pageAccessHref: manageAccess ? `/admin/pages/${pageId}/access` : '',
     canPublishPage: await userCan(c, 'content:publish'),
@@ -604,8 +604,8 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     && (contactPage || (await LectFieldCrypto.forEnv(c.env)).declaration(page.page_type))) {
     return c.text('Forbidden', 403);
   }
-  const name = hidden && form.get('name') === MASK ? page.name : str(form.get('name'));
-  const slug = hidden && form.get('slug') === MASK ? page.slug : str(form.get('slug'));
+  const name = hidden && isMasked(form.get('name')) ? page.name : str(form.get('name'));
+  const slug = hidden && isMasked(form.get('slug')) ? page.slug : str(form.get('slug'));
   const errors = validatePageBasics(name, slug);
   const access = await pagePolicy(c.env, page.uuid);
 
@@ -689,7 +689,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     const formEditors = access?.enabled ? page.editors : editorsFromForm(form);
     return renderPage(c, editorPage, {
       editorScripts: privateEditor ? [] : await pageEditorScripts(c, pageType),
-      page: { ...page, name: hidden ? MASK : name, slug: hidden ? MASK : slug, lect: stringifyLect(lect), editors: formEditors },
+      page: { ...page, name: hidden ? maskPrivateValue(name, 'name') : name, slug: hidden ? MASK : slug, lect: stringifyLect(lect), editors: formEditors },
       showLegacyEditors: !access?.enabled,
       canPublishPage: canPublish,
       canDeletePage: await userCan(c, 'content:delete'),

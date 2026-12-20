@@ -54,22 +54,38 @@ export function maskPrivateValue(value: string | null | undefined, kind: Private
   return text.split(/([\s·]+)/).map(part => (/^[\s·]+$/.test(part) ? part : maskToken(part))).join('');
 }
 
+/** The partial mask of one contact value, or MASK for anything that is not itself an address, name or number. */
+function maskContactValue(value: unknown, kind: PrivateFieldKind): string {
+  const text = String(value).trim();
+  if (text === MASK) return MASK;
+  if (/^[^\s@,;<>]+@[^\s@,;<>]+$/.test(text)) return maskPrivateValue(text, 'email');
+  return kind === 'name' || kind === 'phone' ? maskPrivateValue(text, kind) : MASK;
+}
+
+function contactKind(key: string): PrivateFieldKind {
+  if (isNameKey(key) || /^(first|last|full|contact)name$/i.test(key)) return 'name';
+  return /phone|mobile|fax/i.test(key) ? 'phone' : 'contact';
+}
+
 /** Masks recognizable contact fields in a lect, including language
- * maps, nested items, blocks and pointers. Free text has no field-level policy. */
-export function maskLectContactFields(lect: Lect): { lect: Lect; hasContactFields: boolean } {
+ * maps, nested items, blocks and pointers. Free text has no field-level policy.
+ * `partial` keeps enough of an address, name or number to tell people apart
+ * (`co***n@ou***k.com`). It reads as an address, so only use it where nothing
+ * takes the result for a real one; the default is MASK. */
+export function maskLectContactFields(lect: Lect, partial = false): { lect: Lect; hasContactFields: boolean } {
   let hasContactFields = false;
-  function visit(value: unknown, privateField = false): unknown {
+  function visit(value: unknown, privateField: PrivateFieldKind | null = null): unknown {
     if (Array.isArray(value)) return value.map(item => visit(item, privateField));
     if (value && typeof value === 'object') {
       const contactRecord = Object.keys(value).some(isContactKey);
       return Object.fromEntries(Object.entries(value).map(([key, item]) => {
         const contact = isContactKey(key) || (contactRecord && isNameKey(key));
-        return [key, visit(item, privateField || contact)];
+        return [key, visit(item, contact ? contactKind(key) : privateField)];
       }));
     }
     if (!privateField || value === null || value === '' || value === undefined) return value;
     hasContactFields = true;
-    return MASK;
+    return partial ? maskContactValue(value, privateField) : MASK;
   }
   return { lect: visit(lect) as Lect, hasContactFields };
 }
@@ -93,13 +109,87 @@ function isContactKey(key: string): boolean {
   return /email|phone/.test(name) || /^(mobile|fax|firstname|lastname|fullname|contactname)$/.test(name);
 }
 
+/** Whether a submitted value is a mask, in full or in part, and so stands for the stored one. */
+export function isMasked(value: unknown): boolean {
+  return typeof value === 'string' && value.includes(MASK);
+}
+
+/** The stored entry each submitted list entry came from. Plugins remove, add,
+ * reorder and edit entries, and may blank a masked field they cannot read, so
+ * the list is matched as a whole and no stored entry stands for two others:
+ * by id, then entries unchanged in place, then unchanged but moved, and last
+ * the unclaimed entry sharing most readable values, or the one in its place. */
+function storedItems(items: unknown[], stored: unknown[]): unknown[] {
+  const masks = new Map<unknown, string[]>();
+  const masksOf = (old: unknown) => {
+    let known = masks.get(old);
+    if (!known) masks.set(old, known = (['name', 'phone', 'contact'] as const).map(kind => maskContactValue(old, kind)));
+    return known;
+  };
+  /** Whether a submitted value could be `old` read back: the same, or a mask of it. Nested values are not compared. */
+  const readsAs = (value: unknown, old: unknown) => value === old || value === MASK || (!!value && typeof value === 'object')
+    || (isMasked(value) && masksOf(old).includes(value as string));
+  const record = (value: unknown) => (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const unchanged = (item: unknown, old: unknown) => item && typeof item === 'object'
+    ? !!old && typeof old === 'object' && Object.entries(item).every(([key, value]) => readsAs(value, record(old)[key]))
+    : readsAs(item, old);
+
+  const found = new Map<number, number>();
+  const free = new Set(stored.keys());
+  const claim = (index: number, from: number | undefined) => {
+    if (from !== undefined) { found.set(index, from); free.delete(from); }
+  };
+  // An entry without a mask has nothing to restore, and must not claim another's.
+  const open = new Set([...items.keys()].filter(index => JSON.stringify(items[index])?.includes(MASK)));
+  const settle = (match: (item: unknown, index: number) => number | undefined) => {
+    for (const index of open) {
+      claim(index, match(items[index], index));
+      if (found.has(index)) open.delete(index);
+    }
+  };
+  for (const index of [...open]) {
+    const id = record(items[index])._id;
+    if (!id || isMasked(id)) continue;
+    const from = stored.findIndex(old => record(old)._id === id);
+    claim(index, from < 0 ? undefined : from);
+    open.delete(index);
+  }
+  settle((item, index) => free.has(index) && unchanged(item, stored[index]) ? index : undefined);
+  settle(item => {
+    for (const from of free) if (unchanged(item, stored[from])) return from;
+    return undefined;
+  });
+  settle((item, index) => {
+    const readable = Object.entries(record(item)).filter(([, value]) =>
+      value !== '' && value !== null && value !== MASK && typeof value !== 'object');
+    const shared = (from: number) => {
+      const old = record(stored[from]);
+      let count = 0;
+      for (const [key, value] of readable) if (readsAs(value, old[key])) count++;
+      return count;
+    };
+    let best = free.has(index) ? index : undefined;
+    let most = best === undefined ? 0 : shared(best);
+    for (const from of free) {
+      if (most === readable.length) break;
+      const count = shared(from);
+      if (count > most) { best = from; most = count; }
+    }
+    if (best !== undefined) return best;
+    // Nothing is left to claim: a copy of an entry, or one that has no stored value.
+    const copied = stored.findIndex(old => unchanged(item, old));
+    return copied < 0 ? undefined : copied;
+  });
+  return items.map((_, index) => stored[found.get(index) ?? -1]);
+}
+
 /** Resolve contact masks against the same record before applying structural edits. */
 export function retainMaskedContacts(next: Lect, previous: Lect): Lect {
   function visit(value: unknown, before: unknown, contact: boolean): unknown {
     if (Array.isArray(value)) {
       const items = Array.isArray(before) ? before : [];
-      return value.map((item, i) => visit(item, item?._id
-        ? items.find(old => old?._id === item._id) : items[i], contact));
+      const from = storedItems(value, items);
+      return value.map((item, i) => visit(item, from[i], contact));
     }
     if (value && typeof value === 'object') {
       const stored = before && typeof before === 'object' ? before as Record<string, unknown> : {};
@@ -107,7 +197,7 @@ export function retainMaskedContacts(next: Lect, previous: Lect): Lect {
       return Object.fromEntries(Object.entries(value).map(([key, child]) =>
         [key, visit(child, Object.hasOwn(stored, key) ? stored[key] : undefined, contact || isContactKey(key) || (contactRecord && isNameKey(key)))]));
     }
-    return contact && value === MASK ? before : value;
+    return contact && isMasked(value) ? before : value;
   }
   return visit(next, previous, false) as Lect;
 }

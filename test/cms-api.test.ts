@@ -1073,6 +1073,29 @@ describe('Plugin API create / read / list / update / delete', () => {
     expect(body.pages[0].name).toBe('***');
   });
 
+  it('gives partial masks only to a plugin that asks, and saves them back as the stored values', async () => {
+    const created = (await (await cmsApi('POST', '/__cms/pages', {
+      page_type: 'guest', name: 'Edith Clarke', lect: { name: { en: 'Edith Clarke' }, email: 'edith.clarke@example.com', '@status': 'invited' },
+    })).json() as { page: { id: number } }).page;
+    const path = `/__cms/pages/${created.id}`;
+    const read = async (headers?: Record<string, string>) =>
+      (await (await cmsApi('GET', path, undefined, headers)).json() as { page: { name: string; slug: string; lect: Record<string, unknown> } }).page;
+    const style = { 'x-mask-style': 'partial' };
+
+    for (const headers of [undefined, { 'x-mask-style': 'full' }]) {
+      expect(await read(headers)).toMatchObject({ name: '***', slug: '***', lect: { email: '***' } });
+    }
+    const shown = await read(style);
+    expect(shown).toMatchObject({ name: 'Ed***h Cl***e', slug: '***', lect: { email: 'ed***e@ex***e.com', name: { en: 'Ed***h Cl***e' } } });
+
+    // The snapshot a plugin sends back is compared in the style it was read in.
+    const body = { name: shown.name, slug: shown.slug, lect: { ...shown.lect, '@status': 'confirmed' }, if_lect: shown.lect };
+    expect((await cmsApi('PUT', path, body)).status).toBe(409);
+    expect((await cmsApi('PUT', path, body, style)).status).toBe(200);
+    expect(await env.DB.prepare("SELECT name, json_extract(lect,'$.email') AS email, json_extract(lect,'$.name.en') AS en, json_extract(lect,'$.\"@status\"') AS status FROM pages WHERE id=?").bind(created.id).first())
+      .toEqual({ name: 'Edith Clarke', email: 'edith.clarke@example.com', en: 'Edith Clarke', status: 'confirmed' });
+  });
+
   it('partial-updates a page and mints an update version', async () => {
     const created = (await (await cmsApi('POST', '/__cms/pages', {
       page_type: 'guest', name: 'Edith', lect: { name: { en: 'Edith' }, '@status': 'invited' },

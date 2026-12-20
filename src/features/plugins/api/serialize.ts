@@ -3,24 +3,29 @@
 
 import type { Page } from '../../../types';
 import type { ApiPage, ApiPageTag, AdvancedSearchInput } from './types';
-import { MASK, maskLectContactFields } from '../../../core/render/privacy';
+import { MASK, maskLectContactFields, maskPrivateValue } from '../../../core/render/privacy';
 import { safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import type { Lect } from '../../../core/pages/lect/model';
 import type { AdvancedSearchCriterion } from '../../../core/search/database/search';
-import type { Env } from '../../../types';
+import type { AppContext } from '../../../core/http/context';
 import { LectFieldCrypto } from '../../../core/compliance/field-crypto/lect-fields';
 
 // ── Serialization ─────────────────────────────────────────────────────────────
 
 /** Page-type scope alone never authorizes cleartext. There is currently no
- * independently approved classification grant, so no decryption is needed. */
-export async function openPluginPages<T extends Pick<Page, 'uuid' | 'page_type' | 'lect'>>(env: Env, rows: T[]): Promise<T[]> {
+ * independently approved classification grant, so no decryption is needed.
+ *
+ * Contact values are MASK, which no plugin can take for an address. A plugin
+ * that refuses masked addresses itself may send `x-mask-style: partial` to show
+ * people `co***n@ou***k.com` instead. */
+export async function openPluginPages<T extends Pick<Page, 'uuid' | 'page_type' | 'lect'> & { name?: string | null }>(c: AppContext, rows: T[]): Promise<T[]> {
   if (!rows.length) return rows;
-  const fields = await LectFieldCrypto.forEnv(env);
+  const partial = c.req.header('x-mask-style') === 'partial';
+  const fields = await LectFieldCrypto.forEnv(c.env);
   return Promise.all(rows.map(async row => {
     const viewed = await fields.open({ pageType: row.page_type, pageUuid: row.uuid, lect: row.lect }, false);
-    const contacts = maskLectContactFields(safeParseLect(viewed.lect));
-    if (contacts.hasContactFields) return { ...row, name: MASK, slug: MASK, lect: stringifyLect(contacts.lect) };
+    const contacts = maskLectContactFields(safeParseLect(viewed.lect), partial);
+    if (contacts.hasContactFields) return { ...row, name: partial ? maskPrivateValue(row.name, 'name') : MASK, slug: MASK, lect: stringifyLect(contacts.lect) };
     return viewed.sensitive ? { ...row, lect: viewed.lect } : row;
   }));
 }

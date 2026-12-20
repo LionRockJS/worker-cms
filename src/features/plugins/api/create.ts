@@ -287,7 +287,7 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
     throw error instanceof PluginPageCreateUnavailableError ? error : new PluginPageCreateUnavailableError(known);
   }
   emitPluginHooks(c, 'create', saved.map(page => ({ id: page.id, uuid: page.uuid, page_type: page.page_type, name: page.name, slug: page.slug })), auth.pluginId, { evidenceCommitted: true, actor: authority.actor });
-  return { ok: true, created: (await openPluginPages(c.env, saved)).map(serializePage), errors };
+  return { ok: true, created: (await openPluginPages(c, saved)).map(serializePage), errors };
 }
 
 export async function existingSlugSet(db: D1DatabaseClient, baseSlugs: string[]): Promise<Set<string>> {

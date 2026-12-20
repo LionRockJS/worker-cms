@@ -1,4 +1,4 @@
-import { MASK, maskLectContactFields } from '../../../core/render/privacy';
+import { isMasked, maskLectContactFields } from '../../../core/render/privacy';
 import { pluginPageFilter } from '../acting-user';
 // Page read/write for /__cms: list, search, get, create, update, duplicate,
 // publish and delete.
@@ -331,7 +331,7 @@ pagesApiRoutes.get('/pages', async (c) => {
     : null;
   if (tagsMap) recordTagReads('tag.plugin-list', [...tagsMap.values()].flat(), apiActor(c, auth.pluginId));
   announceTypeRead(c, auth.pluginId, pageType, rows.results);
-  const listed = await openPluginPages(c.env, rows.results);
+  const listed = await openPluginPages(c, rows.results);
   return c.json({
     pages: fields
       ? listed.map((row) => serializePartialPage(row, fields))
@@ -511,7 +511,7 @@ pagesApiRoutes.post('/pages/list-batch', async (c) => {
       ? [{ id: row.resource_tag_id, taxonomy_slug: row.resource_tag_taxonomy_slug ?? query.groupBy!.tagTaxonomy }] : []), apiActor(c, auth.pluginId));
   });
   queries.forEach((query, index) => announceTypeRead(c, auth.pluginId, query.pageType, results[index].results));
-  const opened = await Promise.all(results.map((result) => openPluginPages(c.env, result.results)));
+  const opened = await Promise.all(results.map((result) => openPluginPages(c, result.results)));
   return c.json({
     pages_by_type: Object.fromEntries(queries.map((query, index) => [
       query.key,
@@ -626,7 +626,7 @@ pagesApiRoutes.post('/pages/search', async (c) => {
 
   if (tagsMap) recordTagReads('tag.plugin-search', [...tagsMap.values()].flat(), apiActor(c, auth.pluginId));
   return c.json({
-    pages: (await openPluginPages(c.env, result.results)).map((row) => ({
+    pages: (await openPluginPages(c, result.results)).map((row) => ({
       ...serializePage(row),
       ...(tagsMap ? { tags: tagsMap.get(row.id) ?? [] } : {}),
     })),
@@ -660,7 +660,7 @@ pagesApiRoutes.get('/pages/:id', async (c) => {
   const liveRefusal = liveSourceRefusal(c, auth, liveMap);
   if (liveRefusal) return liveRefusal;
 
-  const [opened] = await openPluginPages(c.env, [page]);
+  const [opened] = await openPluginPages(c, [page]);
   return c.json({
     page: {
       ...serializePage(opened),
@@ -782,7 +782,7 @@ pagesApiRoutes.patch('/pages/batch', async (c) => {
   emitPluginHooks(c, 'update', saved.map(page => ({ id: page.id, uuid: page.uuid, page_type: page.page_type, name: page.name, slug: page.slug })), auth.pluginId, { evidenceCommitted: true, actor: authority.actor });
   recordPageReads('page.update-result', saved, { actor: authority.actor });
   errors.sort((a,b) => a.index-b.index);
-  return c.json({ updated: (await openPluginPages(c.env, saved)).map(serializePage), errors, count: saved.length });
+  return c.json({ updated: (await openPluginPages(c, saved)).map(serializePage), errors, count: saved.length });
 });
 
 // Update a page (PUT/PATCH are equivalent here — both partial-merge).
@@ -810,7 +810,7 @@ async function updatePage(c: AppContext): Promise<Response> {
   if (Object.hasOwn(body, 'if_lect')) {
     if (!body.if_lect || typeof body.if_lect !== 'object' || Array.isArray(body.if_lect)) return c.json({ error: 'invalid_if_lect' }, 400);
     // The plugin's snapshot is what it read: the masked projection.
-    const [current] = await openPluginPages(c.env, [page]);
+    const [current] = await openPluginPages(c, [page]);
     if (stringifyLect(safeParseLect(current.lect)) !== stringifyLect(coerceLect(body.if_lect))) {
       await commitPluginPageUpdates(c, source, [], [{ page, reason: 'version_precondition' }]);
       return c.json({ error: 'version_conflict' }, 409);
@@ -825,8 +825,8 @@ async function updatePage(c: AppContext): Promise<Response> {
   if (parentId !== null && (!Number.isSafeInteger(parentId) || parentId <= 0)) return c.json({ error: 'invalid_page_id' }, 400);
   const config = await resolveCmsConfig(c.env);
   const pageType = page.page_type ?? 'default';
-  const name = typeof body.name === 'string' && body.name.trim() && body.name.trim() !== MASK ? body.name.trim() : page.name;
-  const slug = typeof body.slug === 'string' && body.slug.trim() && body.slug.trim() !== MASK ? await ensureUniqueDraftSlug(c.env.DB, slugify(body.slug), id) : page.slug;
+  const name = typeof body.name === 'string' && body.name.trim() && !isMasked(body.name) ? body.name.trim() : page.name;
+  const slug = typeof body.slug === 'string' && body.slug.trim() && !isMasked(body.slug) ? await ensureUniqueDraftSlug(c.env.DB, slugify(body.slug), id) : page.slug;
   const merged = 'lect' in body ? mergeLects(mergeLects(blueprintToLect(pageType, config.blueprint, config.defaultLanguage), safeParseLect(page.lect)), coerceLect(body.lect)) : safeParseLect(page.lect);
   const next: Page = { ...page, name, slug, lect: stringifyLect(withDraftMetadata(merged, 0)), weight: asFiniteNumber(body.weight) ?? page.weight,
     start: 'start' in body ? (typeof body.start === 'string' ? body.start : null) : page.start,
@@ -836,7 +836,7 @@ async function updatePage(c: AppContext): Promise<Response> {
   await coreExtensions().collaboration?.notify(c.env, id, 'saved');
   emitPluginHooks(c, 'update', [{ id, uuid: page.uuid, page_type: pageType, name, slug }], auth.pluginId, { evidenceCommitted: true, actor: authority.actor });
   recordPageReads('page.update-result', [saved], { actor: authority.actor });
-  return c.json({ page: serializePage((await openPluginPages(c.env, [saved]))[0]) });
+  return c.json({ page: serializePage((await openPluginPages(c, [saved]))[0]) });
 }
 
 // Static deletion routes must precede the single-ID catch-all.
