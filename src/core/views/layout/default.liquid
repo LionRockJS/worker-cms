@@ -590,6 +590,13 @@
         var toggle = document.querySelector('[data-sidebar-help-toggle]');
         if (!(toggle instanceof HTMLInputElement)) return;
 
+        var pii = document.querySelector('body > [data-cms-classification="PII"]');
+        var help = toggle.closest('[data-sidebar-help-control]');
+        if (pii && help) {
+          help.before(pii);
+          pii.hidden = false;
+        }
+
         var storageKey = 'worker-cms-verbose-mode';
         try {
           toggle.checked = window.localStorage.getItem(storageKey) === 'true';

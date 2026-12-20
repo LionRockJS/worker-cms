@@ -127,7 +127,8 @@ describe('read logging', () => {
 
     const response = await adminFetch(`/admin/pages/${id}/read`);
     expect(response.status).toBe(200);
-    expect(await response.text()).toContain('data-cms-classification="PII"');
+    expect(response.headers.get('X-CMS-Classification')).toBe('PII');
+    expect(await response.text()).toContain('<span data-cms-classification="PII" hidden>PII</span>');
 
     await readRows().toMatchObject([{
       action: 'page.read',

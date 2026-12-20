@@ -179,6 +179,11 @@ export const accessLog = createMiddleware<{ Bindings: Env; Variables: Variables 
     // The client renderer preserves this direct child of the bootstrap body.
     c.res = new HTMLRewriter().on('#cms-client-root', {
       element(el) {
+        if (label === 'PII') {
+          // The admin layout moves this marker into the sidebar after rendering.
+          el.before('<span data-cms-classification="PII" hidden>PII</span>', { html: true });
+          return;
+        }
         el.before(`<div data-cms-classification="${label}" class="md:ml-64 bg-gray-900 px-4 py-2 text-sm font-semibold text-white">${label}</div>`, { html: true });
       },
     }).transform(c.res);
