@@ -124,11 +124,11 @@ plugins, or a new plugin that runs on any conforming CMS.</p>
 <li><a href="#5-manifest"><span class="n">5.</span> Manifest</a><ul><li><a href="#51-identity-fields"><span class="n">5.1</span> Identity fields</a></li><li><a href="#52-behavior-fields"><span class="n">5.2</span> Behavior fields</a></li><li><a href="#53-trust-levels"><span class="n">5.3</span> Trust levels</a></li><li><a href="#54-navigation"><span class="n">5.4</span> Navigation</a></li><li><a href="#55-permissions"><span class="n">5.5</span> Permissions</a></li><li><a href="#56-assets"><span class="n">5.6</span> Assets</a></li><li><a href="#57-content-types"><span class="n">5.7</span> Content types</a></li><li><a href="#58-tenant-variables"><span class="n">5.8</span> Tenant variables</a></li><li><a href="#59-file-prefixes"><span class="n">5.9</span> File prefixes</a></li><li><a href="#510-validation"><span class="n">5.10</span> Validation</a></li></ul></li>
 <li><a href="#6-registration-identity-and-approval"><span class="n">6.</span> Registration, identity and approval</a><ul><li><a href="#61-registration"><span class="n">6.1</span> Registration</a></li><li><a href="#62-identity"><span class="n">6.2</span> Identity</a></li><li><a href="#63-approvals"><span class="n">6.3</span> Approvals</a></li></ul></li>
 <li><a href="#7-tenant-enrollment"><span class="n">7.</span> Tenant enrollment</a><ul><li><a href="#71-sequence"><span class="n">7.1</span> Sequence</a></li><li><a href="#72-post-__plugintenantsenroll"><span class="n">7.2</span> <code>POST /__plugin/tenants/enroll</code></a></li><li><a href="#73-post-__cmstenantclaim"><span class="n">7.3</span> <code>POST /__cms/tenant/claim</code></a></li><li><a href="#74-rotation-revocation-and-settings"><span class="n">7.4</span> Rotation, revocation and settings</a></li></ul></li>
-<li><a href="#8-content-model"><span class="n">8.</span> Content model</a><ul><li><a href="#81-page"><span class="n">8.1</span> Page</a></li><li><a href="#82-lect"><span class="n">8.2</span> Lect</a></li><li><a href="#83-blueprint-entries"><span class="n">8.3</span> Blueprint entries</a></li><li><a href="#84-merge-rules"><span class="n">8.4</span> Merge rules</a></li><li><a href="#85-masked-values"><span class="n">8.5</span> Masked values</a></li></ul></li>
+<li><a href="#8-content-model"><span class="n">8.</span> Content model</a><ul><li><a href="#81-page"><span class="n">8.1</span> Page</a></li><li><a href="#82-lect"><span class="n">8.2</span> Lect</a></li><li><a href="#83-blueprint-entries"><span class="n">8.3</span> Blueprint entries</a></li><li><a href="#84-merge-rules"><span class="n">8.4</span> Merge rules</a></li><li><a href="#85-masked-values"><span class="n">8.5</span> Masked values</a></li><li><a href="#86-searching-labelled-fields"><span class="n">8.6</span> Searching labelled fields</a></li><li><a href="#87-looking-up-an-email-address"><span class="n">8.7</span> Looking up an email address</a></li><li><a href="#88-seeing-real-contact-details"><span class="n">8.8</span> Seeing real contact details</a></li><li><a href="#89-knowing-who-is-signed-in"><span class="n">8.9</span> Knowing who is signed in</a></li></ul></li>
 <li><a href="#9-host-api-core"><span class="n">9.</span> Host API: core</a><ul><li><a href="#91-get-pages"><span class="n">9.1</span> <code>GET /pages</code></a></li><li><a href="#92-post-pageslist-batch"><span class="n">9.2</span> <code>POST /pages/list-batch</code></a></li><li><a href="#93-post-pagessearch"><span class="n">9.3</span> <code>POST /pages/search</code></a></li><li><a href="#94-get-pagesid"><span class="n">9.4</span> <code>GET /pages/:id</code></a></li><li><a href="#95-post-pages"><span class="n">9.5</span> <code>POST /pages</code></a></li><li><a href="#96-post-pagesbatch"><span class="n">9.6</span> <code>POST /pages/batch</code></a></li><li><a href="#97-updates"><span class="n">9.7</span> Updates</a></li><li><a href="#98-post-pagesduplicate"><span class="n">9.8</span> <code>POST /pages/duplicate</code></a></li><li><a href="#99-deletion"><span class="n">9.9</span> Deletion</a></li><li><a href="#910-get-content-meta"><span class="n">9.10</span> <code>GET /content-meta</code></a></li><li><a href="#911-tags-and-taxonomies"><span class="n">9.11</span> Tags and taxonomies</a></li></ul></li>
 <li><a href="#10-host-api-optional-modules"><span class="n">10.</span> Host API: optional modules</a><ul><li><a href="#101-publishing"><span class="n">10.1</span> Publishing</a></li><li><a href="#102-state"><span class="n">10.2</span> State</a></li><li><a href="#103-sequences"><span class="n">10.3</span> Sequences</a></li><li><a href="#104-files"><span class="n">10.4</span> Files</a></li><li><a href="#105-limits"><span class="n">10.5</span> Limits</a></li><li><a href="#106-credits"><span class="n">10.6</span> Credits</a></li><li><a href="#107-audit-and-holds"><span class="n">10.7</span> Audit and holds</a></li></ul></li>
 <li><a href="#11-lifecycle-hooks"><span class="n">11.</span> Lifecycle hooks</a></li>
-<li><a href="#12-publish-targets"><span class="n">12.</span> Publish targets</a></li>
+<li><a href="#12-publish-targets"><span class="n">12.</span> Publish targets</a><ul><li><a href="#121-what-a-target-receives"><span class="n">12.1</span> What a target receives</a></li></ul></li>
 <li><a href="#13-admin-ui"><span class="n">13.</span> Admin UI</a><ul><li><a href="#131-routing"><span class="n">13.1</span> Routing</a></li><li><a href="#132-response-modes"><span class="n">13.2</span> Response modes</a></li><li><a href="#133-sanitizing"><span class="n">13.3</span> Sanitizing</a></li><li><a href="#134-templates"><span class="n">13.4</span> Templates</a></li><li><a href="#135-forms"><span class="n">13.5</span> Forms</a></li><li><a href="#136-field-types"><span class="n">13.6</span> Field types</a></li></ul></li>
 <li><a href="#14-editor-create-and-read-views"><span class="n">14.</span> Editor, create and read views</a></li>
 <li><a href="#15-errors-limits-and-retries"><span class="n">15.</span> Errors, limits and retries</a><ul><li><a href="#151-error-format"><span class="n">15.1</span> Error format</a></li><li><a href="#152-minimum-limits"><span class="n">15.2</span> Minimum limits</a></li><li><a href="#153-retries"><span class="n">15.3</span> Retries</a></li></ul></li>
@@ -208,8 +208,9 @@ supported&quot; and either degrade or report the missing module clearly.</li>
 resolve to loopback, private, link-local or otherwise internal addresses,
 except where its operator has explicitly allowed one. It SHOULD check at
 registration and again on every call.</li>
-<li>The host MUST NOT follow redirects on calls to a plugin. The plugin SHOULD NOT
-follow redirects on calls to the host.</li>
+<li>The host MUST NOT follow redirects on calls to a plugin, and the plugin MUST NOT
+follow redirects on calls to the host. Both carry the pairwise secret, and a
+redirect would hand it to another origin.</li>
 <li>The host SHOULD time out plugin calls. 15 seconds is RECOMMENDED.</li>
 <li>The plugin MUST call the host at its canonical origin. A host MAY answer a
 request on any other origin with <code>308</code> (GET, HEAD) or <code>404</code> (all other
@@ -264,10 +265,10 @@ answer <code>500</code>.</p>
 }</code></pre></div>
 <div class="scroll"><table class="pair"><thead><tr><th>Field</th><th>Meaning</th></tr></thead>
 <tbody><tr><td data-l="Field"><code>id</code></td><td data-l="Meaning">Stable user id, a number or string. Use this for identity</td></tr>
-<tr><td data-l="Field"><code>email</code>, <code>name</code></td><td data-l="Meaning">Display values. A host MAY mask them as <code>***</code>, so a plugin MUST NOT rely on them</td></tr>
+<tr><td data-l="Field"><code>email</code>, <code>name</code></td><td data-l="Meaning">Display values. A host MAY mask them as <code>***</code>, so a plugin MUST NOT rely on them. A plugin that needs the email asks for it, see <a href="#89-knowing-who-is-signed-in">8.9</a></td></tr>
 <tr><td data-l="Field"><code>role</code></td><td data-l="Meaning">Comma-separated role names</td></tr>
 <tr><td data-l="Field"><code>permissions</code></td><td data-l="Meaning">Only the permissions <strong>this plugin</strong> declared and this user holds</td></tr>
-<tr><td data-l="Field"><code>pii_reveal</code></td><td data-l="Meaning">Whether the user may see protected fields on the host. It grants the plugin nothing</td></tr>
+<tr><td data-l="Field"><code>pii_reveal</code></td><td data-l="Meaning">Whether the user may see protected fields on the host. It grants the plugin nothing by itself, see <a href="#88-seeing-real-contact-details">8.8</a></td></tr>
 <tr><td data-l="Field"><code>acting_token</code></td><td data-l="Meaning">OPTIONAL proof of this user&#39;s request, see <a href="#46-acting-for-a-user">4.6</a></td></tr></tbody></table></div>
 <p>A plugin MUST trust this header only after the secret check, and MUST enforce
 its own permissions from <code>permissions</code>. The host has authorized entry to the
@@ -287,9 +288,9 @@ plugin, not each action inside it.</p>
 <tr><td data-l="Status">503</td><td data-l="error"><code>plugin_api_unavailable</code></td><td data-l="Cause">The host holds no secret for this plugin</td></tr></tbody></table></div>
 <p>Host API routes MUST NOT use cookies.</p>
 <h3 id="46-acting-for-a-user"><a href="#46-acting-for-a-user"><span class="n">4.6</span> Acting for a user</a></h3>
-<p>When a plugin performs a write because a signed-in user asked for it, it SHOULD
+<p>When a plugin calls the host because a signed-in user asked for it, it SHOULD
 return that user&#39;s <code>acting_token</code> as <code>x-acting-user-token</code>. This lets the host
-attribute the change with proof.</p>
+attribute a change with proof, and decide what a search may match (<a href="#86-searching-labelled-fields">8.6</a>).</p>
 <ul>
 <li>The token is opaque. A plugin MUST NOT parse, store or log it.</li>
 <li>The host MUST bind the token to the tenant, the plugin, the user and a short
@@ -339,12 +340,12 @@ seconds is RECOMMENDED).</p>
 <p>All are OPTIONAL.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
 <tbody><tr><td data-l="Field"><code>trustLevel</code></td><td data-l="Type">string</td><td data-l="Meaning"><code>server-only</code>, <code>sandboxed-ui</code> or <code>trusted-ui</code>, see <a href="#53-trust-levels">5.3</a></td></tr>
-<tr><td data-l="Field"><code>capabilities</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Extra powers needing their own approval. Defined: <code>taxonomy:create</code></td></tr>
+<tr><td data-l="Field"><code>capabilities</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Extra powers needing their own approval. Defined: <code>taxonomy:create</code>, <code>publish:trigger</code>, <code>identity:email</code> (<a href="#89-knowing-who-is-signed-in">8.9</a>), and <code>lookup:</code> (<a href="#87-looking-up-an-email-address">8.7</a>) or <code>reveal:</code> (<a href="#88-seeing-real-contact-details">8.8</a>) followed by a page type</td></tr>
 <tr><td data-l="Field"><code>hooks</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Any of <code>create</code>, <code>submission</code>, <code>update</code>, <code>publish</code>, <code>unpublish</code>, <code>delete</code></td></tr>
 <tr><td data-l="Field"><code>publishTarget</code></td><td data-l="Type">boolean</td><td data-l="Meaning">Receives publish traffic, see section <a href="#12-publish-targets">12</a></td></tr>
 <tr><td data-l="Field"><code>autoPublishTypes</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Owned types the host republishes on save once they are live</td></tr>
 <tr><td data-l="Field"><code>autoTenant</code></td><td data-l="Type">boolean</td><td data-l="Meaning">Supports enrollment, see section <a href="#7-tenant-enrollment">7</a></td></tr>
-<tr><td data-l="Field"><code>tenantVars</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Names of plugin settings to copy per tenant, see <a href="#58-tenant-variables">5.8</a></td></tr>
+<tr><td data-l="Field"><code>tenantVars</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Names of plugin settings an admin can set per tenant, see <a href="#58-tenant-variables">5.8</a></td></tr>
 <tr><td data-l="Field"><code>nav</code></td><td data-l="Type">object[]</td><td data-l="Meaning">Admin navigation, see <a href="#54-navigation">5.4</a></td></tr>
 <tr><td data-l="Field"><code>permissions</code></td><td data-l="Type">object[]</td><td data-l="Meaning">Plugin permissions, see <a href="#55-permissions">5.5</a></td></tr>
 <tr><td data-l="Field"><code>assets</code></td><td data-l="Type">object[]</td><td data-l="Meaning">Browser scripts and styles, see <a href="#56-assets">5.6</a></td></tr>
@@ -424,9 +425,12 @@ in API reads, and MUST never publish <code>phi</code>. A host that does not supp
 refuse the manifest or warn the admin. It MUST NOT ignore the declaration
 silently.</p>
 <h3 id="58-tenant-variables"><a href="#58-tenant-variables"><span class="n">5.8</span> Tenant variables</a></h3>
-<p><code>tenantVars</code> lists up to 64 unique names matching <code>^[A-Z][A-Z0-9_]{0,127}$</code>. The
-host forwards the <strong>names</strong> at enrollment. The plugin copies its own current
-values into the new tenant&#39;s record. Values never travel in this direction.</p>
+<p><code>tenantVars</code> lists up to 64 unique names matching <code>^[A-Z][A-Z0-9_]{0,127}$</code>. An
+admin can set a value for each through the routes in <a href="#74-rotation-revocation-and-settings">7.4</a>. A setting without one
+uses the plugin&#39;s own value.</p>
+<p>A plugin MUST NOT copy its own values into a tenant&#39;s record, or return any value
+to a host. They are often credentials, and whoever enrolls would be able to read
+them.</p>
 <p>These names are reserved: <code>CMS_URL</code>, <code>PLUGIN_SECRET</code>, <code>SIGN_KEY</code>,
 <code>PUBLIC_BASE_URL</code>, <code>CMS_TENANT_ID</code>, <code>CMS_TENANT_REF</code>, <code>CMS_TENANT_LEGACY</code>,
 <code>TENANTS</code>.</p>
@@ -462,6 +466,8 @@ another.</p>
 <tr><td data-l="Request"><code>assets</code> entry</td><td data-l="Grants">Serving those exact bytes to browsers</td></tr>
 <tr><td data-l="Request"><code>filePrefixes</code> entry</td><td data-l="Grants">Exclusive use of that prefix and everything below it</td></tr>
 <tr><td data-l="Request"><code>capabilities</code> entry</td><td data-l="Grants">That capability</td></tr>
+<tr><td data-l="Request"><code>publishTarget</code>, for one page type or all</td><td data-l="Grants">Receiving published pages of that type, see <a href="#121-what-a-target-receives">12.1</a></td></tr>
+<tr><td data-l="Request"><code>publishTarget</code>, for contact details</td><td data-l="Grants">Receiving emails and phone numbers unmasked, see <a href="#121-what-a-target-receives">12.1</a></td></tr>
 <tr><td data-l="Request"><code>trusted-ui</code></td><td data-l="Grants">Rendering inside the admin interface</td></tr></tbody></table></div>
 <ul>
 <li>The effective write scope is the approved owned types plus approved
@@ -500,14 +506,16 @@ host it is gains nothing.</p>
 <div class="code"><pre tabindex="0"><code class="json">{
   <i class="k">&quot;tenant&quot;</i>: <i class="s">&quot;https://cms.example.com&quot;</i>,
   <i class="k">&quot;plugin_id&quot;</i>: <i class="s">&quot;events&quot;</i>,
-  <i class="k">&quot;ticket&quot;</i>: <i class="s">&quot;64 lower-case hex characters&quot;</i>,
-  <i class="k">&quot;tenant_vars&quot;</i>: [<i class="s">&quot;EMAIL_FROM&quot;</i>]
+  <i class="k">&quot;ticket&quot;</i>: <i class="s">&quot;64 lower-case hex characters&quot;</i>
 }</code></pre></div>
 <p>The ticket MUST carry 256 bits of entropy, be single-use, expire within five
 minutes, be stored only as a hash, and be bound to the plugin id and the
 registered URL.</p>
-<p>The plugin MUST validate <code>tenant</code> as a public HTTPS origin and SHOULD support an
-operator allow-list and rate limiting. On success it answers:</p>
+<p>The plugin MUST validate <code>tenant</code> as a public HTTPS origin, and MUST enroll a new
+tenant only when its operator has listed that origin. Without a list, only
+tenants it already holds may enroll again. It SHOULD limit the request rate. It
+MUST ignore members it does not know: earlier drafts sent <code>tenant_vars</code>. On
+success it answers:</p>
 <div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;ok&quot;</i>: <i class="s">true</i>, <i class="k">&quot;tenant&quot;</i>: <i class="s">&quot;https://cms.example.com&quot;</i>, <i class="k">&quot;ref&quot;</i>: <i class="s">&quot;3f2a91c04be7d815&quot;</i>, <i class="k">&quot;rotated&quot;</i>: <i class="s">false</i> }</code></pre></div>
 <p><code>ref</code> is the first 16 hex characters of the SHA-256 of the tenant id. It can
 identify the tenant in public plugin URLs without revealing its origin. It is
@@ -546,11 +554,15 @@ credentials can fail or persist for the length of that cache.</p>
 and answers <code>{ &quot;ok&quot;: true, &quot;tenant&quot;: &quot;...&quot; }</code>, or <code>409 legacy_tenant</code> when the
 tenant is fixed in the plugin&#39;s own configuration.</p>
 <p><code>GET</code> and <code>PUT /__plugin/tenants/config</code> are OPTIONAL and authenticated. They let
-an admin manage that tenant&#39;s variables:</p>
+an admin manage that tenant&#39;s variables. They are write-only: a plugin MUST NOT
+return a value, and a host MUST NOT show one.</p>
 <ul>
-<li><code>GET</code> answers <code>{ &quot;ok&quot;: true, &quot;tenant&quot;: &quot;...&quot;, &quot;vars&quot;: { &quot;NAME&quot;: &quot;value&quot; } }</code>.</li>
-<li><code>PUT</code> takes <code>{ &quot;vars&quot;: { &quot;NAME&quot;: &quot;value&quot; } }</code> and changes only the names given.
-<code>null</code> or <code>&quot;&quot;</code> removes one.</li>
+<li><code>GET</code> answers <code>{ &quot;ok&quot;: true, &quot;tenant&quot;: &quot;...&quot;, &quot;vars&quot;: { &quot;NAME&quot;: &quot;&quot; }, &quot;configured&quot;: [&quot;NAME&quot;] }</code>.
+<code>configured</code> lists the names that have a value for this tenant. Every value in
+<code>vars</code> is blank.</li>
+<li><code>PUT</code> takes <code>{ &quot;vars&quot;: { &quot;NAME&quot;: &quot;value&quot; }, &quot;clear&quot;: [&quot;OTHER&quot;] }</code>. It sets the
+names in <code>vars</code> that have a value and removes the names in <code>clear</code>. A blank or
+<code>null</code> value changes nothing, so a form can be saved without retyping secrets.</li>
 <li>Errors: 400 <code>invalid_vars</code>, <code>invalid_variable</code>, <code>invalid_value</code>; 404
 <code>tenant_not_found</code>; 409 or 501 <code>tenant_config_unavailable</code>; 413
 <code>value_too_large</code>.</li>
@@ -620,7 +632,8 @@ array&#39;s length. To add or remove an item, send the complete array.</li>
 </ol>
 <h3 id="85-masked-values"><a href="#85-masked-values"><span class="n">8.5</span> Masked values</a></h3>
 <p>A host MAY mask personal data in API responses. The default mask is <code>***</code>, which
-no plugin can mistake for a value. When a page is masked, <code>name</code> and <code>slug</code> can
+no plugin can mistake for a value. An admin can let a plugin see the real values
+of a page type, see <a href="#88-seeing-real-contact-details">8.8</a>. When a page is masked, <code>name</code> and <code>slug</code> can
 be masked as well.</p>
 <p>A plugin that shows records to people can send <code>x-mask-style: partial</code> to tell
 them apart. A host that does not support partial masks ignores the header and
@@ -651,6 +664,125 @@ address or a lookup key. A partial mask can look like a real address.</li>
 to guess. A plugin SHOULD ask for it only where a person needs to tell records
 apart.</li>
 </ul>
+<h3 id="86-searching-labelled-fields"><a href="#86-searching-labelled-fields"><span class="n">8.6</span> Searching labelled fields</a></h3>
+<p>Which pages a search returns says something about them. If a plugin could search
+a value it is shown as <code>***</code>, it could work the value out one character at a
+time. So a filter or search on a masked value is itself a disclosure.</p>
+<p>A <em>labelled field</em> is one declared in <code>sensitiveFields</code> (<a href="#57-content-types">5.7</a>) for the page type,
+by the plugin that owns the type or by the host&#39;s own configuration. The label
+decides, not the name of the field: a field called <code>email</code> without a label is not
+covered, and one called <code>badge</code> with a label is. <code>GET /content-meta</code> lists the
+labelled fields of each type as <code>sensitive_fields</code>.</p>
+<p>A host that supports <code>sensitiveFields</code> MUST apply these rules:</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Request</th><th>Allowed</th></tr></thead>
+<tbody><tr><td data-l="Request"><code>range_key</code> on a labelled field</td><td data-l="Allowed">Never</td></tr>
+<tr><td data-l="Request"><code>field_key</code>, or <code>path</code> in a search, on a labelled field</td><td data-l="Allowed">Only for a permitted user</td></tr>
+<tr><td data-l="Request">Free text, or a path above a labelled field</td><td data-l="Allowed">Yes, but labelled fields are left out unless there is a permitted user</td></tr>
+<tr><td data-l="Request"><code>sort</code> on a labelled field</td><td data-l="Allowed">Ignored, as an unknown value is</td></tr></tbody></table></div>
+<p>A <em>permitted user</em> is one the host has confirmed from <code>x-acting-user-token</code>, whose
+session is still live, and whose own role allows them to see personal data. The
+host MUST NOT accept <code>x-acting-user-id</code>, a statement by the plugin, or the token of
+a background job instead. Owning the page type is no exception.</p>
+<ul>
+<li>A refused request answers <code>403 { &quot;error&quot;: &quot;masked_field&quot;, &quot;field&quot;: &quot;email&quot; }</code>. A
+search across several types is refused when any of them labels the field.</li>
+<li>Results are masked as in any other read (<a href="#85-masked-values">8.5</a>, <a href="#88-seeing-real-contact-details">8.8</a>).</li>
+<li>The host SHOULD limit how many of these searches one user can make through one
+plugin, answering <code>429 sensitive_search_limited</code>. It SHOULD log each one, without
+the search text.</li>
+</ul>
+<p>A host MAY mask more than the labelled fields (<a href="#85-masked-values">8.5</a>). Those other values can still
+be searched, so a plugin with read access to the type <strong>can work them out</strong> by
+guessing. A plugin that owns a page type SHOULD label every personal field in it.</p>
+<h3 id="87-looking-up-an-email-address"><a href="#87-looking-up-an-email-address"><span class="n">8.7</span> Looking up an email address</a></h3>
+<p>This route is OPTIONAL. A host without it answers <code>404</code>.</p>
+<p>A plugin sometimes has to recognize a person by an address it was given, for
+example on a public form, where no user is signed in. <code>POST /pages/lookup</code>
+answers that and nothing else. It is not a search: section <a href="#86-searching-labelled-fields">8.6</a> applies to every
+list and search as before.</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;contact&quot;</i>, <i class="k">&quot;fields&quot;</i>: [<i class="s">&quot;email[*].email&quot;</i>], <i class="k">&quot;value&quot;</i>: <i class="s">&quot;jane@example.com&quot;</i> }</code></pre></div>
+<p>It answers the ids of up to 100 pages that hold the address, or an empty list:</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;ids&quot;</i>: [<i class="s">42</i>] }</code></pre></div>
+<ul>
+<li>The plugin needs read scope for the type <strong>and</strong> the approved capability
+<code>lookup:contact</code>, named after the page type. The host MUST NOT infer it from read
+or write access.</li>
+<li>An approved plugin gets an answer whoever is using it: no user, or a user who may
+not see the field. This differs from section <a href="#86-searching-labelled-fields">8.6</a> on purpose.</li>
+<li>The host MUST match the whole address, ignoring case. It MUST NOT accept part of
+one, a pattern, a range or several values.</li>
+<li>The host MUST also match addresses it stored before the field was labelled, or
+refuse the lookup until it can.</li>
+<li><code>fields</code> names 1 to 8 labelled fields of class <code>pii</code> and kind <code>email</code> that allow
+exact search. The host MUST refuse any other field. Phone and identity numbers are
+short enough to try one after another.</li>
+<li>The host MUST return ids only, lowest first, not which field matched. Pages read by
+id stay masked. Several pages can hold one address, and the lowest id is not
+always the oldest page. Which page to use is the plugin&#39;s choice.</li>
+<li>The host MUST limit how many lookups a plugin can make. It SHOULD give each user
+confirmed from <code>x-acting-user-token</code> a separate allowance, so that traffic on a
+public page cannot use up theirs. It MUST log each lookup, without the address.</li>
+</ul>
+<p>The answer still discloses something: an approved plugin can check whether an
+address is on record, and guess at addresses within the limit. The host SHOULD say
+so where an admin approves it. A plugin MUST NOT show the outcome to an
+unidentified visitor.</p>
+<p>An error means &quot;unknown&quot;, not &quot;no such person&quot;. A plugin MUST NOT create a record
+because a lookup failed.</p>
+<p>Errors: 400 <code>invalid_body</code>, <code>page_type_required</code>, <code>invalid_fields</code>,
+<code>invalid_value</code>; 403 <code>forbidden_page_type</code>, <code>forbidden_capability</code>; 429
+<code>lookup_limited</code>.</p>
+<h3 id="88-seeing-real-contact-details"><a href="#88-seeing-real-contact-details"><span class="n">8.8</span> Seeing real contact details</a></h3>
+<p>Some plugins cannot work with masked values. One that emails guests needs their
+addresses. Such a plugin requests <code>reveal:</code> followed by a page type, for example
+<code>reveal:guest</code>, in <code>capabilities</code>.</p>
+<ul>
+<li>The plugin needs read scope for the type <strong>and</strong> the approved capability. The host
+MUST NOT infer it from read or write access, or from owning the type. There is no
+wildcard.</li>
+<li>For an approved type the host sends names, emails, phone numbers and labelled
+fields of class <code>pii</code> as they are stored, in every page response. Fields of class
+<code>phi</code> MUST stay masked.</li>
+<li>When a request names an acting user, the host MUST also check that user. It sends
+real values only when <code>x-acting-user-token</code> proves the user and they hold
+<code>pii:reveal</code>. <code>x-acting-user-id</code> alone is not proof, so the values stay masked.</li>
+<li>A request that names no user is a background task or a public page. The approval
+alone decides.</li>
+<li>A plugin that sends real values without a user, for example on a schedule, MUST make
+sure someone who holds <code>pii:reveal</code> chose what is sent and where. Otherwise a user
+who may not see the values can have them delivered.</li>
+<li>A plugin MUST send the acting user&#39;s token on every call it makes for a signed-in
+user. A host cannot detect a plugin that leaves it out, so the approval is a
+decision to trust the plugin with the data. The host SHOULD say so where an admin
+approves it.</li>
+<li>A plugin can be refused at any time: the approval can be revoked, and another user
+may not hold the permission. It MUST still handle masked values as 8.5 says, and
+MUST NOT treat two masked records as the same person.</li>
+<li><code>x-mask-style: partial</code> still masks the values. A plugin can use it where it does
+not need the real ones.</li>
+<li>The host MUST log each reveal with the plugin, the user if there is one, and the
+pages, without the values.</li>
+</ul>
+<h3 id="89-knowing-who-is-signed-in"><a href="#89-knowing-who-is-signed-in"><span class="n">8.9</span> Knowing who is signed in</a></h3>
+<p><code>id</code> in <code>x-cms-user</code> identifies the user, and a plugin SHOULD use it for its own
+records. Some plugins must match the user to an email address that a person typed,
+for example the approver named in a rule. Such a plugin requests <code>identity:email</code> in
+<code>capabilities</code>.</p>
+<ul>
+<li>Without an approval the host sends <code>***</code> for <code>email</code>. With one, it sends the
+signed-in user&#39;s own address in the <code>x-cms-user</code> header. <code>name</code> can stay masked.</li>
+<li>The host MUST NOT send an address that several users share, because it does not say
+which of them is signed in. It sends <code>***</code> instead.</li>
+<li>The approval covers the signed-in user only. It gives no access to other users&#39;
+addresses, or to addresses in pages.</li>
+<li>A plugin MUST treat a masked email or name as nobody. It MUST NOT compare <code>***</code> with
+<code>***</code>, and MUST NOT store it as an owner, approver or recipient.</li>
+<li>When a rule depends on who someone is, and either side is masked, the plugin MUST
+refuse the action. An example is a rule that nobody approves their own request.</li>
+<li>A signed-in user without <code>pii:reveal</code> reads their own address as <code>***</code> in a page. A
+plugin that knows the address can ask which pages hold it, with <code>field_key</code> and
+<code>field_values</code> on <code>GET /pages</code>, if the field is not labelled (<a href="#57-content-types">5.7</a>).</li>
+</ul>
 <h2 id="9-host-api-core"><a href="#9-host-api-core"><span class="n">9.</span> Host API: core</a></h2>
 <p>All paths are under <code>/__cms</code> and require the headers in <a href="#45-plugin-to-host-requests">4.5</a>. Reads need read
 scope for the page type and writes need write scope.</p>
@@ -659,6 +791,7 @@ scope for the page type and writes need write scope.</p>
 <tr><td data-l="Method and path"><code>GET /pages</code></td><td data-l="Purpose">List pages of one type</td></tr>
 <tr><td data-l="Method and path"><code>POST /pages/list-batch</code></td><td data-l="Purpose">Several lists in one call</td></tr>
 <tr><td data-l="Method and path"><code>POST /pages/search</code></td><td data-l="Purpose">Search across types</td></tr>
+<tr><td data-l="Method and path"><code>POST /pages/lookup</code></td><td data-l="Purpose">OPTIONAL. Find pages by an exact email address, see <a href="#87-looking-up-an-email-address">8.7</a></td></tr>
 <tr><td data-l="Method and path"><code>GET /pages/:id</code></td><td data-l="Purpose">Read one page</td></tr>
 <tr><td data-l="Method and path"><code>POST /pages</code></td><td data-l="Purpose">Create</td></tr>
 <tr><td data-l="Method and path"><code>POST /pages/batch</code></td><td data-l="Purpose">Create many</td></tr>
@@ -689,7 +822,8 @@ scope for the page type and writes need write scope.</p>
 <div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;pages&quot;</i>: [], <i class="k">&quot;total&quot;</i>: <i class="s">0</i>, <i class="k">&quot;limit&quot;</i>: <i class="s">50</i>, <i class="k">&quot;offset&quot;</i>: <i class="s">0</i> }</code></pre></div>
 <p>Results are ordered by <code>updated_at</code> then <code>id</code>, both descending. With
 <code>include_tags</code>, <code>tags</code> is a list of <code>{ id, name, taxonomy, taxonomy_slug }</code>. An
-equality filter on an encrypted field matches nothing.</p>
+equality filter on a labelled field needs a permitted user, and <code>q</code> leaves labelled
+fields out without one (<a href="#86-searching-labelled-fields">8.6</a>).</p>
 <p><code>pointer_value</code> and <code>field_value</code> are compared as text, so they match only values
 stored as strings. A numeric range matches only values stored as numbers. Store
 an attribute that will be filtered in the form the filter needs.</p>
@@ -698,7 +832,8 @@ an attribute that will be filtered in the form the filter needs.</p>
 <code>invalid_pointer_key</code>, <code>too_many_pointer_values</code>,
 <code>field_key_and_value_required_together</code>, <code>invalid_field_key</code>,
 <code>too_many_field_values</code>, <code>range_key_and_bound_required_together</code>,
-<code>invalid_range_key</code>. With <code>include_live_status</code>: 403 <code>forbidden_live_source</code>, 503
+<code>invalid_range_key</code>. From 8.6: 403 <code>masked_field</code>, 429
+<code>sensitive_search_limited</code>. With <code>include_live_status</code>: 403 <code>forbidden_live_source</code>, 503
 <code>live_source_unavailable</code>.</p>
 <h3 id="92-post-pageslist-batch"><a href="#92-post-pageslist-batch"><span class="n">9.2</span> <code>POST /pages/list-batch</code></a></h3>
 <div class="code"><pre tabindex="0"><code class="json">{
@@ -723,7 +858,8 @@ an attribute that will be filtered in the form the filter needs.</p>
     <i class="k">&quot;sessions&quot;</i>: { <i class="k">&quot;pages&quot;</i>: [], <i class="k">&quot;groups&quot;</i>: [{ <i class="k">&quot;tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;pages&quot;</i>: [] }] }
   }
 }</code></pre></div>
-<p>Errors: 400 <code>invalid_query</code>, <code>duplicate_key</code>; 413 <code>batch_too_large</code> with <code>max</code>.</p>
+<p>Errors: 400 <code>invalid_query</code>, <code>duplicate_key</code>; 403 <code>masked_field</code> and 429
+<code>sensitive_search_limited</code> (<a href="#86-searching-labelled-fields">8.6</a>); 413 <code>batch_too_large</code> with <code>max</code>.</p>
 <h3 id="93-post-pagessearch"><a href="#93-post-pagessearch"><span class="n">9.3</span> <code>POST /pages/search</code></a></h3>
 <div class="code"><pre tabindex="0"><code class="json">{
   <i class="k">&quot;page_types&quot;</i>: [<i class="s">&quot;event&quot;</i>],
@@ -753,9 +889,11 @@ unencrypted blueprint path. An unknown value falls back to <code>updated_at</cod
   <i class="k">&quot;page_types&quot;</i>: [<i class="s">&quot;event&quot;</i>],
   <i class="k">&quot;sealed&quot;</i>: <i class="s">false</i>
 }</code></pre></div>
-<p><code>sealed</code> states whether encrypted fields were searched. A caller MUST NOT be able
-to turn that on by asking for it.</p>
-<p>Errors: 400 <code>invalid_body</code>, <code>invalid_criteria</code>, <code>page_type_required</code>.</p>
+<p><code>sealed</code> in the answer states whether labelled fields were searched, which takes
+a permitted user (<a href="#86-searching-labelled-fields">8.6</a>). A caller MUST NOT be able to turn that on by asking for
+it. It MAY send <code>&quot;sealed&quot;: false</code> to leave them out.</p>
+<p>Errors: 400 <code>invalid_body</code>, <code>invalid_criteria</code>, <code>page_type_required</code>; 403
+<code>masked_field</code> and 429 <code>sensitive_search_limited</code> (<a href="#86-searching-labelled-fields">8.6</a>).</p>
 <h3 id="94-get-pagesid"><a href="#94-get-pagesid"><span class="n">9.4</span> <code>GET /pages/:id</code></a></h3>
 <p>Answers <code>{ &quot;page&quot;: Page }</code>. Here <code>tags</code> is a list of tag <strong>ids</strong>. Accepts
 <code>include_live_status=1</code>. Errors: 400 <code>invalid_id</code>, 404 <code>not_found</code>.</p>
@@ -864,7 +1002,10 @@ approved capability <code>taxonomy:create</code>; otherwise the host answers
 <code>403 { &quot;error&quot;: &quot;forbidden_capability&quot;, &quot;capability&quot;: &quot;taxonomy:create&quot; }</code>.</p>
 <h2 id="10-host-api-optional-modules"><a href="#10-host-api-optional-modules"><span class="n">10.</span> Host API: optional modules</a></h2>
 <h3 id="101-publishing"><a href="#101-publishing"><span class="n">10.1</span> Publishing</a></h3>
-<p><code>POST /pages/publish</code> takes <code>{ &quot;ids&quot;: [...] }</code>, at most 100:</p>
+<p><code>POST /pages/publish</code> makes drafts public, so it needs the approved capability
+<code>publish:trigger</code> as well as write scope for each page. Without it the host answers
+<code>403 { &quot;error&quot;: &quot;forbidden_capability&quot;, &quot;capability&quot;: &quot;publish:trigger&quot; }</code>. It takes
+<code>{ &quot;ids&quot;: [...] }</code>, at most 100:</p>
 <div class="code"><pre tabindex="0"><code class="json">{
   <i class="k">&quot;published&quot;</i>: [<i class="s">1201</i>],
   <i class="k">&quot;errors&quot;</i>: [{ <i class="k">&quot;index&quot;</i>: <i class="s">1</i>, <i class="k">&quot;id&quot;</i>: <i class="s">1202</i>, <i class="k">&quot;error&quot;</i>: <i class="s">&quot;publish_failed&quot;</i>, <i class="k">&quot;failed_targets&quot;</i>: [<i class="s">&quot;plugin:search&quot;</i>] }],
@@ -1068,8 +1209,8 @@ quickly, and SHOULD queue slow work.</li>
 against loops.</li>
 </ul>
 <h2 id="12-publish-targets"><a href="#12-publish-targets"><span class="n">12.</span> Publish targets</a></h2>
-<p><em>Module: Publishing.</em> A plugin with <code>publishTarget: true</code> receives published
-content. These calls are <strong>awaited</strong>. A non-2xx answer is reported to the editor
+<p><em>Module: Publishing.</em> A plugin with <code>publishTarget: true</code> can receive published
+content, once an admin approves it (<a href="#121-what-a-target-receives">12.1</a>). These calls are <strong>awaited</strong>. A non-2xx answer is reported to the editor
 as a failed target.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Request</th><th>Body</th><th>Required</th></tr></thead>
 <tbody><tr><td data-l="Request"><code>POST /__plugin/publish/page</code></td><td data-l="Body">Snapshot</td><td data-l="Required">Yes</td></tr>
@@ -1099,6 +1240,21 @@ operation. <code>publish/page</code> is an upsert by <code>uuid</code>, and remo
 <li>A target that stores tags separately SHOULD implement <code>publish/tags</code>.
 Otherwise a renamed tag stays stale until its pages are published again.</li>
 </ul>
+<h3 id="121-what-a-target-receives"><a href="#121-what-a-target-receives"><span class="n">12.1</span> What a target receives</a></h3>
+<p><code>publishTarget</code> is a request. It does not say which pages the plugin wants, so the
+admin decides, separately from any read access:</p>
+<ul>
+<li><strong>Page types.</strong> The host MUST NOT send a page unless an admin approved its type,
+or all types, for this target. It MUST NOT send the tag catalogue to a target
+with no approved type.</li>
+<li><strong>Contact details.</strong> The host MUST mask emails and phone numbers in <code>lect</code> with
+<code>***</code>, in pages and in tags, unless an admin approved them for this target. The
+page&#39;s own <code>name</code> and <code>slug</code> are sent as they are.</li>
+<li><strong>Removals.</strong> <code>publish/remove</code> and <code>publish/remove-tag</code> MUST always be sent, even
+to a target with no approval, so that taking a page down works everywhere.</li>
+</ul>
+<p>A page that no target may receive is reported as <code>no_publish_targets</code>, not as
+published.</p>
 <h2 id="13-admin-ui"><a href="#13-admin-ui"><span class="n">13.</span> Admin UI</a></h2>
 <p><em>Module: Admin UI.</em></p>
 <h3 id="131-routing"><a href="#131-routing"><span class="n">13.1</span> Routing</a></h3>
@@ -1113,6 +1269,15 @@ proxies anything.</li>
 authorization headers.</li>
 <li>The host MUST remove <code>set-cookie</code> from plugin responses, apply its own content
 security policy, and send <code>cache-control: no-store</code>.</li>
+<li>The host MUST check the content type without regard to case, and send only the
+type it checked. A response with several types is treated as its first.</li>
+</ul>
+<div class="scroll"><table class="pair"><thead><tr><th>Plugin sends</th><th>Host does</th></tr></thead>
+<tbody><tr><td data-l="Plugin sends"><code>text/html</code></td><td data-l="Host does">Sanitizes it (<a href="#133-sanitizing">13.3</a>) and sends it as UTF-8</td></tr>
+<tr><td data-l="Plugin sends">JSON, PDF, plain text, CSV, Office files, archives, PNG, JPEG, GIF, WebP, audio, video</td><td data-l="Host does">Passes it on</td></tr>
+<tr><td data-l="Plugin sends">JavaScript</td><td data-l="Host does">Sends it as <code>text/plain</code>. Scripts come only from approved assets (<a href="#56-assets">5.6</a>)</td></tr>
+<tr><td data-l="Plugin sends">SVG, XHTML, XML, an unknown type or none</td><td data-l="Host does">Sends it with a policy that blocks scripts, such as <code>default-src &#39;none&#39;; sandbox</code>. It still works as an image or a download</td></tr></tbody></table></div>
+<ul>
 <li>Redirects from the plugin SHOULD be paths under <code>/admin/plugins/&lt;id&gt;/</code>.</li>
 </ul>
 <h3 id="132-response-modes"><a href="#132-response-modes"><span class="n">13.2</span> Response modes</a></h3>
@@ -1128,7 +1293,7 @@ security policy, and send <code>cache-control: no-store</code>.</li>
 <tr><td data-l="Response header"><code>x-cms-editor-page-id</code></td><td data-l="Meaning">Joins the host&#39;s collaborative editing for that page. The plugin MUST own its type</td></tr></tbody></table></div>
 <h3 id="133-sanitizing"><a href="#133-sanitizing"><span class="n">13.3</span> Sanitizing</a></h3>
 <p>The host MUST remove from plugin HTML: <code>&lt;script&gt;</code> elements that do not refer to
-an approved asset, inline script bodies, <code>on*</code> attributes, and <code>javascript:</code>,
+an approved asset, inline script bodies, <code>on*</code> and <code>srcdoc</code> attributes, and <code>javascript:</code>,
 <code>vbscript:</code> and non-image <code>data:</code> URLs. For approved scripts and stylesheets it
 MUST set the integrity hash itself.</p>
 <p>Plugins MUST NOT depend on inline scripts, inline event handlers or inline
@@ -1159,6 +1324,10 @@ be prefixed with the plugin id.</li>
 </ul>
 <p>Templates contain no data and are cached, so they MUST NOT contain anything
 confidential.</p>
+<p>Templates are not approved like assets, so the host MUST make sure that they can
+only be read as data. Through the admin proxy it MUST serve only <code>.json</code> and
+<code>.liquid</code> files, only for a <code>trusted-ui</code> plugin, as <code>application/json</code> or
+<code>text/plain</code>, and without passing on the plugin&#39;s response headers.</p>
 <h3 id="135-forms"><a href="#135-forms"><span class="n">13.5</span> Forms</a></h3>
 <p>The host MAY add a hidden <code>_cms_once</code> field to forms to stop double submission. A
 second submission with the same token answers <code>409</code> for scripted requests, or a
@@ -1301,14 +1470,20 @@ everything the plugin serves there later.</li>
 <li><em>Untrusted markup.</em> Treat all plugin HTML, template output and headers as
 untrusted, even from a trusted plugin.</li>
 <li><em>Data minimization.</em> Mask personal data by default and send identifiers, not
-content, in hooks.</li>
+content, in hooks. Keep labelled fields out of searches too (<a href="#86-searching-labelled-fields">8.6</a>), and send a
+publish target only what was approved for it (<a href="#121-what-a-target-receives">12.1</a>).</li>
+<li><em>Scripts outside approved assets.</em> Every other route that returns plugin bytes
+on the host&#39;s origin is a way to run an unapproved script. Apply 13.1 and 13.4
+to all of them.</li>
 </ul>
 <p><strong>For plugins</strong></p>
 <ul>
 <li>Check the secret before anything else, including before parsing <code>x-cms-user</code>.</li>
 <li>Keep tenants apart. Partition every cache, queue and stored record by tenant
 id.</li>
-<li>Never use input to choose the host URL.</li>
+<li>Never use input to choose the host URL, and never follow a redirect with the
+pairwise secret.</li>
+<li>Never return a stored setting or credential, not even to the host that set it.</li>
 <li>Check permissions on each admin action. Navigation visibility is not access
 control.</li>
 <li>Public endpoints need their own signatures, made with a key other than the
@@ -1387,6 +1562,12 @@ update cannot trigger it again.</p>
 <li class="check">Implements every route in section <a href="#9-host-api-core">9</a> with the stated error codes</li>
 <li class="check">Follows the lect merge and seeding rules (<a href="#83-blueprint-entries">8.3</a>, <a href="#84-merge-rules">8.4</a>)</li>
 <li class="check">Preserves stored values when a mask is written back (<a href="#85-masked-values">8.5</a>)</li>
+<li class="check">Refuses filters and searches that would give away labelled fields (<a href="#86-searching-labelled-fields">8.6</a>)</li>
+<li class="check">Offers email lookup only with its own approval, a limit and a log, if at all (<a href="#87-looking-up-an-email-address">8.7</a>)</li>
+<li class="check">Shows real contact details only with an approval per type, and only to users who may see them (<a href="#88-seeing-real-contact-details">8.8</a>)</li>
+<li class="check">Sends a user&#39;s email to a plugin only with its approval, and never one that users share (<a href="#89-knowing-who-is-signed-in">8.9</a>)</li>
+<li class="check">Runs no plugin script that was not approved, whatever its type or path (<a href="#131-routing">13.1</a>, <a href="#134-templates">13.4</a>)</li>
+<li class="check">Sends publish targets only approved page types, with contact details masked (<a href="#121-what-a-target-receives">12.1</a>)</li>
 <li class="check">Answers <code>404</code> for modules it lacks (<a href="#3-conformance">3</a>)</li>
 </ul>
 <p><strong>Core plugin</strong></p>
@@ -1394,10 +1575,14 @@ update cannot trigger it again.</p>
 <li class="check">Serves a valid public manifest without secrets, with <code>protocolVersion</code> (<a href="#5-manifest">5</a>, <a href="#161-the-plugin-states-its-version">16.1</a>)</li>
 <li class="check">Rejects every other <code>/__plugin</code> route that lacks a valid secret (<a href="#43-host-to-plugin-requests">4.3</a>)</li>
 <li class="check">Resolves tenant, secret and host URL from one record (<a href="#43-host-to-plugin-requests">4.3</a>)</li>
+<li class="check">Enrolls only listed origins and never returns a setting (<a href="#72-post-__plugintenantsenroll">7.2</a>, <a href="#74-rotation-revocation-and-settings">7.4</a>)</li>
+<li class="check">Does not follow redirects from the host (<a href="#41-urls">4.1</a>)</li>
+<li class="check">Returns <code>acting_token</code> when it serves a signed-in user (<a href="#46-acting-for-a-user">4.6</a>)</li>
 <li class="check">Handles <code>forbidden_page_type</code> and missing modules clearly (<a href="#3-conformance">3</a>, <a href="#63-approvals">6.3</a>)</li>
 <li class="check">Inspects per-item <code>errors</code> in <code>200</code> batch responses (<a href="#96-post-pagesbatch">9.6</a>)</li>
 <li class="check">Ignores empty seeded items (<a href="#83-blueprint-entries">8.3</a>)</li>
 <li class="check">Treats write timeouts as unknown outcomes (<a href="#153-retries">15.3</a>)</li>
+<li class="check">Treats a masked name or email as nobody, and refuses decisions that depend on it (<a href="#89-knowing-who-is-signed-in">8.9</a>)</li>
 </ul>
 <h2 id="appendix-c-reference-host-notes"><a href="#appendix-c-reference-host-notes"><span class="n">Appendix C:</span> reference host notes</a></h2>
 <p><em>Informative.</em> These describe Worker CMS and are not requirements.</p>
@@ -1406,11 +1591,23 @@ update cannot trigger it again.</p>
 <li>Its implementation guide is <code>plugin-api.md</code>. Where plugins load
 their templates from is covered in
 <code>plugin-view-loading.md</code>.</li>
-<li>It masks <code>email</code> and <code>name</code> in <code>x-cms-user</code> in every case.</li>
+<li>It masks <code>name</code> in <code>x-cms-user</code> in every case, and <code>email</code> unless <code>identity:email</code>
+(<a href="#89-knowing-who-is-signed-in">8.9</a>) is approved. People with sub-accounts share one address, so theirs stays masked.</li>
 <li>It supports protocol version 1 only. A plugin that needs a newer version stays
 unavailable and the reason is written to the host&#39;s log.</li>
 <li>It caches manifests for about 60 seconds and times out plugin calls after 15.</li>
 <li>It supports the currencies <code>credit</code> and <code>diamond</code>.</li>
+<li>A permitted user (<a href="#86-searching-labelled-fields">8.6</a>) has the <code>pii:reveal</code> permission. Each user can make 600
+searches of labelled fields an hour through one plugin.</li>
+<li>It allows 300 email lookups (<a href="#87-looking-up-an-email-address">8.7</a>) an hour for each plugin, and another 300 for each
+signed-in user of it.</li>
+<li>It masks emails, phones and the names beside them by the name of the field, and
+labelled fields by their label. Only labelled fields are kept out of searches.
+Form settings are not masked by name: those that start with <code>label_</code>, such as
+<code>label_email</code>, and the switch <code>require_email</code>.</li>
+<li>Publishing approvals are under Plugins, on the plugin&#39;s page types screen.</li>
+<li>Where it masks contact details, it also masks the names stored beside them, such
+as <code>first_name</code>.</li>
 <li>It also accepts compiled section templates listed in <code>assets</code> under
 <code>/assets/sections/</code>. Portable plugins should ship Liquid sections.</li>
 </ul>

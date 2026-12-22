@@ -364,7 +364,7 @@ describe('plugin tenant configuration management', () => {
     return `access_token=${token}`;
   }
 
-  it('reads and writes declared tenant vars through the authenticated plugin API', async () => {
+  it('writes declared tenant vars without ever showing a stored value', async () => {
     const url = `https://plugin-tenant-config-${crypto.randomUUID()}.local`;
     const secret = 'server-secret';
     const manifest = {
@@ -402,11 +402,14 @@ describe('plugin tenant configuration management', () => {
         { headers },
       ));
       expect(edit.status).toBe(200);
-      const editData = bodyData(await edit.text());
+      const editHtml = await edit.text();
+      // The plugin here is on an old SDK that still returns values.
+      expect(editHtml).not.toContain('old-secret');
+      const editData = bodyData(editHtml);
       expect(editData.tenantConfigAvailable).toBe(true);
       expect(editData.tenantVars).toEqual([
-        { name: 'GITHUB_APP_ID', value: '123456' },
-        { name: 'GITHUB_APP_SECRET', value: 'old-secret' },
+        { name: 'GITHUB_APP_ID', isSet: true },
+        { name: 'GITHUB_APP_SECRET', isSet: true },
       ]);
 
       const row = await env.DB.prepare('SELECT id FROM plugins WHERE url = ?').bind(url).first<{ id: number }>();
@@ -424,7 +427,19 @@ describe('plugin tenant configuration management', () => {
       const update = requests.find((request) => request.path === '/__plugin/tenants/config' && request.body !== null);
       expect(update?.headers.get('x-plugin-secret')).toBe(secret);
       expect(update?.headers.get('x-cms-tenant')).toBe('https://cms.example.com');
-      expect(update?.body).toEqual({ vars: { GITHUB_APP_ID: '987654', GITHUB_APP_SECRET: null } });
+      // Blank keeps the stored secret: it is not mentioned at all.
+      expect(update?.body).toEqual({ vars: { GITHUB_APP_ID: '987654' }, clear: [] });
+
+      requests.length = 0;
+      const cleared = await worker.fetch(new Request(`http://localhost/admin/plugins-manage/${row!.id}/tenant-config`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ tenant_var_GITHUB_APP_ID: '', tenant_var_GITHUB_APP_SECRET: '', tenant_clear_GITHUB_APP_SECRET: '1' }),
+        redirect: 'manual',
+      }));
+      expect(cleared.status).toBe(302);
+      expect(requests.find((request) => request.path === '/__plugin/tenants/config')?.body)
+        .toEqual({ vars: { GITHUB_APP_SECRET: null }, clear: ['GITHUB_APP_SECRET'] });
     } finally {
       if (previousOrigin === undefined) delete testEnv.CANONICAL_ORIGIN;
       else testEnv.CANONICAL_ORIGIN = previousOrigin;
@@ -454,7 +469,7 @@ describe('plugin tenant configuration management', () => {
               return new Response(null, { status: 403 });
             }
             if (!enrollments || ++configReads <= 2) return new Response(null, { status: 403 });
-            return Response.json({ vars: { EMAIL_FROM: 'events@example.com', UNDECLARED: 'private' } });
+            return Response.json({ vars: { EMAIL_FROM: '' }, configured: ['EMAIL_FROM', 'UNDECLARED'] });
           }
           default:
             return new Response(null, { status: 404 });
@@ -476,7 +491,7 @@ describe('plugin tenant configuration management', () => {
     expect(await pending.json()).toMatchObject({ available: false, retryable: true });
     const ready = await worker.fetch(new Request(`${base}/tenant-config`, { headers }));
     expect(ready.headers.get('cache-control')).toBe('no-store');
-    expect(await ready.json()).toEqual({ available: true, values: { EMAIL_FROM: 'events@example.com' } });
+    expect(await ready.json()).toEqual({ available: true, configured: ['EMAIL_FROM'] });
     expect(enrollments).toBe(1);
   });
 });
@@ -1489,6 +1504,38 @@ describe('plugin admin proxy', () => {
     }
   });
 
+  it('opens the plugin editor for a form that asks for an email, but not for a page that holds one', async () => {
+    testEnv.PLUGIN_SECRET = 'server-secret';
+    const url = 'https://plugin-form-editview.local';
+    await env.DB.prepare('INSERT INTO plugins (label, url, enabled) VALUES (?, ?, 1)').bind('Events', url).run();
+    __injectPluginFetcher(url, {
+      fetch: async (input: RequestInfo | URL): Promise<Response> => {
+        const { pathname } = new URL(input instanceof Request ? input.url : input);
+        if (pathname === '/__plugin/manifest') return Response.json({ ...EVENTS_MANIFEST, editViews: ['event'] });
+        if (pathname === '/__plugin/edit') return new Response('<p>PLUGIN_FORM_BUILDER</p>', { headers: { 'content-type': 'text/html', 'x-cms-chrome': '1' } });
+        return new Response('nf', { status: 404 });
+      },
+    } as unknown as Fetcher);
+    const contact = { _type: 'form-contact', label_name: { mis: 'Name' }, label_email: { mis: 'Email' }, require_email: 'yes' };
+    const token = await signJWT(
+      { sub: '1', name: 'A', email: 'a@example.com', role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 },
+      testEnv.JWT_SECRET,
+    );
+    for (const [slug, lect, opens] of [
+      ['form-builder', { _blocks: [contact] }, true],
+      ['form-with-address', { _blocks: [{ ...contact, email: 'ada@example.com' }] }, false],
+    ] as const) {
+      const { id } = (await env.DB.prepare("INSERT INTO pages (name, slug, weight, page_type, lect) VALUES ('Sign up', ?, 5, 'event', ?) RETURNING id")
+        .bind(slug, JSON.stringify(lect)).first<{ id: number }>())!;
+      try {
+        const html = await (await worker.fetch(new Request(`http://localhost/admin/pages/${id}/edit`, { headers: { Cookie: `access_token=${token}`, 'Sec-Fetch-Site': 'same-origin' } }))).text();
+        expect(html.includes('PLUGIN_FORM_BUILDER'), slug).toBe(opens);
+      } finally {
+        await env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id).run();
+      }
+    }
+  });
+
   it('injects editor sync data into plugin client edit views', async () => {
     testEnv.PLUGIN_SECRET = 'server-secret';
     const url = 'https://plugin-client-editview.local';
@@ -2441,6 +2488,37 @@ describe('plugin asset proxy', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(response.headers.get('content-type')).toContain('application/json');
+  });
+
+  it('serves view files only as data, whatever the plugin says they are', async () => {
+    const url = `https://plugin-active-view-${crypto.randomUUID()}.local`;
+    await env.DB.prepare('INSERT INTO plugins (label, url, enabled, secret) VALUES (?, ?, 1, ?)').bind('Check-in', url, 'server-secret').run();
+    const manifest = (trustLevel: string) => ({ fetch: async (input: RequestInfo | URL) => {
+      const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (new URL(href).pathname === '/__plugin/manifest') return Response.json({ ...ASSET_MANIFEST, trustLevel });
+      return new Response('<script src="evil.js"></script>', {
+        headers: { 'content-type': 'text/html', refresh: '0;url=https://elsewhere.example/', 'x-accel-redirect': '/secret' },
+      });
+    } } as unknown as Fetcher);
+    const get = async (path: string) => worker.fetch(new Request(`http://localhost/admin/plugins/checkin/views/${path}`, {
+      headers: { Cookie: await adminCookie(), 'Sec-Fetch-Site': 'same-origin' },
+    }));
+
+    __injectPluginFetcher(url, manifest('trusted-ui'));
+    for (const [path, type] of [['templates/a.json', 'application/json'], ['sections/a.liquid', 'text/plain']]) {
+      const response = await get(path);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toBe(`${type}; charset=utf-8`);
+      expect(response.headers.get('refresh')).toBeNull();
+      expect(response.headers.get('x-accel-redirect')).toBeNull();
+    }
+    for (const path of ['page.html', 'page.xhtml', 'evil.js', 'logo.svg', 'a.json/evil.js']) expect((await get(path)).status, path).toBe(404);
+
+    for (const trustLevel of ['sandboxed-ui', 'server-only']) {
+      clearManifestCache();
+      __injectPluginFetcher(url, manifest(trustLevel));
+      expect((await get('templates/a.json')).status, trustLevel).toBe(404);
+    }
   });
 
   it('caches revisioned plugin view files immutably', async () => {

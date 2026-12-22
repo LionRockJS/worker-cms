@@ -36,7 +36,7 @@ import { pluginClientView } from '../../core/render/client-view';
 import { buildBaseProps } from '../../core/render/base-props';
 import { viewsFor } from './views';
 import { sanitizePluginHtmlFragment } from './sanitize';
-import { isPluginClientViewResponse, pluginTenantId, pluginUserHeader, pluginUserPermissions, readPluginClientViewData, setPluginAuthHeaders } from './proxy';
+import { approvedUserEmail, isPluginClientViewResponse, pluginTenantId, pluginUserHeader, pluginUserPermissions, readPluginClientViewData, setPluginAuthHeaders } from './proxy';
 import { listApprovals } from './assets';
 import { pluginViewRevision, pluginWorkerRevision } from './revision';
 import { resolveUiLocale } from '../../core/i18n';
@@ -123,7 +123,7 @@ async function dispatchPluginView(
   const localizedContext = { ...context, uiLocale: uiLocale.code, uiDirection: uiLocale.direction };
   const headers = new Headers({
     'content-type': 'application/json',
-    'x-cms-user': pluginUserHeader(user, await pluginUserPermissions(c.env, plugin.manifest, user.role), await userCan(c, 'pii:reveal'), await pluginActingToken(c.env, plugin.manifest.id, user)),
+    'x-cms-user': pluginUserHeader(user, await pluginUserPermissions(c.env, plugin.manifest, user.role), await userCan(c, 'pii:reveal'), await pluginActingToken(c.env, plugin.manifest.id, user), await approvedUserEmail(c.env, plugin, user)),
   });
   setPluginAuthHeaders(headers, plugin.secret, pluginTenantId(c.env));
 

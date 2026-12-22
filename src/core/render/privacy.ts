@@ -77,9 +77,9 @@ export function maskLectContactFields(lect: Lect, partial = false): { lect: Lect
   function visit(value: unknown, privateField: PrivateFieldKind | null = null): unknown {
     if (Array.isArray(value)) return value.map(item => visit(item, privateField));
     if (value && typeof value === 'object') {
-      const contactRecord = Object.keys(value).some(isContactKey);
+      const contactRecord = Object.keys(value).some(key => isContactKey(key) && !isFormSettingKey(key));
       return Object.fromEntries(Object.entries(value).map(([key, item]) => {
-        const contact = isContactKey(key) || (contactRecord && isNameKey(key));
+        const contact = !isFormSettingKey(key) && (isContactKey(key) || (contactRecord && isNameKey(key)));
         return [key, visit(item, contact ? contactKind(key) : privateField)];
       }));
     }
@@ -94,7 +94,7 @@ export function pageTypeHasPrivacyFields(entries: BlueprintEntry[] | undefined):
   return (entries ?? []).some((entry) => {
     if (typeof entry === 'string') {
       const name = entry.replace(/^[*@]/, '').split(':')[0].toLowerCase();
-      return name.includes('email') || name.includes('phone') || name === 'mobile' || name === 'fax';
+      return !isFormSettingKey(name) && (name.includes('email') || name.includes('phone') || name === 'mobile' || name === 'fax');
     }
     return Object.values(entry).some(pageTypeHasPrivacyFields);
   });
@@ -102,6 +102,12 @@ export function pageTypeHasPrivacyFields(entries: BlueprintEntry[] | undefined):
 
 function isNameKey(key: string): boolean {
   return /(^|_)name$/i.test(key);
+}
+
+/** `label_email` holds the wording of a form label and `require_email` whether a
+ * form asks for one. Neither is anyone's address. */
+function isFormSettingKey(key: string): boolean {
+  return /^(label_|require_email$)/i.test(key);
 }
 
 function isContactKey(key: string): boolean {
@@ -183,7 +189,8 @@ function storedItems(items: unknown[], stored: unknown[]): unknown[] {
   return items.map((_, index) => stored[found.get(index) ?? -1]);
 }
 
-/** Resolve contact masks against the same record before applying structural edits. */
+/** Resolve contact masks against the same record before applying structural edits.
+ * Form settings count here too: a page read while they were still masked may be sent back. */
 export function retainMaskedContacts(next: Lect, previous: Lect): Lect {
   function visit(value: unknown, before: unknown, contact: boolean): unknown {
     if (Array.isArray(value)) {

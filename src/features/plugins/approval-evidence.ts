@@ -12,6 +12,7 @@ import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { limitedBytes } from '../../core/http/body-limit';
 import { computeIntegrity } from './assets';
 import { filePrefixesOverlap } from './file-prefixes';
+import { capabilityRequested, isGrantableCapability, LOOKUP, PUBLISH_RECEIVE, REVEAL } from './capabilities';
 import { auditPluginManagement } from './disclosure-audit';
 import { inspectPluginManifest,PLUGIN_ORIGIN } from './registry';
 import { REGISTRY,IDENTITY } from './evidence-common';
@@ -78,7 +79,7 @@ async function mutate(c:AppContext,{id,action,key='',access=''}:PluginApprovalCh
   for(const plan of plans)for(const r of plan.before){if(typeof r.plugin_id!=='string'||!safeId(r.plugin_id))throw new Error('Unsafe approval namespace');classes.push(classFor(base.policy,'plugin',r.plugin_id));}
   // Grants cover classified target scopes too, including wildcard types and
   // sensitive descendants beneath an approved parent storage prefix.
-  const pageScopes=[...plans[1].before.map(r=>String(r.page_type)),
+  const pageScopes=[...plans[1].before.map(r=>String(r.page_type)),...[PUBLISH_RECEIVE,LOOKUP,REVEAL].filter(prefix=>key.startsWith(prefix)).map(prefix=>key.slice(prefix.length)),
     ...(action.startsWith('plugin.page_type.')?[key,...(manifest?.contentTypes?.readTypes??[]),...(manifest?.contentTypes?.writeTypes??[]),...Object.keys(manifest?.contentTypes?.blueprint??{})]:[])];
   for(const scope of pageScopes){
     if(scope==='*')for(const [target,classification] of base.policy.exact)if(target.startsWith('page_type:'))classes.push(classification);
@@ -154,10 +155,10 @@ async function mutate(c:AppContext,{id,action,key='',access=''}:PluginApprovalCh
     }else plan.after=plan.after.filter(r=>r.plugin_id!==pluginId||r.path!==key);
     if(!action.endsWith('_all'))detail.key_fingerprint=await fingerprint(key);
   }else if(action.startsWith('plugin.capability.')){
-    if(key !== 'taxonomy:create')return 'invalid';
+    if(!isGrantableCapability(key))return 'invalid';
     const plan=plans[3];
     if(action.endsWith('.approve')){
-      if(!manifest?.capabilities?.includes(key))return 'invalid';
+      if(!capabilityRequested(manifest,key))return 'invalid';
       await approve(plan,{plugin_id:pluginId,capability:key,approved_by:actor.email});
     }else plan.after=plan.after.filter(r=>r.plugin_id!==pluginId||r.capability!==key);
     detail.capability=key;

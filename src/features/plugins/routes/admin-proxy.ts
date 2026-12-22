@@ -31,6 +31,7 @@ import { resolveUiLocale } from '../../../core/i18n';
 import { userCan } from '../../../core/auth/access/permissions';
 import { viewsFor } from '../views';
 import {
+  approvedUserEmail,
   buildPluginProxyHeaders,
   pluginTenantId,
   pluginUserPermissions,
@@ -161,8 +162,9 @@ async function servePluginAsset(c: AppContext): Promise<Response> {
 
 /**
  * Serves browser-fetched plugin client-view files (Liquid/JSON) from the CMS
- * origin. They are not admin-approved executable assets, but revisioned view
- * URLs are still deploy-addressed and can be cached immutably.
+ * origin. They are not admin-approved, so they are only ever data here: the
+ * CMS names the content type and sends no header the plugin chose. Revisioned
+ * view URLs are deploy-addressed and can be cached immutably.
  */
 async function servePluginView(c: AppContext): Promise<Response> {
   const pluginId = c.req.param('pluginId');
@@ -173,7 +175,8 @@ async function servePluginView(c: AppContext): Promise<Response> {
   if (!isAdmin && !(plugin && await canReachPluginAdmin(c, plugin.manifest))) {
     return adminOnlyForbidden(c);
   }
-  if (!plugin) return c.notFound();
+  // Only trusted-ui pages render client views.
+  if (!plugin || pluginTrustLevel(plugin.manifest) !== 'trusted-ui') return c.notFound();
 
   if (!plugin.secret) {
     console.error(`Plugin ${pluginId} has no secret configured (and no PLUGIN_SECRET fallback)`);
@@ -186,7 +189,8 @@ async function servePluginView(c: AppContext): Promise<Response> {
   const url = new URL(c.req.url);
   const prefix = `/admin/plugins/${pluginId}/views`;
   const viewPath = url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : '';
-  if (!viewPath.startsWith('/') || viewPath.includes('..')) return c.notFound();
+  const viewType = /^\/.+\.(json|liquid)$/.exec(viewPath)?.[1];
+  if (!viewType || viewPath.includes('..')) return c.notFound();
 
   const permissions = await pluginUserPermissions(c.env, plugin.manifest, c.get('user').role);
   const headers = buildPluginProxyHeaders(c.req.raw.headers, c.get('user'), plugin.secret, pluginTenantId(c.env), permissions, await userCan(c, 'pii:reveal'), await pluginActingToken(c.env, plugin.manifest.id, c.get('user')));
@@ -197,13 +201,19 @@ async function servePluginView(c: AppContext): Promise<Response> {
     headers,
     redirect: 'manual',
   }, true);
-  const response = new Response(upstreamResponse.body, upstreamResponse);
-  if (upstreamResponse.status === 200) {
-    const revisioned = url.searchParams.has('r');
-    response.headers.delete('set-cookie');
-    response.headers.delete('content-security-policy');
-    response.headers.set('cache-control', revisioned ? 'private, max-age=31536000, immutable' : 'no-store');
+  if (upstreamResponse.status !== 200) {
+    await upstreamResponse.body?.cancel();
+    return c.text('View unavailable', upstreamResponse.status === 404 ? 404 : 502, { 'cache-control': 'no-store' });
   }
+  const response = new Response(upstreamResponse.body, {
+    headers: {
+      'content-type': viewType === 'json' ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',
+      'cache-control': url.searchParams.has('r') ? 'private, max-age=31536000, immutable' : 'no-store',
+    },
+  });
+  // Only local-views.ts can set this: fetchPluginView strips a plugin's own.
+  const accelerated = upstreamResponse.headers.get('x-accel-redirect');
+  if (accelerated) response.headers.set('x-accel-redirect', accelerated);
   return response;
 }
 
@@ -266,7 +276,7 @@ async function proxyToPlugin(c: AppContext): Promise<Response> {
   const upstream = `${PLUGIN_ORIGIN}${pluginAdminPath}`;
 
   const permissions = await pluginUserPermissions(c.env, plugin.manifest, c.get('user').role);
-  const headers = buildPluginProxyHeaders(c.req.raw.headers, c.get('user'), plugin.secret, pluginTenantId(c.env), permissions, await userCan(c, 'pii:reveal'), await pluginActingToken(c.env, plugin.manifest.id, c.get('user')));
+  const headers = buildPluginProxyHeaders(c.req.raw.headers, c.get('user'), plugin.secret, pluginTenantId(c.env), permissions, await userCan(c, 'pii:reveal'), await pluginActingToken(c.env, plugin.manifest.id, c.get('user')), await approvedUserEmail(c.env, plugin, c.get('user')));
   // The user's interface language, so text a plugin builds itself (titles, messages) matches the CMS's.
   headers.set('x-cms-ui-locale', (await resolveUiLocale(c)).code);
 

@@ -11,6 +11,7 @@ import { pluginReadActor as apiActor } from '../api/read-audit';
 import { asPositiveSafeInteger } from '../api/serialize';
 import type { HookPage } from '../hooks';
 import { pageTypeScopeAllows } from '../page-types';
+import { approvedCapabilities, capabilityRequested, PUBLISH_TRIGGER } from '../capabilities';
 
 export const basePath = '/__cms';
 export const requiresFeature = 'publish';
@@ -26,6 +27,12 @@ const MAX_BATCH = 100;
 pluginPublishRoutes.post('/pages/publish', async (c) => {
   const auth = await authenticatePlugin(c);
   if (auth instanceof Response) return auth;
+
+  // Publishing makes a draft public, so write access to a type is not enough.
+  if (!capabilityRequested(auth.plugin.requestedManifest ?? auth.plugin.manifest, PUBLISH_TRIGGER)
+    || !(await approvedCapabilities(c.env, auth.pluginId)).has(PUBLISH_TRIGGER)) {
+    return c.json({ error: 'forbidden_capability', capability: PUBLISH_TRIGGER }, 403);
+  }
 
   const body = await c.req.json().catch(() => null) as { ids?: unknown } | null;
   const rawIds = body && Array.isArray(body.ids) ? body.ids : null;
@@ -98,7 +105,7 @@ pluginPublishRoutes.post('/pages/publish', async (c) => {
       });
       continue;
     }
-    if (!outcome.targets.length) {
+    if (!outcome.targets.length || !outcome.published.some((page) => page.id === item.page.id)) {
       errors.push({ index: item.index, id: item.page.id, error: 'no_publish_targets' });
       continue;
     }

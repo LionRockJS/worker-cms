@@ -166,17 +166,17 @@ describe('plugin search and filters', () => {
 
   const names = (body: { pages: Array<{ name: string }> }) => body.pages.map((page) => page.name).sort();
 
-  it('withholds exact sealed matches without classification approval', async () => {
-    const one = await (await call('GET', '/pages?page_type=guest&field_key=email&field_value=ALICE@example.com')).json<{ pages: Array<{ name: string }> }>();
-    expect(names(one)).toEqual([]);
-    const none = await (await call('GET', '/pages?page_type=guest&field_key=email&field_value=alice')).json<{ pages: Array<{ name: string }> }>();
-    expect(names(none)).toEqual([]);
+  it('refuses to match a sealed field without a permitted user', async () => {
+    const refused = [
+      await call('GET', '/pages?page_type=guest&field_key=email&field_value=ALICE@example.com'),
+      await call('POST', '/pages/search', { page_type: 'guest', criteria: [{ path: 'email', term: 'example.org' }] }),
+    ];
+    for (const response of refused) {
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: 'masked_field', field: 'email' });
+    }
   });
 
-  it('withholds partial sealed matches', async () => {
-    const found = await (await call('POST', '/pages/search', { page_type: 'guest', criteria: [{ path: 'email', term: 'example.org' }] })).json<{ pages: Array<{ name: string }> }>();
-    expect(names(found)).toEqual([]);
-  });
   it('leaves sealed fields out when the plugin asks on behalf of someone who may not see them', async () => {
     const search = async (body: object) => (await call('POST', '/pages/search', { page_type: 'guest', criteria: [{ term: 'example.org' }], ...body })).json<{ pages: Array<{ name: string }>; sealed: boolean }>();
     expect(names(await search({}))).toEqual([]);

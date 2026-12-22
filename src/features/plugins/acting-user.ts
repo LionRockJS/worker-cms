@@ -34,6 +34,8 @@ const SID = /^\d{1,20}$/; // sessions.id, as JWTPayload.sid carries it
 export interface ActingUser {
   id: number;
   verified: boolean;
+  /** The token names a signed-in session, which was live when it was checked. */
+  session?: boolean;
   /** A member of a family login account (only ever set when verified). */
   member?: boolean;
 }
@@ -127,7 +129,7 @@ export async function resolveActingUser(c: AppContext, pluginId: string, tenantI
     if (id === null) return c.json({ error: 'invalid_acting_token' }, 401);
     const asserted = c.req.header('x-acting-user-id');
     if (asserted !== undefined && assertedUserId(c) !== id) return c.json({ error: 'acting_user_conflict' }, 400);
-    c.set('actingUser', { id, verified: true, member: await isFamilyMember(c.env, id) });
+    c.set('actingUser', { id, verified: true, session: token.split('.')[2] !== '-', member: await isFamilyMember(c.env, id) });
     return null;
   }
   const asserted = strict(c.env) ? null : assertedUserId(c);

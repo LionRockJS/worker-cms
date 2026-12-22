@@ -772,7 +772,7 @@
   }
 
   function sanitizePluginHtml(html) {
-    if (!html || !/<(?:script|link|\w+[\s\S]*?\son\w+\s*=|\w+[\s\S]*?\s(?:href|src|action|formaction|xlink:href)\s*=)/i.test(html)) {
+    if (!html || !/<(?:script|link|\w+[\s\S]*?\son\w+\s*=|\w+[\s\S]*?\s(?:href|src|srcdoc|action|formaction|xlink:href)\s*=)/i.test(html)) {
       return html;
     }
 
@@ -817,7 +817,8 @@
     template.content.querySelectorAll('*').forEach((element) => {
       for (const attr of Array.from(element.attributes)) {
         const name = attr.name.toLowerCase();
-        if (name.startsWith('on') || (isUrlAttribute(name) && isJavascriptUrl(attr.value))) {
+        // srcdoc is a whole document of its own, which nothing here inspects.
+        if (name.startsWith('on') || name === 'srcdoc' || (isUrlAttribute(name) && isJavascriptUrl(attr.value))) {
           element.removeAttribute(attr.name);
         }
       }

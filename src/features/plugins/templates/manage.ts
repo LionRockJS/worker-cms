@@ -135,7 +135,7 @@ export async function pluginFormPage(views: Fetcher, opts: BaseTemplateProps & {
   identityServedId?: string;
   identityAction?: string;
   tenantKvKey?: string;
-  tenantVars?: Array<{ name: string; value: string }>;
+  tenantVars?: Array<{ name: string; isSet: boolean }>;
   tenantConfigAvailable?: boolean;
   tenantConfigPending?: boolean;
   tenantConfigAction?: string;
@@ -456,6 +456,19 @@ export interface PluginDefinedTaxonomyRow {
   viewHref: string;
 }
 
+export interface PluginPublishingRow {
+  capability: string;
+  approved: boolean;
+  /** Set when the row is for one page type. */
+  pageType: string;
+}
+
+const PUBLISHING_LABELS: Record<string, string> = {
+  'publish:trigger': 'publish_trigger',
+  'publish:contacts': 'publish_contacts',
+  'publish:receive:*': 'publish_receive_all',
+};
+
 export async function pluginPageTypesPage(views: Fetcher, opts: BaseTemplateProps & {
   pluginId: number;
   pluginLabel: string;
@@ -465,6 +478,10 @@ export async function pluginPageTypesPage(views: Fetcher, opts: BaseTemplateProp
   pageTypes: PluginPageTypeRow[];
   taxonomyRequested?: boolean;
   taxonomyApproved?: boolean;
+  publishing: PluginPublishingRow[];
+  lookups: PluginPublishingRow[];
+  reveals: PluginPublishingRow[];
+  identity: PluginPublishingRow[];
   flash?: string;
 }): Promise<string> {
   const { pluginLabel, unreachable, definedPageTypes, definedTaxonomies, pageTypes, flash } = opts;
@@ -484,6 +501,18 @@ export async function pluginPageTypesPage(views: Fetcher, opts: BaseTemplateProp
     showTaxonomyCapability: !!(opts.taxonomyRequested || opts.taxonomyApproved),
     taxonomyApproved: !!opts.taxonomyApproved,
     taxonomyAction: `/admin/plugins-manage/${opts.pluginId}/capabilities/taxonomy-create/${opts.taxonomyApproved ? 'revoke' : 'approve'}`,
+    hasPublishing: opts.publishing.length > 0,
+    publishing: opts.publishing.map((row) => ({
+      ...row,
+      labelKey: row.pageType ? '' : `view_strings.sections_plugin_page_types.${PUBLISHING_LABELS[row.capability]}`,
+      helpKey: row.pageType ? '' : `view_strings.sections_plugin_page_types.${PUBLISHING_LABELS[row.capability]}_help`,
+      action: `/admin/plugins-manage/${opts.pluginId}/capabilities/${row.approved ? 'revoke' : 'approve'}`,
+    })),
+    typeGrants: (['identity', 'reveals', 'lookups'] as const).filter((kind) => opts[kind].length > 0).map((kind) => ({
+      titleKey: `view_strings.sections_plugin_page_types.${kind}`,
+      helpKey: `view_strings.sections_plugin_page_types.${kind}_help`,
+      rows: opts[kind].map((row) => ({ ...row, action: `/admin/plugins-manage/${opts.pluginId}/capabilities/${row.approved ? 'revoke' : 'approve'}` })),
+    })),
     hasDefinedPageTypes: definedPageTypes.length > 0,
     definedPageTypes,
     hasDefinedTaxonomies: definedTaxonomies.length > 0,

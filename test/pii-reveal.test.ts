@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { clearConfigCache } from '../src/core/content-types/content-config';
-import { maskLectContactFields, maskPrivateValue, retainMaskedContacts } from '../src/core/render/privacy';
+import { maskLectContactFields, maskPrivateValue, pageTypeHasPrivacyFields, retainMaskedContacts } from '../src/core/render/privacy';
 import type { JWTPayload } from '../src/types';
 
 const worker = (exports as unknown as { default: Fetcher }).default;
@@ -272,5 +272,26 @@ describe('partial contact masks', () => {
     const stored = { recipients: [{ email: 'amy.wong@co.example' }, { email: 'bob.chan@co.example' }, { email: 'cat.lee@co.example' }] };
     const read = maskLectContactFields(stored, true).lect as typeof stored;
     expect(retainMaskedContacts({ recipients: read.recipients.slice(1) }, stored)).toEqual({ recipients: stored.recipients.slice(1) });
+  });
+});
+
+describe('form settings are not contact details', () => {
+  const labels = { _type: 'rsvp-public-form', label_first_name: { en: 'First name' }, label_email: { en: 'Your email' }, label_phone: 'Phone', require_email: 'yes' };
+  it('shows it, and does not count the page as one with contact details', () => {
+    for (const partial of [false, true]) {
+      expect(maskLectContactFields({ _blocks: [labels] }, partial)).toEqual({ lect: { _blocks: [labels] }, hasContactFields: false });
+    }
+    expect(pageTypeHasPrivacyFields(['title', 'label_email', '@label_phone:text', '@require_email:boolean'])).toBe(false);
+    expect(pageTypeHasPrivacyFields(['title', 'label_email', '@email'])).toBe(true);
+  });
+  it('still hides real details beside, inside or around it', () => {
+    const lect = { ...labels, email: 'ada@example.com', first_name: 'Ada', label_contact: { email: 'grace@example.com' }, work_label_email: 'a@example.com', require_email_to: 'b@example.com', phones: [{ label_phone: '91234567' }] };
+    expect(maskLectContactFields(lect)).toEqual({ hasContactFields: true, lect: {
+      ...labels, email: '***', first_name: '***', label_contact: { email: '***' }, work_label_email: '***', require_email_to: '***', phones: [{ label_phone: '***' }],
+    } });
+  });
+  it('restores a setting that was masked when the page was opened', () => {
+    const stored = { _blocks: [labels] };
+    expect(retainMaskedContacts({ _blocks: [{ ...labels, label_email: { en: '***' }, require_email: '***' }] }, stored)).toEqual(stored);
   });
 });

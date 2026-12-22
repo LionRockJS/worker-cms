@@ -79,6 +79,12 @@ export interface PublishAdapter {
   contributorId?: string;
   /** Deployment-scoped key that binds an approval to the actual recipient. */
   approvalKey?: string;
+  /** What an administrator approved this destination to receive: a page type,
+   *  or the tag catalogue for null. Omitted means everything. Only content is
+   *  gated; removals always go through, so nothing stays published by mistake. */
+  accepts?(pageType: string | null): boolean;
+  /** The destination is sent contact details (emails, phones) masked. */
+  hidesContacts?: boolean;
 
   /** Create or replace the published copy of a page. Throw on failure. */
   publish(snapshot: PublishSnapshot, context?: PublishContext): Promise<void>;
@@ -138,5 +144,7 @@ export interface PublishLectRule {
 export interface PublishPluginTarget {
   id: string;
   approvalKey?: string;
+  accepts(pageType: string | null): boolean;
+  hidesContacts: boolean;
   send(path: string, body: unknown, operationId?: string): Promise<Response>;
 }

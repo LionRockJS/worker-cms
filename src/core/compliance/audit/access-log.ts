@@ -43,7 +43,7 @@ export function recordRead(read: PendingRead): void {
 export function recordPageReads(
   action: string,
   pages: ReadonlyArray<{ id: number | string; uuid?: string; page_type?: string | null }>,
-  opts: { actor?: AuditActor; queryFingerprint?: string } = {},
+  opts: { actor?: AuditActor; queryFingerprint?: string; minimumClass?: PendingRead['minimumClass'] } = {},
 ): void {
   if (!pages.length) return;
   const byType = new Map<string, string[]>();
@@ -62,6 +62,7 @@ export function recordPageReads(
       ids,
       count: ids.length,
       queryFingerprint: opts.queryFingerprint,
+      minimumClass: opts.minimumClass,
       actor: opts.actor,
       uuidById: Object.fromEntries(pages.filter(page => (page.page_type ?? 'default') === type && page.uuid).map(page => [String(page.id), page.uuid!])),
     });

@@ -124,8 +124,9 @@ Rules:
   resolve to loopback, private, link-local or otherwise internal addresses,
   except where its operator has explicitly allowed one. It SHOULD check at
   registration and again on every call.
-- The host MUST NOT follow redirects on calls to a plugin. The plugin SHOULD NOT
-  follow redirects on calls to the host.
+- The host MUST NOT follow redirects on calls to a plugin, and the plugin MUST NOT
+  follow redirects on calls to the host. Both carry the pairwise secret, and a
+  redirect would hand it to another origin.
 - The host SHOULD time out plugin calls. 15 seconds is RECOMMENDED.
 - The plugin MUST call the host at its canonical origin. A host MAY answer a
   request on any other origin with `308` (GET, HEAD) or `404` (all other
@@ -193,10 +194,10 @@ Every other `/__plugin/*` route MUST require it.
 | Field | Meaning |
 | --- | --- |
 | `id` | Stable user id, a number or string. Use this for identity |
-| `email`, `name` | Display values. A host MAY mask them as `***`, so a plugin MUST NOT rely on them |
+| `email`, `name` | Display values. A host MAY mask them as `***`, so a plugin MUST NOT rely on them. A plugin that needs the email asks for it, see 8.9 |
 | `role` | Comma-separated role names |
 | `permissions` | Only the permissions **this plugin** declared and this user holds |
-| `pii_reveal` | Whether the user may see protected fields on the host. It grants the plugin nothing |
+| `pii_reveal` | Whether the user may see protected fields on the host. It grants the plugin nothing by itself, see 8.8 |
 | `acting_token` | OPTIONAL proof of this user's request, see 4.6 |
 
 A plugin MUST trust this header only after the secret check, and MUST enforce
@@ -226,9 +227,9 @@ Host API routes MUST NOT use cookies.
 
 ### 4.6 Acting for a user
 
-When a plugin performs a write because a signed-in user asked for it, it SHOULD
+When a plugin calls the host because a signed-in user asked for it, it SHOULD
 return that user's `acting_token` as `x-acting-user-token`. This lets the host
-attribute the change with proof.
+attribute a change with proof, and decide what a search may match (8.6).
 
 - The token is opaque. A plugin MUST NOT parse, store or log it.
 - The host MUST bind the token to the tenant, the plugin, the user and a short
@@ -292,12 +293,12 @@ All are OPTIONAL.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `trustLevel` | string | `server-only`, `sandboxed-ui` or `trusted-ui`, see 5.3 |
-| `capabilities` | string[] | Extra powers needing their own approval. Defined: `taxonomy:create` |
+| `capabilities` | string[] | Extra powers needing their own approval. Defined: `taxonomy:create`, `publish:trigger`, `identity:email` (8.9), and `lookup:` (8.7) or `reveal:` (8.8) followed by a page type |
 | `hooks` | string[] | Any of `create`, `submission`, `update`, `publish`, `unpublish`, `delete` |
 | `publishTarget` | boolean | Receives publish traffic, see section 12 |
 | `autoPublishTypes` | string[] | Owned types the host republishes on save once they are live |
 | `autoTenant` | boolean | Supports enrollment, see section 7 |
-| `tenantVars` | string[] | Names of plugin settings to copy per tenant, see 5.8 |
+| `tenantVars` | string[] | Names of plugin settings an admin can set per tenant, see 5.8 |
 | `nav` | object[] | Admin navigation, see 5.4 |
 | `permissions` | object[] | Plugin permissions, see 5.5 |
 | `assets` | object[] | Browser scripts and styles, see 5.6 |
@@ -412,9 +413,13 @@ silently.
 
 ### 5.8 Tenant variables
 
-`tenantVars` lists up to 64 unique names matching `^[A-Z][A-Z0-9_]{0,127}$`. The
-host forwards the **names** at enrollment. The plugin copies its own current
-values into the new tenant's record. Values never travel in this direction.
+`tenantVars` lists up to 64 unique names matching `^[A-Z][A-Z0-9_]{0,127}$`. An
+admin can set a value for each through the routes in 7.4. A setting without one
+uses the plugin's own value.
+
+A plugin MUST NOT copy its own values into a tenant's record, or return any value
+to a host. They are often credentials, and whoever enrolls would be able to read
+them.
 
 These names are reserved: `CMS_URL`, `PLUGIN_SECRET`, `SIGN_KEY`,
 `PUBLIC_BASE_URL`, `CMS_TENANT_ID`, `CMS_TENANT_REF`, `CMS_TENANT_LEGACY`,
@@ -463,6 +468,8 @@ another.
 | `assets` entry | Serving those exact bytes to browsers |
 | `filePrefixes` entry | Exclusive use of that prefix and everything below it |
 | `capabilities` entry | That capability |
+| `publishTarget`, for one page type or all | Receiving published pages of that type, see 12.1 |
+| `publishTarget`, for contact details | Receiving emails and phone numbers unmasked, see 12.1 |
 | `trusted-ui` | Rendering inside the admin interface |
 
 - The effective write scope is the approved owned types plus approved
@@ -515,8 +522,7 @@ Carries no secret.
 {
   "tenant": "https://cms.example.com",
   "plugin_id": "events",
-  "ticket": "64 lower-case hex characters",
-  "tenant_vars": ["EMAIL_FROM"]
+  "ticket": "64 lower-case hex characters"
 }
 ```
 
@@ -524,8 +530,11 @@ The ticket MUST carry 256 bits of entropy, be single-use, expire within five
 minutes, be stored only as a hash, and be bound to the plugin id and the
 registered URL.
 
-The plugin MUST validate `tenant` as a public HTTPS origin and SHOULD support an
-operator allow-list and rate limiting. On success it answers:
+The plugin MUST validate `tenant` as a public HTTPS origin, and MUST enroll a new
+tenant only when its operator has listed that origin. Without a list, only
+tenants it already holds may enroll again. It SHOULD limit the request rate. It
+MUST ignore members it does not know: earlier drafts sent `tenant_vars`. On
+success it answers:
 
 ```json
 { "ok": true, "tenant": "https://cms.example.com", "ref": "3f2a91c04be7d815", "rotated": false }
@@ -587,11 +596,15 @@ and answers `{ "ok": true, "tenant": "..." }`, or `409 legacy_tenant` when the
 tenant is fixed in the plugin's own configuration.
 
 `GET` and `PUT /__plugin/tenants/config` are OPTIONAL and authenticated. They let
-an admin manage that tenant's variables:
+an admin manage that tenant's variables. They are write-only: a plugin MUST NOT
+return a value, and a host MUST NOT show one.
 
-- `GET` answers `{ "ok": true, "tenant": "...", "vars": { "NAME": "value" } }`.
-- `PUT` takes `{ "vars": { "NAME": "value" } }` and changes only the names given.
-  `null` or `""` removes one.
+- `GET` answers `{ "ok": true, "tenant": "...", "vars": { "NAME": "" }, "configured": ["NAME"] }`.
+  `configured` lists the names that have a value for this tenant. Every value in
+  `vars` is blank.
+- `PUT` takes `{ "vars": { "NAME": "value" }, "clear": ["OTHER"] }`. It sets the
+  names in `vars` that have a value and removes the names in `clear`. A blank or
+  `null` value changes nothing, so a form can be saved without retyping secrets.
 - Errors: 400 `invalid_vars`, `invalid_variable`, `invalid_value`; 404
   `tenant_not_found`; 409 or 501 `tenant_config_unavailable`; 413
   `value_too_large`.
@@ -678,7 +691,8 @@ Updates merge a partial lect into the stored one:
 ### 8.5 Masked values
 
 A host MAY mask personal data in API responses. The default mask is `***`, which
-no plugin can mistake for a value. When a page is masked, `name` and `slug` can
+no plugin can mistake for a value. An admin can let a plugin see the real values
+of a page type, see 8.8. When a page is masked, `name` and `slug` can
 be masked as well.
 
 A plugin that shows records to people can send `x-mask-style: partial` to tell
@@ -716,6 +730,146 @@ becomes `***`.
   to guess. A plugin SHOULD ask for it only where a person needs to tell records
   apart.
 
+### 8.6 Searching labelled fields
+
+Which pages a search returns says something about them. If a plugin could search
+a value it is shown as `***`, it could work the value out one character at a
+time. So a filter or search on a masked value is itself a disclosure.
+
+A *labelled field* is one declared in `sensitiveFields` (5.7) for the page type,
+by the plugin that owns the type or by the host's own configuration. The label
+decides, not the name of the field: a field called `email` without a label is not
+covered, and one called `badge` with a label is. `GET /content-meta` lists the
+labelled fields of each type as `sensitive_fields`.
+
+A host that supports `sensitiveFields` MUST apply these rules:
+
+| Request | Allowed |
+| --- | --- |
+| `range_key` on a labelled field | Never |
+| `field_key`, or `path` in a search, on a labelled field | Only for a permitted user |
+| Free text, or a path above a labelled field | Yes, but labelled fields are left out unless there is a permitted user |
+| `sort` on a labelled field | Ignored, as an unknown value is |
+
+A *permitted user* is one the host has confirmed from `x-acting-user-token`, whose
+session is still live, and whose own role allows them to see personal data. The
+host MUST NOT accept `x-acting-user-id`, a statement by the plugin, or the token of
+a background job instead. Owning the page type is no exception.
+
+- A refused request answers `403 { "error": "masked_field", "field": "email" }`. A
+  search across several types is refused when any of them labels the field.
+- Results are masked as in any other read (8.5, 8.8).
+- The host SHOULD limit how many of these searches one user can make through one
+  plugin, answering `429 sensitive_search_limited`. It SHOULD log each one, without
+  the search text.
+
+A host MAY mask more than the labelled fields (8.5). Those other values can still
+be searched, so a plugin with read access to the type **can work them out** by
+guessing. A plugin that owns a page type SHOULD label every personal field in it.
+
+### 8.7 Looking up an email address
+
+This route is OPTIONAL. A host without it answers `404`.
+
+A plugin sometimes has to recognize a person by an address it was given, for
+example on a public form, where no user is signed in. `POST /pages/lookup`
+answers that and nothing else. It is not a search: section 8.6 applies to every
+list and search as before.
+
+```json
+{ "page_type": "contact", "fields": ["email[*].email"], "value": "jane@example.com" }
+```
+
+It answers the ids of up to 100 pages that hold the address, or an empty list:
+
+```json
+{ "ids": [42] }
+```
+
+- The plugin needs read scope for the type **and** the approved capability
+  `lookup:contact`, named after the page type. The host MUST NOT infer it from read
+  or write access.
+- An approved plugin gets an answer whoever is using it: no user, or a user who may
+  not see the field. This differs from section 8.6 on purpose.
+- The host MUST match the whole address, ignoring case. It MUST NOT accept part of
+  one, a pattern, a range or several values.
+- The host MUST also match addresses it stored before the field was labelled, or
+  refuse the lookup until it can.
+- `fields` names 1 to 8 labelled fields of class `pii` and kind `email` that allow
+  exact search. The host MUST refuse any other field. Phone and identity numbers are
+  short enough to try one after another.
+- The host MUST return ids only, lowest first, not which field matched. Pages read by
+  id stay masked. Several pages can hold one address, and the lowest id is not
+  always the oldest page. Which page to use is the plugin's choice.
+- The host MUST limit how many lookups a plugin can make. It SHOULD give each user
+  confirmed from `x-acting-user-token` a separate allowance, so that traffic on a
+  public page cannot use up theirs. It MUST log each lookup, without the address.
+
+The answer still discloses something: an approved plugin can check whether an
+address is on record, and guess at addresses within the limit. The host SHOULD say
+so where an admin approves it. A plugin MUST NOT show the outcome to an
+unidentified visitor.
+
+An error means "unknown", not "no such person". A plugin MUST NOT create a record
+because a lookup failed.
+
+Errors: 400 `invalid_body`, `page_type_required`, `invalid_fields`,
+`invalid_value`; 403 `forbidden_page_type`, `forbidden_capability`; 429
+`lookup_limited`.
+
+### 8.8 Seeing real contact details
+
+Some plugins cannot work with masked values. One that emails guests needs their
+addresses. Such a plugin requests `reveal:` followed by a page type, for example
+`reveal:guest`, in `capabilities`.
+
+- The plugin needs read scope for the type **and** the approved capability. The host
+  MUST NOT infer it from read or write access, or from owning the type. There is no
+  wildcard.
+- For an approved type the host sends names, emails, phone numbers and labelled
+  fields of class `pii` as they are stored, in every page response. Fields of class
+  `phi` MUST stay masked.
+- When a request names an acting user, the host MUST also check that user. It sends
+  real values only when `x-acting-user-token` proves the user and they hold
+  `pii:reveal`. `x-acting-user-id` alone is not proof, so the values stay masked.
+- A request that names no user is a background task or a public page. The approval
+  alone decides.
+- A plugin that sends real values without a user, for example on a schedule, MUST make
+  sure someone who holds `pii:reveal` chose what is sent and where. Otherwise a user
+  who may not see the values can have them delivered.
+- A plugin MUST send the acting user's token on every call it makes for a signed-in
+  user. A host cannot detect a plugin that leaves it out, so the approval is a
+  decision to trust the plugin with the data. The host SHOULD say so where an admin
+  approves it.
+- A plugin can be refused at any time: the approval can be revoked, and another user
+  may not hold the permission. It MUST still handle masked values as 8.5 says, and
+  MUST NOT treat two masked records as the same person.
+- `x-mask-style: partial` still masks the values. A plugin can use it where it does
+  not need the real ones.
+- The host MUST log each reveal with the plugin, the user if there is one, and the
+  pages, without the values.
+
+### 8.9 Knowing who is signed in
+
+`id` in `x-cms-user` identifies the user, and a plugin SHOULD use it for its own
+records. Some plugins must match the user to an email address that a person typed,
+for example the approver named in a rule. Such a plugin requests `identity:email` in
+`capabilities`.
+
+- Without an approval the host sends `***` for `email`. With one, it sends the
+  signed-in user's own address in the `x-cms-user` header. `name` can stay masked.
+- The host MUST NOT send an address that several users share, because it does not say
+  which of them is signed in. It sends `***` instead.
+- The approval covers the signed-in user only. It gives no access to other users'
+  addresses, or to addresses in pages.
+- A plugin MUST treat a masked email or name as nobody. It MUST NOT compare `***` with
+  `***`, and MUST NOT store it as an owner, approver or recipient.
+- When a rule depends on who someone is, and either side is masked, the plugin MUST
+  refuse the action. An example is a rule that nobody approves their own request.
+- A signed-in user without `pii:reveal` reads their own address as `***` in a page. A
+  plugin that knows the address can ask which pages hold it, with `field_key` and
+  `field_values` on `GET /pages`, if the field is not labelled (5.7).
+
 ## 9. Host API: core
 
 All paths are under `/__cms` and require the headers in 4.5. Reads need read
@@ -727,6 +881,7 @@ scope for the page type and writes need write scope.
 | `GET /pages` | List pages of one type |
 | `POST /pages/list-batch` | Several lists in one call |
 | `POST /pages/search` | Search across types |
+| `POST /pages/lookup` | OPTIONAL. Find pages by an exact email address, see 8.7 |
 | `GET /pages/:id` | Read one page |
 | `POST /pages` | Create |
 | `POST /pages/batch` | Create many |
@@ -764,7 +919,8 @@ scope for the page type and writes need write scope.
 
 Results are ordered by `updated_at` then `id`, both descending. With
 `include_tags`, `tags` is a list of `{ id, name, taxonomy, taxonomy_slug }`. An
-equality filter on an encrypted field matches nothing.
+equality filter on a labelled field needs a permitted user, and `q` leaves labelled
+fields out without one (8.6).
 
 `pointer_value` and `field_value` are compared as text, so they match only values
 stored as strings. A numeric range matches only values stored as numbers. Store
@@ -775,7 +931,8 @@ Errors (400): `page_type_required`, `invalid_fields`, `invalid_ids`,
 `invalid_pointer_key`, `too_many_pointer_values`,
 `field_key_and_value_required_together`, `invalid_field_key`,
 `too_many_field_values`, `range_key_and_bound_required_together`,
-`invalid_range_key`. With `include_live_status`: 403 `forbidden_live_source`, 503
+`invalid_range_key`. From 8.6: 403 `masked_field`, 429
+`sensitive_search_limited`. With `include_live_status`: 403 `forbidden_live_source`, 503
 `live_source_unavailable`.
 
 ### 9.2 `POST /pages/list-batch`
@@ -807,7 +964,8 @@ Errors (400): `page_type_required`, `invalid_fields`, `invalid_ids`,
 }
 ```
 
-Errors: 400 `invalid_query`, `duplicate_key`; 413 `batch_too_large` with `max`.
+Errors: 400 `invalid_query`, `duplicate_key`; 403 `masked_field` and 429
+`sensitive_search_limited` (8.6); 413 `batch_too_large` with `max`.
 
 ### 9.3 `POST /pages/search`
 
@@ -844,10 +1002,12 @@ Errors: 400 `invalid_query`, `duplicate_key`; 413 `batch_too_large` with `max`.
 }
 ```
 
-`sealed` states whether encrypted fields were searched. A caller MUST NOT be able
-to turn that on by asking for it.
+`sealed` in the answer states whether labelled fields were searched, which takes
+a permitted user (8.6). A caller MUST NOT be able to turn that on by asking for
+it. It MAY send `"sealed": false` to leave them out.
 
-Errors: 400 `invalid_body`, `invalid_criteria`, `page_type_required`.
+Errors: 400 `invalid_body`, `invalid_criteria`, `page_type_required`; 403
+`masked_field` and 429 `sensitive_search_limited` (8.6).
 
 ### 9.4 `GET /pages/:id`
 
@@ -1002,7 +1162,10 @@ approved capability `taxonomy:create`; otherwise the host answers
 
 ### 10.1 Publishing
 
-`POST /pages/publish` takes `{ "ids": [...] }`, at most 100:
+`POST /pages/publish` makes drafts public, so it needs the approved capability
+`publish:trigger` as well as write scope for each page. Without it the host answers
+`403 { "error": "forbidden_capability", "capability": "publish:trigger" }`. It takes
+`{ "ids": [...] }`, at most 100:
 
 ```json
 {
@@ -1285,8 +1448,8 @@ plugin can lengthen a hold but MUST NOT be able to shorten one.
 
 ## 12. Publish targets
 
-*Module: Publishing.* A plugin with `publishTarget: true` receives published
-content. These calls are **awaited**. A non-2xx answer is reported to the editor
+*Module: Publishing.* A plugin with `publishTarget: true` can receive published
+content, once an admin approves it (12.1). These calls are **awaited**. A non-2xx answer is reported to the editor
 as a failed target.
 
 | Request | Body | Required |
@@ -1321,6 +1484,23 @@ as a failed target.
 - A target that stores tags separately SHOULD implement `publish/tags`.
   Otherwise a renamed tag stays stale until its pages are published again.
 
+### 12.1 What a target receives
+
+`publishTarget` is a request. It does not say which pages the plugin wants, so the
+admin decides, separately from any read access:
+
+- **Page types.** The host MUST NOT send a page unless an admin approved its type,
+  or all types, for this target. It MUST NOT send the tag catalogue to a target
+  with no approved type.
+- **Contact details.** The host MUST mask emails and phone numbers in `lect` with
+  `***`, in pages and in tags, unless an admin approved them for this target. The
+  page's own `name` and `slug` are sent as they are.
+- **Removals.** `publish/remove` and `publish/remove-tag` MUST always be sent, even
+  to a target with no approval, so that taking a page down works everywhere.
+
+A page that no target may receive is reported as `no_publish_targets`, not as
+published.
+
 ## 13. Admin UI
 
 *Module: Admin UI.*
@@ -1338,6 +1518,15 @@ The host maps `/admin/plugins/<id>/<rest>?<query>` to
   authorization headers.
 - The host MUST remove `set-cookie` from plugin responses, apply its own content
   security policy, and send `cache-control: no-store`.
+- The host MUST check the content type without regard to case, and send only the
+  type it checked. A response with several types is treated as its first.
+
+| Plugin sends | Host does |
+| --- | --- |
+| `text/html` | Sanitizes it (13.3) and sends it as UTF-8 |
+| JSON, PDF, plain text, CSV, Office files, archives, PNG, JPEG, GIF, WebP, audio, video | Passes it on |
+| JavaScript | Sends it as `text/plain`. Scripts come only from approved assets (5.6) |
+| SVG, XHTML, XML, an unknown type or none | Sends it with a policy that blocks scripts, such as `default-src 'none'; sandbox`. It still works as an image or a download |
 - Redirects from the plugin SHOULD be paths under `/admin/plugins/<id>/`.
 
 ### 13.2 Response modes
@@ -1359,7 +1548,7 @@ The host maps `/admin/plugins/<id>/<rest>?<query>` to
 ### 13.3 Sanitizing
 
 The host MUST remove from plugin HTML: `<script>` elements that do not refer to
-an approved asset, inline script bodies, `on*` attributes, and `javascript:`,
+an approved asset, inline script bodies, `on*` and `srcdoc` attributes, and `javascript:`,
 `vbscript:` and non-image `data:` URLs. For approved scripts and stylesheets it
 MUST set the integrity hash itself.
 
@@ -1400,6 +1589,11 @@ Each `type` names `/sections/<type>.liquid`. Templates use the Liquid language:
 
 Templates contain no data and are cached, so they MUST NOT contain anything
 confidential.
+
+Templates are not approved like assets, so the host MUST make sure that they can
+only be read as data. Through the admin proxy it MUST serve only `.json` and
+`.liquid` files, only for a `trusted-ui` plugin, as `application/json` or
+`text/plain`, and without passing on the plugin's response headers.
 
 ### 13.5 Forms
 
@@ -1586,14 +1780,20 @@ deployment can serve now. Names defined by this version:
 - *Untrusted markup.* Treat all plugin HTML, template output and headers as
   untrusted, even from a trusted plugin.
 - *Data minimization.* Mask personal data by default and send identifiers, not
-  content, in hooks.
+  content, in hooks. Keep labelled fields out of searches too (8.6), and send a
+  publish target only what was approved for it (12.1).
+- *Scripts outside approved assets.* Every other route that returns plugin bytes
+  on the host's origin is a way to run an unapproved script. Apply 13.1 and 13.4
+  to all of them.
 
 **For plugins**
 
 - Check the secret before anything else, including before parsing `x-cms-user`.
 - Keep tenants apart. Partition every cache, queue and stored record by tenant
   id.
-- Never use input to choose the host URL.
+- Never use input to choose the host URL, and never follow a redirect with the
+  pairwise secret.
+- Never return a stored setting or credential, not even to the host that set it.
 - Check permissions on each admin action. Navigation visibility is not access
   control.
 - Public endpoints need their own signatures, made with a key other than the
@@ -1680,6 +1880,12 @@ update cannot trigger it again.
 - [ ] Implements every route in section 9 with the stated error codes
 - [ ] Follows the lect merge and seeding rules (8.3, 8.4)
 - [ ] Preserves stored values when a mask is written back (8.5)
+- [ ] Refuses filters and searches that would give away labelled fields (8.6)
+- [ ] Offers email lookup only with its own approval, a limit and a log, if at all (8.7)
+- [ ] Shows real contact details only with an approval per type, and only to users who may see them (8.8)
+- [ ] Sends a user's email to a plugin only with its approval, and never one that users share (8.9)
+- [ ] Runs no plugin script that was not approved, whatever its type or path (13.1, 13.4)
+- [ ] Sends publish targets only approved page types, with contact details masked (12.1)
 - [ ] Answers `404` for modules it lacks (3)
 
 **Core plugin**
@@ -1687,10 +1893,14 @@ update cannot trigger it again.
 - [ ] Serves a valid public manifest without secrets, with `protocolVersion` (5, 16.1)
 - [ ] Rejects every other `/__plugin` route that lacks a valid secret (4.3)
 - [ ] Resolves tenant, secret and host URL from one record (4.3)
+- [ ] Enrolls only listed origins and never returns a setting (7.2, 7.4)
+- [ ] Does not follow redirects from the host (4.1)
+- [ ] Returns `acting_token` when it serves a signed-in user (4.6)
 - [ ] Handles `forbidden_page_type` and missing modules clearly (3, 6.3)
 - [ ] Inspects per-item `errors` in `200` batch responses (9.6)
 - [ ] Ignores empty seeded items (8.3)
 - [ ] Treats write timeouts as unknown outcomes (15.3)
+- [ ] Treats a masked name or email as nobody, and refuses decisions that depend on it (8.9)
 
 ## Appendix C: reference host notes
 
@@ -1700,10 +1910,22 @@ update cannot trigger it again.
 - Its implementation guide is [plugin-api.md](plugin-api.md). Where plugins load
   their templates from is covered in
   [plugin-view-loading.md](plugin-view-loading.md).
-- It masks `email` and `name` in `x-cms-user` in every case.
+- It masks `name` in `x-cms-user` in every case, and `email` unless `identity:email`
+  (8.9) is approved. People with sub-accounts share one address, so theirs stays masked.
 - It supports protocol version 1 only. A plugin that needs a newer version stays
   unavailable and the reason is written to the host's log.
 - It caches manifests for about 60 seconds and times out plugin calls after 15.
 - It supports the currencies `credit` and `diamond`.
+- A permitted user (8.6) has the `pii:reveal` permission. Each user can make 600
+  searches of labelled fields an hour through one plugin.
+- It allows 300 email lookups (8.7) an hour for each plugin, and another 300 for each
+  signed-in user of it.
+- It masks emails, phones and the names beside them by the name of the field, and
+  labelled fields by their label. Only labelled fields are kept out of searches.
+  Form settings are not masked by name: those that start with `label_`, such as
+  `label_email`, and the switch `require_email`.
+- Publishing approvals are under Plugins, on the plugin's page types screen.
+- Where it masks contact details, it also masks the names stored beside them, such
+  as `first_name`.
 - It also accepts compiled section templates listed in `assets` under
   `/assets/sections/`. Portable plugins should ship Liquid sections.

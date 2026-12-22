@@ -27,13 +27,14 @@ import { flattenMessages } from '../../core/i18n';
 import type { AppContext } from '../../core/http/context';
 import type { Env, JWTPayload } from '../../types';
 import { allPluginPermissions, getPlugins, pluginAutoPublishesPageType, pluginById, pluginNav, PLUGIN_ORIGIN, PLUGIN_PREFIX } from './registry';
-import { pluginTenantId, pluginUserHeader, pluginUserPermissions, setPluginAuthHeaders } from './proxy';
+import { approvedUserEmail, pluginTenantId, pluginUserHeader, pluginUserPermissions, setPluginAuthHeaders } from './proxy';
 import { deliverHooks } from './hooks';
 import { checkCreateLimits, createCandidate, effectiveLimitsForPlugin, limitViolationMessage } from './limits';
 import { importExportHrefs } from './import-export';
 import { pluginEditorScripts, pluginEditView, pluginNewView, pluginReadView } from './edit-view';
 import { viewsFor } from './views';
 import { listPlugins } from './store';
+import { approvedCapabilities, PUBLISH_CONTACTS, receives } from './capabilities';
 import { authenticatePlugin } from './api/auth';
 import { snapshotPluginCredential } from './evidence-common';
 import { recordContributorReads } from '../../core/compliance/audit/access-log';
@@ -53,9 +54,12 @@ registerCoreExtensions({
       const recipient = JSON.stringify([registration.uuid, plugin.binding]);
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(recipient));
       const suffix = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+      const approved = await approvedCapabilities(env, id);
       targets.push({
         id,
         approvalKey: `plugin:${id}:${suffix}`,
+        accepts: (pageType) => receives(approved, pageType),
+        hidesContacts: !approved.has(PUBLISH_CONTACTS),
         async send(path, body, operationId) {
           const current = await pluginById(env, id);
           if (!current?.secret || !current.manifest.publishTarget ||
@@ -149,7 +153,7 @@ registerCoreExtensions({
         AND i.manifest_id = ?)`, [registration.id, registration.uuid, plugin.binding, plugin.apiSecret, job.pluginId])]);
     const headers = new Headers();
     headers.set('x-cms-user', pluginUserHeader(job.user, permissions, effectivePermissions(roleMap, job.user.role).has('pii:reveal'),
-      await pluginActingToken(env, job.pluginId, job.user, { background: true })));
+      await pluginActingToken(env, job.pluginId, job.user, { background: true }), await approvedUserEmail(env, plugin, job.user)));
     setPluginAuthHeaders(headers, plugin.secret, pluginTenantId(env));
     headers.set('x-cms-background-job', '1');
     if (job.contentType) headers.set('content-type', job.contentType);

@@ -83,7 +83,7 @@ enc:1:<page key version>:<base64url(iv ‖ ciphertext ‖ tag)>
 | Plugin API create, update, duplicate | The host seals complete replacements and preserves echoed masks on update. A duplicate is re-sealed under the new page's own key |
 | Submission ingest, publish pull | The draft copy is sealed |
 | Admin read and edit views, version previews and diffs | Opened for `pii:reveal`, else shown as `***`. Opening is recorded as a `page.pii-reveal` read |
-| Plugin API responses | Masked as `***` even for page-type owners. No current plugin approval grants cleartext access by classification |
+| Plugin API responses | Masked as `***` even for page-type owners, unless an admin approved `reveal:<type>` for the plugin. Then `pii` fields are opened when no user is named, or when the signed-in user holds `pii:reveal`. `phi` fields always stay masked. Opening is recorded as a `page.pii-reveal` read |
 | Find and replace | Never edits a sealed value |
 
 If `PII_KEYRING` is missing when a declared type is written, the write fails with 503 and nothing is stored.
@@ -98,8 +98,8 @@ Declared fields with `search` other than `none` are indexed in `DB.page_blind_to
 | `G\|abc` | Trigrams of each Latin or digit word; a word of 1–2 characters is indexed whole (`W\|ab`) |
 | `U\|陳`, `G\|大文` | Han characters as single characters and pairs, folded across Traditional and Simplified, only for values containing Chinese |
 
-- **Who can search:** admin advanced search and bulk actions match declared fields by token. A searcher without `pii:reveal` matches nothing in a declared field, so search cannot confirm a value exists. Plugin searches omit sealed matches even when the caller requests them.
-- **Plugin filters:** `field_key` filters on a sealed field return no matches.
+- **Who can search:** admin advanced search and bulk actions match declared fields by token. A searcher without `pii:reveal` matches nothing in a declared field, so search cannot confirm a value exists. A plugin search matches declared fields only for a signed-in user with `pii:reveal`, proven by the token the CMS signed; the plugin cannot ask for it on its own word. See [plugin-api.md](plugin-api.md#searching-labelled-fields). The exception is a plugin approved for [email lookup](plugin-api.md#looking-up-an-email-address): it learns which pages hold one exact email address, whoever is using it.
+- **Plugin filters:** a `field_key` filter on a declared field is refused with `403 masked_field` unless such a user is signed in.
 - **False positives:** an n-gram match ignores the order of grams, so it can include extra pages. An exact match cannot.
 - **Rebuilds:** the index is rebuilt from the stored page after each committed write. A failed rebuild costs search recall, never data, and the background sweep repairs it.
 

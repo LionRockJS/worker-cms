@@ -22,6 +22,7 @@ const MANIFEST = {
   name: 'Events Suite',
   version: '1.0.0',
   hooks: ['delete', 'submission'],
+  capabilities: ['publish:trigger'],
   contentTypes: {
     blueprint: {
       event: ['@start', '@end', 'name:text/title', 'location'],

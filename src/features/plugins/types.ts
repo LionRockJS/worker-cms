@@ -245,10 +245,9 @@ export interface PluginManifest {
   /** Candidate key prefixes; each needs host-admin approval before file API access. */
   filePrefixes?: string[];
   /**
-   * Environment variable names that the plugin may copy into a newly enrolled
-   * tenant record's `vars` object. The CMS forwards this validated declaration
-   * as `tenant_vars` during enrollment; the SDK copies matching non-empty
-   * plugin env values after the ticket is redeemed.
+   * Names of plugin settings a tenant may override. An administrator sets them
+   * on the plugin's Edit screen; the CMS sends new values to the plugin and can
+   * read back only which names are set.
    */
   tenantVars?: string[];
   /** Snake-case alias for manifests that expose tenant_vars. */

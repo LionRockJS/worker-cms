@@ -38,6 +38,7 @@ const EXPECTED = [
   'GET /pages',
   'POST /pages/list-batch',
   'POST /pages/search',
+  'POST /pages/lookup',
   'POST /pages/publish',
   'GET /pages/:id',
   'POST /pages',

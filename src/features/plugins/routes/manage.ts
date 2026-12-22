@@ -27,13 +27,14 @@ import { recordPolicyDenial } from '../../../core/compliance/audit/denials';
 import { getIdentityForRow, listIdentityApprovals } from '../identity';
 import { str } from '../../../core/http/forms';
 import { getPlugins, clearManifestCache, pluginIdentityStates } from '../registry';
-import { clearConfigCache } from '../../../core/content-types/content-config';
+import { clearConfigCache, resolveCmsConfig } from '../../../core/content-types/content-config';
 import {
   listPlugins,
   getPlugin,
 } from '../store';
 import { computeIntegrity, inspectAssetHealth, listApprovals } from '../assets';
 import { isPageTypeWildcard } from '../page-types';
+import { IDENTITY, isGrantableCapability, LOOKUP, PUBLISH_CONTACTS, PUBLISH_RECEIVE, PUBLISH_TRIGGER, receives, REVEAL } from '../capabilities';
 import {
   findFilePrefixConflict,
   listFilePrefixApprovals,
@@ -60,6 +61,7 @@ import {
   type PluginCreditRow,
   type PluginLimitRow,
   type PluginListItem,
+  type PluginPublishingRow,
 } from '../templates/manage';
 import { pluginTrustLevel, type PluginManifest, type PluginPageTypeApproval, type ResolvedPlugin } from '../types';
 
@@ -122,6 +124,7 @@ pluginsManageRoutes.post('/plugins-manage/proposals/:proposal/reject', async c =
 
 const TENANT_CONFIG_PATH = `${PLUGIN_PREFIX}/tenants/config`;
 const TENANT_VAR_FORM_PREFIX = 'tenant_var_';
+const TENANT_CLEAR_FORM_PREFIX = 'tenant_clear_';
 
 function manifestTenantVars(manifest: PluginManifest | undefined): string[] {
   return [...new Set([
@@ -136,20 +139,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 interface TenantConfigRead {
   available: boolean;
-  values: Record<string, string>;
+  /** Names that hold a value for this tenant. The values stay with the plugin. */
+  configured: string[];
   retryable?: boolean;
 }
 
-/** Reads only the manifest-declared tenant vars; never logs or stores values. */
+/** Reads which manifest-declared tenant vars are set. Values may be credentials,
+ * so one an older plugin still returns is reduced to "set" here and dropped. */
 async function readPluginTenantConfig(
   c: AppContext,
   plugin: ResolvedPlugin | undefined,
   tenantId: string,
   names: string[],
 ): Promise<TenantConfigRead> {
-  if (!plugin || !tenantId || !names.length) return { available: false, values: {} };
+  if (!plugin || !tenantId || !names.length) return { available: false, configured: [] };
   const secret = plugin.apiSecret || plugin.secret;
-  if (!secret) return { available: false, values: {} };
+  if (!secret) return { available: false, configured: [] };
 
   await auditPluginManagement(c.env, plugin.manifest.id, 'tenant-config-read', contextActor(c));
   try {
@@ -163,25 +168,25 @@ async function readPluginTenantConfig(
       await response.body?.cancel();
       return {
         available: false,
-        values: {},
+        configured: [],
         // An isolate can still see an empty registry, a missing tenant, or
         // the legacy tenant while a newly enrolled KV record propagates.
         retryable: [403, 404, 409, 500].includes(response.status),
       };
     }
     const body = await response.json().catch(() => null) as unknown;
-    if (!isRecord(body)) return { available: false, values: {} };
+    if (!isRecord(body)) return { available: false, configured: [] };
     const rawVars = body.vars;
-    if (!isRecord(rawVars)) return { available: false, values: {} };
+    if (!isRecord(rawVars)) return { available: false, configured: [] };
+    const configured = Array.isArray(body.configured) ? body.configured : null;
     return {
       available: true,
-      values: Object.fromEntries(names.map((name) => [
-        name,
-        typeof rawVars[name] === 'string' ? rawVars[name] : '',
-      ])),
+      configured: names.filter((name) => configured
+        ? configured.includes(name)
+        : typeof rawVars[name] === 'string' && rawVars[name] !== ''),
     };
   } catch {
-    return { available: false, values: {}, retryable: true };
+    return { available: false, configured: [], retryable: true };
   }
 }
 
@@ -200,22 +205,24 @@ function pageTypeApprovalIndex(approvals: PluginPageTypeApproval[]) {
   return new Map(approvals.map(approval => [`${approval.page_type}:${approval.access}`, approval]));
 }
 
-async function taxonomyGrants(c: AppContext, registrationId?: number) {
-  const query = `SELECT pin.plugin_row_id AS registrationId, grantRow.id FROM plugin_identity_approvals pin
-    JOIN plugin_capability_approvals grantRow ON grantRow.plugin_id=pin.manifest_id
-    WHERE grantRow.capability='taxonomy:create'`;
-  const rows = await c.env.DB.prepare(query + (registrationId === undefined ? '' : ' AND pin.plugin_row_id=?'))
-    .bind(...(registrationId === undefined ? [] : [registrationId])).all<{registrationId: number; id: number}>();
+/** Approved host capabilities by registration id. */
+async function capabilityGrants(c: AppContext, registrationId?: number): Promise<Map<number, Set<string>>> {
+  const query = `SELECT pin.plugin_row_id AS registrationId, grantRow.id, grantRow.capability FROM plugin_identity_approvals pin
+    JOIN plugin_capability_approvals grantRow ON grantRow.plugin_id=pin.manifest_id`;
+  const rows = await c.env.DB.prepare(query + (registrationId === undefined ? '' : ' WHERE pin.plugin_row_id=?'))
+    .bind(...(registrationId === undefined ? [] : [registrationId])).all<{registrationId: number; id: number; capability: string}>();
   recordTableReads('plugin.capability-read', 'plugin_capability_approvals', rows.results.map(row => row.id));
-  return new Set(rows.results.map(row => row.registrationId));
+  const grants = new Map<number, Set<string>>();
+  for (const row of rows.results) grants.set(row.registrationId, (grants.get(row.registrationId) ?? new Set()).add(row.capability));
+  return grants;
 }
 
 pluginsManageRoutes.get('/plugins-manage', async (c) => {
-  const [rows, resolved, identities, taxonomyApprovals] = await Promise.all([
+  const [rows, resolved, identities, grants] = await Promise.all([
     listPlugins(c.env.DB),
     getPlugins(c.env),
     pluginIdentityStates(c.env),
-    taxonomyGrants(c),
+    capabilityGrants(c),
   ]);
   recordTableReads('plugin.registry-list', 'plugins', rows.map(row => row.id));
   recordMetadataReads('plugin.identity-read', 'plugin_identity_approvals', identities.filter(state => state.pinnedId).map(state => state.rowId));
@@ -243,9 +250,14 @@ pluginsManageRoutes.get('/plugins-manage', async (c) => {
     const { readTypes, writeTypes } = requestedPageTypeScopes(manifest?.contentTypes);
     let pageTypeStatus: PluginListItem['pageTypeStatus'];
     const requestsTaxonomies = manifest?.capabilities?.includes('taxonomy:create');
-    if (plugin && (readTypes.size || writeTypes.size || requestsTaxonomies)) {
+    const granted = grants.get(row.id) ?? new Set<string>();
+    const requestsTrigger = manifest?.capabilities?.includes(PUBLISH_TRIGGER);
+    const typeGrants = [...typeRows(IDENTITY, manifest, granted), ...typeRows(LOOKUP, manifest, granted), ...typeRows(REVEAL, manifest, granted)];
+    if (plugin && (readTypes.size || writeTypes.size || requestsTaxonomies || requestsTrigger || typeGrants.length || manifest?.publishTarget)) {
       const approvals = pageTypeApprovalIndex(plugin.pageTypeApprovals);
-      const pending = (requestsTaxonomies && !taxonomyApprovals.has(row.id)) || [...readTypes].some(type => !approvals.has(`${type}:read`))
+      const pending = (requestsTaxonomies && !granted.has('taxonomy:create'))
+        || typeGrants.some(grant => !grant.approved)
+        || (requestsTrigger && !granted.has(PUBLISH_TRIGGER)) || (manifest?.publishTarget && !receives(granted, null)) || [...readTypes].some(type => !approvals.has(`${type}:read`))
         || [...writeTypes].some(type => !approvals.has(`${type}:write`));
       pageTypeStatus = pending ? 'pending' : 'approved';
     }
@@ -261,7 +273,7 @@ pluginsManageRoutes.get('/plugins-manage', async (c) => {
       trustLevel: plugin ? pluginTrustLevel(plugin.manifest) : undefined,
       hasAssets: !!manifest?.assets?.length,
       hasFilePrefixes: !!manifest?.filePrefixes?.length,
-      hasPageTypes: !!(pageTypeStatus || taxonomyApprovals.has(row.id) || Object.keys(manifest?.contentTypes?.taxonomies ?? {}).length),
+      hasPageTypes: !!(pageTypeStatus || granted.size || Object.keys(manifest?.contentTypes?.taxonomies ?? {}).length),
       pageTypeStatus,
       hasLimits: !!manifest?.limits?.length,
       hasCredits: !!manifest?.credits?.length,
@@ -332,7 +344,7 @@ pluginsManageRoutes.get('/plugins-manage/:id/edit', async (c) => {
     trustedUi: (() => { try { return JSON.parse(plugin.config || '{}').cmsTrustedUi === true; } catch { return false; } })(),
     secret: plugin.secret ?? '',
     tenantKvKey: `tenant:${tenantId}`,
-    tenantVars: tenantVarNames.map((name) => ({ name, value: tenantConfig.values[name] ?? '' })),
+    tenantVars: tenantVarNames.map((name) => ({ name, isSet: tenantConfig.configured.includes(name) })),
     tenantConfigAvailable: tenantConfig.available,
     tenantConfigPending: !!tenantConfig.retryable && (flash === 'connect-ok' || flash === 'rotate-connect-ok'),
     tenantConfigAction: `/admin/plugins-manage/${plugin.id}/tenant-config`,
@@ -367,15 +379,23 @@ pluginsManageRoutes.post('/plugins-manage/:id/tenant-config', async (c) => {
   }
 
   const form = await c.req.formData();
+  // The form never shows a stored value, so a blank field means "keep it";
+  // removing one takes the explicit Clear box.
   const vars: Record<string, string | null> = {};
+  const clear: string[] = [];
   for (const name of names) {
+    if (form.get(`${TENANT_CLEAR_FORM_PREFIX}${name}`) === '1') {
+      clear.push(name);
+      vars[name] = null;
+      continue;
+    }
     const value = form.get(`${TENANT_VAR_FORM_PREFIX}${name}`);
-    if (value === null) continue;
+    if (value === null || value === '') continue;
     if (typeof value !== 'string') {
       logAudit(c, 'plugin.tenant.config', 'plugin', plugin.url, { ok: false, keys: [name] });
       return c.redirect(`/admin/plugins-manage/${id}/edit?flash=tenant-config-failed`);
     }
-    vars[name] = value === '' ? null : value;
+    vars[name] = value;
   }
 
   try { await auditPluginManagement(c.env, resolved.manifest.id, 'tenant-config-write', contextActor(c)); }
@@ -388,7 +408,8 @@ pluginsManageRoutes.post('/plugins-manage/:id/tenant-config', async (c) => {
         'x-plugin-secret': secret,
         'x-cms-tenant': tenantId,
       },
-      body: JSON.stringify({ vars }),
+      // `clear` is the instruction; the null is for a plugin on an SDK before 0.5.
+      body: JSON.stringify({ vars, clear }),
     });
     const ok = response.ok;
     await response.body?.cancel();
@@ -617,7 +638,7 @@ pluginsManageRoutes.get('/plugins-manage/:id/assets', async (c) => {
 });
 
 // Keep each route and its action explicit. Bulk approvals have no form body.
-function approvalHandler(action: PluginApprovalChange['action'], section: 'assets' | 'files' | 'page-types', field?: 'path' | 'prefix' | 'page_type') {
+function approvalHandler(action: PluginApprovalChange['action'], section: 'assets' | 'files' | 'page-types', field?: 'path' | 'prefix' | 'page_type' | 'capability') {
   return async (c: AppContext) => {
     const id = Number(c.req.param('id'));
     const change: PluginApprovalChange = { id, action };
@@ -878,12 +899,13 @@ pluginsManageRoutes.get('/plugins-manage/:id/page-types', async (c) => {
   const found = await resolvedPluginFor(c.env, id, true);
   if (!found) return c.notFound();
   const { row, resolved } = found;
-  const taxonomyApproved = (await taxonomyGrants(c, id)).has(id);
+  const granted = (await capabilityGrants(c, id)).get(id) ?? new Set<string>();
+  const taxonomyApproved = granted.has('taxonomy:create');
   if (!resolved) {
     return renderPage(c, pluginPageTypesPage, {
       pluginId: id,
       pluginLabel: row.label || row.url,
-      unreachable: true, taxonomyApproved,
+      unreachable: true, taxonomyApproved, publishing: publishingRows(undefined, granted, []), lookups: typeRows(LOOKUP, undefined, granted), reveals: typeRows(REVEAL, undefined, granted), identity: typeRows(IDENTITY, undefined, granted),
       definedPageTypes: [],
       definedTaxonomies: [],
       pageTypes: [],
@@ -933,12 +955,43 @@ pluginsManageRoutes.get('/plugins-manage/:id/page-types', async (c) => {
     pluginId: id,
     pluginLabel: (resolved.requestedManifest ?? resolved.manifest).name || row.label || row.url,
     unreachable: false, taxonomyApproved, taxonomyRequested: declaredManifest.capabilities?.includes('taxonomy:create'),
+    publishing: publishingRows(declaredManifest, granted, Object.keys((await resolveCmsConfig(c.env)).blueprint)),
+    lookups: typeRows(LOOKUP, declaredManifest, granted),
+    reveals: typeRows(REVEAL, declaredManifest, granted),
+    identity: typeRows(IDENTITY, declaredManifest, granted),
     definedPageTypes,
     definedTaxonomies,
     pageTypes,
     flash: c.req.query('flash') ?? undefined,
   });
 });
+
+/**
+ * The publish grants to show: one per thing the plugin asks for or still holds.
+ * A publish target cannot say which page types it wants, so each is offered.
+ */
+function publishingRows(manifest: PluginManifest | undefined, granted: Set<string>, pageTypes: string[]): PluginPublishingRow[] {
+  const all = `${PUBLISH_RECEIVE}*`;
+  const offered = [
+    ...(manifest?.capabilities?.includes(PUBLISH_TRIGGER) ? [PUBLISH_TRIGGER] : []),
+    ...(manifest?.publishTarget ? [PUBLISH_CONTACTS, all, ...(granted.has(all) ? [] : pageTypes.sort().map(type => PUBLISH_RECEIVE + type))] : []),
+  ];
+  return [...new Set([...offered, ...[...granted].filter(capability => capability.startsWith('publish:'))])].map(capability => ({
+    capability,
+    approved: granted.has(capability),
+    pageType: capability.startsWith(PUBLISH_RECEIVE) && capability !== all ? capability.slice(PUBLISH_RECEIVE.length) : '',
+  }));
+}
+
+/** The grants of one kind the plugin asks for or still holds, one per page type (or, for identity, per detail). */
+function typeRows(prefix: string, manifest: PluginManifest | undefined, granted: Set<string>): PluginPublishingRow[] {
+  return [...new Set([...manifest?.capabilities ?? [], ...granted])]
+    .filter(capability => capability.startsWith(prefix) && isGrantableCapability(capability))
+    .map(capability => ({ capability, approved: granted.has(capability), pageType: capability.slice(prefix.length) }));
+}
+
+pluginsManageRoutes.post('/plugins-manage/:id/capabilities/approve', approvalHandler('plugin.capability.approve', 'page-types', 'capability'));
+pluginsManageRoutes.post('/plugins-manage/:id/capabilities/revoke', approvalHandler('plugin.capability.revoke', 'page-types', 'capability'));
 
 pluginsManageRoutes.post('/plugins-manage/:id/capabilities/taxonomy-create/:decision', async c => {
   const id = Number(c.req.param('id'));

@@ -2,32 +2,45 @@
 // coercing the loosely-typed JSON they send back into something safe to store.
 
 import type { Page } from '../../../types';
-import type { ApiPage, ApiPageTag, AdvancedSearchInput } from './types';
+import type { ApiPage, ApiPageTag, AdvancedSearchInput, PluginAuth } from './types';
 import { MASK, maskLectContactFields, maskPrivateValue } from '../../../core/render/privacy';
 import { safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import type { Lect } from '../../../core/pages/lect/model';
 import type { AdvancedSearchCriterion } from '../../../core/search/database/search';
 import type { AppContext } from '../../../core/http/context';
 import { LectFieldCrypto } from '../../../core/compliance/field-crypto/lect-fields';
+import { recordPageReads } from '../../../core/compliance/audit/access-log';
+import { pluginReadActor } from './read-audit';
+import { revealedTypes } from './reveal';
 
 // ── Serialization ─────────────────────────────────────────────────────────────
 
-/** Page-type scope alone never authorizes cleartext. There is currently no
- * independently approved classification grant, so no decryption is needed.
+/** Page-type scope alone never authorizes cleartext: only types an administrator
+ * approved for it are sent as they are (reveal.ts), and health data never is.
  *
  * Contact values are MASK, which no plugin can take for an address. A plugin
  * that refuses masked addresses itself may send `x-mask-style: partial` to show
- * people `co***n@ou***k.com` instead. */
-export async function openPluginPages<T extends Pick<Page, 'uuid' | 'page_type' | 'lect'> & { name?: string | null }>(c: AppContext, rows: T[]): Promise<T[]> {
+ * people `co***n@ou***k.com` instead, also of an approved type. */
+export async function openPluginPages<T extends Pick<Page, 'id' | 'uuid' | 'page_type' | 'lect'> & { name?: string | null }>(c: AppContext, auth: PluginAuth, rows: T[]): Promise<T[]> {
   if (!rows.length) return rows;
   const partial = c.req.header('x-mask-style') === 'partial';
   const fields = await LectFieldCrypto.forEnv(c.env);
-  return Promise.all(rows.map(async row => {
-    const viewed = await fields.open({ pageType: row.page_type, pageUuid: row.uuid, lect: row.lect }, false);
+  const revealed = partial ? new Set<string>() : await revealedTypes(c, auth, rows.map(row => row.page_type));
+  const shown: T[] = [];
+  const opened = await Promise.all(rows.map(async row => {
+    const reveal = revealed.has(row.page_type ?? '');
+    const viewed = await fields.open({ pageType: row.page_type, pageUuid: row.uuid, lect: row.lect }, reveal && 'pii');
     const contacts = maskLectContactFields(safeParseLect(viewed.lect), partial);
+    if (reveal) {
+      if (contacts.hasContactFields || viewed.sensitive) shown.push(row);
+      return viewed.sensitive ? { ...row, lect: viewed.lect } : row;
+    }
     if (contacts.hasContactFields) return { ...row, name: partial ? maskPrivateValue(row.name, 'name') : MASK, slug: MASK, lect: stringifyLect(contacts.lect) };
     return viewed.sensitive ? { ...row, lect: viewed.lect } : row;
   }));
+  // Logged even where the page type is not classified as personal data yet.
+  recordPageReads('page.pii-reveal', shown, { actor: pluginReadActor(c, auth.pluginId), minimumClass: 'pii' });
+  return opened;
 }
 
 export function serializePage(page: Page): ApiPage {

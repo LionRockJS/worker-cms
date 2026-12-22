@@ -34,8 +34,10 @@ Automatic connection uses `autoTenant: true`, the plugin's enrollment/revocation
 handlers and `POST /__cms/tenant/claim`. Claim is the exception to secret
 authentication: it requires a single-use, plugin-bound enrollment ticket, valid
 for five minutes. The host returns the tenant identity, CMS URL and pairwise
-secret. Optional `tenantVars` declares safe plugin environment variable names
-for the SDK's tenant setup; the host does not send their values.
+secret. Optional `tenantVars` declares plugin environment variable names an
+admin can override per tenant. The host never sees their values: the settings
+screen shows only which are set. A plugin enrolls a new origin only when its
+operator lists it in `TENANT_ENROLL_ORIGINS` (SDK 0.5.0 and later).
 
 The plugin calls the claim endpoint itself, at the canonical origin the host
 names, so that origin must be reachable from wherever the plugin runs, over
@@ -76,14 +78,15 @@ All paths below are relative to `/__cms`. JSON requests should send
 | --- | --- |
 | `GET /pages` | List one required `page_type`, with `limit`/`offset`, text query `q`, parent `page_id`, pointer, scalar, range and ID/slug filters. Optional `fields` projection, `include_tags=1`, `include_live_status=1` and `count=0`. |
 | `POST /pages/list-batch` | Body `{ queries: [...] }`. Multiple keyed type lists, each with `key`, `page_type`, `limit`, `sort`, `order`; optional scalar/range/ID filters and taxonomy grouping via `group_by`. |
-| `POST /pages/search` | Structured criteria across readable types, AND/OR matching, sorting, page-based pagination and optional `include_tags: true`. `sort` takes a page column or an unsealed blueprint path (`position[*].organization_name` sorts by the first row, blanks last). `sealed: false` leaves sealed fields out of the search for a user without PII reveal; the response repeats the `sealed` value used. Use `GET /content-meta` for searchable paths. |
+| `POST /pages/search` | Structured criteria across readable types, AND/OR matching, sorting, page-based pagination and optional `include_tags: true`. `sort` takes a page column or an unsealed blueprint path (`position[*].organization_name` sorts by the first row, blanks last). Labelled fields are matched only for a signed-in user with `pii:reveal`, proven by `x-acting-user-token`; see [Searching labelled fields](#searching-labelled-fields). `sealed: false` leaves them out anyway; the response states the `sealed` value used. Use `GET /content-meta` for searchable paths. |
+| `POST /pages/lookup` | Body `{ page_type, fields, value }`. Returns the `ids` of pages holding exactly this email address; see [Looking up an email address](#looking-up-an-email-address). |
 | `GET /pages/:id` | Read a scoped draft page with parsed `lect`. |
 | `POST /pages` | Create a page with required `page_type`; supports name, slug, structured `lect`, parent, scheduling, weight and tag IDs. |
 | `POST /pages/batch` | Body `{ pages: [...] }`. Create pages across writable types; returns `created`, indexed `errors` and `count`. |
 | `PUT /pages/:id`, `PATCH /pages/:id` | Equivalent partial updates, merging `lect`; can update metadata and tag associations. Optional `if_lect` requires an exact stored-lect precondition. |
 | `PATCH /pages/batch` | Body `{ pages: [{ id, lect, version_action? }, ...] }`. Merge partial lect for each page; returns `updated`, indexed `errors` and `count`. |
 | `POST /pages/duplicate` | Copy a type's collection selected by source parent or pointer; supports target parent, `drop_lect`, lect overrides and resumable `cursor`. Returns `count`, `next_cursor`, `done`. |
-| `POST /pages/publish` | Body `{ ids: [...] }`. Publish scoped draft pages to configured targets; reports indexed failures, including failed targets. |
+| `POST /pages/publish` | Body `{ ids: [...] }`. Publish scoped draft pages to configured targets; reports indexed failures, including failed targets. Declare `"capabilities": ["publish:trigger"]` in the manifest and approve **Publish pages** under **Plugins → Page types**. |
 | `DELETE /pages/:id` | Move a scoped page to trash and attempt publication withdrawal separately. |
 | `DELETE /pages/batch` | Body `{ ids: [...] }`. Trash a bounded set of scoped pages. |
 | `DELETE /pages/children` | Select by `page_type` and `parent_page_id` or pointer filters. Returns `trashed` and `done`; repeat while `done` is false. Published copies are not withdrawn by this endpoint. |
@@ -101,6 +104,89 @@ All paths below are relative to `/__cms`. JSON requests should send
 | `GET /files` | List approved storage prefixes using `prefix`, optional `/` delimiter, `limit` and continuation `cursor`. With `key`, download one object instead. |
 | `HEAD /files?key=...` | Read object metadata without its body. |
 | `PUT /files?key=...` | Write an object to an approved prefix in the host's `MEDIA_BUCKET`. No file-delete endpoint is provided. |
+
+### Searching labelled fields
+
+A field declared in `sensitiveFields` for its page type (in the CMS config, or in
+the manifest of the plugin that owns the type) is shown to plugins as `***`. A
+plugin must not be able to work it out from which pages a search returns:
+
+- `field_key`, or a search `path`, on a labelled field needs `x-acting-user-token`
+  for a signed-in user with `pii:reveal`; otherwise `403 masked_field`. Background
+  jobs, `x-acting-user-id` and owning the type do not count.
+- `range_key` on one answers `403 masked_field` for everyone. `sort` ignores it.
+- Free text (`q`, or a criterion without `path`) works for everyone, and includes
+  labelled fields only for such a user.
+- Each user can make 600 of these searches an hour per plugin, then gets `429
+  sensitive_search_limited`. Each is audited as `plugin.sensitive-search`, without
+  its text.
+
+Results are masked as in any other read. The rule follows the label, not the name of the
+field. An email or phone without a label is still shown as `***`, but it can be
+searched, so label it if that matters. `GET /content-meta` lists the labels as
+`sensitive_fields`. Labelling a field also encrypts it; see
+[field encryption](field-encryption.md).
+
+### Seeing real contact details
+
+Plugins are sent `***` for names, emails and phones. A plugin that needs the real
+values, for example to send email, can ask for them per page type:
+
+- Declare `"capabilities": ["reveal:guest"]` and approve **See real names and contact
+  details** under **Plugins → Page types**. Owning the type is not enough.
+- Forward the acting-user token on calls for a signed-in user. The values stay
+  `***` if that user has no `pii:reveal`, or is named without a token. Calls with no
+  user, such as cron, need only the approval.
+- If the plugin sends data on a schedule, let only users with `pii:reveal` choose what
+  is sent and where. Its pages can also be edited in the CMS, so sign those settings
+  on save and check them before each run, as Event Actions does.
+- Fields labelled `phi` always stay `***`. `x-mask-style: partial` still masks.
+- Keep handling `***`: the approval can be revoked, and not every user may see the
+  values. Two masked records are not the same person.
+
+Each reveal is logged as a `page.pii-reveal` read.
+
+### Knowing who is signed in
+
+`x-cms-user` always carries the user's `id`, and `***` for their email and name. A
+plugin that matches people by email, for example approvers typed into its settings,
+can ask for the signed-in user's own address:
+
+- Declare `"capabilities": ["identity:email"]` and approve **Know who is signed in**
+  under **Plugins → Page types**. The name stays `***`.
+- People with sub-accounts share one address, so theirs is never sent.
+- Treat `***` as nobody. Never compare it with another `***`, and never store it as an
+  owner or approver. Refuse a decision when either side is hidden.
+- Requests for the plugin's own view files do not carry the address.
+
+Procurement is an example: `src/permissions.ts` and `src/approval.ts`.
+
+### Looking up an email address
+
+`POST /pages/lookup` tells a plugin which pages hold an address it was given, with
+no signed-in user needed: `{ "page_type": "contact", "fields": ["email[*].email"],
+"value": "jane@example.com" }` answers `{ "ids": [42] }`, or no ids.
+
+- Declare `"capabilities": ["lookup:contact"]` and approve **Find people by email
+  address** under **Plugins → Page types**. Read access to the type is needed too.
+- `fields` takes labelled fields of kind `email` with exact search; others answer
+  `400 invalid_fields`. The whole address is compared, ignoring case. An unlabelled
+  field, such as Contacts' `position[*].general_email`, is never matched.
+- Anyone using the approved plugin gets an answer, with or without `pii:reveal` or a
+  sign-in. The search rules above do not change.
+- Addresses still stored in clear are matched too, so contacts are found before the
+  sweep has sealed them.
+- Several pages can share an address. Ids come lowest first, which is not always the
+  oldest page; the plugin chooses.
+- 300 lookups an hour per plugin, and another 300 for each user proven by
+  `x-acting-user-token`; then `429 lookup_limited`. Each is audited as
+  `plugin.email-lookup`, without the address.
+- Read the pages by id for the rest. They stay masked, and so do the names beside
+  contact details, such as `position[*].organization_name`: two masked names that
+  look alike are not the same name. Form settings, meaning names that start with
+  `label_` and the switch `require_email`, are not contact details: they are shown and
+  do not hide the page's name.
+- An error means "unknown". Do not create a contact because a lookup failed.
 
 Page reads address draft data. `include_live_status` adds publication status to
 full list rows, not projected rows. `include_tags` also requires full list rows.
@@ -190,7 +276,7 @@ See [the credits routes](../src/features/credits/routes/contributor-api.ts).
 | Admin navigation and permissions | Proxies authenticated `/__plugin/admin/...` under `/admin/plugins/<id>` and exposes valid plugin permissions for role assignment. |
 | Custom editors and readers | `newViews`, `editViews`, `readViews` replace the corresponding host view for declared types. |
 | Lifecycle hooks | Declared `create`, `submission`, `update`, `publish`, `unpublish`, `delete` notifications go to the plugin's hook handlers. They are asynchronous notifications, not a transaction spanning Workers. Which pages a plugin receives:<br>• A page with no per-page access policy goes to every subscriber.<br>• A page with an enabled policy goes only to plugins whose manifest declares its page type (blueprint, `readTypes` or `writeTypes`) **and** that an admin has approved for that type. Every page created in the admin has such a policy (owner-only, mode 600).<br>• The per-page mode bits decide what users see, not what plugins receive.<br>• Withheld pages are logged with the plugin and event, never sent. |
-| Publish targets | `publishTarget: true` receives awaited page/remove publication calls, with optional tag catalogue/remove-tag handlers. Target failures are reported to the admin/API caller. Every publication call carries `x-cms-operation-id`; a retry of the same operation reuses it, so a target can treat a repeated id as idempotent. The CMS cannot look up a plugin target's state, so an uncertain plugin delivery waits for an operator in the publication-operations queue. |
+| Publish targets | `publishTarget: true` receives awaited page/remove publication calls, once an admin approves the page types under **Plugins → Page types**. Contact details arrive as `***` unless **Receive contact details** is approved too. Removals are always sent. Targets can add optional tag catalogue/remove-tag handlers. Target failures are reported to the admin/API caller. Every publication call carries `x-cms-operation-id`; a retry of the same operation reuses it, so a target can treat a repeated id as idempotent. The CMS cannot look up a plugin target's state, so an uncertain plugin delivery waits for an operator in the publication-operations queue. |
 | Automatic publication | `autoPublishTypes` opts declared types into the host's automatic publication behavior. |
 | View delivery | Host, bucket cache or local view sources; see [plugin view loading](plugin-view-loading.md). Serve both public `/__plugin/views/...` for server resolution and authenticated `/__plugin/admin/views/...` for client views. |
 | Browser assets | Declare assets in the manifest and obtain admin approval with pinned SRI before JavaScript/CSS can execute. Inline JavaScript is blocked by the host CSP. |
