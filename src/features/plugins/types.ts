@@ -106,7 +106,12 @@ export interface PluginContentTypes {
 /** Page lifecycle events a plugin can subscribe to through manifest.hooks. */
 export type PluginHookEvent = 'create' | 'submission' | 'update' | 'publish' | 'unpublish' | 'delete';
 
+/** Version of the host/plugin protocol this CMS speaks (docs/plugin-protocol.md). */
+export const PROTOCOL_VERSION = 1;
+
 export interface PluginManifest {
+  /** Protocol version the plugin speaks. Omitted means 1. */
+  protocolVersion?: number;
   /** Host operations requested by this plugin. Each needs its own local grant. */
   capabilities?: string[];
   /** Top-level registration config keys which may travel between CMS installations. */

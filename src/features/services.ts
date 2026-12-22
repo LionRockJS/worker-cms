@@ -64,6 +64,11 @@ export interface FeatureServiceEntry {
 
 const servicesById = new Map(featureServiceEntries.map((entry) => [entry.id, entry]));
 
+/** True when this build includes a feature that contributes services. */
+export function featureInstalled(id: string): boolean {
+  return servicesById.has(id);
+}
+
 export function publication(): PublicationService | undefined {
   return servicesById.get('publish')?.publication;
 }

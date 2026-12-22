@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<!-- Generated from plugin-protocol.md by tools/build-plugin-protocol.mjs. Edit the Markdown, then rebuild. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMS Plugin Protocol</title>
+<meta name="claude:search" content="Technical specification of the HTTP protocol between a content management system and its plugins: manifest, authentication, enrollment, content model, host API, hooks, publishing and admin UI. Developers read it to build a compatible CMS or plugin. A long, near-black reference page with orange and blue accents, a section menu, tables and code samples, like an RFC or API spec.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@400;500&family=Geist+Mono:wght@400;500;700&display=swap">
+<style>
+/* Colours, fonts and panel styles are those of 0xcms.com (theme.css there). */
+:root{color-scheme:dark;--bg:#0e0e0e;--ink:#ecefe6;--text:#c8cbc3;--muted:#9a9f93;--line:rgb(236 239 230/.09);--line2:rgb(236 239 230/.2);--panel:rgb(236 239 230/.018);--orange:#ff7b00;--blue:#3da1ff;
+--sans:"Barlow",ui-sans-serif,system-ui,sans-serif;--head:"Barlow Condensed","Arial Narrow",ui-sans-serif,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--gut:max(20px,2.5vw)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:88px;scrollbar-color:#2a2a29 var(--bg);background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+::selection{background:var(--orange);color:var(--bg)}
+a{color:var(--orange);text-decoration:underline;text-decoration-color:rgb(255 123 0/.4);text-underline-offset:3px}a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+strong,em{color:var(--ink)}strong{font-weight:600}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+h1,h2{font-family:var(--head);font-weight:400;letter-spacing:-.04em;color:var(--ink);text-wrap:balance;margin:0}
+h1{font-size:clamp(60px,9vw,104px);line-height:1}h1 span{display:block;color:var(--muted)}
+h2{font-size:clamp(42px,5vw,60px);line-height:1.05;margin-top:104px}
+h3{font:500 27px/1.2 var(--head);letter-spacing:-.01em;color:var(--ink);margin:56px 0 0}
+h2 a,h3 a{color:inherit;text-decoration:none}h2 a:hover,h3 a:hover{color:var(--orange)}
+.n{color:var(--muted)}h3 code{font-size:.72em;font-weight:500}
+code,pre{font-family:var(--mono)}code{font-size:.85em;color:var(--ink);overflow-wrap:anywhere}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:28px;min-height:68px;padding:0 var(--gut);background:rgb(14 14 14/.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);font:14px var(--mono)}
+.bar a{color:var(--muted);text-decoration:none;flex:none;padding:12px 0}.bar a:hover,.bar [aria-current]{color:var(--orange)}
+.bar .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;color:var(--ink)}.logo i{display:grid;place-items:center;width:36px;height:36px;border-radius:6px;border:1px solid rgb(154 159 147/.4);background:rgb(255 123 0/.12);color:var(--orange);font:700 13px var(--mono)}.logo span span{color:var(--muted)}
+.bar div{display:flex;gap:30px;overflow-x:auto}
+header{position:relative;isolation:isolate;padding:clamp(48px,7vw,96px) var(--gut) 0}
+header>*{max-width:1216px;margin-inline:auto}
+header::before{content:"";position:absolute;inset:0;z-index:-2;background:radial-gradient(rgb(236 239 230/.1) 1px,transparent 1px) 0 0/22px 22px;mask-image:radial-gradient(ellipse 80% 70% at 50% 0,#000 40%,transparent)}
+#net{position:absolute;inset:0;width:100%;height:100%;max-width:none;z-index:-1;pointer-events:none}
+.intro .pill{display:inline-flex;align-items:center;gap:9px;margin:0 0 26px;padding:6px 16px;border:1px solid var(--line);border-radius:99px;background:var(--bg);color:var(--blue);font:13px/1.4 var(--mono)}.pill::before{content:"";width:8px;height:8px;border-radius:9px;background:var(--blue)}
+.intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 64px;align-items:end}
+.intro p{margin:0;font-size:18px;color:var(--text)}.intro .meta{margin-top:18px;font:13px/1.8 var(--mono);color:var(--muted)}.meta code{font-size:1em;color:var(--ink)}
+.arch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,1fr);align-items:center;margin-top:clamp(36px,5vw,64px);padding:clamp(20px,3vw,40px);border:1px solid var(--line);border-radius:10px;background:rgb(18 18 18/.9)}
+.arch>div{align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:24px;border:1px solid;border-radius:8px;text-align:center;font:14px/1.7 var(--mono);color:var(--text)}
+.arch b{font:400 clamp(40px,5vw,60px)/1 var(--head);letter-spacing:-.03em}
+.host{border-color:rgb(61 161 255/.5)!important;background:rgb(61 161 255/.07)}.host b{color:var(--blue)}
+.plug{border-color:rgb(255 123 0/.5)!important;background:rgb(255 123 0/.08)}.plug b{color:var(--orange)}
+.arch ul{list-style:none;margin:0;padding:0 14px}
+.arch li{--c:var(--blue);position:relative;padding:9px 12px 13px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font:13px/1.6 var(--mono);color:var(--muted)}.arch li code{font-size:1em}
+.arch .from{--c:var(--orange)}
+.arch li::before,.seq [class*="-"]>span:last-child::before{content:"";position:absolute;left:0;right:8px;bottom:4px;height:2px;background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 11px);background-size:200% 100%}
+.arch li::after,.seq [class*="-"]>span:last-child::after{content:"";position:absolute;right:0;bottom:0;border:5px solid transparent;border-left:8px solid var(--c);border-right:0}
+.arch .from::before,.seq .p-h>span:last-child::before{left:8px;right:0}
+.arch .from::after,.seq .p-h>span:last-child::after{right:auto;left:0;border:5px solid transparent;border-right:8px solid var(--c);border-left:0}
+.page{display:grid;grid-template-columns:262px minmax(0,1fr);gap:64px;max-width:calc(1216px + 2*var(--gut));margin:auto;padding:0 var(--gut) 120px}
+nav{position:sticky;top:68px;align-self:start;max-height:calc(100vh - 68px);overflow-y:auto;scrollbar-width:thin;margin-top:72px;padding:28px 4px 24px 1px;font-size:15px;line-height:1.35}
+nav ul{list-style:none;margin:0;padding:0}nav a{display:block;padding:5px 0 5px 16px;text-decoration:none;color:var(--muted);border-left:1px solid var(--line2)}
+nav a:hover{color:var(--ink)}nav [aria-current]{color:var(--orange);border-color:var(--orange)}nav .n{color:inherit}
+nav ul ul{display:none;font-size:14px}nav ul ul a{padding-left:32px}nav .open>ul{display:block}nav code{font-size:.88em;color:inherit}
+main>h2:first-child{margin-top:96px}
+main>p,main>ul,main>ol{max-width:72ch}main li{margin:7px 0}main ul,main ol{padding-left:20px}main li::marker{color:var(--muted)}
+.scroll{overflow-x:auto;margin:24px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5}
+th,td{text-align:left;vertical-align:top;padding:12px 18px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}
+th{font:500 13px/1.5 var(--mono);color:var(--muted);border-color:var(--line2)}.pair td:first-child{width:34%}td:first-child code{overflow-wrap:break-word}
+.code{position:relative;margin:24px 0;border:1px solid var(--line);border-radius:10px;background:#121212;overflow:hidden}
+pre{margin:0;padding:22px 24px;overflow-x:auto;font-size:15px;line-height:1.75;color:var(--muted)}pre code{overflow-wrap:normal;color:inherit;font-size:13.5px}
+pre i{font-style:normal}.k{color:var(--orange)}.s{color:var(--blue)}
+.code button{position:absolute;top:0;right:0;min-height:44px;padding:0 18px;border:0;background:#121212;color:var(--muted);font:13px var(--mono);cursor:pointer}.code button:hover{color:var(--orange)}
+main .check{list-style:none;margin-left:-20px;padding-left:32px;position:relative}
+.check::before{content:"";position:absolute;left:0;top:5px;width:16px;height:16px;border:1px solid var(--muted);border-radius:4px}
+.seq{margin:24px 0;padding:18px 18px 22px;border:1px solid var(--line);border-radius:10px;background:#121212;font-size:15px;line-height:1.45}
+.heads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.heads b{justify-self:center;width:min(150px,92%);padding:9px 4px;border:1px solid var(--line2);border-radius:8px;font:500 15px var(--mono);color:var(--text)}.heads b:nth-child(2){border-color:rgb(61 161 255/.5);background:rgb(61 161 255/.07);color:var(--blue)}.heads b:nth-child(3){border-color:rgb(255 123 0/.5);background:rgb(255 123 0/.08);color:var(--orange)}
+main .seq ol{list-style:none;margin:0;padding:10px 0 0;background:linear-gradient(var(--line2),var(--line2)) calc(100%/6) 0/1px 100% no-repeat,linear-gradient(var(--line2),var(--line2)) 50% 0/1px 100% no-repeat,linear-gradient(var(--line2),var(--line2)) calc(500%/6) 0/1px 100% no-repeat}
+main .seq li{margin:0;padding:8px 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));text-align:center}
+.seq li>span:last-child{--c:var(--blue);background:#121212;padding:5px 8px;position:relative}.seq code{display:block}
+.seq .h>span:last-child{grid-column:3/5}.seq .p>span:last-child{grid-column:5/7}.seq .a-h>span:last-child{grid-column:2/4;--c:var(--muted)}
+.seq .h-p>span:last-child,.seq .p-h>span:last-child{grid-column:4/6}.seq .p-h>span:last-child{--c:var(--orange)}
+.seq [class*="-"]>span:last-child{padding-bottom:16px;margin-inline:2px}
+@media(max-width:940px){
+.page{display:block}
+nav{position:static;max-height:none;margin:36px calc(var(--gut)*-1) 0;padding:0;overflow-x:auto;border-block:1px solid var(--line);font:13px var(--mono)}
+nav>ul{display:flex;gap:26px;padding:0 var(--gut);width:max-content}nav a{padding:15px 0;border:0;white-space:nowrap}nav .open>ul{display:none}nav [aria-current]{color:var(--muted)}main>h2:first-child{margin-top:56px}}
+@media(max-width:760px){.intro{grid-template-columns:minmax(0,1fr)}
+.arch{grid-template-columns:44px minmax(0,1fr) 44px;padding:12px}.arch>div{padding:0;align-items:center}.arch>div span{display:none}.arch b{writing-mode:vertical-rl;font-size:32px;letter-spacing:0}.host b{transform:rotate(180deg)}.arch ul{padding:0 6px}.arch li{padding-inline:8px;font-size:12px}}
+@media(max-width:600px){.bar div{gap:20px;font-size:13px}.stack,.stack tbody{display:block}.stack thead{display:none}.stack tr{display:block;padding:12px 16px;border-bottom:1px solid var(--line)}.stack tr:last-child{border:0}
+.stack td{display:flow-root;border:0;padding:3px 0 3px 7.2em}.stack td::before{content:attr(data-l);float:left;width:6.9em;margin-left:-7.2em;color:var(--muted)}
+.stack td:empty{display:none}.pair td:first-child{width:42%}th,td{padding-inline:14px}h2{margin-top:80px}
+.seq{padding-inline:6px}.seq,.seq code{font-size:13px}.seq li>span:last-child{padding-inline:2px}}
+@media print{:root{color-scheme:light;--bg:#fff;--ink:#000;--text:#111;--muted:#555;--line:#ddd;--line2:#999;--orange:#a84f00;--blue:#0b5fa8}.bar,nav,.code button,#net,header::before{display:none}.page{display:block}.arch,.code,.seq,.code button,.seq li>span:last-child{background:#fff}h2,h3{break-after:avoid}tr,.seq{break-inside:avoid}pre{white-space:pre-wrap}}
+</style>
+</head>
+<body>
+<div class="bar"><a class="logo" href="https://0xcms.com/"><i>0x</i><span>0x<span>CMS</span></span></a>
+<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a><a href="https://0xcms.com/plugin-protocol.html" aria-current="page">Plugin protocol</a></div></div>
+<header id="top">
+<canvas id="net" aria-hidden="true"></canvas>
+<div class="intro">
+<div><p class="pill">Version 1 (draft)</p><h1>CMS Plugin <span>Protocol</span></h1></div>
+<div><p>This document specifies how a content management system (the <em>host</em>) and an
+independently deployed extension (a <em>plugin</em>) discover, authenticate and call
+each other over HTTPS. It is written so that a developer can build either side
+without reading the reference implementation: a new CMS that runs existing
+plugins, or a new plugin that runs on any conforming CMS.</p>
+<p class="meta">Draft for publication<br>Reference host: Worker CMS. Reference plugin SDK: <code>@lionrockjs/worker-cms-plugin</code></p></div></div>
+<figure class="arch" id="diagram" aria-label="Calls between the host and the plugin">
+<div class="host"><b>Host</b><span>The CMS. Owns content, users and approvals.</span></div>
+<ul>
+<li class="to"><code>GET /__plugin/manifest</code> <span>Public</span></li>
+<li class="to"><code>POST /__plugin/hooks/*</code> <span>Secret</span></li>
+<li class="to"><code>POST /__plugin/publish/*</code> <span>Secret</span></li>
+<li class="to"><code>ANY /__plugin/admin/*</code> <span>Secret</span></li>
+<li class="from"><code>ANY /__cms/*</code> <span>Secret</span></li>
+</ul>
+<div class="plug"><b>Plugin</b><span>A separate HTTPS service that extends it.</span></div>
+</figure>
+</header>
+<div class="page">
+<nav aria-label="Contents"><ul>
+<li><a href="#1-conventions"><span class="n">1.</span> Conventions</a></li>
+<li><a href="#2-architecture"><span class="n">2.</span> Architecture</a></li>
+<li><a href="#3-conformance"><span class="n">3.</span> Conformance</a></li>
+<li><a href="#4-transport-and-authentication"><span class="n">4.</span> Transport and authentication</a><ul><li><a href="#41-urls"><span class="n">4.1</span> URLs</a></li><li><a href="#42-the-pairwise-secret"><span class="n">4.2</span> The pairwise secret</a></li><li><a href="#43-host-to-plugin-requests"><span class="n">4.3</span> Host to plugin requests</a></li><li><a href="#44-the-x-cms-user-object"><span class="n">4.4</span> The <code>x-cms-user</code> object</a></li><li><a href="#45-plugin-to-host-requests"><span class="n">4.5</span> Plugin to host requests</a></li><li><a href="#46-acting-for-a-user"><span class="n">4.6</span> Acting for a user</a></li></ul></li>
+<li><a href="#5-manifest"><span class="n">5.</span> Manifest</a><ul><li><a href="#51-identity-fields"><span class="n">5.1</span> Identity fields</a></li><li><a href="#52-behavior-fields"><span class="n">5.2</span> Behavior fields</a></li><li><a href="#53-trust-levels"><span class="n">5.3</span> Trust levels</a></li><li><a href="#54-navigation"><span class="n">5.4</span> Navigation</a></li><li><a href="#55-permissions"><span class="n">5.5</span> Permissions</a></li><li><a href="#56-assets"><span class="n">5.6</span> Assets</a></li><li><a href="#57-content-types"><span class="n">5.7</span> Content types</a></li><li><a href="#58-tenant-variables"><span class="n">5.8</span> Tenant variables</a></li><li><a href="#59-file-prefixes"><span class="n">5.9</span> File prefixes</a></li><li><a href="#510-validation"><span class="n">5.10</span> Validation</a></li></ul></li>
+<li><a href="#6-registration-identity-and-approval"><span class="n">6.</span> Registration, identity and approval</a><ul><li><a href="#61-registration"><span class="n">6.1</span> Registration</a></li><li><a href="#62-identity"><span class="n">6.2</span> Identity</a></li><li><a href="#63-approvals"><span class="n">6.3</span> Approvals</a></li></ul></li>
+<li><a href="#7-tenant-enrollment"><span class="n">7.</span> Tenant enrollment</a><ul><li><a href="#71-sequence"><span class="n">7.1</span> Sequence</a></li><li><a href="#72-post-__plugintenantsenroll"><span class="n">7.2</span> <code>POST /__plugin/tenants/enroll</code></a></li><li><a href="#73-post-__cmstenantclaim"><span class="n">7.3</span> <code>POST /__cms/tenant/claim</code></a></li><li><a href="#74-rotation-revocation-and-settings"><span class="n">7.4</span> Rotation, revocation and settings</a></li></ul></li>
+<li><a href="#8-content-model"><span class="n">8.</span> Content model</a><ul><li><a href="#81-page"><span class="n">8.1</span> Page</a></li><li><a href="#82-lect"><span class="n">8.2</span> Lect</a></li><li><a href="#83-blueprint-entries"><span class="n">8.3</span> Blueprint entries</a></li><li><a href="#84-merge-rules"><span class="n">8.4</span> Merge rules</a></li><li><a href="#85-masked-values"><span class="n">8.5</span> Masked values</a></li></ul></li>
+<li><a href="#9-host-api-core"><span class="n">9.</span> Host API: core</a><ul><li><a href="#91-get-pages"><span class="n">9.1</span> <code>GET /pages</code></a></li><li><a href="#92-post-pageslist-batch"><span class="n">9.2</span> <code>POST /pages/list-batch</code></a></li><li><a href="#93-post-pagessearch"><span class="n">9.3</span> <code>POST /pages/search</code></a></li><li><a href="#94-get-pagesid"><span class="n">9.4</span> <code>GET /pages/:id</code></a></li><li><a href="#95-post-pages"><span class="n">9.5</span> <code>POST /pages</code></a></li><li><a href="#96-post-pagesbatch"><span class="n">9.6</span> <code>POST /pages/batch</code></a></li><li><a href="#97-updates"><span class="n">9.7</span> Updates</a></li><li><a href="#98-post-pagesduplicate"><span class="n">9.8</span> <code>POST /pages/duplicate</code></a></li><li><a href="#99-deletion"><span class="n">9.9</span> Deletion</a></li><li><a href="#910-get-content-meta"><span class="n">9.10</span> <code>GET /content-meta</code></a></li><li><a href="#911-tags-and-taxonomies"><span class="n">9.11</span> Tags and taxonomies</a></li></ul></li>
+<li><a href="#10-host-api-optional-modules"><span class="n">10.</span> Host API: optional modules</a><ul><li><a href="#101-publishing"><span class="n">10.1</span> Publishing</a></li><li><a href="#102-state"><span class="n">10.2</span> State</a></li><li><a href="#103-sequences"><span class="n">10.3</span> Sequences</a></li><li><a href="#104-files"><span class="n">10.4</span> Files</a></li><li><a href="#105-limits"><span class="n">10.5</span> Limits</a></li><li><a href="#106-credits"><span class="n">10.6</span> Credits</a></li><li><a href="#107-audit-and-holds"><span class="n">10.7</span> Audit and holds</a></li></ul></li>
+<li><a href="#11-lifecycle-hooks"><span class="n">11.</span> Lifecycle hooks</a></li>
+<li><a href="#12-publish-targets"><span class="n">12.</span> Publish targets</a></li>
+<li><a href="#13-admin-ui"><span class="n">13.</span> Admin UI</a><ul><li><a href="#131-routing"><span class="n">13.1</span> Routing</a></li><li><a href="#132-response-modes"><span class="n">13.2</span> Response modes</a></li><li><a href="#133-sanitizing"><span class="n">13.3</span> Sanitizing</a></li><li><a href="#134-templates"><span class="n">13.4</span> Templates</a></li><li><a href="#135-forms"><span class="n">13.5</span> Forms</a></li><li><a href="#136-field-types"><span class="n">13.6</span> Field types</a></li></ul></li>
+<li><a href="#14-editor-create-and-read-views"><span class="n">14.</span> Editor, create and read views</a></li>
+<li><a href="#15-errors-limits-and-retries"><span class="n">15.</span> Errors, limits and retries</a><ul><li><a href="#151-error-format"><span class="n">15.1</span> Error format</a></li><li><a href="#152-minimum-limits"><span class="n">15.2</span> Minimum limits</a></li><li><a href="#153-retries"><span class="n">15.3</span> Retries</a></li></ul></li>
+<li><a href="#16-versioning-and-extension"><span class="n">16.</span> Versioning and extension</a><ul><li><a href="#161-the-plugin-states-its-version"><span class="n">16.1</span> The plugin states its version</a></li><li><a href="#162-the-host-states-its-version"><span class="n">16.2</span> The host states its version</a></li></ul></li>
+<li><a href="#17-security-considerations"><span class="n">17.</span> Security considerations</a></li>
+<li><a href="#appendix-a-minimal-plugin"><span class="n">Appendix A:</span> minimal plugin</a></li>
+<li><a href="#appendix-b-implementation-checklists"><span class="n">Appendix B:</span> implementation checklists</a></li>
+<li><a href="#appendix-c-reference-host-notes"><span class="n">Appendix C:</span> reference host notes</a></li>
+</ul></nav>
+<main>
+<h2 id="1-conventions"><a href="#1-conventions"><span class="n">1.</span> Conventions</a></h2>
+<p>The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, MAY and OPTIONAL are
+to be interpreted as described in RFC 2119 and RFC 8174 when, and only when,
+they appear in capitals.</p>
+<ul>
+<li>JSON bodies are UTF-8 and sent with <code>content-type: application/json</code>.</li>
+<li>Regular expressions use ECMAScript syntax.</li>
+<li>Header names are case-insensitive and shown in lower case.</li>
+<li><code>KiB</code> and <code>MiB</code> are powers of 1024.</li>
+<li>A trailing <code>?</code> on a field in a shape marks it optional.</li>
+<li>Timestamps in responses are opaque strings that sort chronologically within
+one host. Consumers SHOULD NOT assume one exact format.</li>
+</ul>
+<div class="scroll"><table class="pair"><thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Term">Host</td><td data-l="Meaning">The CMS. Owns content, users, permissions and approvals.</td></tr>
+<tr><td data-l="Term">Plugin</td><td data-l="Meaning">A standalone HTTPS service that extends the host.</td></tr>
+<tr><td data-l="Term">Tenant</td><td data-l="Meaning">One host as seen by a plugin that serves several.</td></tr>
+<tr><td data-l="Term">Tenant id</td><td data-l="Meaning">The host&#39;s canonical origin, such as <code>https://cms.example.com</code>.</td></tr>
+<tr><td data-l="Term">Pairwise secret</td><td data-l="Meaning">The shared secret for exactly one (host, plugin) pair.</td></tr>
+<tr><td data-l="Term">Page</td><td data-l="Meaning">The unit of content. Every page has a <em>page type</em>.</td></tr>
+<tr><td data-l="Term">Lect</td><td data-l="Meaning">A page&#39;s structured content, a JSON object (section <a href="#8-content-model">8</a>).</td></tr>
+<tr><td data-l="Term">Blueprint</td><td data-l="Meaning">The field declaration for a page type.</td></tr>
+<tr><td data-l="Term">Owned type</td><td data-l="Meaning">A page type declared in the plugin&#39;s own blueprint.</td></tr>
+<tr><td data-l="Term">Delegated type</td><td data-l="Meaning">A page type owned elsewhere that a plugin asks to read or write.</td></tr>
+<tr><td data-l="Term">Admin</td><td data-l="Meaning">A person who may manage plugins on the host.</td></tr></tbody></table></div>
+<h2 id="2-architecture"><a href="#2-architecture"><span class="n">2.</span> Architecture</a></h2>
+<p>The <a href="#diagram">diagram at the top of this page</a> shows every call and which ones need the secret.</p>
+<ul>
+<li>The host calls the plugin under the reserved path prefix <code>/__plugin</code>.</li>
+<li>The plugin calls the host under the reserved path prefix <code>/__cms</code>.</li>
+<li>Static plugin assets are served from the plugin&#39;s <code>/assets/</code>.</li>
+<li>Browsers talk only to the host. The host proxies plugin pages, so a plugin
+never receives the host&#39;s cookies.</li>
+</ul>
+<p>A plugin&#39;s manifest is a <strong>request</strong> for access. The host&#39;s admin decides what
+is granted. Declaring something never grants it.</p>
+<h2 id="3-conformance"><a href="#3-conformance"><span class="n">3.</span> Conformance</a></h2>
+<p>An implementation conforms to <strong>Core</strong> and to any set of the optional modules.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Module</th><th>Host provides</th><th>Plugin provides</th><th>Section</th></tr></thead>
+<tbody><tr><td data-l="Module"><strong>Core</strong></td><td data-l="Host provides">Registration, approvals, authentication, page and tag API</td><td data-l="Plugin provides">Manifest, secret checks</td><td data-l="Section"><a href="#4-transport-and-authentication">4</a>, <a href="#5-manifest">5</a>, <a href="#6-registration-identity-and-approval">6</a>, <a href="#8-content-model">8</a>, <a href="#9-host-api-core">9</a>, <a href="#15-errors-limits-and-retries">15</a></td></tr>
+<tr><td data-l="Module">Enrollment</td><td data-l="Host provides">Ticket issue and claim endpoint</td><td data-l="Plugin provides">Enroll and revoke endpoints</td><td data-l="Section"><a href="#7-tenant-enrollment">7</a></td></tr>
+<tr><td data-l="Module">Hooks</td><td data-l="Host provides">Event delivery</td><td data-l="Plugin provides">Hook endpoints</td><td data-l="Section"><a href="#11-lifecycle-hooks">11</a></td></tr>
+<tr><td data-l="Module">Publishing</td><td data-l="Host provides">Publish fan-out, publish API</td><td data-l="Plugin provides">Publish endpoints</td><td data-l="Section"><a href="#12-publish-targets">12</a>, <a href="#101-publishing">10.1</a></td></tr>
+<tr><td data-l="Module">Admin UI</td><td data-l="Host provides">Admin proxy, navigation, sanitizing</td><td data-l="Plugin provides">Admin routes and templates</td><td data-l="Section"><a href="#13-admin-ui">13</a></td></tr>
+<tr><td data-l="Module">Editor views</td><td data-l="Host provides">Delegated edit, create and read views</td><td data-l="Plugin provides">View endpoints</td><td data-l="Section"><a href="#14-editor-create-and-read-views">14</a></td></tr>
+<tr><td data-l="Module">State</td><td data-l="Host provides">Key-value API</td><td data-l="Plugin provides">none</td><td data-l="Section"><a href="#102-state">10.2</a></td></tr>
+<tr><td data-l="Module">Sequences</td><td data-l="Host provides">Counter API</td><td data-l="Plugin provides">none</td><td data-l="Section"><a href="#103-sequences">10.3</a></td></tr>
+<tr><td data-l="Module">Files</td><td data-l="Host provides">File API</td><td data-l="Plugin provides">none</td><td data-l="Section"><a href="#104-files">10.4</a></td></tr>
+<tr><td data-l="Module">Limits</td><td data-l="Host provides">Quota enforcement and API</td><td data-l="Plugin provides">none</td><td data-l="Section"><a href="#105-limits">10.5</a></td></tr>
+<tr><td data-l="Module">Credits</td><td data-l="Host provides">Pricing, charging and API</td><td data-l="Plugin provides">none</td><td data-l="Section"><a href="#106-credits">10.6</a></td></tr>
+<tr><td data-l="Module">Audit and holds</td><td data-l="Host provides">Audit and retention API</td><td data-l="Plugin provides">none</td><td data-l="Section"><a href="#107-audit-and-holds">10.7</a></td></tr></tbody></table></div>
+<p>Rules:</p>
+<ul>
+<li>A host that omits an optional module MUST answer that module&#39;s routes with
+<code>404</code>. It MUST still accept a manifest that declares the module&#39;s fields and
+ignore them.</li>
+<li>A plugin MUST treat <code>404</code> on an optional module&#39;s collection route as &quot;not
+supported&quot; and either degrade or report the missing module clearly.</li>
+<li>A plugin MUST declare only the features it implements.</li>
+<li>A host states its modules at <code>GET /__cms/protocol</code>, see <a href="#162-the-host-states-its-version">16.2</a>.</li>
+</ul>
+<h2 id="4-transport-and-authentication"><a href="#4-transport-and-authentication"><span class="n">4.</span> Transport and authentication</a></h2>
+<h3 id="41-urls"><a href="#41-urls"><span class="n">4.1</span> URLs</a></h3>
+<ul>
+<li>All calls MUST use HTTPS. A host MAY allow <code>http://localhost</code> for development.</li>
+<li>The plugin&#39;s base URL is registered by an admin. A host MUST reject URLs that
+resolve to loopback, private, link-local or otherwise internal addresses,
+except where its operator has explicitly allowed one. It SHOULD check at
+registration and again on every call.</li>
+<li>The host MUST NOT follow redirects on calls to a plugin. The plugin SHOULD NOT
+follow redirects on calls to the host.</li>
+<li>The host SHOULD time out plugin calls. 15 seconds is RECOMMENDED.</li>
+<li>The plugin MUST call the host at its canonical origin. A host MAY answer a
+request on any other origin with <code>308</code> (GET, HEAD) or <code>404</code> (all other
+methods).</li>
+</ul>
+<h3 id="42-the-pairwise-secret"><a href="#42-the-pairwise-secret"><span class="n">4.2</span> The pairwise secret</a></h3>
+<p>Each (host, plugin) pair has its own secret. It authenticates both directions
+in the <code>x-plugin-secret</code> header.</p>
+<ul>
+<li>The secret MUST be at least 32 characters from a cryptographically secure
+source.</li>
+<li>Both sides MUST compare it in constant time and MUST do so before parsing any
+other trusted header or performing any work.</li>
+<li>Neither side may log it, place it in a URL, or return it in a response, with
+the single exception of the enrollment claim (section <a href="#7-tenant-enrollment">7</a>).</li>
+<li>A secret MUST NOT be reused for signing public links or tokens. Use a separate
+key for those.</li>
+</ul>
+<h3 id="43-host-to-plugin-requests"><a href="#43-host-to-plugin-requests"><span class="n">4.3</span> Host to plugin requests</a></h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Header</th><th>Sent on</th><th>Value</th></tr></thead>
+<tbody><tr><td data-l="Header"><code>x-plugin-secret</code></td><td data-l="Sent on">Every authenticated call</td><td data-l="Value">The pairwise secret</td></tr>
+<tr><td data-l="Header"><code>x-cms-tenant</code></td><td data-l="Sent on">Every authenticated call</td><td data-l="Value">Tenant id. Omitted only when the host has no canonical origin configured</td></tr>
+<tr><td data-l="Header"><code>x-cms-user</code></td><td data-l="Sent on">Admin and view calls</td><td data-l="Value">JSON, see <a href="#44-the-x-cms-user-object">4.4</a></td></tr>
+<tr><td data-l="Header"><code>x-cms-ui-locale</code></td><td data-l="Sent on">Admin calls</td><td data-l="Value">Locale code of the admin interface</td></tr>
+<tr><td data-l="Header"><code>x-cms-operation-id</code></td><td data-l="Sent on">Hooks, publish calls and replayed work</td><td data-l="Value">Idempotency key. The same operation keeps its id on retry</td></tr>
+<tr><td data-l="Header"><code>x-cms-background-job</code></td><td data-l="Sent on">Replayed admin work</td><td data-l="Value"><code>1</code> when no person is waiting for the response</td></tr></tbody></table></div>
+<p>The plugin MUST resolve the tenant and the secret from the <strong>same</strong> stored
+record: look up <code>x-cms-tenant</code>, then compare the presented secret with that
+record&#39;s secret. It MUST take the host&#39;s URL from that record and MUST NOT
+accept a host URL from request input.</p>
+<p>If <code>x-cms-tenant</code> is absent, a plugin MAY accept the call only while it has
+exactly one tenant configured.</p>
+<p>A failed check MUST answer <code>403</code>. A plugin with no tenant configured SHOULD
+answer <code>500</code>.</p>
+<p>These plugin routes are public and MUST NOT require the secret:</p>
+<ul>
+<li><code>GET /__plugin/manifest</code></li>
+<li><code>GET /__plugin/views/*</code></li>
+<li><code>GET /assets/*</code></li>
+<li><code>POST /__plugin/tenants/enroll</code> (authenticated by its ticket)</li>
+</ul>
+<p>Every other <code>/__plugin/*</code> route MUST require it.</p>
+<h3 id="44-the-x-cms-user-object"><a href="#44-the-x-cms-user-object"><span class="n">4.4</span> The <code>x-cms-user</code> object</a></h3>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;id&quot;</i>: <i class="s">42</i>,
+  <i class="k">&quot;email&quot;</i>: <i class="s">&quot;***&quot;</i>,
+  <i class="k">&quot;name&quot;</i>: <i class="s">&quot;***&quot;</i>,
+  <i class="k">&quot;role&quot;</i>: <i class="s">&quot;editor,moderator&quot;</i>,
+  <i class="k">&quot;permissions&quot;</i>: [<i class="s">&quot;events:edit&quot;</i>],
+  <i class="k">&quot;pii_reveal&quot;</i>: <i class="s">false</i>,
+  <i class="k">&quot;acting_token&quot;</i>: <i class="s">&quot;opaque-string&quot;</i>
+}</code></pre></div>
+<div class="scroll"><table class="pair"><thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Field"><code>id</code></td><td data-l="Meaning">Stable user id, a number or string. Use this for identity</td></tr>
+<tr><td data-l="Field"><code>email</code>, <code>name</code></td><td data-l="Meaning">Display values. A host MAY mask them as <code>***</code>, so a plugin MUST NOT rely on them</td></tr>
+<tr><td data-l="Field"><code>role</code></td><td data-l="Meaning">Comma-separated role names</td></tr>
+<tr><td data-l="Field"><code>permissions</code></td><td data-l="Meaning">Only the permissions <strong>this plugin</strong> declared and this user holds</td></tr>
+<tr><td data-l="Field"><code>pii_reveal</code></td><td data-l="Meaning">Whether the user may see protected fields on the host. It grants the plugin nothing</td></tr>
+<tr><td data-l="Field"><code>acting_token</code></td><td data-l="Meaning">OPTIONAL proof of this user&#39;s request, see <a href="#46-acting-for-a-user">4.6</a></td></tr></tbody></table></div>
+<p>A plugin MUST trust this header only after the secret check, and MUST enforce
+its own permissions from <code>permissions</code>. The host has authorized entry to the
+plugin, not each action inside it.</p>
+<h3 id="45-plugin-to-host-requests"><a href="#45-plugin-to-host-requests"><span class="n">4.5</span> Plugin to host requests</a></h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Header</th><th>Required</th><th>Value</th></tr></thead>
+<tbody><tr><td data-l="Header"><code>x-plugin-id</code></td><td data-l="Required">Yes</td><td data-l="Value">The manifest <code>id</code></td></tr>
+<tr><td data-l="Header"><code>x-plugin-secret</code></td><td data-l="Required">Yes</td><td data-l="Value">The pairwise secret</td></tr>
+<tr><td data-l="Header"><code>x-acting-user-token</code></td><td data-l="Required">No</td><td data-l="Value">The <code>acting_token</code> from the request being served</td></tr>
+<tr><td data-l="Header"><code>x-acting-user-id</code></td><td data-l="Required">No</td><td data-l="Value">A user id. An unverified claim, see <a href="#46-acting-for-a-user">4.6</a></td></tr>
+<tr><td data-l="Header"><code>x-mask-style</code></td><td data-l="Required">No</td><td data-l="Value"><code>partial</code> asks for partial masks instead of <code>***</code>, see <a href="#85-masked-values">8.5</a></td></tr></tbody></table></div>
+<p>Authentication failures:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Status</th><th><code>error</code></th><th>Cause</th></tr></thead>
+<tbody><tr><td data-l="Status">400</td><td data-l="error"><code>missing_plugin_id</code></td><td data-l="Cause">No <code>x-plugin-id</code></td></tr>
+<tr><td data-l="Status">403</td><td data-l="error"><code>unknown_plugin</code></td><td data-l="Cause">Not registered, disabled or unavailable</td></tr>
+<tr><td data-l="Status">403</td><td data-l="error"><code>forbidden</code></td><td data-l="Cause">Wrong secret</td></tr>
+<tr><td data-l="Status">503</td><td data-l="error"><code>plugin_api_unavailable</code></td><td data-l="Cause">The host holds no secret for this plugin</td></tr></tbody></table></div>
+<p>Host API routes MUST NOT use cookies.</p>
+<h3 id="46-acting-for-a-user"><a href="#46-acting-for-a-user"><span class="n">4.6</span> Acting for a user</a></h3>
+<p>When a plugin performs a write because a signed-in user asked for it, it SHOULD
+return that user&#39;s <code>acting_token</code> as <code>x-acting-user-token</code>. This lets the host
+attribute the change with proof.</p>
+<ul>
+<li>The token is opaque. A plugin MUST NOT parse, store or log it.</li>
+<li>The host MUST bind the token to the tenant, the plugin, the user and a short
+lifetime. 15 minutes is RECOMMENDED. It SHOULD bind it to the session and
+re-check that the user is still enabled.</li>
+<li><code>x-acting-user-id</code> alone is the plugin&#39;s own claim. A host MUST record it as
+unverified and MAY refuse it.</li>
+<li>Scheduled and public flows have no acting user. A plugin MUST NOT invent one.</li>
+</ul>
+<div class="scroll"><table class="stack"><thead><tr><th>Status</th><th><code>error</code></th><th>Cause</th></tr></thead>
+<tbody><tr><td data-l="Status">401</td><td data-l="error"><code>invalid_acting_token</code></td><td data-l="Cause">Expired, malformed or bound to something else</td></tr>
+<tr><td data-l="Status">400</td><td data-l="error"><code>acting_user_conflict</code></td><td data-l="Cause">The token and <code>x-acting-user-id</code> disagree</td></tr>
+<tr><td data-l="Status">401</td><td data-l="error"><code>acting_token_required</code></td><td data-l="Cause">The host needs proof for this user</td></tr></tbody></table></div>
+<h2 id="5-manifest"><a href="#5-manifest"><span class="n">5.</span> Manifest</a></h2>
+<p><code>GET /__plugin/manifest</code> returns one JSON object. It MUST be public, MUST contain
+no secrets, and MUST be at most 256 KiB. A host SHOULD cache it briefly (60
+seconds is RECOMMENDED).</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;id&quot;</i>: <i class="s">&quot;events&quot;</i>,
+  <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Events&quot;</i>,
+  <i class="k">&quot;version&quot;</i>: <i class="s">&quot;1.4.0&quot;</i>,
+  <i class="k">&quot;protocolVersion&quot;</i>: <i class="s">1</i>,
+  <i class="k">&quot;trustLevel&quot;</i>: <i class="s">&quot;trusted-ui&quot;</i>,
+  <i class="k">&quot;autoTenant&quot;</i>: <i class="s">true</i>,
+  <i class="k">&quot;hooks&quot;</i>: [<i class="s">&quot;publish&quot;</i>, <i class="s">&quot;delete&quot;</i>],
+  <i class="k">&quot;nav&quot;</i>: [{ <i class="k">&quot;label&quot;</i>: <i class="s">&quot;Events&quot;</i>, <i class="k">&quot;href&quot;</i>: <i class="s">&quot;list&quot;</i>, <i class="k">&quot;permissions&quot;</i>: [<i class="s">&quot;events:view&quot;</i>] }],
+  <i class="k">&quot;permissions&quot;</i>: [
+    { <i class="k">&quot;value&quot;</i>: <i class="s">&quot;events:view&quot;</i>, <i class="k">&quot;label&quot;</i>: <i class="s">&quot;View events&quot;</i> },
+    { <i class="k">&quot;value&quot;</i>: <i class="s">&quot;events:edit&quot;</i>, <i class="k">&quot;label&quot;</i>: <i class="s">&quot;Edit events&quot;</i> }
+  ],
+  <i class="k">&quot;contentTypes&quot;</i>: {
+    <i class="k">&quot;blueprint&quot;</i>: {
+      <i class="k">&quot;event&quot;</i>: [<i class="s">&quot;name&quot;</i>, <i class="s">&quot;@date&quot;</i>, <i class="s">&quot;*venue&quot;</i>, { <i class="k">&quot;speakers&quot;</i>: [<i class="s">&quot;@email&quot;</i>, <i class="s">&quot;name&quot;</i>] }]
+    },
+    <i class="k">&quot;readTypes&quot;</i>: [<i class="s">&quot;contact&quot;</i>]
+  }
+}</code></pre></div>
+<p>A host MUST ignore fields it does not recognize.</p>
+<h3 id="51-identity-fields"><a href="#51-identity-fields"><span class="n">5.1</span> Identity fields</a></h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Field</th><th>Type</th><th>Rules</th></tr></thead>
+<tbody><tr><td data-l="Field"><code>id</code></td><td data-l="Type">string</td><td data-l="Rules">REQUIRED. <code>^[a-z][a-z0-9-]{0,63}$</code>. Permanent</td></tr>
+<tr><td data-l="Field"><code>name</code></td><td data-l="Type">string</td><td data-l="Rules">REQUIRED. 1 to 200 characters</td></tr>
+<tr><td data-l="Field"><code>version</code></td><td data-l="Type">string</td><td data-l="Rules">REQUIRED. 1 to 100 characters. SemVer is RECOMMENDED</td></tr>
+<tr><td data-l="Field"><code>protocolVersion</code></td><td data-l="Type">integer</td><td data-l="Rules">OPTIONAL, RECOMMENDED. The protocol version the plugin speaks, default 1, see <a href="#161-the-plugin-states-its-version">16.1</a></td></tr>
+<tr><td data-l="Field"><code>workerVersion</code></td><td data-l="Type">string or <code>{ id, tag?, timestamp? }</code></td><td data-l="Rules">OPTIONAL deployment revision, used to refresh cached views and assets. Falls back to <code>version</code></td></tr></tbody></table></div>
+<h3 id="52-behavior-fields"><a href="#52-behavior-fields"><span class="n">5.2</span> Behavior fields</a></h3>
+<p>All are OPTIONAL.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Field"><code>trustLevel</code></td><td data-l="Type">string</td><td data-l="Meaning"><code>server-only</code>, <code>sandboxed-ui</code> or <code>trusted-ui</code>, see <a href="#53-trust-levels">5.3</a></td></tr>
+<tr><td data-l="Field"><code>capabilities</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Extra powers needing their own approval. Defined: <code>taxonomy:create</code></td></tr>
+<tr><td data-l="Field"><code>hooks</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Any of <code>create</code>, <code>submission</code>, <code>update</code>, <code>publish</code>, <code>unpublish</code>, <code>delete</code></td></tr>
+<tr><td data-l="Field"><code>publishTarget</code></td><td data-l="Type">boolean</td><td data-l="Meaning">Receives publish traffic, see section <a href="#12-publish-targets">12</a></td></tr>
+<tr><td data-l="Field"><code>autoPublishTypes</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Owned types the host republishes on save once they are live</td></tr>
+<tr><td data-l="Field"><code>autoTenant</code></td><td data-l="Type">boolean</td><td data-l="Meaning">Supports enrollment, see section <a href="#7-tenant-enrollment">7</a></td></tr>
+<tr><td data-l="Field"><code>tenantVars</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Names of plugin settings to copy per tenant, see <a href="#58-tenant-variables">5.8</a></td></tr>
+<tr><td data-l="Field"><code>nav</code></td><td data-l="Type">object[]</td><td data-l="Meaning">Admin navigation, see <a href="#54-navigation">5.4</a></td></tr>
+<tr><td data-l="Field"><code>permissions</code></td><td data-l="Type">object[]</td><td data-l="Meaning">Plugin permissions, see <a href="#55-permissions">5.5</a></td></tr>
+<tr><td data-l="Field"><code>assets</code></td><td data-l="Type">object[]</td><td data-l="Meaning">Browser scripts and styles, see <a href="#56-assets">5.6</a></td></tr>
+<tr><td data-l="Field"><code>fieldTypes</code></td><td data-l="Type"><code>{ type }[]</code></td><td data-l="Meaning">Editor field renderers, see <a href="#136-field-types">13.6</a></td></tr>
+<tr><td data-l="Field"><code>editViews</code>, <code>newViews</code>, <code>readViews</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Page types whose view the plugin renders, see section <a href="#14-editor-create-and-read-views">14</a></td></tr>
+<tr><td data-l="Field"><code>i18n</code></td><td data-l="Type">boolean</td><td data-l="Meaning">The plugin serves <code>locales/&lt;code&gt;.json</code> with its views</td></tr>
+<tr><td data-l="Field"><code>contentTypes</code></td><td data-l="Type">object</td><td data-l="Meaning">Content declarations, see <a href="#57-content-types">5.7</a></td></tr>
+<tr><td data-l="Field"><code>filePrefixes</code></td><td data-l="Type">string[]</td><td data-l="Meaning">File storage areas, see <a href="#59-file-prefixes">5.9</a></td></tr>
+<tr><td data-l="Field"><code>limits</code></td><td data-l="Type">object[]</td><td data-l="Meaning">Quotas, see <a href="#105-limits">10.5</a></td></tr>
+<tr><td data-l="Field"><code>credits</code></td><td data-l="Type">object[]</td><td data-l="Meaning">Prices, see <a href="#106-credits">10.6</a></td></tr>
+<tr><td data-l="Field"><code>portableConfigFields</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Names of plugin configuration fields safe to include in a settings export</td></tr></tbody></table></div>
+<p>The snake_case spellings <code>trust_level</code>, <code>auto_tenant</code>, <code>tenant_vars</code> and
+<code>worker_version_id</code> are legacy aliases. A host SHOULD accept them. New plugins
+SHOULD NOT use them.</p>
+<h3 id="53-trust-levels"><a href="#53-trust-levels"><span class="n">5.3</span> Trust levels</a></h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Level</th><th>Meaning</th><th>MUST NOT declare</th></tr></thead>
+<tbody><tr><td data-l="Level"><code>server-only</code></td><td data-l="Meaning">No interface at all</td><td data-l="MUST NOT declare"><code>nav</code>, <code>assets</code>, <code>editViews</code>, <code>newViews</code>, <code>readViews</code></td></tr>
+<tr><td data-l="Level"><code>sandboxed-ui</code></td><td data-l="Meaning">Pages run in an isolated, opaque-origin frame. Top-level requests are <code>GET</code> and <code>HEAD</code> only</td><td data-l="MUST NOT declare"><code>editViews</code>, <code>newViews</code>, <code>readViews</code></td></tr>
+<tr><td data-l="Level"><code>trusted-ui</code></td><td data-l="Meaning">Pages render inside the admin interface</td><td data-l="MUST NOT declare">none</td></tr></tbody></table></div>
+<p><code>trusted-ui</code> MUST require an explicit admin grant. Until it is granted, the host
+MUST treat the plugin as <code>sandboxed-ui</code> and ignore <code>fieldTypes</code>, <code>editViews</code>,
+<code>newViews</code> and <code>readViews</code>. An absent <code>trustLevel</code> is a legacy manifest and is
+treated as a request for <code>trusted-ui</code>.</p>
+<h3 id="54-navigation"><a href="#54-navigation"><span class="n">5.4</span> Navigation</a></h3>
+<div class="code"><pre tabindex="0"><code class="ts">{ label: string, href: string, roles?: string[], permissions?: string[], group?: <i class="s">&quot;settings&quot;</i> }</code></pre></div>
+<p><code>href</code> is relative to the plugin&#39;s admin root. <code>&quot;list&quot;</code> opens
+<code>/admin/plugins/&lt;id&gt;/list</code>. An item is shown only to users who hold one of the
+listed roles or permissions, when given. Hiding an item is not access control;
+the plugin MUST still check permissions on the route.</p>
+<h3 id="55-permissions"><a href="#55-permissions"><span class="n">5.5</span> Permissions</a></h3>
+<div class="code"><pre tabindex="0"><code class="ts">{ value: string, label: string }</code></pre></div>
+<p><code>value</code> MUST be <code>&lt;id&gt;:&lt;suffix&gt;</code> where <code>&lt;id&gt;</code> is the plugin&#39;s id and <code>&lt;suffix&gt;</code>
+matches <code>^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$</code>. A host MUST drop entries outside the
+plugin&#39;s namespace and MUST honor at least the first 32 entries. Admins assign
+these to roles on the host.</p>
+<h3 id="56-assets"><a href="#56-assets"><span class="n">5.6</span> Assets</a></h3>
+<div class="code"><pre tabindex="0"><code class="ts">{ path: string, label?: string, editorTypes?: string[] }</code></pre></div>
+<p><code>path</code> is on the plugin&#39;s origin, for example <code>/assets/editor.js</code>. <code>editorTypes</code>
+asks for the asset to load in the host&#39;s native editor for those page types.</p>
+<p>An asset MUST NOT run in a browser until an admin approves it. On approval the
+host records the SHA-384 hash of its bytes. If the bytes later differ, the host
+MUST refuse to serve the asset (<code>409</code>) until it is approved again.</p>
+<h3 id="57-content-types"><a href="#57-content-types"><span class="n">5.7</span> Content types</a></h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Field"><code>blueprint</code></td><td data-l="Type"><code>{ [type]: Entry[] }</code></td><td data-l="Meaning">Page types this plugin owns, see <a href="#83-blueprint-entries">8.3</a></td></tr>
+<tr><td data-l="Field"><code>blocks</code></td><td data-l="Type"><code>{ [name]: Entry[] }</code></td><td data-l="Meaning">Block types</td></tr>
+<tr><td data-l="Field"><code>blockLists</code></td><td data-l="Type"><code>{ [type]: string[] }</code></td><td data-l="Meaning">Blocks offered for a page type</td></tr>
+<tr><td data-l="Field"><code>taxonomies</code></td><td data-l="Type"><code>{ [slug]: name }</code></td><td data-l="Meaning">Tag groups</td></tr>
+<tr><td data-l="Field"><code>taxonomyLists</code></td><td data-l="Type"><code>{ [type]: string[] }</code></td><td data-l="Meaning">Taxonomies offered for a page type</td></tr>
+<tr><td data-l="Field"><code>readTypes</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Delegated types to read. <code>&quot;*&quot;</code> asks for all</td></tr>
+<tr><td data-l="Field"><code>writeTypes</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Delegated types to read and write. <code>&quot;*&quot;</code> asks for all</td></tr>
+<tr><td data-l="Field"><code>publishLect</code></td><td data-l="Type"><code>{ [type]: { keep?: string[], drop?: string[] } }</code></td><td data-l="Meaning">Fields to publish or withhold</td></tr>
+<tr><td data-l="Field"><code>sensitiveFields</code></td><td data-l="Type">object</td><td data-l="Meaning">Fields to protect at rest, see below</td></tr></tbody></table></div>
+<p>Page-type slugs MUST match <code>^[a-z][a-z0-9_-]{0,63}$</code> and MUST NOT be
+<code>__proto__</code>, <code>prototype</code> or <code>constructor</code>. <code>&quot;*&quot;</code> is a scope only. It MUST NOT be
+used as a page type in a request.</p>
+<p><code>publishLect</code> applies to owned types only. When both lists are given, <code>keep</code>
+wins. Top-level keys that start with <code>_</code> always survive.</p>
+<p><code>sensitiveFields</code> declares personal or health data in owned types:</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;guest&quot;</i>: {
+    <i class="k">&quot;publish&quot;</i>: <i class="s">&quot;strip&quot;</i>,
+    <i class="k">&quot;fields&quot;</i>: {
+      <i class="k">&quot;email&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;pii&quot;</i>, <i class="k">&quot;search&quot;</i>: <i class="s">&quot;exact&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;email&quot;</i> },
+      <i class="k">&quot;visits[*].note&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;phi&quot;</i> }
+    }
+  }
+}</code></pre></div>
+<div class="scroll"><table class="pair"><thead><tr><th>Key</th><th>Values</th></tr></thead>
+<tbody><tr><td data-l="Key"><code>publish</code></td><td data-l="Values"><code>strip</code> (default) or <code>ciphertext</code></td></tr>
+<tr><td data-l="Key"><code>fields</code></td><td data-l="Values">1 to 64 lect paths, up to four segments, where <code>[*]</code> marks a repeatable</td></tr>
+<tr><td data-l="Key"><code>class</code></td><td data-l="Values"><code>pii</code> or <code>phi</code></td></tr>
+<tr><td data-l="Key"><code>search</code></td><td data-l="Values"><code>none</code> (default), <code>exact</code>, <code>ngram</code> or <code>exact+ngram</code>. <code>phi</code> allows only <code>none</code> and <code>exact</code></td></tr>
+<tr><td data-l="Key"><code>kind</code></td><td data-l="Values"><code>text</code>, <code>name</code>, <code>email</code>, <code>phone</code> or <code>id</code></td></tr></tbody></table></div>
+<p>A host that supports protection at rest MUST encrypt these fields, MUST mask them
+in API reads, and MUST never publish <code>phi</code>. A host that does not support it MUST
+refuse the manifest or warn the admin. It MUST NOT ignore the declaration
+silently.</p>
+<h3 id="58-tenant-variables"><a href="#58-tenant-variables"><span class="n">5.8</span> Tenant variables</a></h3>
+<p><code>tenantVars</code> lists up to 64 unique names matching <code>^[A-Z][A-Z0-9_]{0,127}$</code>. The
+host forwards the <strong>names</strong> at enrollment. The plugin copies its own current
+values into the new tenant&#39;s record. Values never travel in this direction.</p>
+<p>These names are reserved: <code>CMS_URL</code>, <code>PLUGIN_SECRET</code>, <code>SIGN_KEY</code>,
+<code>PUBLIC_BASE_URL</code>, <code>CMS_TENANT_ID</code>, <code>CMS_TENANT_REF</code>, <code>CMS_TENANT_LEGACY</code>,
+<code>TENANTS</code>.</p>
+<h3 id="59-file-prefixes"><a href="#59-file-prefixes"><span class="n">5.9</span> File prefixes</a></h3>
+<p>Up to 32 unique strings, each at most 1024 bytes and ending in <code>/</code>. Every segment
+MUST match <code>^[A-Za-z0-9][A-Za-z0-9._-]*$</code>.</p>
+<h3 id="510-validation"><a href="#510-validation"><span class="n">5.10</span> Validation</a></h3>
+<p>An invalid identity field, protocol version, trust level, blueprint key, sensitive field, tenant
+variable, file prefix, or a declared collection of the wrong JSON type makes the
+whole manifest invalid. The host MUST NOT run a plugin whose manifest is
+invalid. Malformed entries inside <code>permissions</code>, <code>limits</code> and <code>credits</code> are
+dropped one by one.</p>
+<h2 id="6-registration-identity-and-approval"><a href="#6-registration-identity-and-approval"><span class="n">6.</span> Registration, identity and approval</a></h2>
+<h3 id="61-registration"><a href="#61-registration"><span class="n">6.1</span> Registration</a></h3>
+<p>An admin registers a plugin by base URL. The host fetches the manifest, shows
+the admin what it requests, creates a pairwise secret, and stores the
+registration. A new registration SHOULD start disabled.</p>
+<h3 id="62-identity"><a href="#62-identity"><span class="n">6.2</span> Identity</a></h3>
+<p>A manifest <code>id</code> is only a claim by whoever serves that URL. A host MUST:</p>
+<ol>
+<li>Bind the <code>id</code> to the registration the first time it resolves.</li>
+<li>Allow each <code>id</code> to belong to one registration only.</li>
+<li>Take the plugin offline if it later serves a different <code>id</code>, until an admin
+re-approves it. Re-approval MUST revoke the previous identity&#39;s approvals.</li>
+</ol>
+<h3 id="63-approvals"><a href="#63-approvals"><span class="n">6.3</span> Approvals</a></h3>
+<p>Each of these is a separate admin decision. A host MUST NOT infer one from
+another.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Request</th><th>Grants</th></tr></thead>
+<tbody><tr><td data-l="Request">Owned type in <code>blueprint</code></td><td data-l="Grants">Defining, reading and writing that type</td></tr>
+<tr><td data-l="Request"><code>readTypes</code> entry</td><td data-l="Grants">Reading that type</td></tr>
+<tr><td data-l="Request"><code>writeTypes</code> entry</td><td data-l="Grants">Reading and writing that type</td></tr>
+<tr><td data-l="Request"><code>assets</code> entry</td><td data-l="Grants">Serving those exact bytes to browsers</td></tr>
+<tr><td data-l="Request"><code>filePrefixes</code> entry</td><td data-l="Grants">Exclusive use of that prefix and everything below it</td></tr>
+<tr><td data-l="Request"><code>capabilities</code> entry</td><td data-l="Grants">That capability</td></tr>
+<tr><td data-l="Request"><code>trusted-ui</code></td><td data-l="Grants">Rendering inside the admin interface</td></tr></tbody></table></div>
+<ul>
+<li>The effective write scope is the approved owned types plus approved
+<code>writeTypes</code>. The effective read scope adds approved <code>readTypes</code>.</li>
+<li>Access MUST stop when either the approval or the declaration is removed.</li>
+<li>A plugin MUST NOT redefine a type owned by the host or another plugin.</li>
+<li>Two plugins MUST NOT hold equal or nested file prefixes.</li>
+<li>Unregistering a plugin MUST remove its approvals and stored state.</li>
+</ul>
+<p>A request outside the approved scope MUST answer <code>403</code>:</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;error&quot;</i>: <i class="s">&quot;forbidden_page_type&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;contact&quot;</i>, <i class="k">&quot;message&quot;</i>: <i class="s">&quot;...&quot;</i> }</code></pre></div>
+<p>Plugins SHOULD show <code>message</code> to an admin, because the remedy is an approval and
+not a configuration change in the plugin.</p>
+<h2 id="7-tenant-enrollment"><a href="#7-tenant-enrollment"><span class="n">7.</span> Tenant enrollment</a></h2>
+<p><em>Module: Enrollment.</em> A plugin MAY serve many hosts from one deployment.
+Enrollment hands the pairwise secret to the plugin without an operator copying
+it. A host and plugin without this module are configured by hand.</p>
+<h3 id="71-sequence"><a href="#71-sequence"><span class="n">7.1</span> Sequence</a></h3>
+<figure class="seq" aria-label="Enrollment sequence">
+<div class="heads" aria-hidden="true"><b>Admin</b><b>Host</b><b>Plugin</b></div>
+<ol>
+<li class="a-h"><span class="sr">Admin to Host: </span><span>Connect</span></li>
+<li class="h"><span class="sr">Host: </span><span>Create the ticket, store only its hash</span></li>
+<li class="h-p"><span class="sr">Host to Plugin: </span><span><code>POST /__plugin<wbr>/tenants<wbr>/enroll</code> <code>{ tenant, plugin_id, ticket }</code></span></li>
+<li class="p"><span class="sr">Plugin: </span><span>Validate the tenant origin</span></li>
+<li class="p-h"><span class="sr">Plugin to Host: </span><span><code>POST /__cms<wbr>/tenant<wbr>/claim</code> <code>{ ticket, plugin_id }</code></span></li>
+<li class="h"><span class="sr">Host: </span><span>Consume the ticket</span></li>
+<li class="h-p"><span class="sr">Host to Plugin: </span><span><code>{ tenant, cms_url, secret }</code></span></li>
+<li class="p"><span class="sr">Plugin: </span><span>Verify, then store</span></li>
+<li class="p-h"><span class="sr">Plugin to Host: </span><span><code>200 { ok: true, ... }</code></span></li>
+</ol>
+</figure><p>The plugin contacts the claimed origin itself, so a caller that lies about which
+host it is gains nothing.</p>
+<h3 id="72-post-__plugintenantsenroll"><a href="#72-post-__plugintenantsenroll"><span class="n">7.2</span> <code>POST /__plugin/tenants/enroll</code></a></h3>
+<p>Carries no secret.</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;tenant&quot;</i>: <i class="s">&quot;https://cms.example.com&quot;</i>,
+  <i class="k">&quot;plugin_id&quot;</i>: <i class="s">&quot;events&quot;</i>,
+  <i class="k">&quot;ticket&quot;</i>: <i class="s">&quot;64 lower-case hex characters&quot;</i>,
+  <i class="k">&quot;tenant_vars&quot;</i>: [<i class="s">&quot;EMAIL_FROM&quot;</i>]
+}</code></pre></div>
+<p>The ticket MUST carry 256 bits of entropy, be single-use, expire within five
+minutes, be stored only as a hash, and be bound to the plugin id and the
+registered URL.</p>
+<p>The plugin MUST validate <code>tenant</code> as a public HTTPS origin and SHOULD support an
+operator allow-list and rate limiting. On success it answers:</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;ok&quot;</i>: <i class="s">true</i>, <i class="k">&quot;tenant&quot;</i>: <i class="s">&quot;https://cms.example.com&quot;</i>, <i class="k">&quot;ref&quot;</i>: <i class="s">&quot;3f2a91c04be7d815&quot;</i>, <i class="k">&quot;rotated&quot;</i>: <i class="s">false</i> }</code></pre></div>
+<p><code>ref</code> is the first 16 hex characters of the SHA-256 of the tenant id. It can
+identify the tenant in public plugin URLs without revealing its origin. It is
+not a secret and authorizes nothing.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Status</th><th><code>error</code></th></tr></thead>
+<tbody><tr><td data-l="Status">400</td><td data-l="error"><code>bad_request</code></td></tr>
+<tr><td data-l="Status">403</td><td data-l="error"><code>enrollment_rejected</code></td></tr>
+<tr><td data-l="Status">405</td><td data-l="error"><code>method_not_allowed</code></td></tr>
+<tr><td data-l="Status">409</td><td data-l="error"><code>rotation_not_allowed</code>, <code>new_tenants_not_allowed</code>, <code>tenant_limit_reached</code></td></tr>
+<tr><td data-l="Status">429</td><td data-l="error"><code>rate_limited</code></td></tr>
+<tr><td data-l="Status">501</td><td data-l="error"><code>enrollment_unavailable</code></td></tr></tbody></table></div>
+<p>Plugin errors in this section have the shape <code>{ &quot;ok&quot;: false, &quot;error&quot;: &quot;...&quot; }</code>.</p>
+<h3 id="73-post-__cmstenantclaim"><a href="#73-post-__cmstenantclaim"><span class="n">7.3</span> <code>POST /__cms/tenant/claim</code></a></h3>
+<p>Sent with <code>x-plugin-id</code> and without a secret. The body is at most 4 KiB.</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;ticket&quot;</i>: <i class="s">&quot;...&quot;</i>, <i class="k">&quot;plugin_id&quot;</i>: <i class="s">&quot;events&quot;</i> }</code></pre></div>
+<p>Response <code>200</code>, with <code>cache-control: no-store</code>:</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;tenant&quot;</i>: <i class="s">&quot;https://cms.example.com&quot;</i>,
+  <i class="k">&quot;cms_url&quot;</i>: <i class="s">&quot;https://cms.example.com&quot;</i>,
+  <i class="k">&quot;plugin_id&quot;</i>: <i class="s">&quot;events&quot;</i>,
+  <i class="k">&quot;secret&quot;</i>: <i class="s">&quot;...&quot;</i>
+}</code></pre></div>
+<div class="scroll"><table class="pair"><thead><tr><th>Status</th><th><code>error</code></th></tr></thead>
+<tbody><tr><td data-l="Status">400</td><td data-l="error"><code>bad_request</code></td></tr>
+<tr><td data-l="Status">403</td><td data-l="error"><code>unknown_plugin</code>, <code>invalid_ticket</code></td></tr>
+<tr><td data-l="Status">503</td><td data-l="error"><code>enrollment_unavailable</code>, <code>audit_unavailable</code></td></tr></tbody></table></div>
+<p>The host MUST consume the ticket atomically, so two concurrent claims cannot
+both succeed. Before storing the result, the plugin MUST check that <code>tenant</code> and
+<code>plugin_id</code> match its request, that <code>cms_url</code> is on the tenant&#39;s origin, and that
+<code>secret</code> is at least 32 characters.</p>
+<h3 id="74-rotation-revocation-and-settings"><a href="#74-rotation-revocation-and-settings"><span class="n">7.4</span> Rotation, revocation and settings</a></h3>
+<p>Enrolling again rotates the secret. The plugin MUST keep that tenant&#39;s signing
+key, public URL and variables. If a plugin caches tenant records, old
+credentials can fail or persist for the length of that cache.</p>
+<p><code>POST /__plugin/tenants/revoke</code> is authenticated. It deletes the tenant record
+and answers <code>{ &quot;ok&quot;: true, &quot;tenant&quot;: &quot;...&quot; }</code>, or <code>409 legacy_tenant</code> when the
+tenant is fixed in the plugin&#39;s own configuration.</p>
+<p><code>GET</code> and <code>PUT /__plugin/tenants/config</code> are OPTIONAL and authenticated. They let
+an admin manage that tenant&#39;s variables:</p>
+<ul>
+<li><code>GET</code> answers <code>{ &quot;ok&quot;: true, &quot;tenant&quot;: &quot;...&quot;, &quot;vars&quot;: { &quot;NAME&quot;: &quot;value&quot; } }</code>.</li>
+<li><code>PUT</code> takes <code>{ &quot;vars&quot;: { &quot;NAME&quot;: &quot;value&quot; } }</code> and changes only the names given.
+<code>null</code> or <code>&quot;&quot;</code> removes one.</li>
+<li>Errors: 400 <code>invalid_vars</code>, <code>invalid_variable</code>, <code>invalid_value</code>; 404
+<code>tenant_not_found</code>; 409 or 501 <code>tenant_config_unavailable</code>; 413
+<code>value_too_large</code>.</li>
+</ul>
+<h2 id="8-content-model"><a href="#8-content-model"><span class="n">8.</span> Content model</a></h2>
+<h3 id="81-page"><a href="#81-page"><span class="n">8.1</span> Page</a></h3>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>,
+  <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>,
+  <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
+  <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>,
+  <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
+  <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
+  <i class="k">&quot;start&quot;</i>: <i class="s">null</i>,
+  <i class="k">&quot;end&quot;</i>: <i class="s">null</i>,
+  <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>,
+  <i class="k">&quot;page_id&quot;</i>: <i class="s">null</i>,
+  <i class="k">&quot;created_at&quot;</i>: <i class="s">&quot;2026-04-01 09:00:00&quot;</i>,
+  <i class="k">&quot;updated_at&quot;</i>: <i class="s">&quot;2026-04-02 10:30:00&quot;</i>,
+  <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i> }
+}</code></pre></div>
+<div class="scroll"><table class="pair"><thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Field"><code>id</code></td><td data-l="Meaning">Integer, unique in this host&#39;s draft store</td></tr>
+<tr><td data-l="Field"><code>uuid</code></td><td data-l="Meaning">Stable across draft and published copies. Use it for external references</td></tr>
+<tr><td data-l="Field"><code>slug</code></td><td data-l="Meaning">Unique. The host appends <code>-2</code>, <code>-3</code> and so on when needed</td></tr>
+<tr><td data-l="Field"><code>weight</code></td><td data-l="Meaning">Sort order, lower first</td></tr>
+<tr><td data-l="Field"><code>start</code>, <code>end</code>, <code>timezone</code></td><td data-l="Meaning">Publication window. <code>timezone</code> is an IANA name or a fixed offset such as <code>+0000</code></td></tr>
+<tr><td data-l="Field"><code>page_id</code></td><td data-l="Meaning">Parent page id, or null</td></tr>
+<tr><td data-l="Field"><code>lect</code></td><td data-l="Meaning">Structured content</td></tr></tbody></table></div>
+<h3 id="82-lect"><a href="#82-lect"><span class="n">8.2</span> Lect</a></h3>
+<p>A lect is a flat JSON object:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Content</th><th>Form</th><th>Example</th></tr></thead>
+<tbody><tr><td data-l="Content">Attribute</td><td data-l="Form">Top-level scalar</td><td data-l="Example"><code>&quot;date&quot;: &quot;2026-05-01&quot;</code></td></tr>
+<tr><td data-l="Content">Localized field</td><td data-l="Form">Object keyed by language</td><td data-l="Example"><code>&quot;title&quot;: { &quot;en&quot;: &quot;Gala&quot;, &quot;fr&quot;: &quot;Gala&quot; }</code></td></tr>
+<tr><td data-l="Content">Pointer</td><td data-l="Form">Page id <strong>as a string</strong> under <code>_pointers</code></td><td data-l="Example"><code>&quot;_pointers&quot;: { &quot;venue&quot;: &quot;88&quot; }</code></td></tr>
+<tr><td data-l="Content">Repeatable</td><td data-l="Form">Array of objects</td><td data-l="Example"><code>&quot;speakers&quot;: [{ &quot;_weight&quot;: 0, &quot;name&quot;: { &quot;en&quot;: &quot;A&quot; } }]</code></td></tr>
+<tr><td data-l="Content">Block</td><td data-l="Form">Entry in <code>_blocks</code></td><td data-l="Example"><code>{ &quot;_type&quot;: &quot;text&quot;, &quot;_id&quot;: &quot;...&quot;, &quot;_weight&quot;: 0 }</code></td></tr>
+<tr><td data-l="Content">Embedded tags</td><td data-l="Form"><code>_tags</code></td><td data-l="Example">Host-defined</td></tr></tbody></table></div>
+<ul>
+<li>Pointer values MUST be written as strings. Filters compare pointers as text, so
+a host is not required to match the number <code>88</code> when asked for <code>88</code>. Readers
+SHOULD accept both forms.</li>
+<li>Keys that start with <code>_</code> are reserved for the protocol and the host.</li>
+<li>Array members MUST be objects. A host drops scalar members.</li>
+<li><code>__proto__</code>, <code>prototype</code> and <code>constructor</code> MUST be removed at every level.</li>
+<li>A host MAY add bookkeeping such as <code>_modifier</code> and <code>_updated_at</code>.</li>
+</ul>
+<h3 id="83-blueprint-entries"><a href="#83-blueprint-entries"><span class="n">8.3</span> Blueprint entries</a></h3>
+<div class="scroll"><table class="pair"><thead><tr><th>Entry</th><th>Declares</th></tr></thead>
+<tbody><tr><td data-l="Entry"><code>&quot;@name&quot;</code> or <code>&quot;@name:type&quot;</code></td><td data-l="Declares">Attribute</td></tr>
+<tr><td data-l="Entry"><code>&quot;*name&quot;</code> or <code>&quot;*name:type&quot;</code></td><td data-l="Declares">Pointer to another page</td></tr>
+<tr><td data-l="Entry"><code>&quot;name&quot;</code> or <code>&quot;name:type&quot;</code></td><td data-l="Declares">Localized field, rendered as <code>text</code> by default</td></tr>
+<tr><td data-l="Entry"><code>{ &quot;name&quot;: [entries] }</code></td><td data-l="Declares">Repeatable</td></tr></tbody></table></div>
+<p><code>type</code> selects an editor field renderer. It does not change what is stored. A
+double underscore nests: <code>link__url</code> is stored at <code>link.url</code>.</p>
+<p><strong>Seeding.</strong> The host seeds a new page from its blueprint, so each repeatable
+starts with one empty item. Readers MUST ignore items with no real value and MUST
+NOT use the length of an array as evidence that data exists.</p>
+<h3 id="84-merge-rules"><a href="#84-merge-rules"><span class="n">8.4</span> Merge rules</a></h3>
+<p>Updates merge a partial lect into the stored one:</p>
+<ol>
+<li>Objects merge recursively.</li>
+<li>Arrays merge item by item by index, and the result takes the <strong>incoming</strong>
+array&#39;s length. To add or remove an item, send the complete array.</li>
+<li>Scalars replace.</li>
+<li>Keys that are absent from the update keep their stored value.</li>
+</ol>
+<h3 id="85-masked-values"><a href="#85-masked-values"><span class="n">8.5</span> Masked values</a></h3>
+<p>A host MAY mask personal data in API responses. The default mask is <code>***</code>, which
+no plugin can mistake for a value. When a page is masked, <code>name</code> and <code>slug</code> can
+be masked as well.</p>
+<p>A plugin that shows records to people can send <code>x-mask-style: partial</code> to tell
+them apart. A host that does not support partial masks ignores the header and
+sends <code>***</code>. A host that supports them MUST use this format:</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Value</th><th>Partial mask</th></tr></thead>
+<tbody><tr><td data-l="Value">Email address</td><td data-l="Partial mask">The part before <code>@</code> and the first label of the domain are each masked as one token. The rest of the domain is kept</td></tr>
+<tr><td data-l="Value">Name</td><td data-l="Partial mask">Each word is masked as one token. The spaces and <code>·</code> between words are kept</td></tr>
+<tr><td data-l="Value">Phone number</td><td data-l="Partial mask">Spaces are removed, then the whole number is masked as one token</td></tr>
+<tr><td data-l="Value">Page <code>slug</code></td><td data-l="Partial mask"><code>***</code></td></tr>
+<tr><td data-l="Value">Protected field, see <a href="#57-content-types">5.7</a></td><td data-l="Partial mask"><code>***</code></td></tr>
+<tr><td data-l="Value">Any other masked value</td><td data-l="Partial mask"><code>***</code></td></tr></tbody></table></div>
+<p>A token is masked by its length and content:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Token</th><th>Mask</th><th>Example</th></tr></thead>
+<tbody><tr><td data-l="Token">1 to 4 characters</td><td data-l="Mask">First character, then <code>***</code></td><td data-l="Example"><code>jane</code> becomes <code>j***</code></td></tr>
+<tr><td data-l="Token">5 or more, with a letter <code>A</code> to <code>Z</code> in either case</td><td data-l="Mask">First two characters, <code>***</code>, last character</td><td data-l="Example"><code>alice</code> becomes <code>al***e</code></td></tr>
+<tr><td data-l="Token">5 or more, without one</td><td data-l="Mask">First character, <code>***</code>, last character</td><td data-l="Example"><code>55550123</code> becomes <code>5***3</code></td></tr></tbody></table></div>
+<p>So <code>jane@example.com</code> becomes <code>j***@ex***e.com</code>, and <code>Jane Example</code> becomes
+<code>J*** Ex***e</code>. A field that holds several addresses is not one address, so it
+becomes <code>***</code>.</p>
+<ul>
+<li>A mask sent back unchanged MUST leave the stored value as it was, in either
+style, so a read-modify-write is safe.</li>
+<li>An <code>if_lect</code> snapshot is compared in the style of the request that sends it.
+A plugin MUST send the same <code>x-mask-style</code> on the read and the write.</li>
+<li>A plugin MUST NOT treat a masked value as data, for example as an email
+address or a lookup key. A partial mask can look like a real address.</li>
+<li>A partial mask still discloses part of the value, and common domains are easy
+to guess. A plugin SHOULD ask for it only where a person needs to tell records
+apart.</li>
+</ul>
+<h2 id="9-host-api-core"><a href="#9-host-api-core"><span class="n">9.</span> Host API: core</a></h2>
+<p>All paths are under <code>/__cms</code> and require the headers in <a href="#45-plugin-to-host-requests">4.5</a>. Reads need read
+scope for the page type and writes need write scope.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Method and path</th><th>Purpose</th></tr></thead>
+<tbody><tr><td data-l="Method and path"><code>GET /protocol</code></td><td data-l="Purpose">Version and modules, see <a href="#162-the-host-states-its-version">16.2</a></td></tr>
+<tr><td data-l="Method and path"><code>GET /pages</code></td><td data-l="Purpose">List pages of one type</td></tr>
+<tr><td data-l="Method and path"><code>POST /pages/list-batch</code></td><td data-l="Purpose">Several lists in one call</td></tr>
+<tr><td data-l="Method and path"><code>POST /pages/search</code></td><td data-l="Purpose">Search across types</td></tr>
+<tr><td data-l="Method and path"><code>GET /pages/:id</code></td><td data-l="Purpose">Read one page</td></tr>
+<tr><td data-l="Method and path"><code>POST /pages</code></td><td data-l="Purpose">Create</td></tr>
+<tr><td data-l="Method and path"><code>POST /pages/batch</code></td><td data-l="Purpose">Create many</td></tr>
+<tr><td data-l="Method and path"><code>PUT</code> or <code>PATCH /pages/:id</code></td><td data-l="Purpose">Partial update</td></tr>
+<tr><td data-l="Method and path"><code>PATCH /pages/batch</code></td><td data-l="Purpose">Update many</td></tr>
+<tr><td data-l="Method and path"><code>POST /pages/duplicate</code></td><td data-l="Purpose">Copy child or linked pages</td></tr>
+<tr><td data-l="Method and path"><code>DELETE /pages/:id</code></td><td data-l="Purpose">Move to trash</td></tr>
+<tr><td data-l="Method and path"><code>DELETE /pages/batch</code></td><td data-l="Purpose">Move many to trash</td></tr>
+<tr><td data-l="Method and path"><code>DELETE /pages/children</code></td><td data-l="Purpose">Move child or linked pages to trash</td></tr>
+<tr><td data-l="Method and path"><code>GET /content-meta</code></td><td data-l="Purpose">Types, languages, taxonomies, paths</td></tr>
+<tr><td data-l="Method and path"><code>POST /tags/ensure</code></td><td data-l="Purpose">Find or create tags</td></tr>
+<tr><td data-l="Method and path"><code>POST /taxonomies/ensure</code></td><td data-l="Purpose">Find or create taxonomies</td></tr></tbody></table></div>
+<h3 id="91-get-pages"><a href="#91-get-pages"><span class="n">9.1</span> <code>GET /pages</code></a></h3>
+<div class="scroll"><table class="pair"><thead><tr><th>Parameter</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Parameter"><code>page_type</code></td><td data-l="Meaning">REQUIRED</td></tr>
+<tr><td data-l="Parameter"><code>limit</code></td><td data-l="Meaning">1 to 500, default 50</td></tr>
+<tr><td data-l="Parameter"><code>offset</code></td><td data-l="Meaning">Default 0</td></tr>
+<tr><td data-l="Parameter"><code>q</code></td><td data-l="Meaning">Free text</td></tr>
+<tr><td data-l="Parameter"><code>page_id</code></td><td data-l="Meaning">Parent page</td></tr>
+<tr><td data-l="Parameter"><code>fields</code></td><td data-l="Meaning">Comma-separated page columns to return</td></tr>
+<tr><td data-l="Parameter"><code>ids</code>, <code>slugs</code></td><td data-l="Meaning">Up to 500 of each, matched as alternatives</td></tr>
+<tr><td data-l="Parameter"><code>pointer_key</code> with <code>pointer_value</code> or <code>pointer_values</code></td><td data-l="Meaning">Pages whose pointer equals one of up to 500 values</td></tr>
+<tr><td data-l="Parameter"><code>field_key</code> with <code>field_value</code> or <code>field_values</code></td><td data-l="Meaning">Pages whose top-level attribute equals one of up to 50 values</td></tr>
+<tr><td data-l="Parameter"><code>range_key</code> with <code>range_from</code>, <code>range_to</code></td><td data-l="Meaning">Inclusive bounds. Compared as numbers when the bounds are numeric</td></tr>
+<tr><td data-l="Parameter"><code>include_tags=1</code></td><td data-l="Meaning">Add tag objects</td></tr>
+<tr><td data-l="Parameter"><code>include_live_status=1</code></td><td data-l="Meaning">Add <code>isPublished</code></td></tr>
+<tr><td data-l="Parameter"><code>count=0</code></td><td data-l="Meaning">Skip counting. <code>total</code> is then <code>-1</code></td></tr></tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;pages&quot;</i>: [], <i class="k">&quot;total&quot;</i>: <i class="s">0</i>, <i class="k">&quot;limit&quot;</i>: <i class="s">50</i>, <i class="k">&quot;offset&quot;</i>: <i class="s">0</i> }</code></pre></div>
+<p>Results are ordered by <code>updated_at</code> then <code>id</code>, both descending. With
+<code>include_tags</code>, <code>tags</code> is a list of <code>{ id, name, taxonomy, taxonomy_slug }</code>. An
+equality filter on an encrypted field matches nothing.</p>
+<p><code>pointer_value</code> and <code>field_value</code> are compared as text, so they match only values
+stored as strings. A numeric range matches only values stored as numbers. Store
+an attribute that will be filtered in the form the filter needs.</p>
+<p>Errors (400): <code>page_type_required</code>, <code>invalid_fields</code>, <code>invalid_ids</code>,
+<code>too_many_lookup_values</code>, <code>pointer_key_and_value_required_together</code>,
+<code>invalid_pointer_key</code>, <code>too_many_pointer_values</code>,
+<code>field_key_and_value_required_together</code>, <code>invalid_field_key</code>,
+<code>too_many_field_values</code>, <code>range_key_and_bound_required_together</code>,
+<code>invalid_range_key</code>. With <code>include_live_status</code>: 403 <code>forbidden_live_source</code>, 503
+<code>live_source_unavailable</code>.</p>
+<h3 id="92-post-pageslist-batch"><a href="#92-post-pageslist-batch"><span class="n">9.2</span> <code>POST /pages/list-batch</code></a></h3>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;queries&quot;</i>: [
+    {
+      <i class="k">&quot;key&quot;</i>: <i class="s">&quot;sessions&quot;</i>,
+      <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;session&quot;</i>,
+      <i class="k">&quot;limit&quot;</i>: <i class="s">100</i>,
+      <i class="k">&quot;sort&quot;</i>: <i class="s">&quot;weight&quot;</i>,
+      <i class="k">&quot;order&quot;</i>: <i class="s">&quot;asc&quot;</i>,
+      <i class="k">&quot;group_by&quot;</i>: { <i class="k">&quot;tag_taxonomy&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;include_untagged&quot;</i>: <i class="s">true</i> }
+    }
+  ]
+}</code></pre></div>
+<ul>
+<li>At most 20 queries, and their limits MUST total at most 500.</li>
+<li><code>sort</code> is <code>weight</code>, <code>name</code>, <code>created_at</code>, <code>updated_at</code> or <code>published_at</code>.</li>
+<li>Each query MAY use the <code>field_*</code>, <code>range_*</code> and <code>ids</code> filters.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;pages_by_type&quot;</i>: {
+    <i class="k">&quot;sessions&quot;</i>: { <i class="k">&quot;pages&quot;</i>: [], <i class="k">&quot;groups&quot;</i>: [{ <i class="k">&quot;tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;pages&quot;</i>: [] }] }
+  }
+}</code></pre></div>
+<p>Errors: 400 <code>invalid_query</code>, <code>duplicate_key</code>; 413 <code>batch_too_large</code> with <code>max</code>.</p>
+<h3 id="93-post-pagessearch"><a href="#93-post-pagessearch"><span class="n">9.3</span> <code>POST /pages/search</code></a></h3>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;page_types&quot;</i>: [<i class="s">&quot;event&quot;</i>],
+  <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;gala&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;title&quot;</i> }, { <i class="k">&quot;tags&quot;</i>: [<i class="s">4</i>, <i class="s">9</i>] }],
+  <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>,
+  <i class="k">&quot;limit&quot;</i>: <i class="s">20</i>,
+  <i class="k">&quot;page&quot;</i>: <i class="s">1</i>,
+  <i class="k">&quot;sort&quot;</i>: <i class="s">&quot;updated_at&quot;</i>,
+  <i class="k">&quot;order&quot;</i>: <i class="s">&quot;desc&quot;</i>,
+  <i class="k">&quot;include_tags&quot;</i>: <i class="s">false</i>
+}</code></pre></div>
+<ul>
+<li><code>page_types</code> or <code>page_type</code> names the types. When it is absent or <code>&quot;all&quot;</code>, the
+search covers every type in the caller&#39;s read scope.</li>
+<li><code>term</code> without <code>path</code> matches the page name and content. <code>path</code> is a lect path
+from <code>path_specs</code> (<a href="#910-get-content-meta">9.10</a>), where <code>[*]</code> matches any item.</li>
+<li><code>tags</code> within one criterion MUST all be present on the page.</li>
+<li><code>operator</code> is <code>AND</code> (default), <code>OR</code> or <code>NOT</code>.</li>
+<li>An empty <code>criteria</code> list matches every page of the selected types.</li>
+<li><code>limit</code> is 1 to 500, default 20. <code>page</code> starts at 1.</li>
+<li><code>sort</code> is <code>id</code>, <code>name</code>, <code>slug</code>, <code>weight</code>, <code>created_at</code>, <code>updated_at</code>, or an
+unencrypted blueprint path. An unknown value falls back to <code>updated_at</code>.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;pages&quot;</i>: [], <i class="k">&quot;total&quot;</i>: <i class="s">0</i>, <i class="k">&quot;limit&quot;</i>: <i class="s">20</i>, <i class="k">&quot;offset&quot;</i>: <i class="s">0</i>,
+  <i class="k">&quot;pagination&quot;</i>: { <i class="k">&quot;total&quot;</i>: <i class="s">0</i>, <i class="k">&quot;totalPages&quot;</i>: <i class="s">1</i>, <i class="k">&quot;currentPage&quot;</i>: <i class="s">1</i>, <i class="k">&quot;limit&quot;</i>: <i class="s">20</i> },
+  <i class="k">&quot;page_types&quot;</i>: [<i class="s">&quot;event&quot;</i>],
+  <i class="k">&quot;sealed&quot;</i>: <i class="s">false</i>
+}</code></pre></div>
+<p><code>sealed</code> states whether encrypted fields were searched. A caller MUST NOT be able
+to turn that on by asking for it.</p>
+<p>Errors: 400 <code>invalid_body</code>, <code>invalid_criteria</code>, <code>page_type_required</code>.</p>
+<h3 id="94-get-pagesid"><a href="#94-get-pagesid"><span class="n">9.4</span> <code>GET /pages/:id</code></a></h3>
+<p>Answers <code>{ &quot;page&quot;: Page }</code>. Here <code>tags</code> is a list of tag <strong>ids</strong>. Accepts
+<code>include_live_status=1</code>. Errors: 400 <code>invalid_id</code>, 404 <code>not_found</code>.</p>
+<h3 id="95-post-pages"><a href="#95-post-pages"><span class="n">9.5</span> <code>POST /pages</code></a></h3>
+<div class="code"><pre tabindex="0"><code class="ts">{
+  page_type: string,
+  id?: number, name?: string, slug?: string, lect?: object,
+  weight?: number, start?: string, end?: string, timezone?: string,
+  page_id?: number, tags?: number[]
+}</code></pre></div>
+<p>Answers <code>201 { &quot;page&quot;: Page }</code>. <code>weight</code> defaults to 5 and <code>name</code> to
+<code>Untitled &lt;type&gt;</code>. A plugin MAY choose <code>id</code> so that related pages can refer to
+each other before they exist.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Status</th><th><code>error</code></th></tr></thead>
+<tbody><tr><td data-l="Status">400</td><td data-l="error"><code>invalid_body</code>, <code>page_type_required</code>, <code>invalid_id</code>, <code>invalid_tags</code>, <code>invalid_page_id</code>, <code>parent_not_found</code>, <code>unknown_acting_user</code></td></tr>
+<tr><td data-l="Status">402</td><td data-l="error"><code>insufficient_credits</code></td></tr>
+<tr><td data-l="Status">403</td><td data-l="error"><code>forbidden_page_type</code></td></tr>
+<tr><td data-l="Status">409</td><td data-l="error"><code>id_conflict</code>, <code>limit_exceeded</code></td></tr></tbody></table></div>
+<p><code>insufficient_credits</code> includes the <code>credit</code> object described in <a href="#106-credits">10.6</a>.
+<code>limit_exceeded</code> includes a <code>violation</code> object: <code>{ pluginId, key, label, pageType, scope, limit, current, attempted }</code>.</p>
+<h3 id="96-post-pagesbatch"><a href="#96-post-pagesbatch"><span class="n">9.6</span> <code>POST /pages/batch</code></a></h3>
+<p><code>{ &quot;pages&quot;: [...] }</code> with at most 100 entries shaped as in <a href="#95-post-pages">9.5</a>.</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;created&quot;</i>: [], <i class="k">&quot;errors&quot;</i>: [{ <i class="k">&quot;index&quot;</i>: <i class="s">3</i>, <i class="k">&quot;error&quot;</i>: <i class="s">&quot;parent_not_found&quot;</i> }], <i class="k">&quot;count&quot;</i>: <i class="s">0</i> }</code></pre></div>
+<p>Quota and credit checks apply to the whole batch: either all of it fits or
+nothing is created. Other problems are reported per item, so a <code>200</code> response can
+contain errors. Callers MUST inspect <code>errors</code>. An entry MAY use the requested
+<code>id</code> of another entry in the same batch as its <code>page_id</code>.</p>
+<h3 id="97-updates"><a href="#97-updates"><span class="n">9.7</span> Updates</a></h3>
+<p><code>PUT</code> and <code>PATCH /pages/:id</code> are the same partial update. The body takes any of
+the fields in <a href="#95-post-pages">9.5</a> except <code>id</code> and <code>page_type</code>, plus:</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Field"><code>lect</code></td><td data-l="Meaning">Merged by the rules in <a href="#84-merge-rules">8.4</a></td></tr>
+<tr><td data-l="Field"><code>tags</code></td><td data-l="Meaning">Replaces the page&#39;s tags</td></tr>
+<tr><td data-l="Field"><code>if_lect</code></td><td data-l="Meaning">The <code>lect</code> exactly as the caller last received it, masks and key order included. If the current one differs, nothing is written and the host answers <code>409 version_conflict</code></td></tr>
+<tr><td data-l="Field"><code>version_action</code></td><td data-l="Meaning">A label for this version, at most 120 characters</td></tr></tbody></table></div>
+<p>Answers <code>{ &quot;page&quot;: Page }</code>. Every update MUST create a new version on hosts that
+keep history. <code>if_lect</code> is RECOMMENDED whenever the change depends on what was
+read. In <code>start</code>, <code>end</code>, <code>timezone</code> and <code>page_id</code>, null clears the value.</p>
+<p>Errors: those of 9.5 that apply, plus 400 <code>invalid_if_lect</code>, 404 <code>not_found</code> and
+409 <code>version_conflict</code>.</p>
+<p><code>PATCH /pages/batch</code> takes <code>{ &quot;pages&quot;: [{ id, lect, version_action? }] }</code> with at
+most 100 entries and answers <code>{ updated, errors, count }</code>. Item errors:
+<code>invalid_item</code>, <code>invalid_id</code>, <code>duplicate_id</code>, <code>invalid_lect</code>, <code>not_found</code>,
+<code>forbidden_page_type</code>.</p>
+<h3 id="98-post-pagesduplicate"><a href="#98-post-pagesduplicate"><span class="n">9.8</span> <code>POST /pages/duplicate</code></a></h3>
+<p>Copies all pages of one type that share a parent or a pointer.</p>
+<div class="code"><pre tabindex="0"><code class="ts">{
+  source_page_type: string,
+  source_page_id?: number,            <i class="c">// exactly one selector</i>
+  source_pointer_key?: string, source_pointer_value?: string,
+  target_page_id?: number,
+  lect?: object,                      <i class="c">// merged into every copy</i>
+  drop_lect?: string[],               <i class="c">// top-level keys to remove first</i>
+  cursor?: number
+}</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;count&quot;</i>: <i class="s">1000</i>, <i class="k">&quot;next_cursor&quot;</i>: <i class="s">5120</i>, <i class="k">&quot;done&quot;</i>: <i class="s">false</i> }</code></pre></div>
+<p>One call copies at most 1000 pages. Repeat with <code>cursor</code> set to <code>next_cursor</code>
+until <code>done</code> is true. Tags are not copied. Errors (400):
+<code>source_page_type_required</code>, <code>selector_required</code>, <code>ambiguous_selector</code>,
+<code>pointer_key_and_value_required_together</code>, <code>invalid_page_id</code>, <code>invalid_cursor</code>.</p>
+<h3 id="99-deletion"><a href="#99-deletion"><span class="n">9.9</span> Deletion</a></h3>
+<p>Deletes move pages to trash, from which an admin can restore them.</p>
+<ul>
+<li><code>DELETE /pages/:id</code> answers <code>{ &quot;ok&quot;: true, &quot;id&quot;: 1201 }</code>. It also withdraws the
+published copy.</li>
+<li><code>DELETE /pages/batch</code> takes <code>{ &quot;ids&quot;: [...] }</code>, at most 100, and answers
+<code>{ &quot;ok&quot;: true, &quot;trashed&quot;: 2 }</code>.</li>
+<li><code>DELETE /pages/children</code> takes <code>page_type</code> with either <code>parent_page_id</code> or
+<code>pointer_key</code> and <code>pointer_value</code>, both strings. It answers
+<code>{ &quot;trashed&quot;: 1000, &quot;done&quot;: false }</code> and handles at most 1000 pages per call.
+Repeat the same request until <code>done</code>. It does not withdraw published copies.
+Selector errors are the same as in <a href="#98-post-pagesduplicate">9.8</a>.</li>
+</ul>
+<h3 id="910-get-content-meta"><a href="#910-get-content-meta"><span class="n">9.10</span> <code>GET /content-meta</code></a></h3>
+<p><code>types</code> and <code>tags</code> are OPTIONAL comma-separated lists of page types and taxonomy
+slugs that narrow the answer.</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;page_types&quot;</i>: [<i class="s">&quot;event&quot;</i>],
+  <i class="k">&quot;languages&quot;</i>: [<i class="s">&quot;en&quot;</i>, <i class="s">&quot;fr&quot;</i>],
+  <i class="k">&quot;default_language&quot;</i>: <i class="s">&quot;en&quot;</i>,
+  <i class="k">&quot;taxonomies&quot;</i>: [{ <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Track&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;track&quot;</i> }],
+  <i class="k">&quot;path_specs&quot;</i>: {
+    <i class="k">&quot;event&quot;</i>: [
+      { <i class="k">&quot;path&quot;</i>: <i class="s">&quot;date&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;scalar&quot;</i> },
+      { <i class="k">&quot;path&quot;</i>: <i class="s">&quot;title&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;localized&quot;</i> },
+      { <i class="k">&quot;path&quot;</i>: <i class="s">&quot;_pointers.venue&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;pointer&quot;</i> },
+      { <i class="k">&quot;path&quot;</i>: <i class="s">&quot;speakers[*].name&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;localized&quot;</i> }
+    ]
+  },
+  <i class="k">&quot;sensitive_fields&quot;</i>: { <i class="k">&quot;event&quot;</i>: [<i class="s">&quot;speakers[*].email&quot;</i>] },
+  <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i> }]
+}</code></pre></div>
+<p><code>page_types</code> always lists the caller&#39;s whole read scope. Naming a type outside
+that scope in <code>types</code> answers <code>403 forbidden_page_type</code>. <code>sensitive_fields</code> lists
+only types that have some, and <code>tags</code> appears only when asked for.</p>
+<h3 id="911-tags-and-taxonomies"><a href="#911-tags-and-taxonomies"><span class="n">9.11</span> Tags and taxonomies</a></h3>
+<p><code>POST /tags/ensure</code> takes <code>{ &quot;tags&quot;: [{ &quot;taxonomy&quot;: &quot;track&quot;, &quot;name&quot;: &quot;Design&quot; }] }</code>
+with at most 200 entries. <code>taxonomy</code> is a slug. It answers
+<code>{ &quot;tags&quot;: [{ taxonomy, name, id }], &quot;errors&quot;: [] }</code>, with item errors
+<code>name_required</code> and <code>unknown_taxonomy</code>. It needs write scope for at least one
+type.</p>
+<p><code>POST /taxonomies/ensure</code> takes <code>{ &quot;names&quot;: [&quot;Track&quot;] }</code>, at most 100 names of up
+to 200 characters (<code>400 invalid_taxonomy_name</code>). It answers
+<code>{ &quot;taxonomies&quot;: [{ name, slug }] }</code>. It needs the
+approved capability <code>taxonomy:create</code>; otherwise the host answers
+<code>403 { &quot;error&quot;: &quot;forbidden_capability&quot;, &quot;capability&quot;: &quot;taxonomy:create&quot; }</code>.</p>
+<h2 id="10-host-api-optional-modules"><a href="#10-host-api-optional-modules"><span class="n">10.</span> Host API: optional modules</a></h2>
+<h3 id="101-publishing"><a href="#101-publishing"><span class="n">10.1</span> Publishing</a></h3>
+<p><code>POST /pages/publish</code> takes <code>{ &quot;ids&quot;: [...] }</code>, at most 100:</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;published&quot;</i>: [<i class="s">1201</i>],
+  <i class="k">&quot;errors&quot;</i>: [{ <i class="k">&quot;index&quot;</i>: <i class="s">1</i>, <i class="k">&quot;id&quot;</i>: <i class="s">1202</i>, <i class="k">&quot;error&quot;</i>: <i class="s">&quot;publish_failed&quot;</i>, <i class="k">&quot;failed_targets&quot;</i>: [<i class="s">&quot;plugin:search&quot;</i>] }],
+  <i class="k">&quot;count&quot;</i>: <i class="s">1</i>
+}</code></pre></div>
+<p>Item errors: <code>invalid_id</code>, <code>duplicate_id</code>, <code>not_found</code>, <code>forbidden_page_type</code>,
+<code>no_publish_targets</code>, <code>publish_failed</code>, <code>submission_publish_refused</code>,
+<code>regulated_publish_refused</code>. <code>failed_targets</code> names destinations that did not
+confirm. Others may have succeeded.</p>
+<p><code>POST /ingest/submissions</code> asks the host to import records that a public site
+wrote straight to the published store. It requires the <code>submission</code> hook, or the
+host answers <code>403 submission_hook_required</code>. It answers
+<code>{ &quot;ok&quot;: true, &quot;scanned&quot;: 40, &quot;created&quot;: 8, &quot;more&quot;: true }</code>. Each call does a
+bounded amount of work. Repeat while <code>more</code> is true.</p>
+<h3 id="102-state"><a href="#102-state"><span class="n">10.2</span> State</a></h3>
+<p>Small JSON records describing this plugin&#39;s relationship with this host, such as
+a connected account.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Request</th><th>Response</th></tr></thead>
+<tbody><tr><td data-l="Request"><code>GET /state?prefix=</code></td><td data-l="Response"><code>{ &quot;state&quot;: [{ key, value, updated_at }] }</code></td></tr>
+<tr><td data-l="Request"><code>GET /state/:key</code></td><td data-l="Response"><code>{ key, value, updated_at }</code> or <code>404</code></td></tr>
+<tr><td data-l="Request"><code>PUT /state/:key</code> with <code>{ &quot;value&quot;: ... }</code></td><td data-l="Response"><code>{ &quot;ok&quot;: true, &quot;key&quot;: &quot;...&quot; }</code></td></tr>
+<tr><td data-l="Request"><code>DELETE /state/:key</code></td><td data-l="Response"><code>{ &quot;ok&quot;: true, &quot;key&quot;: &quot;...&quot; }</code></td></tr></tbody></table></div>
+<p>Keys match <code>^[a-z0-9._-]{1,64}$</code>. A host MUST support values of at least 64 KiB
+and at least 100 keys per plugin. Errors: 400 <code>invalid_key</code>, <code>invalid_prefix</code>,
+<code>missing_value</code>, <code>unserializable_value</code>; 409 <code>too_many_keys</code> with <code>max_keys</code>; 413 <code>value_too_large</code> with
+<code>max_bytes</code>.</p>
+<p>State is <strong>not</strong> a secret store. A plugin MUST treat only a <code>404</code> as absence. Any
+other failure means the state is unknown.</p>
+<h3 id="103-sequences"><a href="#103-sequences"><span class="n">10.3</span> Sequences</a></h3>
+<p>Atomic counters for numbering.</p>
+<p>Keys follow the same pattern as state keys.</p>
+<ul>
+<li><code>GET /sequences/:key</code> answers <code>{ &quot;key&quot;: &quot;invoice&quot;, &quot;value&quot;: 0 }</code>. An unused
+sequence reads as 0.</li>
+<li><code>POST /sequences/:key/next</code> increments and answers the new value.</li>
+</ul>
+<p>Concurrent calls MUST receive different values. Gaps are allowed, because a
+caller can fail after it takes a number. Sequences SHOULD survive removal of the
+plugin. A host MAY cap the count with <code>409 too_many_sequences</code>.</p>
+<h3 id="104-files"><a href="#104-files"><span class="n">10.4</span> Files</a></h3>
+<p>Files live in the host&#39;s storage under approved prefixes.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Request</th><th>Response</th></tr></thead>
+<tbody><tr><td data-l="Request"><code>GET /files?prefix=&amp;delimiter=/&amp;limit=&amp;cursor=</code></td><td data-l="Response">Listing</td></tr>
+<tr><td data-l="Request"><code>GET /files?key=</code></td><td data-l="Response">The bytes</td></tr>
+<tr><td data-l="Request"><code>HEAD /files?key=</code></td><td data-l="Response">Metadata headers</td></tr>
+<tr><td data-l="Request"><code>PUT /files?key=</code> with a raw body</td><td data-l="Response"><code>{ &quot;ok&quot;: true, &quot;key&quot;: &quot;...&quot;, &quot;size&quot;: 1024 }</code></td></tr></tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;objects&quot;</i>: [{
+    <i class="k">&quot;key&quot;</i>: <i class="s">&quot;reports/a.csv&quot;</i>, <i class="k">&quot;size&quot;</i>: <i class="s">1024</i>, <i class="k">&quot;etag&quot;</i>: <i class="s">&quot;...&quot;</i>, <i class="k">&quot;http_etag&quot;</i>: <i class="s">&quot;\&quot;...\&quot;&quot;</i>,
+    <i class="k">&quot;uploaded&quot;</i>: <i class="s">&quot;2026-04-01T09:00:00.000Z&quot;</i>, <i class="k">&quot;content_type&quot;</i>: <i class="s">&quot;text/csv&quot;</i>
+  }],
+  <i class="k">&quot;delimited_prefixes&quot;</i>: [],
+  <i class="k">&quot;truncated&quot;</i>: <i class="s">false</i>
+}</code></pre></div>
+<p><code>limit</code> is 1 to 1000. When <code>truncated</code> is true, pass <code>cursor</code> to continue. This
+version defines no delete.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Status</th><th><code>error</code></th></tr></thead>
+<tbody><tr><td data-l="Status">400</td><td data-l="error"><code>invalid_key</code>, <code>invalid_prefix</code>, <code>invalid_delimiter</code>, <code>invalid_limit</code>, <code>conflicting_query</code></td></tr>
+<tr><td data-l="Status">403</td><td data-l="error"><code>file_storage_not_enabled</code> (not declared), <code>file_storage_not_approved</code></td></tr>
+<tr><td data-l="Status">409</td><td data-l="error"><code>file_upload_policy_changed</code></td></tr>
+<tr><td data-l="Status">413</td><td data-l="error"><code>file_too_large</code> with <code>max_bytes</code></td></tr>
+<tr><td data-l="Status">422</td><td data-l="error"><code>file_scan_rejected</code></td></tr>
+<tr><td data-l="Status">501</td><td data-l="error"><code>file_storage_unavailable</code></td></tr>
+<tr><td data-l="Status">503</td><td data-l="error"><code>file_scan_unavailable</code>, <code>file_upload_unconfirmed</code> with <code>operation_id</code></td></tr></tbody></table></div>
+<p>After <code>file_upload_unconfirmed</code> the plugin SHOULD check with <code>HEAD</code> before it
+uploads again.</p>
+<h3 id="105-limits"><a href="#105-limits"><span class="n">10.5</span> Limits</a></h3>
+<p>A plugin declares quotas. The host lets an admin set them and enforces them on
+every way of creating a page, including its own editor.</p>
+<div class="code"><pre tabindex="0"><code class="ts">{
+  key: string,                 <i class="c">// ^[a-z0-9_]{1,64}$</i>
+  label?: string, description?: string,
+  page_type?: string,          <i class="c">// required except for per_second</i>
+  scope: <i class="s">&quot;total&quot;</i> | <i class="s">&quot;per_parent&quot;</i> | <i class="s">&quot;per_pointer&quot;</i> | <i class="s">&quot;per_second&quot;</i>,
+  pointer_key?: string,        <i class="c">// required for per_pointer</i>
+  <i class="k">default</i>?: number
+}</code></pre></div>
+<p>At most 20 are honored. <code>per_second</code> is advisory pacing for the plugin&#39;s own
+work. The host reports it but does not enforce it.</p>
+<p><code>GET /limits?page_id=&amp;pointer_value=</code> answers:</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;limits&quot;</i>: [{
+    <i class="k">&quot;key&quot;</i>: <i class="s">&quot;guests_per_event&quot;</i>, <i class="k">&quot;label&quot;</i>: <i class="s">&quot;Guests per event&quot;</i>, <i class="k">&quot;description&quot;</i>: <i class="s">&quot;&quot;</i>,
+    <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;scope&quot;</i>: <i class="s">&quot;per_parent&quot;</i>, <i class="k">&quot;pointer_key&quot;</i>: <i class="s">null</i>,
+    <i class="k">&quot;value&quot;</i>: <i class="s">500</i>, <i class="k">&quot;configured&quot;</i>: <i class="s">true</i>, <i class="k">&quot;usage&quot;</i>: <i class="s">120</i>
+  }]
+}</code></pre></div>
+<p><code>value</code> is null when unlimited. <code>usage</code> is null when the request does not name
+the parent or pointer needed to count it.</p>
+<h3 id="106-credits"><a href="#106-credits"><span class="n">10.6</span> Credits</a></h3>
+<p>Prices for plugin actions, paid from host-managed balances.</p>
+<div class="code"><pre tabindex="0"><code class="ts">{
+  key: string,                 <i class="c">// ^[a-z0-9_]{1,64}$</i>
+  label?: string, description?: string, unit?: string,
+  charge: <i class="s">&quot;page_create&quot;</i> | <i class="s">&quot;metered&quot;</i> | <i class="s">&quot;recurring&quot;</i>,
+  currency?: string,           <i class="c">// default &quot;credit&quot;</i>
+  page_type?: string,          <i class="c">// required for page_create</i>
+  <i class="k">default</i>?: number,
+  per?: number, period?: <i class="s">&quot;month&quot;</i>, billing?: <i class="s">&quot;advance&quot;</i> | <i class="s">&quot;arrears&quot;</i>,   <i class="c">// recurring</i>
+  plugin_only?: boolean        <i class="c">// pay only from the plugin's own wallet</i>
+}</code></pre></div>
+<p>At most 40 are honored. An entry with an unknown currency MUST be dropped and
+never billed in another currency. The host charges <code>page_create</code> itself. The
+plugin charges <code>metered</code> costs and reports usage for <code>recurring</code> ones.</p>
+<p><strong><code>GET /credits</code></strong> answers <code>{ balance, shared_balance, balances, shared_balances, plugin_balances, credits: [...] }</code>. The plural fields are keyed by currency. Each
+credit has <code>key</code>, <code>label</code>, <code>description</code>, <code>charge</code>, <code>currency</code>, <code>page_type</code>,
+<code>unit</code>, <code>value</code>, <code>configured</code>, <code>plugin_only</code>, and for recurring costs <code>per</code> and
+<code>billing</code>.</p>
+<p><strong><code>GET /credits/quote?key=&amp;quantity=</code></strong> answers <code>{ key, currency, unit_cost, quantity, total, balance, shared_balance, plugin_balance, plugin_only, affordable }</code>.</p>
+<p><strong><code>POST /credits/charge</code></strong> takes <code>{ key, quantity, charge_id?, entity_type?, entity_id?, note? }</code> and needs an acting user. It answers <code>{ ok, charged, currency, balance, source? }</code>.</p>
+<ul>
+<li><code>quantity</code> is 1 to 1,000,000.</li>
+<li><code>charge_id</code> matches <code>^[A-Za-z0-9._:-]{1,128}$</code> and makes the charge idempotent.
+Plugins SHOULD always send one. Reuse for a different charge answers
+<code>409 charge_id_conflict</code>.</li>
+<li>A charge MUST be paid in full from one wallet or not at all.</li>
+</ul>
+<p>A shortfall answers <code>402</code>:</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;error&quot;</i>: <i class="s">&quot;insufficient_credits&quot;</i>,
+  <i class="k">&quot;credit&quot;</i>: {
+    <i class="k">&quot;currency&quot;</i>: <i class="s">&quot;credit&quot;</i>, <i class="k">&quot;required&quot;</i>: <i class="s">50</i>, <i class="k">&quot;balance&quot;</i>: <i class="s">10</i>,
+    <i class="k">&quot;shared_balance&quot;</i>: <i class="s">0</i>, <i class="k">&quot;plugin_balance&quot;</i>: <i class="s">0</i>
+  }
+}</code></pre></div>
+<p>Errors (400): <code>key_required</code>, <code>invalid_quantity</code>, <code>invalid_charge_id</code>,
+<code>acting_user_required</code>, <code>unknown_acting_user</code>, <code>unknown_credit_key</code>,
+<code>not_metered</code>.</p>
+<p><strong><code>POST /credits/plugin-grant</code></strong> adjusts the plugin&#39;s own wallet. It takes
+<code>{ amount, currency?, grant_id, note? }</code>, where <code>amount</code> is a non-zero integer
+and <code>grant_id</code> matches <code>^[A-Za-z0-9._:-]{1,100}$</code>. It answers <code>{ ok, duplicate, currency, amount, plugin_balance }</code>, or <code>409 grant_conflict</code>. When a negative
+amount exceeds the balance it answers <code>402 { &quot;error&quot;: &quot;insufficient_credits&quot;, &quot;balance&quot;: 10, &quot;required&quot;: 50 }</code>. Errors (400): <code>invalid_amount</code>,
+<code>invalid_grant_id</code>, <code>unknown_currency</code>.</p>
+<p><strong><code>POST /credits/usage</code></strong> takes <code>{ key, quantity, user_id? }</code> with the current
+total for a recurring cost, not a delta. Without <code>user_id</code> it applies to the
+acting user, and a proven acting user cannot report for someone else. It answers
+<code>{ ok, currency, subscription }</code>. Errors (400): <code>key_required</code>,
+<code>invalid_quantity</code>, <code>unknown_credit_key</code>, <code>not_recurring</code>, <code>user_required</code>,
+<code>unknown_user</code>, <code>acting_user_conflict</code>.</p>
+<p><strong><code>GET /credits/subscriptions?user_id=</code></strong> answers <code>{ subscriptions: [{ key, user_id, quantity, peak_quantity, status, next_charge_at, last_charged_at }] }</code>, or
+<code>400 invalid_user_id</code>.</p>
+<h3 id="107-audit-and-holds"><a href="#107-audit-and-holds"><span class="n">10.7</span> Audit and holds</a></h3>
+<p><strong><code>POST /audit/events</code></strong> records that a plugin showed or exported content through
+its own interface.</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;events&quot;</i>: [{
+    <i class="k">&quot;action&quot;</i>: <i class="s">&quot;report.viewed&quot;</i>, <i class="k">&quot;page_id&quot;</i>: <i class="s">1201</i>,
+    <i class="k">&quot;event_class&quot;</i>: <i class="s">&quot;read&quot;</i>, <i class="k">&quot;detail&quot;</i>: { <i class="k">&quot;rows&quot;</i>: <i class="s">40</i> }
+  }]
+}</code></pre></div>
+<ul>
+<li>1 to 100 events. <code>action</code> matches <code>^[a-z][a-z0-9_.-]{0,63}$</code>. <code>event_class</code> is
+<code>read</code> (default) or <code>export</code>.</li>
+<li><code>detail</code> is flat: at most 20 keys matching <code>^[a-z][a-z0-9_]{0,39}$</code>, strings up
+to 200 characters, and 2000 characters of JSON in all. It MUST NOT contain
+email addresses or other personal data.</li>
+<li>Validation errors are <code>400 { error, index }</code>: <code>invalid_event</code>,
+<code>invalid_action</code>, <code>invalid_page_id</code>, <code>invalid_event_class</code>, <code>invalid_detail</code>,
+<code>detail_contains_email</code>.</li>
+</ul>
+<p>The response is <code>{ recorded, errors }</code>. Item errors include <code>not_found</code> and
+<code>forbidden_page_type</code>.</p>
+<p><strong><code>GET /audit/events?page_id=&amp;limit=&amp;before=</code></strong> answers <code>{ events: [...], next }</code>,
+newest first and at most 200 at a time. Each event has <code>seq</code>, <code>event_id</code>,
+<code>occurred_at</code>, <code>action</code>, <code>event_class</code>, <code>outcome</code>, <code>actor_user_id</code>, <code>actor_name</code>,
+<code>actor_email</code> and <code>detail</code>. The two actor display fields MAY always be null.</p>
+<p><strong><code>POST /holds</code></strong> keeps pages from being permanently erased before a date.</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;holds&quot;</i>: [{ <i class="k">&quot;page_id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;keep_until&quot;</i>: <i class="s">&quot;2033-12-31&quot;</i>, <i class="k">&quot;reason&quot;</i>: <i class="s">&quot;Tax record&quot;</i> }] }</code></pre></div>
+<p>At most 100 distinct pages, with <code>reason</code> of 1 to 500 characters. The response is
+<code>{ holds: [{ page_id, status, keep_until? }] }</code>, where <code>status</code> is <code>placed</code>,
+<code>extended</code>, <code>unchanged</code>, <code>held_by_other</code>, <code>not_found</code> or <code>forbidden_page_type</code>. A
+plugin can lengthen a hold but MUST NOT be able to shorten one.</p>
+<h2 id="11-lifecycle-hooks"><a href="#11-lifecycle-hooks"><span class="n">11.</span> Lifecycle hooks</a></h2>
+<p><em>Module: Hooks.</em> For each subscribed event the host sends
+<code>POST /__plugin/hooks/&lt;event&gt;</code>:</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;event&quot;</i>: <i class="s">&quot;update&quot;</i>,
+  <i class="k">&quot;page&quot;</i>: { <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;...&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i> },
+  <i class="k">&quot;pages&quot;</i>: [{ <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;...&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i> }],
+  <i class="k">&quot;user&quot;</i>: { <i class="k">&quot;id&quot;</i>: <i class="s">42</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;***&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;***&quot;</i>, <i class="k">&quot;role&quot;</i>: <i class="s">&quot;editor&quot;</i> }
+}</code></pre></div>
+<div class="scroll"><table class="pair"><thead><tr><th>Event</th><th>When</th></tr></thead>
+<tbody><tr><td data-l="Event"><code>create</code></td><td data-l="When">A page was created</td></tr>
+<tr><td data-l="Event"><code>submission</code></td><td data-l="When">A record from a public site was imported</td></tr>
+<tr><td data-l="Event"><code>update</code></td><td data-l="When">A page was saved</td></tr>
+<tr><td data-l="Event"><code>publish</code>, <code>unpublish</code></td><td data-l="When">Publication changed</td></tr>
+<tr><td data-l="Event"><code>delete</code></td><td data-l="When">A page was moved to trash</td></tr></tbody></table></div>
+<ul>
+<li><code>pages</code> holds up to 100 entries. <code>page</code> is always the first of them. Plugins
+MUST process <code>pages</code> when it is present.</li>
+<li><code>user</code> is null for background work.</li>
+<li>Hooks are notifications. Delivery is asynchronous, best effort and unordered.
+A failure MUST NOT undo the change.</li>
+<li>The payload carries no content. A plugin that needs the page reads it with
+<code>GET /pages/:id</code>, which applies its approved scope.</li>
+<li>A host MUST withhold access-restricted pages from plugins whose approved scope
+does not cover their type.</li>
+<li>Plugins MUST be idempotent on <code>x-cms-operation-id</code>, SHOULD answer any <code>2xx</code>
+quickly, and SHOULD queue slow work.</li>
+<li>Writing to the host from a hook can trigger another hook. Plugins MUST guard
+against loops.</li>
+</ul>
+<h2 id="12-publish-targets"><a href="#12-publish-targets"><span class="n">12.</span> Publish targets</a></h2>
+<p><em>Module: Publishing.</em> A plugin with <code>publishTarget: true</code> receives published
+content. These calls are <strong>awaited</strong>. A non-2xx answer is reported to the editor
+as a failed target.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Request</th><th>Body</th><th>Required</th></tr></thead>
+<tbody><tr><td data-l="Request"><code>POST /__plugin/publish/page</code></td><td data-l="Body">Snapshot</td><td data-l="Required">Yes</td></tr>
+<tr><td data-l="Request"><code>POST /__plugin/publish/remove</code></td><td data-l="Body"><code>{ &quot;uuid&quot;: &quot;...&quot; }</code></td><td data-l="Required">Yes</td></tr>
+<tr><td data-l="Request"><code>POST /__plugin/publish/tags</code></td><td data-l="Body"><code>{ &quot;tags&quot;: Tag[] }</code></td><td data-l="Required">No, <code>404</code> is ignored</td></tr>
+<tr><td data-l="Request"><code>POST /__plugin/publish/remove-tag</code></td><td data-l="Body"><code>{ &quot;tagId&quot;: 4 }</code></td><td data-l="Required">No, <code>404</code> is ignored</td></tr></tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;page&quot;</i>: { <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;...&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;date\&quot;:\&quot;2026-05-01\&quot;}&quot;</i> },
+  <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;link-uuid&quot;</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i> }],
+  <i class="k">&quot;tagCatalogue&quot;</i>: [{
+    <i class="k">&quot;id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;tag-uuid&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">0</i>,
+    <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;parent_tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">null</i>
+  }],
+  <i class="k">&quot;publishedAt&quot;</i>: <i class="s">&quot;2026-04-02T10:30:00.000Z&quot;</i>
+}</code></pre></div>
+<ul>
+<li><strong><code>page.lect</code> is a JSON-encoded string or null here</strong>, unlike the host API,
+where it is an object. The same applies to <code>lect</code> in a tag.</li>
+<li><code>tags</code> are the page&#39;s <em>links</em>. Their <code>uuid</code> identifies the link. <code>tagCatalogue</code>
+holds the <em>tags</em> themselves.</li>
+<li><code>page</code> MAY contain further host columns, such as <code>creator</code> and <code>editors</code>.
+Plugins MUST NOT republish columns they do not recognize.</li>
+<li>The host MUST apply <code>publishLect</code> and <code>sensitiveFields</code> before sending.</li>
+<li>Operations MUST be idempotent. The same <code>x-cms-operation-id</code> means the same
+operation. <code>publish/page</code> is an upsert by <code>uuid</code>, and removing an unknown
+<code>uuid</code> succeeds.</li>
+<li>A target that stores tags separately SHOULD implement <code>publish/tags</code>.
+Otherwise a renamed tag stays stale until its pages are published again.</li>
+</ul>
+<h2 id="13-admin-ui"><a href="#13-admin-ui"><span class="n">13.</span> Admin UI</a></h2>
+<p><em>Module: Admin UI.</em></p>
+<h3 id="131-routing"><a href="#131-routing"><span class="n">13.1</span> Routing</a></h3>
+<p>The host maps <code>/admin/plugins/&lt;id&gt;/&lt;rest&gt;?&lt;query&gt;</code> to
+<code>/__plugin/admin/&lt;rest&gt;?&lt;query&gt;</code> with the same method and body.</p>
+<ul>
+<li>The user MUST be signed in and allowed to use this plugin before the host
+proxies anything.</li>
+<li>The host MUST forward only these request headers: <code>accept</code>,
+<code>accept-language</code>, <code>content-type</code>, <code>content-length</code>, <code>user-agent</code> and
+<code>x-requested-with</code>, plus those in <a href="#43-host-to-plugin-requests">4.3</a>. It MUST NOT forward cookies or
+authorization headers.</li>
+<li>The host MUST remove <code>set-cookie</code> from plugin responses, apply its own content
+security policy, and send <code>cache-control: no-store</code>.</li>
+<li>Redirects from the plugin SHOULD be paths under <code>/admin/plugins/&lt;id&gt;/</code>.</li>
+</ul>
+<h3 id="132-response-modes"><a href="#132-response-modes"><span class="n">13.2</span> Response modes</a></h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Mode</th><th>Plugin sends</th><th>Host does</th></tr></thead>
+<tbody><tr><td data-l="Mode">Document</td><td data-l="Plugin sends">HTML</td><td data-l="Host does">Sanitizes and returns it</td></tr>
+<tr><td data-l="Mode">Fragment</td><td data-l="Plugin sends">HTML and <code>x-cms-chrome: 1</code></td><td data-l="Host does">Sanitizes it and wraps it in the admin layout</td></tr>
+<tr><td data-l="Mode">Client view</td><td data-l="Plugin sends">JSON, <code>x-cms-client-view: 1</code> and <code>x-cms-view-path</code></td><td data-l="Host does">Renders the JSON with the plugin&#39;s template in the browser</td></tr></tbody></table></div>
+<div class="scroll"><table class="pair"><thead><tr><th>Response header</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Response header"><code>x-cms-title</code></td><td data-l="Meaning">Page title, percent-encoded UTF-8</td></tr>
+<tr><td data-l="Response header"><code>x-cms-view-path</code></td><td data-l="Meaning">Starts with <code>/templates/</code> or <code>/sections/</code>, ends in <code>.json</code> or <code>.liquid</code>, contains no <code>..</code></td></tr>
+<tr><td data-l="Response header"><code>x-cms-frame</code></td><td data-l="Meaning"><code>1</code> allows framing by the same origin</td></tr>
+<tr><td data-l="Response header"><code>x-cms-permissions</code></td><td data-l="Meaning"><code>camera</code> asks for camera access on this page</td></tr>
+<tr><td data-l="Response header"><code>x-cms-editor-page-id</code></td><td data-l="Meaning">Joins the host&#39;s collaborative editing for that page. The plugin MUST own its type</td></tr></tbody></table></div>
+<h3 id="133-sanitizing"><a href="#133-sanitizing"><span class="n">13.3</span> Sanitizing</a></h3>
+<p>The host MUST remove from plugin HTML: <code>&lt;script&gt;</code> elements that do not refer to
+an approved asset, inline script bodies, <code>on*</code> attributes, and <code>javascript:</code>,
+<code>vbscript:</code> and non-image <code>data:</code> URLs. For approved scripts and stylesheets it
+MUST set the integrity hash itself.</p>
+<p>Plugins MUST NOT depend on inline scripts, inline event handlers or inline
+styles. A host&#39;s policy can block all three. Put behavior and styling in
+approved assets.</p>
+<h3 id="134-templates"><a href="#134-templates"><span class="n">13.4</span> Templates</a></h3>
+<p>A plugin that uses client views MUST serve its templates at <strong>both</strong> paths:</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Path</th><th>Requested by</th></tr></thead>
+<tbody><tr><td data-l="Path"><code>/__plugin/admin/views/&lt;path&gt;</code></td><td data-l="Requested by">The browser, through the admin proxy. Authenticated</td></tr>
+<tr><td data-l="Path"><code>/__plugin/views/&lt;path&gt;</code></td><td data-l="Requested by">The host. Public</td></tr></tbody></table></div>
+<p>A JSON template lists sections in order:</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;sections&quot;</i>: {
+    <i class="k">&quot;main&quot;</i>: { <i class="k">&quot;type&quot;</i>: <i class="s">&quot;event-list&quot;</i>, <i class="k">&quot;settings&quot;</i>: { <i class="k">&quot;heading&quot;</i>: <i class="s">&quot;{{ title }}&quot;</i> } }
+  },
+  <i class="k">&quot;order&quot;</i>: [<i class="s">&quot;main&quot;</i>]
+}</code></pre></div>
+<p>Each <code>type</code> names <code>/sections/&lt;type&gt;.liquid</code>. Templates use the Liquid language:</p>
+<ul>
+<li>Output MUST be HTML-escaped by default. <code>| raw</code> opts out. An explicit
+<code>| escape</code> would escape twice.</li>
+<li>The response JSON is the template&#39;s data. Within a section, <code>section.id</code>,
+<code>section.settings</code> and <code>section.blocks</code> are also available.</li>
+<li>The host provides the filters <code>t</code> (translate a key), <code>l10n_number</code> and
+<code>l10n_date</code>, and the variables <code>uiLocale</code> and <code>uiDirection</code>.</li>
+<li>With <code>i18n: true</code>, translations come from <code>/locales/&lt;code&gt;.json</code>. Keys SHOULD
+be prefixed with the plugin id.</li>
+</ul>
+<p>Templates contain no data and are cached, so they MUST NOT contain anything
+confidential.</p>
+<h3 id="135-forms"><a href="#135-forms"><span class="n">13.5</span> Forms</a></h3>
+<p>The host MAY add a hidden <code>_cms_once</code> field to forms to stop double submission. A
+second submission with the same token answers <code>409</code> for scripted requests, or a
+redirect. Plugins MUST ignore unknown form fields. A token SHOULD be released
+after a <code>5xx</code>, so the user can try again.</p>
+<h3 id="136-field-types"><a href="#136-field-types"><span class="n">13.6</span> Field types</a></h3>
+<p><code>fieldTypes: [{ &quot;type&quot;: &quot;map&quot; }]</code> provides the editor control for blueprint
+entries such as <code>&quot;location:map&quot;</code>. The plugin serves it at
+<code>/__plugin/views/snippets/pagefield/map/basic.liquid</code>. Names SHOULD be prefixed
+with the plugin id to avoid collisions.</p>
+<h2 id="14-editor-create-and-read-views"><a href="#14-editor-create-and-read-views"><span class="n">14.</span> Editor, create and read views</a></h2>
+<p><em>Module: Editor views.</em> A plugin can replace the host&#39;s editor for its approved
+page types. These calls require granted <code>trusted-ui</code>.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Manifest field</th><th>Request</th></tr></thead>
+<tbody><tr><td data-l="Manifest field"><code>editViews</code></td><td data-l="Request"><code>POST /__plugin/edit</code> with <code>mode: &quot;edit&quot;</code>. Also handles creation when <code>newViews</code> is absent</td></tr>
+<tr><td data-l="Manifest field"><code>newViews</code></td><td data-l="Request"><code>POST /__plugin/edit</code> with <code>mode: &quot;new&quot;</code></td></tr>
+<tr><td data-l="Manifest field"><code>readViews</code></td><td data-l="Request"><code>POST /__plugin/read</code></td></tr></tbody></table></div>
+<p>Request body for <code>/__plugin/edit</code>:</p>
+<div class="code"><pre tabindex="0"><code class="ts">{
+  mode: <i class="s">&quot;new&quot;</i> | <i class="s">&quot;edit&quot;</i>,
+  action: string,                 <i class="c">// where the form MUST post</i>
+  backHref: string,
+  language: string, uiLocale: string, uiDirection: <i class="s">&quot;ltr&quot;</i> | <i class="s">&quot;rtl&quot;</i>,
+  pageType: string,
+  page: {
+    id: number | <i class="s">&quot;&quot;</i>, name: string, slug: string, pageType: string,
+    weight: number, start: string | <i class="s">null</i>, end: string | <i class="s">null</i>,
+    timezone: string | <i class="s">null</i>, editors: string | <i class="s">null</i>,
+    lect: string                  <i class="c">// JSON-encoded</i>
+  },
+  versions: { id: number, created_at: string, action: string }[],
+  flash?: string, errors?: string[]
+}</code></pre></div>
+<p><code>/__plugin/read</code> receives the same context with <code>editHref</code> in place of <code>mode</code> and
+<code>action</code>.</p>
+<p>The response is a fragment or client view as in <a href="#132-response-modes">13.2</a>. The plugin answers <code>404</code> to
+decline. On a decline, an error or an unusable response, the host MUST fall back
+to its own view, so editors are never locked out.</p>
+<p>The form posts to <code>action</code> on the host. The host saves it. The plugin does not
+write the page itself.</p>
+<p><strong>Page fields:</strong> <code>name</code>, <code>slug</code>, <code>weight</code>, <code>start</code>, <code>end</code>, <code>timezone</code>,
+<code>page_type</code>, <code>page_id</code>, <code>editors</code>, <code>tag_ids</code> (repeated), <code>language</code>, <code>return_to</code>.
+<code>action</code> selects an operation and is empty for a plain save, or <code>publish</code>.</p>
+<p><strong>Content fields:</strong></p>
+<div class="scroll"><table class="pair"><thead><tr><th>Field name</th><th>Writes to</th></tr></thead>
+<tbody><tr><td data-l="Field name"><code>@date</code></td><td data-l="Writes to">Attribute <code>date</code></td></tr>
+<tr><td data-l="Field name"><code>*venue</code></td><td data-l="Writes to">Pointer <code>venue</code></td></tr>
+<tr><td data-l="Field name"><code>.title|en</code></td><td data-l="Writes to"><code>title.en</code></td></tr>
+<tr><td data-l="Field name"><code>.speakers[0]@email</code></td><td data-l="Writes to">Attribute of a repeatable item</td></tr>
+<tr><td data-l="Field name"><code>.speakers[0].name|en</code></td><td data-l="Writes to">Localized field of a repeatable item</td></tr>
+<tr><td data-l="Field name"><code>.speakers[0]*company</code></td><td data-l="Writes to">Pointer of a repeatable item</td></tr>
+<tr><td data-l="Field name"><code>.days[0].slots[1]@time</code></td><td data-l="Writes to">Nested repeatables</td></tr>
+<tr><td data-l="Field name"><code>#0.body|en</code></td><td data-l="Writes to">Field of block 0</td></tr></tbody></table></div>
+<p>Repeatables nest at most two levels deep in a form. When the language suffix is
+absent, the value goes to the form&#39;s <code>language</code>. A double underscore in a name
+nests, as in <a href="#83-blueprint-entries">8.3</a>. The host merges the posted
+content into the stored lect by the rules in <a href="#84-merge-rules">8.4</a>. A form that shows a repeatable
+MUST therefore post all of its items.</p>
+<h2 id="15-errors-limits-and-retries"><a href="#15-errors-limits-and-retries"><span class="n">15.</span> Errors, limits and retries</a></h2>
+<h3 id="151-error-format"><a href="#151-error-format"><span class="n">15.1</span> Error format</a></h3>
+<p>Every error from <code>/__cms</code> is JSON with a stable machine-readable code:</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;error&quot;</i>: <i class="s">&quot;code&quot;</i>, <i class="k">&quot;message&quot;</i>: <i class="s">&quot;Optional text for people&quot;</i> }</code></pre></div>
+<p>Clients MUST branch on the status and <code>error</code>, never on <code>message</code>. They MUST
+treat an unknown code according to its status.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Status</th><th><code>error</code></th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Status">400</td><td data-l="error"><code>invalid_body</code></td><td data-l="Meaning">Not the expected JSON shape</td></tr>
+<tr><td data-l="Status">404</td><td data-l="error"><code>not_found</code></td><td data-l="Meaning">No such record, or an unsupported module</td></tr>
+<tr><td data-l="Status">413</td><td data-l="error"><code>body_too_large</code> with <code>max_bytes</code></td><td data-l="Meaning">Request too large</td></tr>
+<tr><td data-l="Status">413</td><td data-l="error"><code>batch_too_large</code> with <code>max</code></td><td data-l="Meaning">Too many items</td></tr>
+<tr><td data-l="Status">503</td><td data-l="error"><code>service_mutation_unavailable</code>, <code>audit_unavailable</code></td><td data-l="Meaning">The host could not complete or record the work</td></tr>
+<tr><td data-l="Status">503</td><td data-l="error"><code>regulated_writes_unavailable</code></td><td data-l="Meaning">Writes are paused by host policy</td></tr></tbody></table></div>
+<h3 id="152-minimum-limits"><a href="#152-minimum-limits"><span class="n">15.2</span> Minimum limits</a></h3>
+<p>A conforming host MUST accept at least these sizes. It MAY accept more, but a
+portable plugin MUST NOT exceed them.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Item</th><th>Limit</th></tr></thead>
+<tbody><tr><td data-l="Item">Manifest</td><td data-l="Limit">256 KiB</td></tr>
+<tr><td data-l="Item">Page list</td><td data-l="Limit">500 per call</td></tr>
+<tr><td data-l="Item">Batch create, update, delete, publish</td><td data-l="Limit">100 items</td></tr>
+<tr><td data-l="Item">List batch</td><td data-l="Limit">20 queries and 500 pages</td></tr>
+<tr><td data-l="Item">Duplicate, delete children</td><td data-l="Limit">1000 pages per call, resumable</td></tr>
+<tr><td data-l="Item">Tags per page</td><td data-l="Limit">5000</td></tr>
+<tr><td data-l="Item">Tags per ensure call</td><td data-l="Limit">200</td></tr>
+<tr><td data-l="Item">Request body</td><td data-l="Limit">25 MiB unless stated otherwise</td></tr></tbody></table></div>
+<h3 id="153-retries"><a href="#153-retries"><span class="n">15.3</span> Retries</a></h3>
+<ul>
+<li><code>4xx</code> answers other than <code>429</code> MUST NOT be retried unchanged.</li>
+<li>After a <code>5xx</code> or a timeout on a write, the outcome is <strong>unknown</strong>. The write may
+have been committed. A plugin MUST check before it repeats a write that is not
+idempotent.</li>
+<li>Safe to repeat: reads, <code>tags/ensure</code>, <code>taxonomies/ensure</code>, <code>PUT /state/:key</code>,
+<code>DELETE</code>, a charge with a <code>charge_id</code>, and an update with <code>if_lect</code>.</li>
+<li>Not safe to repeat blindly: <code>POST /pages</code> without an <code>id</code>, <code>POST /pages/duplicate</code>, and <code>POST /sequences/:key/next</code>.</li>
+</ul>
+<h2 id="16-versioning-and-extension"><a href="#16-versioning-and-extension"><span class="n">16.</span> Versioning and extension</a></h2>
+<p>This is protocol version 1. The rules for evolving it are:</p>
+<ul>
+<li>New optional fields, headers, error codes, routes and modules MAY be added
+within a version. Receivers MUST ignore fields and headers they do not know.</li>
+<li>Removing or changing the meaning of anything here requires a new version.</li>
+<li>Private manifest fields SHOULD start with <code>x-</code> followed by a vendor name, such
+as <code>x-acme-theme</code>. Private routes SHOULD be under <code>/__cms/x/&lt;vendor&gt;/</code> or
+<code>/__plugin/x/&lt;vendor&gt;/</code>.</li>
+</ul>
+<h3 id="161-the-plugin-states-its-version"><a href="#161-the-plugin-states-its-version"><span class="n">16.1</span> The plugin states its version</a></h3>
+<p>The manifest field <code>protocolVersion</code> is a positive integer naming the protocol
+version the plugin speaks. A missing field means 1.</p>
+<ul>
+<li>A host MUST NOT run a plugin whose version it does not support. It SHOULD tell
+the admin or the operator why.</li>
+<li>When a host does run a plugin, it MUST speak the version that plugin declared,
+even if the host also supports newer ones.</li>
+<li>A value that is not a positive integer makes the manifest invalid.</li>
+</ul>
+<h3 id="162-the-host-states-its-version"><a href="#162-the-host-states-its-version"><span class="n">16.2</span> The host states its version</a></h3>
+<p><code>GET /__cms/protocol</code> needs the headers in <a href="#45-plugin-to-host-requests">4.5</a> and answers:</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;version&quot;</i>: <i class="s">1</i>, <i class="k">&quot;modules&quot;</i>: [<i class="s">&quot;core&quot;</i>, <i class="s">&quot;hooks&quot;</i>, <i class="s">&quot;state&quot;</i>] }</code></pre></div>
+<p><code>version</code> is the highest version the host supports. <code>modules</code> lists what this
+deployment can serve now. Names defined by this version:</p>
+<p><code>core</code>, <code>enrollment</code>, <code>hooks</code>, <code>publishing</code>, <code>admin-ui</code>, <code>editor-views</code>, <code>state</code>,
+<code>sequences</code>, <code>files</code>, <code>limits</code>, <code>credits</code>, <code>audit-holds</code>.</p>
+<ul>
+<li>A host MUST list a module only if it implements it, and MUST always list
+<code>core</code>.</li>
+<li>A listed module can still need an approval. For example, <code>files</code> says nothing
+about which prefixes this plugin may use.</li>
+<li>Plugins MUST ignore names they do not know.</li>
+<li>Hosts that predate this route answer <code>404</code>. A plugin MUST then assume version 1
+and treat the modules as unknown, not absent.</li>
+</ul>
+<h2 id="17-security-considerations"><a href="#17-security-considerations"><span class="n">17.</span> Security considerations</a></h2>
+<p><strong>For hosts</strong></p>
+<ul>
+<li><em>Server-side request forgery.</em> Plugin URLs are admin input. Apply 4.1 on every
+call, including after DNS resolution where possible.</li>
+<li><em>Least privilege.</em> Check declared <strong>and</strong> approved scope on every request.</li>
+<li><em>Identity takeover.</em> Without the binding in <a href="#62-identity">6.2</a>, a plugin could adopt another
+plugin&#39;s approvals by serving its id.</li>
+<li><em>Changed code.</em> Without hash pinning, approving an asset once would approve
+everything the plugin serves there later.</li>
+<li><em>Untrusted markup.</em> Treat all plugin HTML, template output and headers as
+untrusted, even from a trusted plugin.</li>
+<li><em>Data minimization.</em> Mask personal data by default and send identifiers, not
+content, in hooks.</li>
+</ul>
+<p><strong>For plugins</strong></p>
+<ul>
+<li>Check the secret before anything else, including before parsing <code>x-cms-user</code>.</li>
+<li>Keep tenants apart. Partition every cache, queue and stored record by tenant
+id.</li>
+<li>Never use input to choose the host URL.</li>
+<li>Check permissions on each admin action. Navigation visibility is not access
+control.</li>
+<li>Public endpoints need their own signatures, made with a key other than the
+pairwise secret.</li>
+<li>Keep credentials in the plugin platform&#39;s secret store, not in host state or
+page content.</li>
+</ul>
+<p>A plugin with <code>trusted-ui</code>, approved assets or <code>writeTypes: [&quot;*&quot;]</code> can do great
+harm. Hosts SHOULD make that plain at the moment of approval.</p>
+<h2 id="appendix-a-minimal-plugin"><a href="#appendix-a-minimal-plugin"><span class="n">Appendix A:</span> minimal plugin</a></h2>
+<p>A complete server-only plugin, in standard web APIs. It labels each new event by
+reading and updating it through the host API.</p>
+<div class="code"><pre tabindex="0"><code class="js"><i class="k">const</i> MANIFEST = {
+  id: <i class="s">'labeler'</i>,
+  name: <i class="s">'Labeler'</i>,
+  version: <i class="s">'1.0.0'</i>,
+  protocolVersion: <i class="s">1</i>,
+  trustLevel: <i class="s">'server-only'</i>,
+  hooks: [<i class="s">'create'</i>],
+  contentTypes: { writeTypes: [<i class="s">'event'</i>] },
+};
+
+<i class="k">function</i> sameSecret(a, b) {
+  <i class="k">const</i> x = <i class="k">new</i> TextEncoder().encode(a);
+  <i class="k">const</i> y = <i class="k">new</i> TextEncoder().encode(b);
+  <i class="k">let</i> diff = x.length ^ y.length;
+  <i class="k">for</i> (<i class="k">let</i> i = <i class="s">0</i>; i &lt; y.length; i += <i class="s">1</i>) diff |= (x[i] ?? <i class="s">0</i>) ^ y[i];
+  <i class="k">return</i> diff === <i class="s">0</i>;
+}
+
+<i class="k">export</i> <i class="k">default</i> {
+  <i class="k">async</i> fetch(request, env) {
+    <i class="k">const</i> { pathname } = <i class="k">new</i> URL(request.url);
+    <i class="k">if</i> (pathname === <i class="s">'/__plugin/manifest'</i>) <i class="k">return</i> Response.json(MANIFEST);
+    <i class="k">if</i> (pathname !== <i class="s">'/__plugin/hooks/create'</i> || request.method !== <i class="s">'POST'</i>) {
+      <i class="k">return</i> <i class="k">new</i> Response(<i class="s">'not found'</i>, { status: <i class="s">404</i> });
+    }
+
+    <i class="k">if</i> (!env.PLUGIN_SECRET) <i class="k">return</i> <i class="k">new</i> Response(<i class="s">'not configured'</i>, { status: <i class="s">500</i> });
+    <i class="k">if</i> (!sameSecret(request.headers.get(<i class="s">'x-plugin-secret'</i>) ?? <i class="s">''</i>, env.PLUGIN_SECRET)) {
+      <i class="k">return</i> <i class="k">new</i> Response(<i class="s">'forbidden'</i>, { status: <i class="s">403</i> });
+    }
+
+    <i class="k">const</i> headers = {
+      <i class="k">'content-type'</i>: <i class="s">'application/json'</i>,
+      <i class="k">'x-plugin-id'</i>: MANIFEST.id,
+      <i class="k">'x-plugin-secret'</i>: env.PLUGIN_SECRET,
+    };
+    <i class="k">const</i> { pages } = <i class="k">await</i> request.json();
+    <i class="k">for</i> (<i class="k">const</i> { id, page_type: type } <i class="k">of</i> pages) {
+      <i class="k">if</i> (type !== <i class="s">'event'</i>) <i class="k">continue</i>;
+      <i class="k">const</i> response = <i class="k">await</i> fetch(<i class="s">`${env.CMS_URL}/__cms/pages/${id}`</i>, {
+        method: <i class="s">'PATCH'</i>,
+        headers,
+        redirect: <i class="s">'manual'</i>,
+        body: JSON.stringify({ lect: { label: <i class="s">'new'</i> }, version_action: <i class="s">'labeled'</i> }),
+      });
+      <i class="k">if</i> (!response.ok) <i class="k">return</i> <i class="k">new</i> Response(<i class="s">'update failed'</i>, { status: <i class="s">502</i> });
+    }
+    <i class="k">return</i> <i class="k">new</i> Response(<i class="s">null</i>, { status: <i class="s">204</i> });
+  },
+};</code></pre></div>
+<p>To run it: deploy it, register its URL on the host, store the generated secret as
+<code>PLUGIN_SECRET</code> and the host&#39;s canonical origin as <code>CMS_URL</code>, approve write
+access to <code>event</code>, then enable it. It subscribes only to <code>create</code>, so its own
+update cannot trigger it again.</p>
+<h2 id="appendix-b-implementation-checklists"><a href="#appendix-b-implementation-checklists"><span class="n">Appendix B:</span> implementation checklists</a></h2>
+<p><strong>Core host</strong></p>
+<ul>
+<li class="check">Fetches and validates manifests within the size limit (<a href="#5-manifest">5</a>, <a href="#510-validation">5.10</a>)</li>
+<li class="check">Rejects internal plugin URLs and does not follow redirects (<a href="#41-urls">4.1</a>)</li>
+<li class="check">Creates one secret per plugin and compares it in constant time (<a href="#42-the-pairwise-secret">4.2</a>)</li>
+<li class="check">Binds manifest ids and takes changed ids offline (<a href="#62-identity">6.2</a>)</li>
+<li class="check">Stores approvals and checks them on every request (<a href="#63-approvals">6.3</a>)</li>
+<li class="check">Refuses plugins that need an unsupported version and serves <code>/protocol</code> (<a href="#16-versioning-and-extension">16</a>)</li>
+<li class="check">Implements every route in section <a href="#9-host-api-core">9</a> with the stated error codes</li>
+<li class="check">Follows the lect merge and seeding rules (<a href="#83-blueprint-entries">8.3</a>, <a href="#84-merge-rules">8.4</a>)</li>
+<li class="check">Preserves stored values when a mask is written back (<a href="#85-masked-values">8.5</a>)</li>
+<li class="check">Answers <code>404</code> for modules it lacks (<a href="#3-conformance">3</a>)</li>
+</ul>
+<p><strong>Core plugin</strong></p>
+<ul>
+<li class="check">Serves a valid public manifest without secrets, with <code>protocolVersion</code> (<a href="#5-manifest">5</a>, <a href="#161-the-plugin-states-its-version">16.1</a>)</li>
+<li class="check">Rejects every other <code>/__plugin</code> route that lacks a valid secret (<a href="#43-host-to-plugin-requests">4.3</a>)</li>
+<li class="check">Resolves tenant, secret and host URL from one record (<a href="#43-host-to-plugin-requests">4.3</a>)</li>
+<li class="check">Handles <code>forbidden_page_type</code> and missing modules clearly (<a href="#3-conformance">3</a>, <a href="#63-approvals">6.3</a>)</li>
+<li class="check">Inspects per-item <code>errors</code> in <code>200</code> batch responses (<a href="#96-post-pagesbatch">9.6</a>)</li>
+<li class="check">Ignores empty seeded items (<a href="#83-blueprint-entries">8.3</a>)</li>
+<li class="check">Treats write timeouts as unknown outcomes (<a href="#153-retries">15.3</a>)</li>
+</ul>
+<h2 id="appendix-c-reference-host-notes"><a href="#appendix-c-reference-host-notes"><span class="n">Appendix C:</span> reference host notes</a></h2>
+<p><em>Informative.</em> These describe Worker CMS and are not requirements.</p>
+<ul>
+<li>It runs on Cloudflare Workers with D1. The protocol needs neither.</li>
+<li>Its implementation guide is <code>plugin-api.md</code>. Where plugins load
+their templates from is covered in
+<code>plugin-view-loading.md</code>.</li>
+<li>It masks <code>email</code> and <code>name</code> in <code>x-cms-user</code> in every case.</li>
+<li>It supports protocol version 1 only. A plugin that needs a newer version stays
+unavailable and the reason is written to the host&#39;s log.</li>
+<li>It caches manifests for about 60 seconds and times out plugin calls after 15.</li>
+<li>It supports the currencies <code>credit</code> and <code>diamond</code>.</li>
+<li>It also accepts compiled section templates listed in <code>assets</code> under
+<code>/assets/sections/</code>. Portable plugins should ship Liquid sections.</li>
+</ul>
+</main>
+</div>
+<script>{
+const links=new Map([...document.querySelectorAll('nav a')].map(a=>[a.hash.slice(1),a]));
+const heads=[...document.querySelectorAll('main h2,main h3')];
+let current;
+const mark=()=>{
+  let now=heads[0];
+  for(const h of heads){if(h.getBoundingClientRect().top>150)break;now=h}
+  if(now===current)return;
+  current=now;
+  document.querySelectorAll('nav [aria-current]').forEach(a=>a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav .open').forEach(li=>li.classList.remove('open'));
+  const a=links.get(now.id),li=a.closest('nav>ul>li');
+  a.setAttribute('aria-current','true');li.classList.add('open');
+  const nav=a.closest('nav');
+  if(nav.scrollHeight>nav.clientHeight+1&&getComputedStyle(nav).position==='sticky')nav.scrollTop=a.offsetTop-nav.clientHeight/2;
+};
+addEventListener('scroll',mark,{passive:true});mark();
+for(const box of document.querySelectorAll('.code')){
+  const b=document.createElement('button');b.type='button';b.textContent='Copy';
+  b.onclick=async()=>{
+    try{await navigator.clipboard.writeText(box.querySelector('code').textContent);b.textContent='Copied'}
+    catch{b.textContent='Copy failed'}
+    setTimeout(()=>{b.textContent='Copy'},1500);
+  };
+  box.append(b);
+}
+// The drifting network behind 0xcms.com, here only behind the page header.
+const net=document.getElementById('net'),pen=net.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)');
+let dots=[],w=0,h=0,shown=true,frame=0;
+const draw=()=>{
+  pen.clearRect(0,0,w,h);pen.lineWidth=1;
+  for(const d of dots){d.x=(d.x+d.u+w)%w;d.y=(d.y+d.v+h)%h}
+  dots.forEach((d,i)=>{
+    for(const e of dots.slice(i+1)){const far=Math.hypot(d.x-e.x,d.y-e.y);if(far<130){pen.strokeStyle='rgb(236 239 230/'+(1-far/130)*.16+')';pen.beginPath();pen.moveTo(d.x,d.y);pen.lineTo(e.x,e.y);pen.stroke()}}
+    pen.fillStyle=i%7?'rgb(236 239 230/.45)':'rgb(255 123 0/.8)';pen.fillRect(d.x-1.5,d.y-1.5,3,3);
+  });
+  frame=shown&&!still.matches?requestAnimationFrame(draw):0;
+};
+const size=()=>{
+  const k=Math.min(devicePixelRatio||1,2);w=net.clientWidth;h=net.clientHeight;if(!w||!h)return;
+  net.width=w*k;net.height=h*k;pen.setTransform(k,0,0,k,0,0);
+  dots=Array.from({length:Math.min(80,Math.round(w*h/13000))},()=>({x:Math.random()*w,y:Math.random()*h,u:(Math.random()-.5)*.25,v:(Math.random()-.5)*.25}));
+  cancelAnimationFrame(frame);draw();
+};
+const resized=new ResizeObserver(size);resized.observe(net);
+const seen=new IntersectionObserver(([e])=>{shown=e.isIntersecting;cancelAnimationFrame(frame);if(shown&&w)draw()});seen.observe(net);
+}</script>
+</body>
+</html>

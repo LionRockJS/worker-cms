@@ -6,6 +6,11 @@ the host-to-plugin manifest, admin, editor, hook and publication integrations.
 The implementation in [the API router](../src/features/plugins/api/index.ts)
 and [manifest types](../src/features/plugins/types.ts) is authoritative.
 
+The implementation-neutral contract for other hosts and plugins is
+[plugin-protocol.md](plugin-protocol.md). `GET /__cms/protocol` returns the
+version and modules this host supports, and a manifest can declare the version it
+speaks as `protocolVersion`. A plugin that needs a newer version is not loaded.
+
 ## Authentication and approvals
 
 Send `x-plugin-id: <manifest id>` and `x-plugin-secret: <registration secret>`
