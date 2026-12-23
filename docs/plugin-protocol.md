@@ -293,7 +293,7 @@ All are OPTIONAL.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `trustLevel` | string | `server-only`, `sandboxed-ui` or `trusted-ui`, see 5.3 |
-| `capabilities` | string[] | Extra powers needing their own approval. Defined: `taxonomy:create`, `publish:trigger`, `identity:email` (8.9), and `lookup:` (8.7) or `reveal:` (8.8) followed by a page type |
+| `capabilities` | string[] | Extra powers needing their own approval. Defined: `taxonomy:create`, `publish:trigger`, `identity:email` (8.9), and `lookup:` (8.7) or `reveal:` (8.8) followed by a page type. `reveal:*` asks for any type |
 | `hooks` | string[] | Any of `create`, `submission`, `update`, `publish`, `unpublish`, `delete` |
 | `publishTarget` | boolean | Receives publish traffic, see section 12 |
 | `autoPublishTypes` | string[] | Owned types the host republishes on save once they are live |
@@ -824,8 +824,12 @@ addresses. Such a plugin requests `reveal:` followed by a page type, for example
 `reveal:guest`, in `capabilities`.
 
 - The plugin needs read scope for the type **and** the approved capability. The host
-  MUST NOT infer it from read or write access, or from owning the type. There is no
-  wildcard.
+  MUST NOT infer it from read or write access, or from owning the type.
+- A plugin that works on any page type, such as an exporter, MAY request `reveal:*`.
+  The host then offers each page type for approval. It MUST NOT offer or accept an
+  approval of `reveal:*` itself, so every type stays a separate decision.
+- `reveal:*` was added after version 1 was first published. A host that does not know
+  it offers nothing, and the values stay masked.
 - For an approved type the host sends names, emails, phone numbers and labelled
   fields of class `pii` as they are stored, in every page response. Fields of class
   `phi` MUST stay masked.

@@ -340,7 +340,7 @@ seconds is RECOMMENDED).</p>
 <p>All are OPTIONAL.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
 <tbody><tr><td data-l="Field"><code>trustLevel</code></td><td data-l="Type">string</td><td data-l="Meaning"><code>server-only</code>, <code>sandboxed-ui</code> or <code>trusted-ui</code>, see <a href="#53-trust-levels">5.3</a></td></tr>
-<tr><td data-l="Field"><code>capabilities</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Extra powers needing their own approval. Defined: <code>taxonomy:create</code>, <code>publish:trigger</code>, <code>identity:email</code> (<a href="#89-knowing-who-is-signed-in">8.9</a>), and <code>lookup:</code> (<a href="#87-looking-up-an-email-address">8.7</a>) or <code>reveal:</code> (<a href="#88-seeing-real-contact-details">8.8</a>) followed by a page type</td></tr>
+<tr><td data-l="Field"><code>capabilities</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Extra powers needing their own approval. Defined: <code>taxonomy:create</code>, <code>publish:trigger</code>, <code>identity:email</code> (<a href="#89-knowing-who-is-signed-in">8.9</a>), and <code>lookup:</code> (<a href="#87-looking-up-an-email-address">8.7</a>) or <code>reveal:</code> (<a href="#88-seeing-real-contact-details">8.8</a>) followed by a page type. <code>reveal:*</code> asks for any type</td></tr>
 <tr><td data-l="Field"><code>hooks</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Any of <code>create</code>, <code>submission</code>, <code>update</code>, <code>publish</code>, <code>unpublish</code>, <code>delete</code></td></tr>
 <tr><td data-l="Field"><code>publishTarget</code></td><td data-l="Type">boolean</td><td data-l="Meaning">Receives publish traffic, see section <a href="#12-publish-targets">12</a></td></tr>
 <tr><td data-l="Field"><code>autoPublishTypes</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Owned types the host republishes on save once they are live</td></tr>
@@ -738,8 +738,12 @@ addresses. Such a plugin requests <code>reveal:</code> followed by a page type, 
 <code>reveal:guest</code>, in <code>capabilities</code>.</p>
 <ul>
 <li>The plugin needs read scope for the type <strong>and</strong> the approved capability. The host
-MUST NOT infer it from read or write access, or from owning the type. There is no
-wildcard.</li>
+MUST NOT infer it from read or write access, or from owning the type.</li>
+<li>A plugin that works on any page type, such as an exporter, MAY request <code>reveal:*</code>.
+The host then offers each page type for approval. It MUST NOT offer or accept an
+approval of <code>reveal:*</code> itself, so every type stays a separate decision.</li>
+<li><code>reveal:*</code> was added after version 1 was first published. A host that does not know
+it offers nothing, and the values stay masked.</li>
 <li>For an approved type the host sends names, emails, phone numbers and labelled
 fields of class <code>pii</code> as they are stored, in every page response. Fields of class
 <code>phi</code> MUST stay masked.</li>

@@ -6,7 +6,8 @@
 //   publish:receive:<type>   be sent published pages of a type, or `*` for all
 //   publish:contacts         be sent their emails and phone numbers unmasked
 //   lookup:<type>            find pages of a type by an exact email address (requested)
-//   reveal:<type>            be sent pages of a type with real names, emails and phones (requested)
+//   reveal:<type>            be sent pages of a type with real names, emails and phones (requested,
+//                            or offered for each type when the manifest asks for `reveal:*`)
 //   identity:email           be told the signed-in user's own email address (requested)
 //
 // A plugin that declares `publishTarget` asks to receive; it does not say which
@@ -22,12 +23,15 @@ export const PUBLISH_CONTACTS = 'publish:contacts';
 export const PUBLISH_RECEIVE = 'publish:receive:';
 export const LOOKUP = 'lookup:';
 export const REVEAL = 'reveal:';
+/** Asks for any page type. Never grantable itself: an administrator still approves each type. */
+export const REVEAL_ANY = `${REVEAL}*`;
 export const IDENTITY = 'identity:';
 export const IDENTITY_EMAIL = 'identity:email';
 
 /** Whether the plugin asks for this, so that an administrator can grant it. */
 export function capabilityRequested(manifest: PluginManifest | undefined, capability: string): boolean {
   if (capability === PUBLISH_CONTACTS || capability.startsWith(PUBLISH_RECEIVE)) return !!manifest?.publishTarget;
+  if (capability.startsWith(REVEAL) && manifest?.capabilities?.includes(REVEAL_ANY)) return true;
   return !!manifest?.capabilities?.includes(capability);
 }
 

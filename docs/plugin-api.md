@@ -134,6 +134,8 @@ values, for example to send email, can ask for them per page type:
 
 - Declare `"capabilities": ["reveal:guest"]` and approve **See real names and contact
   details** under **Plugins → Page types**. Owning the type is not enough.
+- A plugin that works on any page type can declare `reveal:*`. Each type is then listed
+  for its own approval; there is no approval for all of them.
 - Forward the acting-user token on calls for a signed-in user. The values stay
   `***` if that user has no `pii:reveal`, or is named without a token. Calls with no
   user, such as cron, need only the approval.

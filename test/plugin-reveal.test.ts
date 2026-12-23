@@ -93,6 +93,24 @@ it('sends real values only for an approved, still requested type', async () => {
   expect(await show()).toMatchObject(HIDDEN);
 });
 
+it('lets a plugin ask for any type, each approved on its own', async () => {
+  manifest = { ...manifest, capabilities: ['reveal:*'] };
+  clearManifestCache();
+  const sponsor = async () => (await api('POST', '/pages', { page_type: 'sponsor', name: 'Acme', lect: { email: 'acme@example.com' } })).body.page.name;
+  const page = await (await admin(`${rowId}/page-types`)).text();
+  for (const type of ['invitee', 'sponsor']) expect(page).toContain(`"capability":"reveal:${type}","approved":false`);
+  expect(page).not.toContain('reveal:*');
+  // Asking is not enough, and nobody can approve them all at once.
+  expect(await show()).toMatchObject(HIDDEN);
+  expect(await decide('approve', 'reveal:*')).toBe(400);
+
+  expect(await decide('approve')).toBe(302);
+  expect(await show()).toMatchObject(REAL);
+  expect(await sponsor()).toBe('***');
+  expect(await show(await as('contact_viewer_none'))).toMatchObject(HIDDEN);
+  await as('admin');
+});
+
 it('covers every way of reading and writing pages, and never health data', async () => {
   await decide('approve');
   const pages = [
