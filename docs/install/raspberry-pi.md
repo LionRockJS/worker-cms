@@ -55,18 +55,30 @@ npm install -g pm2
 pm2 startup
 ```
 
-Delay PM2's startup unit by 30 seconds on boot so the network, clock, and
-Docker bridge are up before managed processes start:
+Make PM2 wait for Docker at boot. Self-hosted plugins listen on `172.17.0.1`,
+which exists only while Docker runs, and Docker itself waits for the clock
+(section 3), so a fixed delay can be too short. Replace `<username>` with the
+user PM2 runs as:
 
 ```bash
-sudo systemctl edit pm2-<username>
+sudo mkdir -p /etc/systemd/system/pm2-<username>.service.d
+printf '[Unit]\nWants=network-online.target\nAfter=network-online.target time-sync.target docker.service\n' | sudo tee /etc/systemd/system/pm2-<username>.service.d/wait-for-boot.conf
+sudo systemctl daemon-reload
 ```
 
-Add the following override, then save and exit:
+If you added the earlier `ExecStartPre=/bin/sleep 30` override, remove it with
+`sudo systemctl edit pm2-<username>`; it is no longer needed.
 
-```ini
-[Service]
-ExecStartPre=/bin/sleep 30
+After a reboot, wait until `systemctl is-active pm2-<username>` prints `active`
+before you run any `pm2` command. Even `pm2 ls` starts a PM2 daemon if none is
+running, and the service then fails with "New main PID … does not belong to
+service": the processes may run, but systemd does not manage them. To hand them
+back (they stop for a few seconds):
+
+```bash
+pm2 kill
+sudo systemctl reset-failed pm2-<username>
+sudo systemctl start pm2-<username>
 ```
 
 ## 3. Start Docker after the clock is set
