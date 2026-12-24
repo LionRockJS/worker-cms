@@ -156,7 +156,7 @@
     "sections_plugin_form.tenant_kv": "租戶 KV",
     "sections_plugin_form.tenant_kv_description": "將此記錄新增至外掛程式 Worker 的 TENANTS KV 命名空間。",
     "sections_plugin_form.tenant_variables": "租戶變數",
-    "sections_plugin_form.tenant_variables_description": "這些值儲存在已連接的外掛程式中，不會在此顯示。留空會保留現有的值；勾選「清除」可刪除該值。",
+    "sections_plugin_form.tenant_variables_description": "這些值儲存在已連接的外掛程式中，不會在此顯示。選擇「編輯」可輸入新值或清除現有的值；未編輯的變數會保留現有的值。",
     "sections_plugin_form.tenant_variables_loading": "已連接。正在等待租戶變數載入…",
     "sections_plugin_form.tenant_variables_unavailable": "租戶變數編輯目前不可用。請先連接外掛程式，並確認外掛程式提供已驗證的租戶設定 API。",
     "sections_plugin_form.tenant_variable_set": "已設定",

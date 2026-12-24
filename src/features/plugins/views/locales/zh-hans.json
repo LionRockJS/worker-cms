@@ -156,7 +156,7 @@
     "sections_plugin_form.tenant_kv": "租户 KV",
     "sections_plugin_form.tenant_kv_description": "将此记录添加到插件 Worker 的 TENANTS KV 命名空间。",
     "sections_plugin_form.tenant_variables": "租户变量",
-    "sections_plugin_form.tenant_variables_description": "这些值存储在已连接的插件中，不会在此显示。留空将保留现有值；勾选“清除”可删除该值。",
+    "sections_plugin_form.tenant_variables_description": "这些值存储在已连接的插件中，不会在此显示。选择“编辑”可输入新值或清除现有值；未编辑的变量将保留现有值。",
     "sections_plugin_form.tenant_variables_loading": "已连接。正在等待租户变量加载…",
     "sections_plugin_form.tenant_variables_unavailable": "租户变量编辑不可用。请先连接插件，并确认插件提供了经过身份验证的租户配置 API。",
     "sections_plugin_form.tenant_variable_set": "已设置",

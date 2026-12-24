@@ -156,7 +156,7 @@
     "sections_plugin_form.tenant_kv": "Tenant KV",
     "sections_plugin_form.tenant_kv_description": "Add this record to the plugin Worker's TENANTS KV namespace.",
     "sections_plugin_form.tenant_variables": "Tenant variables",
-    "sections_plugin_form.tenant_variables_description": "These values are stored with the connected plugin and are never shown here. Leave a field blank to keep its value, or tick Clear to remove it.",
+    "sections_plugin_form.tenant_variables_description": "These values are stored with the connected plugin and are never shown here. Choose Edit to enter a new value or clear the current one. Variables you do not edit keep their value.",
     "sections_plugin_form.tenant_variables_loading": "Connected. Waiting for tenant variables to become available…",
     "sections_plugin_form.tenant_variables_unavailable": "Tenant variable editing is unavailable. Connect the plugin and make sure it exposes the authenticated tenant configuration API.",
     "sections_plugin_form.tenant_variable_set": "Set",
