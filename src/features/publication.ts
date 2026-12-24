@@ -26,7 +26,7 @@ export interface DraftPublicationRow extends Page {
   hasLiveLectDrift?: boolean;
 }
 
-export type PublishRefusal = 'submission' | 'regulated' | 'classification_unavailable' | 'writes_unavailable';
+export type PublishRefusal = 'submission' | 'regulated' | 'classification_unavailable' | 'writes_unavailable' | 'rules_unavailable';
 
 export interface PublishOutcome {
   /** Targets that were attempted, in order. */
@@ -40,7 +40,8 @@ export interface PublishOutcome {
    * mirror — publishing one would upsert the original live row it shares a uuid
    * with, and unpublishing/trashing one would DELETE that live row — or it holds
    * regulated data, which is never published, or deployment write containment
-   * prevents any publication.
+   * prevents any publication, or the plugin that decides what this page type
+   * publishes is away and the CMS has no record of its rules.
    */
   refused?: boolean;
   /** Which refusal it was, for the message the admin sees. */
@@ -53,11 +54,14 @@ export interface BulkPublishOutcome {
   /** Pages handed to the targets, in input order. */
   published: Page[];
   /** Pages skipped before an adapter: all input under deployment containment;
-   * otherwise submission mirrors first, then regulated pages. */
+   * otherwise submission mirrors, regulated pages, then unknown rules. */
   refused: Page[];
   /** The regulated subset of `refused`. A policy refusal, not a structural one,
    *  so a caller that reports per-page outcomes can say which it was. */
   refusedRegulated: Page[];
+  /** The subset of `refused` whose publishing rules are not known yet. Unlike
+   *  the others it can be published once its plugin has answered. */
+  refusedRules?: Page[];
   /** Whole-deployment containment; separate from record-level PHI refusals. */
   refusedReason?: 'writes_unavailable';
 }

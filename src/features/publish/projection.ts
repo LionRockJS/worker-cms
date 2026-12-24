@@ -21,12 +21,15 @@ import { parsePublishKek } from '../../core/compliance/field-crypto/keyring';
  *  neither (the whole lect is published). */
 import type { PublishLectRule } from '../../contracts/publish';
 
+export type PublishLectRules = Record<string, PublishLectRule | null>;
+
 /**
  * Effective projection rules by page type. A rule is honored only when the
  * declaring plugin also owns the type's blueprint, so a plugin cannot thin
  * out pages it doesn't own. First declaration wins on (unexpected) overlap.
+ * Null marks a type whose rule is not known: its pages must not be published.
  */
-export async function publishLectRules(env: Env): Promise<Record<string, PublishLectRule>> {
+export async function publishLectRules(env: Env): Promise<PublishLectRules> {
   return await coreExtensions().lectRules?.(env) ?? {};
 }
 
@@ -38,7 +41,9 @@ export async function publishLectRules(env: Env): Promise<Record<string, Publish
 export async function draftLectProjector(
   env: Env,
 ): Promise<(page: { page_type?: string | null; lect?: string | null }) => string | null> {
-  return publishProjector(env);
+  // Only compared, never published, so an unknown rule reads as none.
+  const known = Object.entries(await publishLectRules(env)).filter(([, rule]) => rule);
+  return publishProjector(env, sealedFields(env), Object.fromEntries(known));
 }
 
 /** Sealed-field declarations resolved at most once, shared by one publish
@@ -55,13 +60,19 @@ export function sealedFields(env: Env): SealedFields {
  * then the host's sealed-field rule — declared fields are stripped unless the
  * type publishes ciphertext, and PHI is always stripped. The host rule runs
  * last, so no plugin rule can bring a stripped field back.
+ * Throws for a page whose rule is not known, rather than publish it whole.
  */
 export async function publishProjector(
   env: Env,
   fields: SealedFields = sealedFields(env),
+  known?: PublishLectRules,
 ): Promise<(page: { page_type?: string | null; lect?: string | null }) => string | null> {
-  const [rules, crypto] = await Promise.all([publishLectRules(env), fields()]);
-  return (page) => crypto.projectForPublish(page.page_type ?? null, projectLect(page.lect ?? null, rules[page.page_type ?? '']));
+  const [rules, crypto] = await Promise.all([known ?? publishLectRules(env), fields()]);
+  return (page) => {
+    const rule = rules[page.page_type ?? ''];
+    if (rule === null) throw new Error('Publishing rules are not known for this page type');
+    return crypto.projectForPublish(page.page_type ?? null, projectLect(page.lect ?? null, rule));
+  };
 }
 
 /**

@@ -10,6 +10,8 @@ Nothing is encrypted until a page type declares fields. A deployment with no dec
 
 Declarations live in `cmsConfig.sensitiveFields` ([cms-config.ts](../src/cms-config.ts)), or in a plugin manifest under `contentTypes.sensitiveFields` for page types whose blueprint that plugin owns. The deployment's declaration of a type wins over a plugin's. The database config layer cannot declare or remove one: what is encrypted is a reviewed code or manifest change, not an admin edit.
 
+The CMS keeps its own copy of a plugin's declarations in `plugin_type_rules` ([type-rules.ts](../src/features/plugins/type-rules.ts)). They keep applying while the plugin is unreachable or disabled. A plugin can add a label or make one stricter at any time. A label it removes or weakens (`phi` to `pii`, or `strip` to `ciphertext`) stays in force until an administrator approves the change under Admin → Plugins → Page types.
+
 ```ts
 sensitiveFields: {
   guest: {

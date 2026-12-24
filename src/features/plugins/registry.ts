@@ -509,6 +509,11 @@ export async function allPluginPermissions(env: Env): Promise<Array<{ value: str
   return result;
 }
 
+/** When this isolate fetched the manifest it holds for a plugin URL (ms). */
+export function manifestFetchedAt(url: string): number {
+  return (manifestCache.get(url)?.expires ?? 0) - MANIFEST_TTL_MS;
+}
+
 /** Clears the per-isolate manifest cache (after admin mutations / in tests). */
 export function clearManifestCache(): void {
   manifestCache.clear();

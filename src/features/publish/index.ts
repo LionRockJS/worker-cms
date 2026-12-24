@@ -30,7 +30,7 @@ import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { pluginAdapter } from './plugin-adapter';
 import { r2Adapter } from './r2';
 import { isSubmissionMirror, submissionMirrorIds } from './submission-mirrors';
-import { publishedPageKeys, publishProjector, sealedFields, type SealedFields } from './projection';
+import { publishedPageKeys, publishLectRules, publishProjector, sealedFields, type PublishLectRules, type SealedFields } from './projection';
 import { regulatedPages } from '../../core/compliance/regulated/pages';
 import { auditPublishTransfer, auditWithdrawal, sendPublicationDelivery, PublicationDispatchRefusedError, withdrawalReads, type WithdrawalRead } from './audit';
 import type { AuditActor } from '../../core/compliance/audit/types';
@@ -101,12 +101,12 @@ export async function getPublishAdapters(env: Env, fields: SealedFields = sealed
  * that goes on to use the same Page objects (lifecycle hooks, audit) still sees
  * the unthinned draft lect.
  */
-async function buildSnapshots(env: Env, pages: Page[], fields: SealedFields = sealedFields(env)): Promise<PublishSnapshot[]> {
+async function buildSnapshots(env: Env, pages: Page[], fields: SealedFields, rules: PublishLectRules): Promise<PublishSnapshot[]> {
   if (!pages.length) return [];
 
   // Data minimization: project the lect BEFORE fan-out so every publish
   // target (D1, R2, plugin targets) receives the same thinned snapshot.
-  const project = await publishProjector(env, fields);
+  const project = await publishProjector(env, fields, rules);
   const tagsByPage = await readSnapshotTags(env, pages.map((page) => page.id));
   const publishedAt = new Date().toISOString();
 
@@ -254,9 +254,11 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
   const regulated = await regulatedPages(env, [page]);
   if (regulated.unavailable) return refusal('classification_unavailable');
   if (regulated.ids.has(page.id)) return refusal('regulated');
+  const rules = await publishLectRules(env);
+  if (rules[page.page_type ?? ''] === null) return refusal('rules_unavailable');
 
   const fields = sealedFields(env);
-  const built = (await buildSnapshots(env, [page], fields))[0];
+  const built = (await buildSnapshots(env, [page], fields, rules))[0];
   const adapters = (await getPublishAdapters(env, fields)).filter((adapter) => takes(adapter, page));
   return runOnAll(adapters, async (adapter) => {
     const snapshot = outgoing(adapter, built);
@@ -282,7 +284,8 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
  *
  * Submission mirrors and regulated pages are refused exactly as in the
  * single-page path, and reported in `refused` instead of being sent to any
- * adapter. A classification outage refuses the whole slice.
+ * adapter, as are pages whose publishing rules are not known. A classification
+ * outage refuses the whole slice.
  */
 /** W4b R5c: restrict a send to one target and reuse an operation id, for reconciliation. */
 export interface OperationScope {
@@ -308,19 +311,23 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
     ? candidates
     : candidates.filter((page) => regulated.ids.has(page.id));
   const regulatedIds = new Set(refusedRegulated.map((page) => page.id));
+  const rules = await publishLectRules(env);
+  const unregulated = candidates.filter((page) => !regulatedIds.has(page.id));
+  const refusedRules = unregulated.filter((page) => rules[page.page_type ?? ''] === null);
 
-  const refused = [...pages.filter((page) => mirrors.has(page.id)), ...refusedRegulated];
-  const publishable = candidates.filter((page) => !regulatedIds.has(page.id));
+  const refused = [...pages.filter((page) => mirrors.has(page.id)), ...refusedRegulated, ...refusedRules];
+  const publishable = unregulated.filter((page) => !refusedRules.includes(page));
+  const refusals = { refused, refusedRegulated, ...(refusedRules.length ? { refusedRules } : {}) };
   const adapters = configured.filter((adapter) => publishable.some((page) => takes(adapter, page)));
   const targets = adapters.map((adapter) => adapter.id);
   // Without a target for any of them there is nothing to fan out to, but the
   // pages still count as handled — the single-page path reports the same empty
   // `targets` and leaves the caller to decide what that means.
   if (!publishable.length || !adapters.length) {
-    return { targets, failures: [], published: publishable, refused, refusedRegulated };
+    return { targets, failures: [], published: publishable, ...refusals };
   }
 
-  const built = await buildSnapshots(env, publishable, fields);
+  const built = await buildSnapshots(env, publishable, fields, rules);
   const failures: string[] = [];
   const results = await Promise.allSettled(adapters.map(async (adapter) => {
     const snapshots = built.filter((snapshot) => takes(adapter, snapshot.page)).map((snapshot) => outgoing(adapter, snapshot));
@@ -346,7 +353,7 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
 
   // A page no approved target takes was not published anywhere.
   const published = publishable.filter((page) => adapters.some((adapter) => takes(adapter, page)));
-  return { targets, failures, published, refused, refusedRegulated };
+  return { targets, failures, published, ...refusals };
 }
 
 /**
@@ -585,6 +592,9 @@ export function publishFlash(outcome: PublishOutcome): string {
   }
   if (outcome.refusedReason === 'classification_unavailable') {
     return 'Not published: the data classification could not be read, so regulated data cannot be ruled out';
+  }
+  if (outcome.refusedReason === 'rules_unavailable') {
+    return 'Not published: the plugin that decides what this page type makes public could not be reached. Try again when it is back online';
   }
   if (outcome.refused) return 'Submission pages cannot be published — they mirror source data from the published database';
   const failed = describeFailures(outcome);

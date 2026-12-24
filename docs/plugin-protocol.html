@@ -424,6 +424,19 @@ wins. Top-level keys that start with <code>_</code> always survive.</p>
 in API reads, and MUST never publish <code>phi</code>. A host that does not support it MUST
 refuse the manifest or warn the admin. It MUST NOT ignore the declaration
 silently.</p>
+<p>A manifest is only there while the plugin answers, and the plugin can change it at
+any time. Neither may expose data, so a host MUST keep its own copy of
+<code>publishLect</code> and <code>sensitiveFields</code> for each owned type:</p>
+<ul>
+<li>While the plugin is unreachable or disabled, or if it stops declaring the type,
+the host MUST apply the copy.</li>
+<li>If the host has no copy for a type the plugin may write, and cannot tell whether
+the plugin owns it, it MUST refuse to publish pages of that type.</li>
+<li>A label that is added or made stricter takes effect at once.</li>
+<li>A label that is removed or made weaker MUST NOT take effect until an admin
+approves it (<a href="#63-approvals">6.3</a>). Weaker means <code>phi</code> to <code>pii</code>, or <code>strip</code> to <code>ciphertext</code>.</li>
+</ul>
+<p>A change to <code>publishLect</code> takes effect without approval.</p>
 <h3 id="58-tenant-variables"><a href="#58-tenant-variables"><span class="n">5.8</span> Tenant variables</a></h3>
 <p><code>tenantVars</code> lists up to 64 unique names matching <code>^[A-Z][A-Z0-9_]{0,127}$</code>. An
 admin can set a value for each through the routes in <a href="#74-rotation-revocation-and-settings">7.4</a>. A setting without one
@@ -468,14 +481,19 @@ another.</p>
 <tr><td data-l="Request"><code>capabilities</code> entry</td><td data-l="Grants">That capability</td></tr>
 <tr><td data-l="Request"><code>publishTarget</code>, for one page type or all</td><td data-l="Grants">Receiving published pages of that type, see <a href="#121-what-a-target-receives">12.1</a></td></tr>
 <tr><td data-l="Request"><code>publishTarget</code>, for contact details</td><td data-l="Grants">Receiving emails and phone numbers unmasked, see <a href="#121-what-a-target-receives">12.1</a></td></tr>
-<tr><td data-l="Request"><code>trusted-ui</code></td><td data-l="Grants">Rendering inside the admin interface</td></tr></tbody></table></div>
+<tr><td data-l="Request"><code>trusted-ui</code></td><td data-l="Grants">Rendering inside the admin interface</td></tr>
+<tr><td data-l="Request">Weaker or missing <code>sensitiveFields</code> labels, for one type</td><td data-l="Grants">Protecting those fields less, see <a href="#57-content-types">5.7</a></td></tr></tbody></table></div>
 <ul>
 <li>The effective write scope is the approved owned types plus approved
 <code>writeTypes</code>. The effective read scope adds approved <code>readTypes</code>.</li>
 <li>Access MUST stop when either the approval or the declaration is removed.</li>
 <li>A plugin MUST NOT redefine a type owned by the host or another plugin.</li>
 <li>Two plugins MUST NOT hold equal or nested file prefixes.</li>
-<li>Unregistering a plugin MUST remove its approvals and stored state.</li>
+<li>Unregistering a plugin MUST remove its approvals and stored state. That includes
+the rules kept under 5.7, so the host no longer limits what is published for its
+page types.</li>
+<li>An approval of weaker labels MUST cover only the declaration the admin was shown.
+If the manifest has changed since, the host MUST refuse it.</li>
 </ul>
 <p>A request outside the approved scope MUST answer <code>403</code>:</p>
 <div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;error&quot;</i>: <i class="s">&quot;forbidden_page_type&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;contact&quot;</i>, <i class="k">&quot;message&quot;</i>: <i class="s">&quot;...&quot;</i> }</code></pre></div>
@@ -1017,8 +1035,10 @@ approved capability <code>taxonomy:create</code>; otherwise the host answers
 }</code></pre></div>
 <p>Item errors: <code>invalid_id</code>, <code>duplicate_id</code>, <code>not_found</code>, <code>forbidden_page_type</code>,
 <code>no_publish_targets</code>, <code>publish_failed</code>, <code>submission_publish_refused</code>,
-<code>regulated_publish_refused</code>. <code>failed_targets</code> names destinations that did not
-confirm. Others may have succeeded.</p>
+<code>regulated_publish_refused</code>, <code>publish_rules_unavailable</code>. The last one means that
+the plugin that owns the type is away and its rules are not known (<a href="#57-content-types">5.7</a>), so it can
+work later. <code>failed_targets</code> names destinations that did not confirm. Others may
+have succeeded.</p>
 <p><code>POST /ingest/submissions</code> asks the host to import records that a public site
 wrote straight to the published store. It requires the <code>submission</code> hook, or the
 host answers <code>403 submission_hook_required</code>. It answers
@@ -1237,7 +1257,8 @@ where it is an object. The same applies to <code>lect</code> in a tag.</li>
 holds the <em>tags</em> themselves.</li>
 <li><code>page</code> MAY contain further host columns, such as <code>creator</code> and <code>editors</code>.
 Plugins MUST NOT republish columns they do not recognize.</li>
-<li>The host MUST apply <code>publishLect</code> and <code>sensitiveFields</code> before sending.</li>
+<li>The host MUST apply <code>publishLect</code> and <code>sensitiveFields</code> before sending, also when
+the plugin that declared them cannot be reached (<a href="#57-content-types">5.7</a>).</li>
 <li>Operations MUST be idempotent. The same <code>x-cms-operation-id</code> means the same
 operation. <code>publish/page</code> is an upsert by <code>uuid</code>, and removing an unknown
 <code>uuid</code> succeeds.</li>
@@ -1300,6 +1321,17 @@ type it checked. A response with several types is treated as its first.</li>
 an approved asset, inline script bodies, <code>on*</code> and <code>srcdoc</code> attributes, and <code>javascript:</code>,
 <code>vbscript:</code> and non-image <code>data:</code> URLs. For approved scripts and stylesheets it
 MUST set the integrity hash itself.</p>
+<p>Removing scripts is not enough on its own. HTML that is parsed, cleaned, written
+out and parsed again can turn harmless text into a new script element. So:</p>
+<ul>
+<li>A host that allows scripts by a CSP nonce MUST NOT give the nonce to plugin
+templates, their data or any other plugin HTML.</li>
+<li>When the host adds HTML to a page and then runs its scripts, it MUST decide by its
+own list of approved assets, and set the nonce and integrity hash on the element
+it creates. It MUST NOT trust an attribute found in the HTML.</li>
+<li>It MUST also refuse a script of its own whose tag was taken over by an unclosed
+plugin attribute, as browsers do for nonces.</li>
+</ul>
 <p>Plugins MUST NOT depend on inline scripts, inline event handlers or inline
 styles. A host&#39;s policy can block all three. Put behavior and styling in
 approved assets.</p>
@@ -1322,7 +1354,8 @@ approved assets.</p>
 <li>The response JSON is the template&#39;s data. Within a section, <code>section.id</code>,
 <code>section.settings</code> and <code>section.blocks</code> are also available.</li>
 <li>The host provides the filters <code>t</code> (translate a key), <code>l10n_number</code> and
-<code>l10n_date</code>, and the variables <code>uiLocale</code> and <code>uiDirection</code>.</li>
+<code>l10n_date</code>, and the variables <code>uiLocale</code> and <code>uiDirection</code>. It does not provide
+its CSP nonce (<a href="#133-sanitizing">13.3</a>). If a <code>nonce</code> variable exists, it is empty.</li>
 <li>With <code>i18n: true</code>, translations come from <code>/locales/&lt;code&gt;.json</code>. Keys SHOULD
 be prefixed with the plugin id.</li>
 </ul>
@@ -1472,7 +1505,11 @@ plugin&#39;s approvals by serving its id.</li>
 <li><em>Changed code.</em> Without hash pinning, approving an asset once would approve
 everything the plugin serves there later.</li>
 <li><em>Untrusted markup.</em> Treat all plugin HTML, template output and headers as
-untrusted, even from a trusted plugin.</li>
+untrusted, even from a trusted plugin. Expect cleaned HTML to change when it is
+parsed again, and never let plugin HTML see the CSP nonce (<a href="#133-sanitizing">13.3</a>).</li>
+<li><em>Rules that live in the plugin.</em> What stays private must not depend on the plugin
+being online or staying honest. Keep a copy of its rules, refuse to publish
+without one, and ask an admin before weakening a label (<a href="#57-content-types">5.7</a>).</li>
 <li><em>Data minimization.</em> Mask personal data by default and send identifiers, not
 content, in hooks. Keep labelled fields out of searches too (<a href="#86-searching-labelled-fields">8.6</a>), and send a
 publish target only what was approved for it (<a href="#121-what-a-target-receives">12.1</a>).</li>
@@ -1571,6 +1608,9 @@ update cannot trigger it again.</p>
 <li class="check">Shows real contact details only with an approval per type, and only to users who may see them (<a href="#88-seeing-real-contact-details">8.8</a>)</li>
 <li class="check">Sends a user&#39;s email to a plugin only with its approval, and never one that users share (<a href="#89-knowing-who-is-signed-in">8.9</a>)</li>
 <li class="check">Runs no plugin script that was not approved, whatever its type or path (<a href="#131-routing">13.1</a>, <a href="#134-templates">13.4</a>)</li>
+<li class="check">Keeps its CSP nonce out of plugin templates and HTML (<a href="#133-sanitizing">13.3</a>)</li>
+<li class="check">Publishes by its own copy of a plugin&#39;s rules, and refuses types without one (<a href="#57-content-types">5.7</a>)</li>
+<li class="check">Weakens or removes a privacy label only after an admin approves it (<a href="#57-content-types">5.7</a>)</li>
 <li class="check">Sends publish targets only approved page types, with contact details masked (<a href="#121-what-a-target-receives">12.1</a>)</li>
 <li class="check">Answers <code>404</code> for modules it lacks (<a href="#3-conformance">3</a>)</li>
 </ul>
@@ -1600,6 +1640,9 @@ their templates from is covered in
 <li>It supports protocol version 1 only. A plugin that needs a newer version stays
 unavailable and the reason is written to the host&#39;s log.</li>
 <li>It caches manifests for about 60 seconds and times out plugin calls after 15.</li>
+<li>It keeps its copy of a plugin&#39;s rules (<a href="#57-content-types">5.7</a>) in <code>plugin_type_rules</code>. The first copy is
+taken from the manifest as served then. Weaker labels are approved under Admin →
+Plugins → Page types.</li>
 <li>It supports the currencies <code>credit</code> and <code>diamond</code>.</li>
 <li>A permitted user (<a href="#86-searching-labelled-fields">8.6</a>) has the <code>pii:reveal</code> permission. Each user can make 600
 searches of labelled fields an hour through one plugin.</li>

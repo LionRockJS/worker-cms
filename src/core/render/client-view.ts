@@ -42,7 +42,7 @@ export function pluginClientView(
   return {
     __cmsClientView: true,
     viewPath,
-    data: withRequestGlobals(data),
+    data,
     plugin: true,
     sectionAssets: assets.map(asset => asset.path).filter(path =>
       path.startsWith('/assets/sections/') && /\.(ejs|hbs|handlebars)\.js$/.test(path)
@@ -53,7 +53,8 @@ export function pluginClientView(
   };
 }
 
-/** Inject request-scoped globals (the CSP nonce) every template can rely on. */
+/** Inject request-scoped globals (the CSP nonce) the CMS's own templates rely on.
+ *  Plugin templates do not get it: they could use it to run an unapproved script. */
 function withRequestGlobals(data: Record<string, unknown>): Record<string, unknown> {
   return { nonce: currentCspNonce(), ...data };
 }

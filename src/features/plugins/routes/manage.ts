@@ -63,6 +63,7 @@ import {
   type PluginListItem,
   type PluginPublishingRow,
 } from '../templates/manage';
+import { pendingLabelChanges } from '../type-rules';
 import { pluginTrustLevel, type PluginManifest, type PluginPageTypeApproval, type ResolvedPlugin } from '../types';
 
 export const pluginsManageRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -640,7 +641,7 @@ pluginsManageRoutes.get('/plugins-manage/:id/assets', async (c) => {
 });
 
 // Keep each route and its action explicit. Bulk approvals have no form body.
-function approvalHandler(action: PluginApprovalChange['action'], section: 'assets' | 'files' | 'page-types', field?: 'path' | 'prefix' | 'page_type' | 'capability') {
+function approvalHandler(action: PluginApprovalChange['action'], section: 'assets' | 'files' | 'page-types', field?: 'path' | 'prefix' | 'page_type' | 'capability' | 'labels') {
   return async (c: AppContext) => {
     const id = Number(c.req.param('id'));
     const change: PluginApprovalChange = { id, action };
@@ -911,6 +912,7 @@ pluginsManageRoutes.get('/plugins-manage/:id/page-types', async (c) => {
       definedPageTypes: [],
       definedTaxonomies: [],
       pageTypes: [],
+      labelChanges: [],
       flash: c.req.query('flash') ?? undefined,
     });
   }
@@ -965,6 +967,7 @@ pluginsManageRoutes.get('/plugins-manage/:id/page-types', async (c) => {
     definedPageTypes,
     definedTaxonomies,
     pageTypes,
+    labelChanges: await pendingLabelChanges(c.env, resolved),
     flash: c.req.query('flash') ?? undefined,
   });
 });
@@ -1010,6 +1013,9 @@ pluginsManageRoutes.post('/plugins-manage/:id/capabilities/taxonomy-create/:deci
 pluginsManageRoutes.post('/plugins-manage/:id/page-types/approve-all', approvalHandler('plugin.page_type.approve_all', 'page-types'));
 pluginsManageRoutes.post('/plugins-manage/:id/page-types/approve', approvalHandler('plugin.page_type.approve', 'page-types', 'page_type'));
 pluginsManageRoutes.post('/plugins-manage/:id/page-types/revoke', approvalHandler('plugin.page_type.revoke', 'page-types', 'page_type'));
+
+// A plugin may protect a field more on its own, but not less: see type-rules.ts.
+pluginsManageRoutes.post('/plugins-manage/:id/labels/approve', approvalHandler('plugin.labels.approve', 'page-types', 'labels'));
 
 /** After any registry mutation, drop the plugin-list, manifest, and merged-config caches. */
 function invalidate(): void {

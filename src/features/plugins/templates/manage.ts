@@ -1,3 +1,4 @@
+import type { LabelChange } from '../type-rules';
 import { localViewsEnvExample, localViewsNginxExample, type PluginViewSource } from '../local-views';
 import { adminLayout } from '../../../core/render/admin-layout';
 import type { BaseTemplateProps } from '../../../core/render/layout-types';
@@ -482,6 +483,7 @@ export async function pluginPageTypesPage(views: Fetcher, opts: BaseTemplateProp
   lookups: PluginPublishingRow[];
   reveals: PluginPublishingRow[];
   identity: PluginPublishingRow[];
+  labelChanges: LabelChange[];
   flash?: string;
 }): Promise<string> {
   const { pluginLabel, unreachable, definedPageTypes, definedTaxonomies, pageTypes, flash } = opts;
@@ -513,6 +515,11 @@ export async function pluginPageTypesPage(views: Fetcher, opts: BaseTemplateProp
       helpKey: `view_strings.sections_plugin_page_types.${kind}_help`,
       rows: opts[kind].map((row) => ({ ...row, action: `/admin/plugins-manage/${opts.pluginId}/capabilities/${row.approved ? 'revoke' : 'approve'}` })),
     })),
+    labelChanges: opts.labelChanges.map(({ pageType, key, changes }) => ({
+      pageType, key, changes: changes.map(({ field, from, to }) => ({ field: field ?? '', from, to: to ?? '' })),
+    })),
+    hasLabelChanges: opts.labelChanges.length > 0,
+    labelsAction: `/admin/plugins-manage/${opts.pluginId}/labels/approve`,
     hasDefinedPageTypes: definedPageTypes.length > 0,
     definedPageTypes,
     hasDefinedTaxonomies: definedTaxonomies.length > 0,

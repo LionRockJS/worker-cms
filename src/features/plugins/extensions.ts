@@ -38,7 +38,8 @@ import { approvedCapabilities, PUBLISH_CONTACTS, receives } from './capabilities
 import { authenticatePlugin } from './api/auth';
 import { snapshotPluginCredential } from './evidence-common';
 import { recordContributorReads } from '../../core/compliance/audit/access-log';
-import { parseSensitiveFields, type SensitiveFieldMap } from '../../core/compliance/field-crypto/sensitive-fields';
+import type { SensitiveFieldMap } from '../../core/compliance/field-crypto/sensitive-fields';
+import { typeRules } from './type-rules';
 
 registerCoreExtensions({
   async pluginPublishTargets(env: Env): Promise<PublishPluginTarget[]> {
@@ -98,35 +99,16 @@ registerCoreExtensions({
   },
 
   /**
-   * A rule is honored only when the declaring plugin also owns the type's
-   * blueprint, so a plugin cannot thin out pages it does not own. First
-   * declaration wins on (unexpected) overlap.
+   * Both are honored only for types whose blueprint the declaring plugin owns,
+   * so a plugin cannot thin out or label pages it does not own. They come from
+   * the host's record, which outlives an unreachable plugin: see type-rules.ts.
    */
-  async lectRules(env: Env): Promise<Record<string, PublishLectRule>> {
-    const rules: Record<string, PublishLectRule> = {};
-    for (const plugin of await getPlugins(env)) {
-      const declared = plugin.manifest.contentTypes?.publishLect ?? {};
-      const owned = plugin.manifest.contentTypes?.blueprint ?? {};
-      for (const [pageType, rule] of Object.entries(declared)) {
-        if (!Object.hasOwn(owned, pageType)) continue;
-        if (!Object.hasOwn(rules, pageType)) rules[pageType] = rule;
-      }
-    }
-    return rules;
+  async lectRules(env: Env): Promise<Record<string, PublishLectRule | null>> {
+    return (await typeRules(env)).publishLect;
   },
 
-  /** Same ownership rule as lectRules: only types the plugin's blueprint owns. */
   async sensitiveFields(env: Env): Promise<SensitiveFieldMap> {
-    const declarations: SensitiveFieldMap = {};
-    for (const plugin of await getPlugins(env)) {
-      const owned = plugin.manifest.contentTypes?.blueprint ?? {};
-      const declared = parseSensitiveFields(plugin.manifest.contentTypes?.sensitiveFields);
-      for (const [pageType, declaration] of Object.entries(declared)) {
-        if (!Object.hasOwn(owned, pageType)) continue;
-        if (!Object.hasOwn(declarations, pageType)) declarations[pageType] = declaration;
-      }
-    }
-    return declarations;
+    return (await typeRules(env)).sensitiveFields;
   },
 
   async notifyPageEvent(env, user: JWTPayload | undefined, event, pages, actor): Promise<void> {

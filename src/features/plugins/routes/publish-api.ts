@@ -93,6 +93,7 @@ pluginPublishRoutes.post('/pages/publish', async (c) => {
   }
   const refusedIds = new Set(outcome.refused.map((page) => page.id));
   const regulatedIds = new Set(outcome.refusedRegulated.map((page) => page.id));
+  const unknownRules = new Set(outcome.refusedRules?.map((page) => page.id));
 
   const published: number[] = [];
   const hookPages: HookPage[] = [];
@@ -101,7 +102,8 @@ pluginPublishRoutes.post('/pages/publish', async (c) => {
       errors.push({
         index: item.index,
         id: item.page.id,
-        error: regulatedIds.has(item.page.id) ? 'regulated_publish_refused' : 'submission_publish_refused',
+        error: regulatedIds.has(item.page.id) ? 'regulated_publish_refused'
+          : unknownRules.has(item.page.id) ? 'publish_rules_unavailable' : 'submission_publish_refused',
       });
       continue;
     }

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { publishPageToTargets, publishPagesToTargets, publishTagToTargets, publishTagsToTargets, unpublishPageFromTargets, removeTagFromTargets } from '../src/features/publish';
 import { auditPublishTransfer } from '../src/features/publish/audit';
 import { d1Adapter } from '../src/features/publish/d1';
+import { publishLectRules } from '../src/features/publish/projection';
 import { publishFlash } from '../src/features/publish';
 import { pluginPublishRoutes } from '../src/features/plugins/routes/publish-api';
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache, getPlugins } from '../src/features/plugins/registry';
@@ -169,6 +170,8 @@ it('enforces containment for an already-built payload at the transfer audit boun
 
 it('rechecks containment after audit persistence before handing the snapshot to a target', async () => {
   const cfg = publishEnv('d1');
+  // Saved now, so that the audit is the first batch below.
+  await publishLectRules(cfg);
   cfg.DB = {
     prepare: sql => env.DB.prepare(sql),
     async batch<T>(statements: D1PreparedStatement[]) {

@@ -228,7 +228,7 @@ export function bulkActionFlash(
   const base = count === 0 ? 'No pages updated' : `${count} ${pageLabel} ${past}`;
   const notes: string[] = [];
   if (refused) {
-    notes.push(`${refused} ${refused === 1 ? 'page was' : 'pages were'} skipped (submission mirrors or regulated data)`);
+    notes.push(`${refused} ${refused === 1 ? 'page was' : 'pages were'} skipped (submission mirrors, regulated data, or a plugin that could not be reached)`);
   }
   if (failedTargets.length) notes.push(`target failures: ${failedTargets.join(', ')}`);
   return notes.length ? `${base}; ${notes.join('; ')}` : base;

@@ -17,9 +17,10 @@ import { auditPluginManagement } from './disclosure-audit';
 import { inspectPluginManifest,PLUGIN_ORIGIN } from './registry';
 import { REGISTRY,IDENTITY } from './evidence-common';
 import { capturePluginMutationContext,APPROVAL_TABLES,STATE_TABLE,invalidate } from './registration-evidence';
+import { approveLabelChange } from './type-rules';
 import { GRANT_ACTIONS,independentApprovalRequired,proposeGrant } from './approval-proposals';
 
-type Action='plugin.capability.approve'|'plugin.capability.revoke'|'plugin.identity.approve'|'plugin.asset.approve'|'plugin.asset.approve_all'|'plugin.asset.revoke'|'plugin.file_prefix.approve'|'plugin.file_prefix.revoke'|'plugin.page_type.approve'|'plugin.page_type.revoke'|'plugin.page_type.approve_all';
+type Action='plugin.capability.approve'|'plugin.capability.revoke'|'plugin.identity.approve'|'plugin.asset.approve'|'plugin.asset.approve_all'|'plugin.asset.revoke'|'plugin.file_prefix.approve'|'plugin.file_prefix.revoke'|'plugin.page_type.approve'|'plugin.page_type.revoke'|'plugin.page_type.approve_all'|'plugin.labels.approve';
 export interface PluginApprovalChange {id:number;action:Action;key?:string;access?:string}
 type Result='proposed'|'missing'|'unreachable'|'identity-ok'|'identity-claimed'|'identity-approved'|'invalid'|'fetch-failed'|'conflict'|'approved'|'revoked'|'approved-all';
 interface Plan {table:string;fields:string[];keys:string[];before:Row[];after:Row[];where:string;args:string[]}
@@ -38,7 +39,7 @@ export async function mutatePluginApproval(c:AppContext,change:PluginApprovalCha
   }
   const containment=['plugin.capability.revoke','plugin.asset.revoke','plugin.file_prefix.revoke','plugin.page_type.revoke'].includes(change.action);
   if(!containment)assertRegulatedWritesAllowed(c.env);
-  try {const result=await mutate(c,change);invalidate();return result;}catch(error){
+  try {const result=change.action==='plugin.labels.approve'?await approveLabelChange(c,change.id,change.key??''):await mutate(c,change);invalidate();return result;}catch(error){
     invalidate();
     if(error instanceof PolicyRefusal){await recordPolicyDenial(c,error.reason);return error.result;}
     await recordAuditOutage(c.env,'health',[],contextActor(c),undefined,{captureIncomplete:true});throw new PluginApprovalUnavailableError();

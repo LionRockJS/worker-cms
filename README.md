@@ -905,6 +905,8 @@ assets and loads each approved script on first use with its pinned integrity has
 Declared scripts require approval before rendering. Other types use the existing
 Liquid lookup. Handlebars uses the lazy host runtime.
 All three engines pass their plugin output through the plugin HTML sanitizer.
+Plugin templates do not receive the page's CSP `nonce` (it is empty). Only approved
+assets run, matched against the CMS's own list and pinned to the approved hash.
 
 ### Localized Liquid views
 
@@ -1812,6 +1814,12 @@ for page types it owns — `keep` (allow-list) or `drop` (deny-list) of top-leve
 published database or any other target. The same projection is applied to the
 draft side wherever draft and live are compared, so projected types do not show
 as permanently "modified since publish".
+
+The CMS keeps its own copy of these rules, in `plugin_type_rules`, so they still
+apply while the plugin is unreachable or disabled. If a plugin is away and the CMS
+has never recorded its rules, publishing the page types it may write is refused
+until it answers. Deleting a plugin deletes its rules too: unpublish or delete its
+pages first if they hold private fields.
 
 **Submission mirrors are never published or unpublished.** A published row
 without a draft counterpart is ingested back into `DB.pages` as a submission

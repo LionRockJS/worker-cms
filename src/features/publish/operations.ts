@@ -110,6 +110,8 @@ export async function reconcileOperation(env: Env, operation: OperationRecord, a
       return 'abandoned';
     }
     const outcome = await publishPagesToTargets(env, pages, actor, undefined, scope);
+    // A plugin that is away can come back, so its page types are tried again.
+    if (outcome.refusedRules) return 'retry';
     // Regulated pages, submission mirrors and write containment are refusals, not failures to retry.
     if (!outcome.published.length && outcome.refused.length) return withheld();
     failed = outcome.failures.length > 0 || outcome.published.length === 0;

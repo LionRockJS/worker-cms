@@ -108,7 +108,9 @@ All paths below are relative to `/__cms`. JSON requests should send
 ### Searching labelled fields
 
 A field declared in `sensitiveFields` for its page type (in the CMS config, or in
-the manifest of the plugin that owns the type) is shown to plugins as `***`. A
+the manifest of the plugin that owns the type) is shown to plugins as `***`.
+Removing or weakening a label in the manifest has no effect until an administrator
+approves it. A
 plugin must not be able to work it out from which pages a search returns:
 
 - `field_key`, or a search `path`, on a labelled field needs `x-acting-user-token`
