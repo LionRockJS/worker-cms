@@ -96,7 +96,7 @@ An implementation conforms to **Core** and to any set of the optional modules.
 | Enrollment | Ticket issue and claim endpoint | Enroll and revoke endpoints | 7 |
 | Hooks | Event delivery | Hook endpoints | 11 |
 | Publishing | Publish fan-out, publish API | Publish endpoints | 12, 10.1 |
-| Admin UI | Admin proxy, navigation, sanitizing | Admin routes and templates | 13 |
+| Admin UI | Admin proxy, navigation, sanitizing, shared pages and assets | Admin routes and templates | 13 |
 | Editor views | Delegated edit, create and read views | View endpoints | 14 |
 | State | Key-value API | none | 10.2 |
 | Sequences | Counter API | none | 10.3 |
@@ -1673,6 +1673,163 @@ entries such as `"location:map"`. The plugin serves it at
 `/__plugin/views/snippets/pagefield/map/basic.liquid`. Names SHOULD be prefixed
 with the plugin id to avoid collisions.
 
+### 13.7 Host pages and actions
+
+Plugin pages link to the host's own screens and post to its actions. These paths
+belong to the *Admin UI* module. They work from `trusted-ui` pages, where the
+browser sends the user's session. A `sandboxed-ui` page has an opaque origin and
+MUST NOT rely on them.
+
+**Screens** (`GET`)
+
+| Path | Shows | Query |
+| --- | --- | --- |
+| `/admin` | The admin home | none |
+| `/admin/pages/list` | All pages | none |
+| `/admin/pages/list/<type>` | Pages of one type | none |
+| `/admin/pages/new` | The create form | `page_type`, `return_to` |
+| `/admin/pages/<id>/edit` | The editor. A user who can only read is sent to the read view with the same query | `return_to`, `language`, `native` |
+| `/admin/pages/<id>/read` | The read view | `return_to`, `language`, `native` |
+| `/admin/advanced-search` | Search over all types | See below |
+| `/admin/advanced-search/<type>` | Search within one type | See below |
+
+- `native=1` asks for the host's own view where a plugin has replaced it
+  (section 14). A host SHOULD accept `editor=cms` as an older spelling of it.
+- Search takes numbered criteria: `search1` is the text, `path1` a field path as in
+  9.10 (empty means every field) and `tags1` a comma-separated list of tag ids. Then
+  `search2`, and so on. `operator` is `AND`, `OR` or `NOT`. `pagesize` is 1 to 100,
+  `page` starts at 1, `order` is `ASC` or `DESC`, and `sort` is `id`, `name`,
+  `slug`, `weight`, `created_at` or `updated_at`. Unknown values fall back to the
+  host's defaults.
+
+**Actions** (`POST`)
+
+| Path | Input | Success |
+| --- | --- | --- |
+| `/admin/pages/<id>/publish` | `return_to` in the query | Redirect to `return_to` |
+| `/admin/pages/<id>/unpublish` | `return_to` in the query | Redirect to `return_to` |
+| `/admin/pages/<id>/delete` | none | Moves the page to trash, withdraws its published copy and redirects to a host page |
+| `/admin/pages/batch-weight` | JSON `{ "updates": [{ "id": 1201, "weight": 5 }] }` | `{ "success": true }` |
+
+- `batch-weight` sets the sort order of drafts. The host MUST accept at least 1000
+  updates in one call and answers `400` when an id is repeated or a value is not a
+  number. It applies all of them or none.
+- The host MUST check the user's own permission on every action and answer `403` or
+  `404` without it. `x-cms-user` lists only the plugin's permissions, so a plugin
+  cannot know in advance whether the user may publish.
+- The host MUST refuse an action that does not come from its own origin. A plain
+  form or a same-origin `fetch` is enough.
+- These actions act as the signed-in user, not as the plugin. Work that the plugin
+  does itself belongs on the host API (section 9).
+- A host without publishing or search answers those paths with `404`.
+
+**`return_to`** is a percent-encoded path on the host that starts with `/admin`,
+such as `/admin/plugins/events/list`. The host MUST ignore any other value and use
+its admin home. The editor keeps it across saves for its back link.
+
+**Notices.** The host can add its own parameters to the address it returns to, such
+as `flash`. A host MUST NOT show text from a query as its own message unless it can
+prove that it wrote it. Plugins therefore cannot set a host message this way.
+
+**Content types.** A host that lets admins define types SHOULD offer the forms
+`/admin/page_types` and `/admin/block_types`. `GET` lists the types. `POST` creates
+one from the form fields `name`, `slug`, `blueprint` (JSON, see 8.3) and `weight`,
+and for page types also `block_lists` and `taxonomy_lists` (both repeated). Success
+is a redirect. A rejected form comes back with a `200`, so a script MUST check
+`response.redirected`. The list is a page for people. A plugin that needs to know
+its types reads `GET /content-meta` (9.10).
+
+### 13.8 Shared assets and templates
+
+**Icons.** The host serves an SVG sprite at `/assets/icons.svg`:
+
+```html
+<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+  <use href="{{ iconHrefPrefix }}#trash"></use>
+</svg>
+```
+
+Client views get the sprite's address in `iconHrefPrefix`, with a cache key when the
+host uses one. The host MUST define at least these symbols, drawn for a 24 by 24
+view box: `arrow-left`, `calendar`, `check-circle`, `chevron-down`, `chevron-right`,
+`cloud-upload`, `code`, `coins`, `document`, `download`, `duplicate`, `eye`,
+`eye-off`, `folder`, `list`, `mail-check`, `menu`, `pencil-square`, `plus`,
+`search`, `settings`, `tag`, `trash`, `trash-can`, `upload`, `user`, `user-group`
+and `users`. A missing symbol draws nothing, so a plugin MUST NOT use an icon as a
+control's only label.
+
+**Templates.** A client view can render two kinds of host template by name. The host
+MUST resolve these names itself, before it asks the plugin. The plugin does not serve
+or redirect them.
+
+| Name | Data |
+| --- | --- |
+| `color-tag-picker`, also `snippets/color-tag-picker` | `value`, `label`, `action`, `returnTo` |
+| `snippets/pagefield/<type>/basic` | `field` with `id`, `inputName`, `label`, `value`, `placeholder` and `required` |
+
+- `color-tag-picker` shows a color dot. With `action` it is a menu that posts `color`
+  and, when given, `return_to` to that address. The colors are `red`, `orange`,
+  `yellow`, `green`, `blue`, `purple`, `gray` and empty for none.
+- `snippets/pagefield/<type>/basic` is the host's editor control. `inputName` is a
+  field name as in section 14. The host MUST offer `picture`, and SHOULD offer the
+  other types its editor supports. A type that a plugin adds through 13.6 has the
+  same form of name.
+
+**Translations.** `GET /admin/i18n/catalog/<locale>` answers one flat JSON object of
+message keys and texts, including those of the plugins. Client views use it through
+`t`. A script MAY fetch it. An unknown locale gets the host's default one.
+
+**Media.** A media value in a lect can be a path on the host, such as
+`/media/2026/cover.jpg`. A host with media storage MUST serve public media there
+without sign-in.
+A plugin that shows it on another site MUST put the host's origin in front.
+
+**Liquid.** On pages in the admin layout, a host that renders Liquid in the browser
+SHOULD expose LiquidJS as `window.liquidjs`. A plugin that needs a certain version
+MUST ship its own as an approved asset.
+
+**Styles.** Pages in the admin layout also get the host's stylesheet. This version
+defines no class names, so a plugin that relies on the host's classes can look
+unstyled on another host. A portable plugin ships its own approved stylesheet.
+
+### 13.9 Presence and live editing
+
+OPTIONAL. A host MAY show who else has a page open and which field they are in. These
+paths need the user's right to that page. A plugin MUST work without them and MUST
+treat any error as "nobody else is here".
+
+| Request | Body | Response |
+| --- | --- | --- |
+| `GET /admin/api/presence/<id>` | none | Array of `{ user_id, user_name, user_avatar, last_seen, last_active }` |
+| `POST /admin/api/presence/<id>` | `{ "lastActive": "2026-04-01T09:00:00.000Z" }` | `{ "ok": true }` |
+| `DELETE /admin/api/presence/<id>` | none | `{ "ok": true }` |
+
+A client posts about every 30 seconds while the page is open and deletes its entry
+when it leaves. The host takes the user from the session, never from the body, and
+drops entries that are not renewed.
+
+`GET /admin/api/sync/<id>` opens a WebSocket. The host MUST check its `Origin`.
+Messages are JSON, `path` is the name of a form field, and receivers MUST ignore
+types they do not know:
+
+| Direction | Message | Meaning |
+| --- | --- | --- |
+| Both | `{ "type": "focus", "path" }` | A user entered a field |
+| Both | `{ "type": "blur", "path" }` | A user left it. From the host, `clearAll: true` without a `path` means all their fields |
+| Both | `{ "type": "op", "path", "value", "hlc", "opId" }` | An unsaved value. The greatest `hlc` wins |
+| To host | `{ "type": "sync" }` | Asks for a snapshot |
+| From host | `{ "type": "snapshot", "ops": [] }` | All unsaved values, each like an `op` |
+| From host | `{ "type": "reset", "entries": [] }` | Someone left without saving. Each entry has a `path` with a `value` and `hlc`, or `baseline: true` for the saved value |
+| From host | `{ "type": "saved" }` | The page was saved. Current values are the new baseline |
+
+The host adds `userId` to relayed messages, and `userName` to `focus` and `op`. `hlc`
+is a string that sorts by time: `<milliseconds>.<counter>.<user id>`. A host MAY also
+merge long text with further message types.
+
+A page that sends `x-cms-editor-page-id` (13.2) does not open the socket itself. The
+host's client does, and matches inputs by `name`. An input that posts under another
+name states its field in `data-cms-sync-path`.
+
 ## 14. Editor, create and read views
 
 *Module: Editor views.* A plugin can replace the host's editor for its approved
@@ -1965,6 +2122,8 @@ update cannot trigger it again.
 - [ ] Sends a user's email to a plugin only with its approval, and never one that users share (8.9)
 - [ ] Runs no plugin script that was not approved, whatever its type or path (13.1, 13.4)
 - [ ] Keeps its CSP nonce out of plugin templates and HTML (13.3)
+- [ ] Serves the host pages, actions, icons and shared templates that plugin pages use, if it has the admin UI (13.7, 13.8)
+- [ ] Ignores a `return_to` outside its admin, and query text it did not write itself (13.7)
 - [ ] Publishes by its own copy of a plugin's rules, and refuses types without one (5.7)
 - [ ] Weakens or removes a privacy label only after an admin approves it (5.7)
 - [ ] Sends publish targets only approved page types, with contact details masked (12.1)
@@ -1982,6 +2141,7 @@ update cannot trigger it again.
 - [ ] Inspects per-item `errors` in `200` batch responses (9.6)
 - [ ] Ignores empty seeded items (8.3)
 - [ ] Treats write timeouts as unknown outcomes (15.3)
+- [ ] Uses only host paths and shared templates listed here (13.7, 13.8), and works without presence (13.9)
 - [ ] Treats a masked name or email as nobody, and refuses decisions that depend on it (8.9)
 
 ## Appendix C: reference host notes
@@ -2017,5 +2177,10 @@ update cannot trigger it again.
 - Publishing approvals are under Plugins, on the plugin's page types screen.
 - Where it masks contact details, it also masks the names stored beside them, such
   as `first_name`.
+- `batch-weight` (13.7) accepts 5000 updates. The delete action always returns to the
+  admin home. It signs its notices for the user they were written for.
+- Its stylesheet is built with Tailwind and holds only the classes its own screens use.
+- Presence entries (13.9) end after 10 minutes without renewal. Long text is merged
+  with Yjs, through the messages `text-sync` and `text-update`.
 - It also accepts compiled section templates listed in `assets` under
   `/assets/sections/`. Portable plugins should ship Liquid sections.

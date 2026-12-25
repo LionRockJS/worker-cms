@@ -129,7 +129,7 @@ plugins, or a new plugin that runs on any conforming CMS.</p>
 <li><a href="#10-host-api-optional-modules"><span class="n">10.</span> Host API: optional modules</a><ul><li><a href="#101-publishing"><span class="n">10.1</span> Publishing</a></li><li><a href="#102-state"><span class="n">10.2</span> State</a></li><li><a href="#103-sequences"><span class="n">10.3</span> Sequences</a></li><li><a href="#104-files"><span class="n">10.4</span> Files</a></li><li><a href="#105-limits"><span class="n">10.5</span> Limits</a></li><li><a href="#106-credits"><span class="n">10.6</span> Credits</a></li><li><a href="#107-audit-and-holds"><span class="n">10.7</span> Audit and holds</a></li></ul></li>
 <li><a href="#11-lifecycle-hooks"><span class="n">11.</span> Lifecycle hooks</a></li>
 <li><a href="#12-publish-targets"><span class="n">12.</span> Publish targets</a><ul><li><a href="#121-what-a-target-receives"><span class="n">12.1</span> What a target receives</a></li></ul></li>
-<li><a href="#13-admin-ui"><span class="n">13.</span> Admin UI</a><ul><li><a href="#131-routing"><span class="n">13.1</span> Routing</a></li><li><a href="#132-response-modes"><span class="n">13.2</span> Response modes</a></li><li><a href="#133-sanitizing"><span class="n">13.3</span> Sanitizing</a></li><li><a href="#134-templates"><span class="n">13.4</span> Templates</a></li><li><a href="#135-forms"><span class="n">13.5</span> Forms</a></li><li><a href="#136-field-types"><span class="n">13.6</span> Field types</a></li></ul></li>
+<li><a href="#13-admin-ui"><span class="n">13.</span> Admin UI</a><ul><li><a href="#131-routing"><span class="n">13.1</span> Routing</a></li><li><a href="#132-response-modes"><span class="n">13.2</span> Response modes</a></li><li><a href="#133-sanitizing"><span class="n">13.3</span> Sanitizing</a></li><li><a href="#134-templates"><span class="n">13.4</span> Templates</a></li><li><a href="#135-forms"><span class="n">13.5</span> Forms</a></li><li><a href="#136-field-types"><span class="n">13.6</span> Field types</a></li><li><a href="#137-host-pages-and-actions"><span class="n">13.7</span> Host pages and actions</a></li><li><a href="#138-shared-assets-and-templates"><span class="n">13.8</span> Shared assets and templates</a></li><li><a href="#139-presence-and-live-editing"><span class="n">13.9</span> Presence and live editing</a></li></ul></li>
 <li><a href="#14-editor-create-and-read-views"><span class="n">14.</span> Editor, create and read views</a></li>
 <li><a href="#15-errors-limits-and-retries"><span class="n">15.</span> Errors, limits and retries</a><ul><li><a href="#151-error-format"><span class="n">15.1</span> Error format</a></li><li><a href="#152-minimum-limits"><span class="n">15.2</span> Minimum limits</a></li><li><a href="#153-retries"><span class="n">15.3</span> Retries</a></li></ul></li>
 <li><a href="#16-versioning-and-extension"><span class="n">16.</span> Versioning and extension</a><ul><li><a href="#161-the-plugin-states-its-version"><span class="n">16.1</span> The plugin states its version</a></li><li><a href="#162-the-host-states-its-version"><span class="n">16.2</span> The host states its version</a></li></ul></li>
@@ -182,7 +182,7 @@ is granted. Declaring something never grants it.</p>
 <tr><td data-l="Module">Enrollment</td><td data-l="Host provides">Ticket issue and claim endpoint</td><td data-l="Plugin provides">Enroll and revoke endpoints</td><td data-l="Section"><a href="#7-tenant-enrollment">7</a></td></tr>
 <tr><td data-l="Module">Hooks</td><td data-l="Host provides">Event delivery</td><td data-l="Plugin provides">Hook endpoints</td><td data-l="Section"><a href="#11-lifecycle-hooks">11</a></td></tr>
 <tr><td data-l="Module">Publishing</td><td data-l="Host provides">Publish fan-out, publish API</td><td data-l="Plugin provides">Publish endpoints</td><td data-l="Section"><a href="#12-publish-targets">12</a>, <a href="#101-publishing">10.1</a></td></tr>
-<tr><td data-l="Module">Admin UI</td><td data-l="Host provides">Admin proxy, navigation, sanitizing</td><td data-l="Plugin provides">Admin routes and templates</td><td data-l="Section"><a href="#13-admin-ui">13</a></td></tr>
+<tr><td data-l="Module">Admin UI</td><td data-l="Host provides">Admin proxy, navigation, sanitizing, shared pages and assets</td><td data-l="Plugin provides">Admin routes and templates</td><td data-l="Section"><a href="#13-admin-ui">13</a></td></tr>
 <tr><td data-l="Module">Editor views</td><td data-l="Host provides">Delegated edit, create and read views</td><td data-l="Plugin provides">View endpoints</td><td data-l="Section"><a href="#14-editor-create-and-read-views">14</a></td></tr>
 <tr><td data-l="Module">State</td><td data-l="Host provides">Key-value API</td><td data-l="Plugin provides">none</td><td data-l="Section"><a href="#102-state">10.2</a></td></tr>
 <tr><td data-l="Module">Sequences</td><td data-l="Host provides">Counter API</td><td data-l="Plugin provides">none</td><td data-l="Section"><a href="#103-sequences">10.3</a></td></tr>
@@ -1400,6 +1400,132 @@ MUST NOT count as the proof that approvals need (<a href="#63-approvals">6.3</a>
 entries such as <code>&quot;location:map&quot;</code>. The plugin serves it at
 <code>/__plugin/views/snippets/pagefield/map/basic.liquid</code>. Names SHOULD be prefixed
 with the plugin id to avoid collisions.</p>
+<h3 id="137-host-pages-and-actions"><a href="#137-host-pages-and-actions"><span class="n">13.7</span> Host pages and actions</a></h3>
+<p>Plugin pages link to the host&#39;s own screens and post to its actions. These paths
+belong to the <em>Admin UI</em> module. They work from <code>trusted-ui</code> pages, where the
+browser sends the user&#39;s session. A <code>sandboxed-ui</code> page has an opaque origin and
+MUST NOT rely on them.</p>
+<p><strong>Screens</strong> (<code>GET</code>)</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Path</th><th>Shows</th><th>Query</th></tr></thead>
+<tbody><tr><td data-l="Path"><code>/admin</code></td><td data-l="Shows">The admin home</td><td data-l="Query">none</td></tr>
+<tr><td data-l="Path"><code>/admin/pages/list</code></td><td data-l="Shows">All pages</td><td data-l="Query">none</td></tr>
+<tr><td data-l="Path"><code>/admin/pages/list/&lt;type&gt;</code></td><td data-l="Shows">Pages of one type</td><td data-l="Query">none</td></tr>
+<tr><td data-l="Path"><code>/admin/pages/new</code></td><td data-l="Shows">The create form</td><td data-l="Query"><code>page_type</code>, <code>return_to</code></td></tr>
+<tr><td data-l="Path"><code>/admin/pages/&lt;id&gt;/edit</code></td><td data-l="Shows">The editor. A user who can only read is sent to the read view with the same query</td><td data-l="Query"><code>return_to</code>, <code>language</code>, <code>native</code></td></tr>
+<tr><td data-l="Path"><code>/admin/pages/&lt;id&gt;/read</code></td><td data-l="Shows">The read view</td><td data-l="Query"><code>return_to</code>, <code>language</code>, <code>native</code></td></tr>
+<tr><td data-l="Path"><code>/admin/advanced-search</code></td><td data-l="Shows">Search over all types</td><td data-l="Query">See below</td></tr>
+<tr><td data-l="Path"><code>/admin/advanced-search/&lt;type&gt;</code></td><td data-l="Shows">Search within one type</td><td data-l="Query">See below</td></tr></tbody></table></div>
+<ul>
+<li><code>native=1</code> asks for the host&#39;s own view where a plugin has replaced it
+(section <a href="#14-editor-create-and-read-views">14</a>). A host SHOULD accept <code>editor=cms</code> as an older spelling of it.</li>
+<li>Search takes numbered criteria: <code>search1</code> is the text, <code>path1</code> a field path as in
+<a href="#910-get-content-meta">9.10</a> (empty means every field) and <code>tags1</code> a comma-separated list of tag ids. Then
+<code>search2</code>, and so on. <code>operator</code> is <code>AND</code>, <code>OR</code> or <code>NOT</code>. <code>pagesize</code> is 1 to 100,
+<code>page</code> starts at 1, <code>order</code> is <code>ASC</code> or <code>DESC</code>, and <code>sort</code> is <code>id</code>, <code>name</code>,
+<code>slug</code>, <code>weight</code>, <code>created_at</code> or <code>updated_at</code>. Unknown values fall back to the
+host&#39;s defaults.</li>
+</ul>
+<p><strong>Actions</strong> (<code>POST</code>)</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Path</th><th>Input</th><th>Success</th></tr></thead>
+<tbody><tr><td data-l="Path"><code>/admin/pages/&lt;id&gt;/publish</code></td><td data-l="Input"><code>return_to</code> in the query</td><td data-l="Success">Redirect to <code>return_to</code></td></tr>
+<tr><td data-l="Path"><code>/admin/pages/&lt;id&gt;/unpublish</code></td><td data-l="Input"><code>return_to</code> in the query</td><td data-l="Success">Redirect to <code>return_to</code></td></tr>
+<tr><td data-l="Path"><code>/admin/pages/&lt;id&gt;/delete</code></td><td data-l="Input">none</td><td data-l="Success">Moves the page to trash, withdraws its published copy and redirects to a host page</td></tr>
+<tr><td data-l="Path"><code>/admin/pages/batch-weight</code></td><td data-l="Input">JSON <code>{ &quot;updates&quot;: [{ &quot;id&quot;: 1201, &quot;weight&quot;: 5 }] }</code></td><td data-l="Success"><code>{ &quot;success&quot;: true }</code></td></tr></tbody></table></div>
+<ul>
+<li><code>batch-weight</code> sets the sort order of drafts. The host MUST accept at least 1000
+updates in one call and answers <code>400</code> when an id is repeated or a value is not a
+number. It applies all of them or none.</li>
+<li>The host MUST check the user&#39;s own permission on every action and answer <code>403</code> or
+<code>404</code> without it. <code>x-cms-user</code> lists only the plugin&#39;s permissions, so a plugin
+cannot know in advance whether the user may publish.</li>
+<li>The host MUST refuse an action that does not come from its own origin. A plain
+form or a same-origin <code>fetch</code> is enough.</li>
+<li>These actions act as the signed-in user, not as the plugin. Work that the plugin
+does itself belongs on the host API (section <a href="#9-host-api-core">9</a>).</li>
+<li>A host without publishing or search answers those paths with <code>404</code>.</li>
+</ul>
+<p><strong><code>return_to</code></strong> is a percent-encoded path on the host that starts with <code>/admin</code>,
+such as <code>/admin/plugins/events/list</code>. The host MUST ignore any other value and use
+its admin home. The editor keeps it across saves for its back link.</p>
+<p><strong>Notices.</strong> The host can add its own parameters to the address it returns to, such
+as <code>flash</code>. A host MUST NOT show text from a query as its own message unless it can
+prove that it wrote it. Plugins therefore cannot set a host message this way.</p>
+<p><strong>Content types.</strong> A host that lets admins define types SHOULD offer the forms
+<code>/admin/page_types</code> and <code>/admin/block_types</code>. <code>GET</code> lists the types. <code>POST</code> creates
+one from the form fields <code>name</code>, <code>slug</code>, <code>blueprint</code> (JSON, see <a href="#83-blueprint-entries">8.3</a>) and <code>weight</code>,
+and for page types also <code>block_lists</code> and <code>taxonomy_lists</code> (both repeated). Success
+is a redirect. A rejected form comes back with a <code>200</code>, so a script MUST check
+<code>response.redirected</code>. The list is a page for people. A plugin that needs to know
+its types reads <code>GET /content-meta</code> (<a href="#910-get-content-meta">9.10</a>).</p>
+<h3 id="138-shared-assets-and-templates"><a href="#138-shared-assets-and-templates"><span class="n">13.8</span> Shared assets and templates</a></h3>
+<p><strong>Icons.</strong> The host serves an SVG sprite at <code>/assets/icons.svg</code>:</p>
+<div class="code"><pre tabindex="0"><code class="html">&lt;svg fill=<i class="s">&quot;none&quot;</i> stroke=<i class="s">&quot;currentColor&quot;</i> viewBox=<i class="s">&quot;0 0 24 24&quot;</i> aria-hidden=<i class="s">&quot;true&quot;</i>&gt;
+  &lt;use href=<i class="s">&quot;{{ iconHrefPrefix }}#trash&quot;</i>&gt;&lt;/use&gt;
+&lt;/svg&gt;</code></pre></div>
+<p>Client views get the sprite&#39;s address in <code>iconHrefPrefix</code>, with a cache key when the
+host uses one. The host MUST define at least these symbols, drawn for a 24 by 24
+view box: <code>arrow-left</code>, <code>calendar</code>, <code>check-circle</code>, <code>chevron-down</code>, <code>chevron-right</code>,
+<code>cloud-upload</code>, <code>code</code>, <code>coins</code>, <code>document</code>, <code>download</code>, <code>duplicate</code>, <code>eye</code>,
+<code>eye-off</code>, <code>folder</code>, <code>list</code>, <code>mail-check</code>, <code>menu</code>, <code>pencil-square</code>, <code>plus</code>,
+<code>search</code>, <code>settings</code>, <code>tag</code>, <code>trash</code>, <code>trash-can</code>, <code>upload</code>, <code>user</code>, <code>user-group</code>
+and <code>users</code>. A missing symbol draws nothing, so a plugin MUST NOT use an icon as a
+control&#39;s only label.</p>
+<p><strong>Templates.</strong> A client view can render two kinds of host template by name. The host
+MUST resolve these names itself, before it asks the plugin. The plugin does not serve
+or redirect them.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Name</th><th>Data</th></tr></thead>
+<tbody><tr><td data-l="Name"><code>color-tag-picker</code>, also <code>snippets/color-tag-picker</code></td><td data-l="Data"><code>value</code>, <code>label</code>, <code>action</code>, <code>returnTo</code></td></tr>
+<tr><td data-l="Name"><code>snippets/pagefield/&lt;type&gt;/basic</code></td><td data-l="Data"><code>field</code> with <code>id</code>, <code>inputName</code>, <code>label</code>, <code>value</code>, <code>placeholder</code> and <code>required</code></td></tr></tbody></table></div>
+<ul>
+<li><code>color-tag-picker</code> shows a color dot. With <code>action</code> it is a menu that posts <code>color</code>
+and, when given, <code>return_to</code> to that address. The colors are <code>red</code>, <code>orange</code>,
+<code>yellow</code>, <code>green</code>, <code>blue</code>, <code>purple</code>, <code>gray</code> and empty for none.</li>
+<li><code>snippets/pagefield/&lt;type&gt;/basic</code> is the host&#39;s editor control. <code>inputName</code> is a
+field name as in section <a href="#14-editor-create-and-read-views">14</a>. The host MUST offer <code>picture</code>, and SHOULD offer the
+other types its editor supports. A type that a plugin adds through 13.6 has the
+same form of name.</li>
+</ul>
+<p><strong>Translations.</strong> <code>GET /admin/i18n/catalog/&lt;locale&gt;</code> answers one flat JSON object of
+message keys and texts, including those of the plugins. Client views use it through
+<code>t</code>. A script MAY fetch it. An unknown locale gets the host&#39;s default one.</p>
+<p><strong>Media.</strong> A media value in a lect can be a path on the host, such as
+<code>/media/2026/cover.jpg</code>. A host with media storage MUST serve public media there
+without sign-in.
+A plugin that shows it on another site MUST put the host&#39;s origin in front.</p>
+<p><strong>Liquid.</strong> On pages in the admin layout, a host that renders Liquid in the browser
+SHOULD expose LiquidJS as <code>window.liquidjs</code>. A plugin that needs a certain version
+MUST ship its own as an approved asset.</p>
+<p><strong>Styles.</strong> Pages in the admin layout also get the host&#39;s stylesheet. This version
+defines no class names, so a plugin that relies on the host&#39;s classes can look
+unstyled on another host. A portable plugin ships its own approved stylesheet.</p>
+<h3 id="139-presence-and-live-editing"><a href="#139-presence-and-live-editing"><span class="n">13.9</span> Presence and live editing</a></h3>
+<p>OPTIONAL. A host MAY show who else has a page open and which field they are in. These
+paths need the user&#39;s right to that page. A plugin MUST work without them and MUST
+treat any error as &quot;nobody else is here&quot;.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Request</th><th>Body</th><th>Response</th></tr></thead>
+<tbody><tr><td data-l="Request"><code>GET /admin/api/presence/&lt;id&gt;</code></td><td data-l="Body">none</td><td data-l="Response">Array of <code>{ user_id, user_name, user_avatar, last_seen, last_active }</code></td></tr>
+<tr><td data-l="Request"><code>POST /admin/api/presence/&lt;id&gt;</code></td><td data-l="Body"><code>{ &quot;lastActive&quot;: &quot;2026-04-01T09:00:00.000Z&quot; }</code></td><td data-l="Response"><code>{ &quot;ok&quot;: true }</code></td></tr>
+<tr><td data-l="Request"><code>DELETE /admin/api/presence/&lt;id&gt;</code></td><td data-l="Body">none</td><td data-l="Response"><code>{ &quot;ok&quot;: true }</code></td></tr></tbody></table></div>
+<p>A client posts about every 30 seconds while the page is open and deletes its entry
+when it leaves. The host takes the user from the session, never from the body, and
+drops entries that are not renewed.</p>
+<p><code>GET /admin/api/sync/&lt;id&gt;</code> opens a WebSocket. The host MUST check its <code>Origin</code>.
+Messages are JSON, <code>path</code> is the name of a form field, and receivers MUST ignore
+types they do not know:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Direction</th><th>Message</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Direction">Both</td><td data-l="Message"><code>{ &quot;type&quot;: &quot;focus&quot;, &quot;path&quot; }</code></td><td data-l="Meaning">A user entered a field</td></tr>
+<tr><td data-l="Direction">Both</td><td data-l="Message"><code>{ &quot;type&quot;: &quot;blur&quot;, &quot;path&quot; }</code></td><td data-l="Meaning">A user left it. From the host, <code>clearAll: true</code> without a <code>path</code> means all their fields</td></tr>
+<tr><td data-l="Direction">Both</td><td data-l="Message"><code>{ &quot;type&quot;: &quot;op&quot;, &quot;path&quot;, &quot;value&quot;, &quot;hlc&quot;, &quot;opId&quot; }</code></td><td data-l="Meaning">An unsaved value. The greatest <code>hlc</code> wins</td></tr>
+<tr><td data-l="Direction">To host</td><td data-l="Message"><code>{ &quot;type&quot;: &quot;sync&quot; }</code></td><td data-l="Meaning">Asks for a snapshot</td></tr>
+<tr><td data-l="Direction">From host</td><td data-l="Message"><code>{ &quot;type&quot;: &quot;snapshot&quot;, &quot;ops&quot;: [] }</code></td><td data-l="Meaning">All unsaved values, each like an <code>op</code></td></tr>
+<tr><td data-l="Direction">From host</td><td data-l="Message"><code>{ &quot;type&quot;: &quot;reset&quot;, &quot;entries&quot;: [] }</code></td><td data-l="Meaning">Someone left without saving. Each entry has a <code>path</code> with a <code>value</code> and <code>hlc</code>, or <code>baseline: true</code> for the saved value</td></tr>
+<tr><td data-l="Direction">From host</td><td data-l="Message"><code>{ &quot;type&quot;: &quot;saved&quot; }</code></td><td data-l="Meaning">The page was saved. Current values are the new baseline</td></tr></tbody></table></div>
+<p>The host adds <code>userId</code> to relayed messages, and <code>userName</code> to <code>focus</code> and <code>op</code>. <code>hlc</code>
+is a string that sorts by time: <code>&lt;milliseconds&gt;.&lt;counter&gt;.&lt;user id&gt;</code>. A host MAY also
+merge long text with further message types.</p>
+<p>A page that sends <code>x-cms-editor-page-id</code> (<a href="#132-response-modes">13.2</a>) does not open the socket itself. The
+host&#39;s client does, and matches inputs by <code>name</code>. An input that posts under another
+name states its field in <code>data-cms-sync-path</code>.</p>
 <h2 id="14-editor-create-and-read-views"><a href="#14-editor-create-and-read-views"><span class="n">14.</span> Editor, create and read views</a></h2>
 <p><em>Module: Editor views.</em> A plugin can replace the host&#39;s editor for its approved
 page types. These calls require granted <code>trusted-ui</code>.</p>
@@ -1645,6 +1771,8 @@ update cannot trigger it again.</p>
 <li class="check">Sends a user&#39;s email to a plugin only with its approval, and never one that users share (<a href="#89-knowing-who-is-signed-in">8.9</a>)</li>
 <li class="check">Runs no plugin script that was not approved, whatever its type or path (<a href="#131-routing">13.1</a>, <a href="#134-templates">13.4</a>)</li>
 <li class="check">Keeps its CSP nonce out of plugin templates and HTML (<a href="#133-sanitizing">13.3</a>)</li>
+<li class="check">Serves the host pages, actions, icons and shared templates that plugin pages use, if it has the admin UI (<a href="#137-host-pages-and-actions">13.7</a>, <a href="#138-shared-assets-and-templates">13.8</a>)</li>
+<li class="check">Ignores a <code>return_to</code> outside its admin, and query text it did not write itself (<a href="#137-host-pages-and-actions">13.7</a>)</li>
 <li class="check">Publishes by its own copy of a plugin&#39;s rules, and refuses types without one (<a href="#57-content-types">5.7</a>)</li>
 <li class="check">Weakens or removes a privacy label only after an admin approves it (<a href="#57-content-types">5.7</a>)</li>
 <li class="check">Sends publish targets only approved page types, with contact details masked (<a href="#121-what-a-target-receives">12.1</a>)</li>
@@ -1662,6 +1790,7 @@ update cannot trigger it again.</p>
 <li class="check">Inspects per-item <code>errors</code> in <code>200</code> batch responses (<a href="#96-post-pagesbatch">9.6</a>)</li>
 <li class="check">Ignores empty seeded items (<a href="#83-blueprint-entries">8.3</a>)</li>
 <li class="check">Treats write timeouts as unknown outcomes (<a href="#153-retries">15.3</a>)</li>
+<li class="check">Uses only host paths and shared templates listed here (<a href="#137-host-pages-and-actions">13.7</a>, <a href="#138-shared-assets-and-templates">13.8</a>), and works without presence (<a href="#139-presence-and-live-editing">13.9</a>)</li>
 <li class="check">Treats a masked name or email as nobody, and refuses decisions that depend on it (<a href="#89-knowing-who-is-signed-in">8.9</a>)</li>
 </ul>
 <h2 id="appendix-c-reference-host-notes"><a href="#appendix-c-reference-host-notes"><span class="n">Appendix C:</span> reference host notes</a></h2>
@@ -1696,6 +1825,11 @@ Form settings are not masked by name: those that start with <code>label_</code>,
 <li>Publishing approvals are under Plugins, on the plugin&#39;s page types screen.</li>
 <li>Where it masks contact details, it also masks the names stored beside them, such
 as <code>first_name</code>.</li>
+<li><code>batch-weight</code> (<a href="#137-host-pages-and-actions">13.7</a>) accepts 5000 updates. The delete action always returns to the
+admin home. It signs its notices for the user they were written for.</li>
+<li>Its stylesheet is built with Tailwind and holds only the classes its own screens use.</li>
+<li>Presence entries (<a href="#139-presence-and-live-editing">13.9</a>) end after 10 minutes without renewal. Long text is merged
+with Yjs, through the messages <code>text-sync</code> and <code>text-update</code>.</li>
 <li>It also accepts compiled section templates listed in <code>assets</code> under
 <code>/assets/sections/</code>. Portable plugins should ship Liquid sections.</li>
 </ul>
