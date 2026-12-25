@@ -6,7 +6,7 @@ import { clearConfigCache } from '../src/core/content-types/content-config';
 import { cmsTenantRoutes } from '../src/features/plugins/api/tenant';
 import { claimEnrollmentTicket, enrollPluginTenant, revokePluginTenant } from '../src/features/plugins/enroll';
 import { getSetting } from '../src/core/settings/database/store';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import type { Env } from '../src/types';
 
 const CMS_ORIGIN = 'https://cms.example.com';
@@ -188,7 +188,7 @@ describe('plugin tenant enrollment', () => {
       {
         method: 'POST',
         headers: {
-          Cookie: `access_token=${token}`,
+          ...await formAuth(`access_token=${token}`),
           'Sec-Fetch-Site': 'same-origin',
         },
         redirect: 'manual',

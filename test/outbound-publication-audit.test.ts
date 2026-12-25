@@ -10,7 +10,7 @@ import { pluginPublishRoutes } from '../src/features/plugins/routes/publish-api'
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache, getPlugins } from '../src/features/plugins/registry';
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';
 import { approveCapabilities } from './plugin-fixtures';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { FORM_ONCE_FIELD, mintFormOnceToken } from '../src/core/http/form-once/token';
 import type { Env, Page, Variables } from '../src/types';
 
@@ -40,7 +40,7 @@ async function readExports() {
 }
 async function post(path: string, body = '{}', method = 'POST') {
   return worker.fetch(new Request(`http://localhost${path}`, { method, body,
-    headers: { Cookie: cookie, 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' }, redirect: 'manual' }));
+    headers: { ...await formAuth(cookie), 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' }, redirect: 'manual' }));
 }
 
 beforeEach(async () => {

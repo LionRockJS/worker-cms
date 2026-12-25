@@ -229,14 +229,17 @@ Host API routes MUST NOT use cookies.
 
 When a plugin calls the host because a signed-in user asked for it, it SHOULD
 return that user's `acting_token` as `x-acting-user-token`. This lets the host
-attribute a change with proof, and decide what a search may match (8.6).
+attribute a change with proof, decide what a search may match (8.6), and charge
+that user (10.6).
 
 - The token is opaque. A plugin MUST NOT parse, store or log it.
 - The host MUST bind the token to the tenant, the plugin, the user and a short
   lifetime. 15 minutes is RECOMMENDED. It SHOULD bind it to the session and
   re-check that the user is still enabled.
 - `x-acting-user-id` alone is the plugin's own claim. A host MUST record it as
-  unverified and MAY refuse it.
+  unverified and MAY refuse it. It MUST NOT charge anyone on that claim.
+- Work a plugin hands to its own queue or background task, but finishes while the
+  token is valid, can pass the token along. It MUST NOT be stored for later.
 - Scheduled and public flows have no acting user. A plugin MUST NOT invent one.
 
 | Status | `error` | Cause |
@@ -497,6 +500,12 @@ another.
   page types.
 - An approval of weaker labels MUST cover only the declaration the admin was shown.
   If the manifest has changed since, the host MUST refuse it.
+- A plugin MUST NOT be able to submit a decision itself. Its pages share the host's
+  origin, so a form in their HTML arrives with the admin's session and passes a
+  same-origin check. The host MUST require proof that the request came from its own
+  approval page, such as a token bound to the session, and MUST NOT put that token
+  on any page that shows plugin HTML. This applies to every route that registers,
+  approves or configures a plugin.
 
 A request outside the approved scope MUST answer `403`:
 
@@ -1055,6 +1064,7 @@ each other before they exist.
 | Status | `error` |
 | --- | --- |
 | 400 | `invalid_body`, `page_type_required`, `invalid_id`, `invalid_tags`, `invalid_page_id`, `parent_not_found`, `unknown_acting_user` |
+| 401 | `acting_token_required` (the page has a price, see 10.6) |
 | 402 | `insufficient_credits` |
 | 403 | `forbidden_page_type` |
 | 409 | `id_conflict`, `limit_exceeded` |
@@ -1124,6 +1134,7 @@ One call copies at most 1000 pages. Repeat with `cursor` set to `next_cursor`
 until `done` is true. Tags are not copied. Errors (400):
 `source_page_type_required`, `selector_required`, `ambiguous_selector`,
 `pointer_key_and_value_required_together`, `invalid_page_id`, `invalid_cursor`.
+Copies are charged like new pages, with the same `401` and `402` answers (9.5).
 
 ### 9.9 Deletion
 
@@ -1338,6 +1349,20 @@ At most 40 are honored. An entry with an unknown currency MUST be dropped and
 never billed in another currency. The host charges `page_create` itself. The
 plugin charges `metered` costs and reports usage for `recurring` ones.
 
+A user pays only when `x-acting-user-token` proves them (4.6). If the request names
+a user by `x-acting-user-id` alone, the host MUST NOT take credits for it, from any
+wallet:
+
+- `POST /credits/charge` answers `401 acting_token_required`.
+- Creating or copying a page that has a price answers the same, and creates
+  nothing. A page type without a price is not affected.
+- `POST /credits/usage` answers the same when it would start or restart a
+  subscription. A scheduled report without a token can only update one that the
+  user already has.
+
+A page created with no acting user at all, such as from a public form, is not
+charged.
+
 **`GET /credits`** answers `{ balance, shared_balance, balances, shared_balances,
 plugin_balances, credits: [...] }`. The plural fields are keyed by currency. Each
 credit has `key`, `label`, `description`, `charge`, `currency`, `page_type`,
@@ -1349,7 +1374,7 @@ quantity, total, balance, shared_balance, plugin_balance, plugin_only,
 affordable }`.
 
 **`POST /credits/charge`** takes `{ key, quantity, charge_id?, entity_type?,
-entity_id?, note? }` and needs an acting user. It answers `{ ok, charged,
+entity_id?, note? }` and needs a proven acting user. It answers `{ ok, charged,
 currency, balance, source? }`.
 
 - `quantity` is 1 to 1,000,000.
@@ -1372,7 +1397,7 @@ A shortfall answers `402`:
 
 Errors (400): `key_required`, `invalid_quantity`, `invalid_charge_id`,
 `acting_user_required`, `unknown_acting_user`, `unknown_credit_key`,
-`not_metered`.
+`not_metered`. Error (401): `acting_token_required`.
 
 **`POST /credits/plugin-grant`** adjusts the plugin's own wallet. It takes
 `{ amount, currency?, grant_id, note? }`, where `amount` is a non-zero integer
@@ -1387,7 +1412,7 @@ total for a recurring cost, not a delta. Without `user_id` it applies to the
 acting user, and a proven acting user cannot report for someone else. It answers
 `{ ok, currency, subscription }`. Errors (400): `key_required`,
 `invalid_quantity`, `unknown_credit_key`, `not_recurring`, `user_required`,
-`unknown_user`, `acting_user_conflict`.
+`unknown_user`, `acting_user_conflict`. Error (401): `acting_token_required`.
 
 **`GET /credits/subscriptions?user_id=`** answers `{ subscriptions: [{ key,
 user_id, quantity, peak_quantity, status, next_charge_at, last_charged_at }] }`, or
@@ -1638,7 +1663,8 @@ only be read as data. Through the admin proxy it MUST serve only `.json` and
 The host MAY add a hidden `_cms_once` field to forms to stop double submission. A
 second submission with the same token answers `409` for scripted requests, or a
 redirect. Plugins MUST ignore unknown form fields. A token SHOULD be released
-after a `5xx`, so the user can try again.
+after a `5xx`, so the user can try again. This field is on plugin pages too, so it
+MUST NOT count as the proof that approvals need (6.3).
 
 ### 13.6 Field types
 
@@ -1827,6 +1853,15 @@ deployment can serve now. Names defined by this version:
 - *Scripts outside approved assets.* Every other route that returns plugin bytes
   on the host's origin is a way to run an unapproved script. Apply 13.1 and 13.4
   to all of them.
+- *Forged admin actions.* A plugin page needs no script to act as the admin: one
+  disguised button can submit a form to a host route. Require the proof in 6.3 for
+  approvals, and for any other route that hands out access, such as users, roles
+  and settings: a new admin can approve the plugin. Do the same for routes that
+  destroy data or lower its protection. A JSON body is not proof,
+  because a host script may post JSON to an address it finds in the page. An
+  approved script can read any admin page, so this does not limit one.
+- *Spending on a claim.* A plugin can name any user in `x-acting-user-id`. Charge
+  only a user proven by a token (10.6).
 
 **For plugins**
 
@@ -1918,6 +1953,8 @@ update cannot trigger it again.
 - [ ] Creates one secret per plugin and compares it in constant time (4.2)
 - [ ] Binds manifest ids and takes changed ids offline (6.2)
 - [ ] Stores approvals and checks them on every request (6.3)
+- [ ] Accepts an approval only with proof that plugin pages never receive (6.3)
+- [ ] Charges only users proven by an acting token (10.6), if it has credits
 - [ ] Refuses plugins that need an unsupported version and serves `/protocol` (16)
 - [ ] Implements every route in section 9 with the stated error codes
 - [ ] Follows the lect merge and seeding rules (8.3, 8.4)
@@ -1964,6 +2001,11 @@ update cannot trigger it again.
   taken from the manifest as served then. Weaker labels are approved under Admin →
   Plugins → Page types.
 - It supports the currencies `credit` and `diamond`.
+- Its proof for approvals (6.3) is the form field `_cms_form` or the header
+  `X-CMS-Form-Token`. Every change under `/admin/plugins-manage`, `/admin/users`,
+  `/admin/roles`, `/admin/settings`, `/admin/erasure` and `/admin/audit/classes`
+  needs it. Scripts read it from that response
+  header on `GET /admin/plugins-manage/proposals`. It works for the whole session.
 - A permitted user (8.6) has the `pii:reveal` permission. Each user can make 600
   searches of labelled fields an hour through one plugin.
 - It allows 300 email lookups (8.7) an hour for each plugin, and another 300 for each

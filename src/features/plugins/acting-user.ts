@@ -13,7 +13,8 @@
 // the key (derived from JWT_SECRET), so a plugin cannot mint one for someone
 // else. A presented token that fails verification, or a header naming a
 // different user, rejects the request. Without a token the legacy header still
-// counts, recorded as unverified, until PLUGIN_ACTING_USER_STRICT is "true".
+// counts for attribution, recorded as unverified, until
+// PLUGIN_ACTING_USER_STRICT is "true". It never makes that user pay.
 //
 // A member of a family (`profiles`) login account is only ever named by a
 // token: a bare header naming one is refused. Such a call sees and writes only

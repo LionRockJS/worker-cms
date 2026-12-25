@@ -7,6 +7,7 @@ import { requestPageFilter, type PageAccessFilter } from '../../../core/auth/acc
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
 import { requirePermission } from '../../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../../core/http/admin-form-token';
 import { renderPage } from '../../../core/render/chrome';
 import { logAudit } from '../../../core/compliance/audit/writers';
 import { recordRead, recordPageReads } from '../../../core/compliance/audit/access-log';
@@ -18,8 +19,8 @@ import { contentListPage, type ContentListMediaItem } from '../template';
 
 export const mediaFilesRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
-mediaFilesRoutes.use('/settings/content', requirePermission('menu:manage'));
-mediaFilesRoutes.use('/settings/content/*', requirePermission('menu:manage'));
+mediaFilesRoutes.use('/settings/content', requirePermission('menu:manage'), requireAdminFormToken);
+mediaFilesRoutes.use('/settings/content/*', requirePermission('menu:manage'), requireAdminFormToken);
 
 const MEDIA_LIST_PAGE_SIZE = 50;
 

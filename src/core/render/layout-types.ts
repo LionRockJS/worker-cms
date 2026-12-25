@@ -69,6 +69,8 @@ export interface BaseTemplateProps extends NavFlags {
   /** Signed single-use form token page part; the layout's submit guard stamps
    *  it (plus a per-form suffix) into POST forms as `_cms_once`. */
   cmsOnce?: string;
+  /** Only on pages without plugin HTML: see core/http/admin-form-token.ts. */
+  adminFormToken?: string;
   uiLocale: string;
   uiDirection: 'ltr' | 'rtl';
   uiLocaleOptions: Array<{ code: string; label: string; selected: boolean }>;
@@ -131,6 +133,7 @@ export interface LayoutOptions extends NavFlags {
   viewRevision?: string;
   /** Signed single-use form token page part (see BaseTemplateProps.cmsOnce). */
   cmsOnce?: string;
+  adminFormToken?: string;
   uiLocale?: string;
   uiDirection?: 'ltr' | 'rtl';
   uiLocaleOptions?: Array<{ code: string; label: string; selected: boolean }>;

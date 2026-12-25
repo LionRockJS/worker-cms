@@ -7,7 +7,7 @@ import { deliverHook, deliverHooks } from '../src/features/plugins/hooks';
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';
 import { viewsFor } from '../src/features/plugins/views';
 import { cmsConfig } from '../src/cms-config';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { CMS_ADMIN_JOB_KIND } from '../src/features/jobs/queue';
 import type { CmsAdminJobMessage } from '../src/core/extensions';
@@ -396,7 +396,7 @@ describe('plugin tenant configuration management', () => {
     const previousOrigin = testEnv.CANONICAL_ORIGIN;
     testEnv.CANONICAL_ORIGIN = 'https://cms.example.com';
     try {
-      const headers = { Cookie: await adminCookie(), 'Sec-Fetch-Site': 'same-origin' };
+      const headers = { ...await formAuth(await adminCookie()), 'Sec-Fetch-Site': 'same-origin' };
       const edit = await worker.fetch(new Request(
         `http://localhost/admin/plugins-manage/${await env.DB.prepare('SELECT id FROM plugins WHERE url = ?').bind(url).first<{ id: number }>().then((row) => row!.id)}/edit`,
         { headers },
@@ -478,7 +478,7 @@ describe('plugin tenant configuration management', () => {
     } as unknown as Fetcher);
 
     const base = `http://localhost/admin/plugins-manage/${row!.id}`;
-    const headers = { Cookie: await adminCookie(), 'Sec-Fetch-Site': 'same-origin' };
+    const headers = { ...await formAuth(await adminCookie()), 'Sec-Fetch-Site': 'same-origin' };
     const before = await worker.fetch(new Request(`${base}/edit`, { headers }));
     expect(bodyData(await before.text()).tenantConfigPending).toBe(false);
 
@@ -1968,7 +1968,7 @@ describe('plugin admin proxy', () => {
     const approveResponse = await worker.fetch(new Request('http://localhost/admin/plugins-manage/44/page-types/approve', {
       method: 'POST',
       headers: {
-        Cookie: cookie,
+        ...await formAuth(cookie),
         'Content-Type': 'application/x-www-form-urlencoded',
         'Sec-Fetch-Site': 'same-origin',
       },
@@ -2006,7 +2006,7 @@ describe('plugin admin proxy', () => {
       sub: '1', email: 'admin@example.com', name: 'Admin User', role: 'admin',
       type: 'access', exp: now + 900, iat: now,
     }, env.JWT_SECRET);
-    const headers = { Cookie: `access_token=${token}`, 'Sec-Fetch-Site': 'same-origin' };
+    const headers = { ...await formAuth(`access_token=${token}`), 'Sec-Fetch-Site': 'same-origin' };
     const pageUrl = 'http://localhost/admin/plugins-manage/44/page-types';
     const listUrl = 'http://localhost/admin/plugins-manage';
     const expectListStatus = async (pageTypeStatus: 'pending' | 'approved') => {
@@ -2026,7 +2026,7 @@ describe('plugin admin proxy', () => {
       type: 'access', exp: now + 900, iat: now,
     }, env.JWT_SECRET);
     const denied = await worker.fetch(new Request(`${pageUrl}/approve-all`, {
-      method: 'POST', headers: { ...headers, Cookie: `access_token=${moderatorToken}` },
+      method: 'POST', headers: { ...headers, ...await formAuth(`access_token=${moderatorToken}`) },
     }));
     expect(denied.status).toBe(403);
     expect((await env.DB.prepare('SELECT * FROM plugin_page_type_approvals').all()).results).toHaveLength(1);
@@ -2084,7 +2084,7 @@ describe('plugin admin proxy', () => {
       sub: '1', email: 'admin@example.com', name: 'Admin User', role: 'admin',
       type: 'access', exp: now + 900, iat: now,
     }, env.JWT_SECRET);
-    const headers = { Cookie: `access_token=${token}`, 'Sec-Fetch-Site': 'same-origin' };
+    const headers = { ...await formAuth(`access_token=${token}`), 'Sec-Fetch-Site': 'same-origin' };
 
     const listResponse = await worker.fetch(new Request('http://localhost/admin/plugins-manage', { headers }));
     expect(listResponse.status).toBe(200);
@@ -2103,7 +2103,7 @@ describe('plugin admin proxy', () => {
       type: 'access', exp: now + 900, iat: now,
     }, env.JWT_SECRET);
     const denied = await worker.fetch('http://localhost/admin/plugins-manage/45/files/approve', {
-      method: 'POST', headers: { ...headers, Cookie: `access_token=${editor}` },
+      method: 'POST', headers: { ...headers, ...await formAuth(`access_token=${editor}`) },
       body: new URLSearchParams({ prefix: 'uploads/' }),
     });
     expect(denied.status).toBe(403);
@@ -2230,7 +2230,7 @@ describe('plugin admin proxy', () => {
     iconFile.set('icon_sprite', new File(['<svg><symbol id="ticket"><rect width="24" height="24"/></symbol></svg>'], 'icons.svg'));
     const uploadResponse = await worker.fetch(new Request('http://localhost/admin/settings/system/icon-sprite', {
       method: 'POST', redirect: 'manual', body: iconFile,
-      headers: { Cookie: `access_token=${token}`, 'Sec-Fetch-Site': 'same-origin' },
+      headers: { ...await formAuth(`access_token=${token}`), 'Sec-Fetch-Site': 'same-origin' },
     }));
     expect(uploadResponse.status).toBe(303);
     expect(uploadResponse.headers.get('Location')).toBe('/admin/settings/system?flash=icon-sprite-uploaded');
@@ -2238,7 +2238,7 @@ describe('plugin admin proxy', () => {
       method: 'POST',
       redirect: 'manual',
       headers: {
-        Cookie: `access_token=${token}`,
+        ...await formAuth(`access_token=${token}`),
         'Content-Type': 'application/x-www-form-urlencoded',
         'Sec-Fetch-Site': 'same-origin',
       },
@@ -2277,7 +2277,7 @@ describe('plugin admin proxy', () => {
       expect.objectContaining({ label: 'Mail Settings' }),
     ]));
 
-    const headers = { Cookie: `access_token=${token}`, 'Sec-Fetch-Site': 'same-origin' };
+    const headers = { ...await formAuth(`access_token=${token}`), 'Sec-Fetch-Site': 'same-origin' };
     await env.DB.prepare('UPDATE plugins SET enabled = 0 WHERE url = ?').bind(url).run();
     clearManifestCache();
     const disabled = await worker.fetch(new Request('http://localhost/admin/settings/system', { headers }));

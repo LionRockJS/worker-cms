@@ -48,12 +48,13 @@ export interface CreateItemError {
 
 export type BatchCreateResult =
   | { ok: true; created: ApiPage[]; errors: CreateItemError[] }
-  | { ok: false; status: 400 | 402 | 409; body: Record<string, unknown> };
+  | { ok: false; status: 400 | 401 | 402 | 409; body: Record<string, unknown> };
 
 /**
  * The payer/attribution user for this plugin request: the user a host-signed
  * x-acting-user-token names, or the legacy asserted x-acting-user-id unless
- * PLUGIN_ACTING_USER_STRICT is on. Public flows without either stay uncharged.
+ * PLUGIN_ACTING_USER_STRICT is on. Public flows without either stay uncharged,
+ * and an asserted user is never charged: see payerProven.
  */
 export function actingUserId(c: AppContext): number | null {
   return currentActingUser(c)?.id ?? null;
@@ -268,7 +269,7 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   let reservation: FeatureReservation | undefined;
   let saved: Page[];
   try {
-    reservation = await reservePageCreates(c.env, { pageTypes: [...typeCounts].map(([pageType,count]) => ({ pageType,count })), payerUserId: actingUserId(c), contributorId: auth.pluginId, operationId: source.operationId });
+    reservation = await reservePageCreates(c.env, { pageTypes: [...typeCounts].map(([pageType,count]) => ({ pageType,count })), payerUserId: actingUserId(c), payerProven: !!currentActingUser(c)?.verified, contributorId: auth.pluginId, operationId: source.operationId });
     if (!reservation.ok) {
       await recordPluginCreateReservationRefusal(c, source, reservation.code);
       return { ok: false, status: reservation.status, body: { error: reservation.code, ...(reservation.details ?? {}) } };

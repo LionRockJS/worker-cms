@@ -7,7 +7,7 @@ import worker from '../src/index';
 import { clearConfigCache } from '../src/core/content-types/content-config';
 import { __clearInjectedFetchers, __injectPluginFetcher, clearManifestCache } from '../src/features/plugins/registry';
 import type { Env } from '../src/types';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 
 const USER = 7601, ACCOUNT = 7601;
 let manifest: Record<string, unknown>, rowId: number, count = 0;
@@ -19,7 +19,7 @@ async function visit(path: string, form?: Record<string, string>): Promise<Respo
   const ctx = createExecutionContext();
   const response = await worker.fetch(new Request(`http://localhost/admin/${path}`, {
     redirect: 'manual', method: form ? 'POST' : 'GET', body: form ? new URLSearchParams(form) : undefined,
-    headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.98.0.${count % 250 + 1}` },
+    headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.98.0.${count % 250 + 1}` },
   }), env as unknown as Env, ctx);
   await waitOnExecutionContext(ctx);
   return response;

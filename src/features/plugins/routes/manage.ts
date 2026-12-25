@@ -63,14 +63,15 @@ import {
   type PluginListItem,
   type PluginPublishingRow,
 } from '../templates/manage';
+import { requireAdminFormToken } from '../../../core/http/admin-form-token';
 import { pendingLabelChanges } from '../type-rules';
 import { pluginTrustLevel, type PluginManifest, type PluginPageTypeApproval, type ResolvedPlugin } from '../types';
 
 export const pluginsManageRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 pluginsManageRoutes.onError((error,c)=>{if(error instanceof PluginSettingsUnavailableError)return c.json({error:'plugin_settings_change_unavailable'},503,{'Cache-Control':'no-store'});if(error instanceof PluginApprovalUnavailableError)return c.json({error:'plugin_approval_change_unavailable'},503,{'Cache-Control':'no-store'});if(error instanceof PluginRegistrationUnavailableError)return c.json({error:'plugin_registration_change_unavailable'},503,{'Cache-Control':'no-store'});throw error;});
 
-pluginsManageRoutes.use('/plugins-manage', requirePermission('plugin:manage'));
-pluginsManageRoutes.use('/plugins-manage/*', requirePermission('plugin:manage'));
+pluginsManageRoutes.use('/plugins-manage', requirePermission('plugin:manage'), requireAdminFormToken);
+pluginsManageRoutes.use('/plugins-manage/*', requirePermission('plugin:manage'), requireAdminFormToken);
 
 // ── G4 (A.5.3): trust grants waiting for a second administrator ──────────────
 const proposalHeaders = { 'Cache-Control': 'no-store' } as const;

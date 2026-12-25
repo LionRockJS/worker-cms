@@ -290,14 +290,17 @@ plugin, not each action inside it.</p>
 <h3 id="46-acting-for-a-user"><a href="#46-acting-for-a-user"><span class="n">4.6</span> Acting for a user</a></h3>
 <p>When a plugin calls the host because a signed-in user asked for it, it SHOULD
 return that user&#39;s <code>acting_token</code> as <code>x-acting-user-token</code>. This lets the host
-attribute a change with proof, and decide what a search may match (<a href="#86-searching-labelled-fields">8.6</a>).</p>
+attribute a change with proof, decide what a search may match (<a href="#86-searching-labelled-fields">8.6</a>), and charge
+that user (<a href="#106-credits">10.6</a>).</p>
 <ul>
 <li>The token is opaque. A plugin MUST NOT parse, store or log it.</li>
 <li>The host MUST bind the token to the tenant, the plugin, the user and a short
 lifetime. 15 minutes is RECOMMENDED. It SHOULD bind it to the session and
 re-check that the user is still enabled.</li>
 <li><code>x-acting-user-id</code> alone is the plugin&#39;s own claim. A host MUST record it as
-unverified and MAY refuse it.</li>
+unverified and MAY refuse it. It MUST NOT charge anyone on that claim.</li>
+<li>Work a plugin hands to its own queue or background task, but finishes while the
+token is valid, can pass the token along. It MUST NOT be stored for later.</li>
 <li>Scheduled and public flows have no acting user. A plugin MUST NOT invent one.</li>
 </ul>
 <div class="scroll"><table class="stack"><thead><tr><th>Status</th><th><code>error</code></th><th>Cause</th></tr></thead>
@@ -494,6 +497,12 @@ the rules kept under 5.7, so the host no longer limits what is published for its
 page types.</li>
 <li>An approval of weaker labels MUST cover only the declaration the admin was shown.
 If the manifest has changed since, the host MUST refuse it.</li>
+<li>A plugin MUST NOT be able to submit a decision itself. Its pages share the host&#39;s
+origin, so a form in their HTML arrives with the admin&#39;s session and passes a
+same-origin check. The host MUST require proof that the request came from its own
+approval page, such as a token bound to the session, and MUST NOT put that token
+on any page that shows plugin HTML. This applies to every route that registers,
+approves or configures a plugin.</li>
 </ul>
 <p>A request outside the approved scope MUST answer <code>403</code>:</p>
 <div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;error&quot;</i>: <i class="s">&quot;forbidden_page_type&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;contact&quot;</i>, <i class="k">&quot;message&quot;</i>: <i class="s">&quot;...&quot;</i> }</code></pre></div>
@@ -931,6 +940,7 @@ it. It MAY send <code>&quot;sealed&quot;: false</code> to leave them out.</p>
 each other before they exist.</p>
 <div class="scroll"><table class="pair"><thead><tr><th>Status</th><th><code>error</code></th></tr></thead>
 <tbody><tr><td data-l="Status">400</td><td data-l="error"><code>invalid_body</code>, <code>page_type_required</code>, <code>invalid_id</code>, <code>invalid_tags</code>, <code>invalid_page_id</code>, <code>parent_not_found</code>, <code>unknown_acting_user</code></td></tr>
+<tr><td data-l="Status">401</td><td data-l="error"><code>acting_token_required</code> (the page has a price, see <a href="#106-credits">10.6</a>)</td></tr>
 <tr><td data-l="Status">402</td><td data-l="error"><code>insufficient_credits</code></td></tr>
 <tr><td data-l="Status">403</td><td data-l="error"><code>forbidden_page_type</code></td></tr>
 <tr><td data-l="Status">409</td><td data-l="error"><code>id_conflict</code>, <code>limit_exceeded</code></td></tr></tbody></table></div>
@@ -975,7 +985,8 @@ most 100 entries and answers <code>{ updated, errors, count }</code>. Item error
 <p>One call copies at most 1000 pages. Repeat with <code>cursor</code> set to <code>next_cursor</code>
 until <code>done</code> is true. Tags are not copied. Errors (400):
 <code>source_page_type_required</code>, <code>selector_required</code>, <code>ambiguous_selector</code>,
-<code>pointer_key_and_value_required_together</code>, <code>invalid_page_id</code>, <code>invalid_cursor</code>.</p>
+<code>pointer_key_and_value_required_together</code>, <code>invalid_page_id</code>, <code>invalid_cursor</code>.
+Copies are charged like new pages, with the same <code>401</code> and <code>402</code> answers (<a href="#95-post-pages">9.5</a>).</p>
 <h3 id="99-deletion"><a href="#99-deletion"><span class="n">9.9</span> Deletion</a></h3>
 <p>Deletes move pages to trash, from which an admin can restore them.</p>
 <ul>
@@ -1134,12 +1145,25 @@ the parent or pointer needed to count it.</p>
 <p>At most 40 are honored. An entry with an unknown currency MUST be dropped and
 never billed in another currency. The host charges <code>page_create</code> itself. The
 plugin charges <code>metered</code> costs and reports usage for <code>recurring</code> ones.</p>
+<p>A user pays only when <code>x-acting-user-token</code> proves them (<a href="#46-acting-for-a-user">4.6</a>). If the request names
+a user by <code>x-acting-user-id</code> alone, the host MUST NOT take credits for it, from any
+wallet:</p>
+<ul>
+<li><code>POST /credits/charge</code> answers <code>401 acting_token_required</code>.</li>
+<li>Creating or copying a page that has a price answers the same, and creates
+nothing. A page type without a price is not affected.</li>
+<li><code>POST /credits/usage</code> answers the same when it would start or restart a
+subscription. A scheduled report without a token can only update one that the
+user already has.</li>
+</ul>
+<p>A page created with no acting user at all, such as from a public form, is not
+charged.</p>
 <p><strong><code>GET /credits</code></strong> answers <code>{ balance, shared_balance, balances, shared_balances, plugin_balances, credits: [...] }</code>. The plural fields are keyed by currency. Each
 credit has <code>key</code>, <code>label</code>, <code>description</code>, <code>charge</code>, <code>currency</code>, <code>page_type</code>,
 <code>unit</code>, <code>value</code>, <code>configured</code>, <code>plugin_only</code>, and for recurring costs <code>per</code> and
 <code>billing</code>.</p>
 <p><strong><code>GET /credits/quote?key=&amp;quantity=</code></strong> answers <code>{ key, currency, unit_cost, quantity, total, balance, shared_balance, plugin_balance, plugin_only, affordable }</code>.</p>
-<p><strong><code>POST /credits/charge</code></strong> takes <code>{ key, quantity, charge_id?, entity_type?, entity_id?, note? }</code> and needs an acting user. It answers <code>{ ok, charged, currency, balance, source? }</code>.</p>
+<p><strong><code>POST /credits/charge</code></strong> takes <code>{ key, quantity, charge_id?, entity_type?, entity_id?, note? }</code> and needs a proven acting user. It answers <code>{ ok, charged, currency, balance, source? }</code>.</p>
 <ul>
 <li><code>quantity</code> is 1 to 1,000,000.</li>
 <li><code>charge_id</code> matches <code>^[A-Za-z0-9._:-]{1,128}$</code> and makes the charge idempotent.
@@ -1157,7 +1181,7 @@ Plugins SHOULD always send one. Reuse for a different charge answers
 }</code></pre></div>
 <p>Errors (400): <code>key_required</code>, <code>invalid_quantity</code>, <code>invalid_charge_id</code>,
 <code>acting_user_required</code>, <code>unknown_acting_user</code>, <code>unknown_credit_key</code>,
-<code>not_metered</code>.</p>
+<code>not_metered</code>. Error (401): <code>acting_token_required</code>.</p>
 <p><strong><code>POST /credits/plugin-grant</code></strong> adjusts the plugin&#39;s own wallet. It takes
 <code>{ amount, currency?, grant_id, note? }</code>, where <code>amount</code> is a non-zero integer
 and <code>grant_id</code> matches <code>^[A-Za-z0-9._:-]{1,100}$</code>. It answers <code>{ ok, duplicate, currency, amount, plugin_balance }</code>, or <code>409 grant_conflict</code>. When a negative
@@ -1168,7 +1192,7 @@ total for a recurring cost, not a delta. Without <code>user_id</code> it applies
 acting user, and a proven acting user cannot report for someone else. It answers
 <code>{ ok, currency, subscription }</code>. Errors (400): <code>key_required</code>,
 <code>invalid_quantity</code>, <code>unknown_credit_key</code>, <code>not_recurring</code>, <code>user_required</code>,
-<code>unknown_user</code>, <code>acting_user_conflict</code>.</p>
+<code>unknown_user</code>, <code>acting_user_conflict</code>. Error (401): <code>acting_token_required</code>.</p>
 <p><strong><code>GET /credits/subscriptions?user_id=</code></strong> answers <code>{ subscriptions: [{ key, user_id, quantity, peak_quantity, status, next_charge_at, last_charged_at }] }</code>, or
 <code>400 invalid_user_id</code>.</p>
 <h3 id="107-audit-and-holds"><a href="#107-audit-and-holds"><span class="n">10.7</span> Audit and holds</a></h3>
@@ -1369,7 +1393,8 @@ only be read as data. Through the admin proxy it MUST serve only <code>.json</co
 <p>The host MAY add a hidden <code>_cms_once</code> field to forms to stop double submission. A
 second submission with the same token answers <code>409</code> for scripted requests, or a
 redirect. Plugins MUST ignore unknown form fields. A token SHOULD be released
-after a <code>5xx</code>, so the user can try again.</p>
+after a <code>5xx</code>, so the user can try again. This field is on plugin pages too, so it
+MUST NOT count as the proof that approvals need (<a href="#63-approvals">6.3</a>).</p>
 <h3 id="136-field-types"><a href="#136-field-types"><span class="n">13.6</span> Field types</a></h3>
 <p><code>fieldTypes: [{ &quot;type&quot;: &quot;map&quot; }]</code> provides the editor control for blueprint
 entries such as <code>&quot;location:map&quot;</code>. The plugin serves it at
@@ -1516,6 +1541,15 @@ publish target only what was approved for it (<a href="#121-what-a-target-receiv
 <li><em>Scripts outside approved assets.</em> Every other route that returns plugin bytes
 on the host&#39;s origin is a way to run an unapproved script. Apply 13.1 and 13.4
 to all of them.</li>
+<li><em>Forged admin actions.</em> A plugin page needs no script to act as the admin: one
+disguised button can submit a form to a host route. Require the proof in <a href="#63-approvals">6.3</a> for
+approvals, and for any other route that hands out access, such as users, roles
+and settings: a new admin can approve the plugin. Do the same for routes that
+destroy data or lower its protection. A JSON body is not proof,
+because a host script may post JSON to an address it finds in the page. An
+approved script can read any admin page, so this does not limit one.</li>
+<li><em>Spending on a claim.</em> A plugin can name any user in <code>x-acting-user-id</code>. Charge
+only a user proven by a token (<a href="#106-credits">10.6</a>).</li>
 </ul>
 <p><strong>For plugins</strong></p>
 <ul>
@@ -1599,6 +1633,8 @@ update cannot trigger it again.</p>
 <li class="check">Creates one secret per plugin and compares it in constant time (<a href="#42-the-pairwise-secret">4.2</a>)</li>
 <li class="check">Binds manifest ids and takes changed ids offline (<a href="#62-identity">6.2</a>)</li>
 <li class="check">Stores approvals and checks them on every request (<a href="#63-approvals">6.3</a>)</li>
+<li class="check">Accepts an approval only with proof that plugin pages never receive (<a href="#63-approvals">6.3</a>)</li>
+<li class="check">Charges only users proven by an acting token (<a href="#106-credits">10.6</a>), if it has credits</li>
 <li class="check">Refuses plugins that need an unsupported version and serves <code>/protocol</code> (<a href="#16-versioning-and-extension">16</a>)</li>
 <li class="check">Implements every route in section <a href="#9-host-api-core">9</a> with the stated error codes</li>
 <li class="check">Follows the lect merge and seeding rules (<a href="#83-blueprint-entries">8.3</a>, <a href="#84-merge-rules">8.4</a>)</li>
@@ -1644,6 +1680,11 @@ unavailable and the reason is written to the host&#39;s log.</li>
 taken from the manifest as served then. Weaker labels are approved under Admin →
 Plugins → Page types.</li>
 <li>It supports the currencies <code>credit</code> and <code>diamond</code>.</li>
+<li>Its proof for approvals (<a href="#63-approvals">6.3</a>) is the form field <code>_cms_form</code> or the header
+<code>X-CMS-Form-Token</code>. Every change under <code>/admin/plugins-manage</code>, <code>/admin/users</code>,
+<code>/admin/roles</code>, <code>/admin/settings</code>, <code>/admin/erasure</code> and <code>/admin/audit/classes</code>
+needs it. Scripts read it from that response
+header on <code>GET /admin/plugins-manage/proposals</code>. It works for the whole session.</li>
 <li>A permitted user (<a href="#86-searching-labelled-fields">8.6</a>) has the <code>pii:reveal</code> permission. Each user can make 600
 searches of labelled fields an hour through one plugin.</li>
 <li>It allows 300 email lookups (<a href="#87-looking-up-an-email-address">8.7</a>) an hour for each plugin, and another 300 for each

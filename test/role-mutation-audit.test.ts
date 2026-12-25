@@ -7,7 +7,7 @@ import { readRolePermissionSnapshot, saveRolePermissions } from '../src/features
 import { auditEvidence } from '../src/core/compliance/audit/receipts';
 import { captureAccessAuthorization } from '../src/core/auth/access/access-authorization';
 import { verifyJWT } from '../src/core/auth/sessions/jwt';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { maskLectContactFields } from '../src/core/render/privacy';
 
 let cookie: string;
@@ -52,7 +52,7 @@ async function call(path: string, entries: Array<[string, string]> = [], monitor
   requestNumber++;
   const body = new URLSearchParams(entries);
   return worker.fetch(new Request(`https://cms.example.com${path}`, { method: 'POST', redirect: 'manual', body,
-    headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/x-www-form-urlencoded',
+    headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/x-www-form-urlencoded',
       'CF-Ray': `w4b-role-${requestNumber}`, 'CF-Connecting-IP': `10.82.0.${requestNumber}`, 'User-Agent': 'W4b synthetic role test' },
   }), { ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined, CANONICAL_ORIGIN: 'https://cms.example.com',
     ...(monitor ? { AUDIT_OUTAGE_MONITORING: 'true', AUDIT_MONITOR_SOURCE: 'w4b-local-only',
@@ -83,7 +83,7 @@ it('withholds the other user’s unmasked name and email from a delegated role m
     sub: '8101', name: 'Role manager', email: 'manager@example.invalid', role, type: 'access', iat: now, exp: now + 900,
   }, env.JWT_SECRET);
   const response = await worker.fetch(new Request('http://localhost/admin/users/8102/edit', {
-    headers: { Cookie: `access_token=${manager}`, 'Sec-Fetch-Site': 'same-origin' },
+    headers: { ...await formAuth(`access_token=${manager}`), 'Sec-Fetch-Site': 'same-origin' },
   }), { ...env, REGULATED_MODE: undefined }, createExecutionContext());
   expect(response.status).toBe(200);
   const html = await response.text();
@@ -453,7 +453,7 @@ it('imports quoted CSV in one transaction and rejects a mixed invalid batch', as
     const body = new FormData();
     body.append('csv', new File([csv], 'pending.csv', { type: 'text/csv' }));
     return worker.fetch(new Request('https://cms.example.com/admin/users/pending', {
-      method: 'POST', body, headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' },
+      method: 'POST', body, headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin' },
     }), { ...env, REGULATED_MODE: undefined, CANONICAL_ORIGIN: 'https://cms.example.com' }, createExecutionContext());
   }
   const first = 'email,name,roles,provider\r\none@example.invalid,"One, Staff","editor,moderator",any\r\n';
@@ -489,7 +489,7 @@ it('stores tenant restrictions per CSV row under the common Microsoft authority'
   body.append('csv', new File(['email,roles,tenant_id\n' +
     `person0@example.invalid,editor,\nperson1@example.invalid,editor,${tenants[1]}`], 'staff.csv'));
   const response = await worker.fetch(new Request('https://cms.example.com/admin/users/pending', {
-    method: 'POST', body, headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' },
+    method: 'POST', body, headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin' },
   }), { ...env, MICROSOFT_TENANT: 'common', MICROSOFT_PENDING_EMAIL: 'true',
     REGULATED_MODE: undefined, CANONICAL_ORIGIN: 'https://cms.example.com' }, createExecutionContext());
   expect(response.headers.get('Location')).toContain('flash=');

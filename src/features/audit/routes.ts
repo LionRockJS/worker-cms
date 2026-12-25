@@ -39,6 +39,7 @@ import {
 import { clearDataClassCache, resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { declassify, isLowering, MAX_REASON, ownClass, type DeclassifyTarget } from './declassify';
 import { requirePermission } from '../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../core/http/admin-form-token';
 import { userCan } from '../../core/auth/access/permissions';
 
 export const auditRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -192,7 +193,7 @@ auditRoutes.get('/audit/classes', requirePermission('audit:read'), async (c) => 
   });
 });
 
-auditRoutes.post('/audit/classes', requirePermission('menu:manage'), async (c) => {
+auditRoutes.post('/audit/classes', requirePermission('menu:manage'), requireAdminFormToken, async (c) => {
   const form = await c.req.formData();
   const kind = String(form.get('container_kind') ?? '');
   const key = String(form.get('container_key') ?? '').trim();
@@ -256,7 +257,7 @@ auditRoutes.post('/audit/classes', requirePermission('menu:manage'), async (c) =
   return c.redirect(`/admin/audit/classes?${await notice(c, 'audit.flash.saved')}`);
 });
 
-auditRoutes.post('/audit/classes/declassify', requirePermission('classes:declassify'), async (c) => {
+auditRoutes.post('/audit/classes/declassify', requirePermission('classes:declassify'), requireAdminFormToken, async (c) => {
   const form = await c.req.formData();
   const kind = String(form.get('container_kind') ?? '');
   const key = String(form.get('container_key') ?? '').trim();

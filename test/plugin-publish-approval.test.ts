@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { publishPagesToTargets, publishPageToTargets, publishTagsToTargets, removeTagFromTargets, unpublishPageFromTargets } from '../src/features/publish';
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache } from '../src/features/plugins/registry';
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import type { Env, Page } from '../src/types';
 
 // A plugin becomes a publish target by saying so in its own manifest. That must
@@ -26,7 +26,7 @@ async function admin(path: string, form?: Record<string, string>): Promise<Respo
     type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET)}`;
   return worker.fetch(new Request(`http://localhost/admin/plugins-manage/${rowId}/${path}`, {
     method: form ? 'POST' : 'GET', redirect: 'manual',
-    headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', ...(form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}) },
+    headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin', ...(form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}) },
     body: form ? new URLSearchParams(form) : undefined,
   }));
 }

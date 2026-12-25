@@ -5,6 +5,7 @@ import type { Env, Variables } from '../../types';
 import { announcePageEvent } from '../../core/pages/events';
 import { appendQuery, safeAdminReturnPath } from '../../core/http/urls';
 import { requirePermission } from '../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../core/http/admin-form-token';
 import { contextActor } from '../../core/compliance/audit/envelope';
 import { logAudit } from '../../core/compliance/audit/writers';
 import { publishFlash, publishPageToTargets, publishTagsToTargets, unpublishPageFromTargets } from './index';
@@ -26,7 +27,7 @@ export const publishRoutes = new Hono<{ Bindings: Env; Variables: Variables }>()
 
 const approvalHeaders = { 'Cache-Control': 'no-store' } as const;
 
-publishRoutes.get('/settings/publication-approvals', requirePermission('menu:manage'), async c => {
+publishRoutes.get('/settings/publication-approvals', requirePermission('menu:manage'), requireAdminFormToken, async c => {
   try {
     const authority = await captureAccessAuthorization(c.env, c.get('user'), 'menu:manage');
     if (!authority.allowed || !authority.admin) return c.notFound();
@@ -44,7 +45,7 @@ publishRoutes.get('/settings/publication-approvals', requirePermission('menu:man
   }
 });
 
-publishRoutes.post('/settings/publication-approvals', requirePermission('menu:manage'), async c => {
+publishRoutes.post('/settings/publication-approvals', requirePermission('menu:manage'), requireAdminFormToken, async c => {
   assertRegulatedWritesAllowed(c.env);
   const input = await c.req.json<{ version?: unknown; rules?: unknown }>().catch(() => null);
   const rules = parsePublicationApprovals(input?.rules);
@@ -87,7 +88,7 @@ publishRoutes.post('/settings/publication-approvals', requirePermission('menu:ma
 // Operations the sweep could not settle: no lookup at the destination (plugin
 // targets), a plugin actor, or the attempt cap. Metadata only, never content.
 
-publishRoutes.get('/settings/publication-operations', requirePermission('menu:manage'), async c => {
+publishRoutes.get('/settings/publication-operations', requirePermission('menu:manage'), requireAdminFormToken, async c => {
   try {
     const authority = await captureAccessAuthorization(c.env, c.get('user'), 'menu:manage');
     if (!authority.allowed || !authority.admin) return c.notFound();
@@ -106,7 +107,7 @@ publishRoutes.get('/settings/publication-operations', requirePermission('menu:ma
 });
 
 /** Run the lookup, and reconciliation if the target is missing, for one operation now. */
-publishRoutes.post('/settings/publication-operations/:id/check', requirePermission('menu:manage'), async c => {
+publishRoutes.post('/settings/publication-operations/:id/check', requirePermission('menu:manage'), requireAdminFormToken, async c => {
   assertRegulatedWritesAllowed(c.env);
   try {
     const authority = await captureAccessAuthorization(c.env, c.get('user'), 'menu:manage');
@@ -123,7 +124,7 @@ publishRoutes.post('/settings/publication-operations/:id/check', requirePermissi
 });
 
 /** Close an uncertain operation by hand, with the operator's reason in the audit record. */
-publishRoutes.post('/settings/publication-operations/:id/resolve', requirePermission('menu:manage'), async c => {
+publishRoutes.post('/settings/publication-operations/:id/resolve', requirePermission('menu:manage'), requireAdminFormToken, async c => {
   assertRegulatedWritesAllowed(c.env);
   const input = await c.req.json<{ reason?: unknown }>().catch(() => null);
   const reason = typeof input?.reason === 'string' ? input.reason.trim() : '';
@@ -181,7 +182,7 @@ function bulkSelection(input: { ids?: unknown; filter?: unknown } | null): { ids
  * if any selected operation stops being uncertain before the batch commits,
  * nothing is resolved and the caller gets 409 to retry.
  */
-publishRoutes.post('/settings/publication-operations/resolve-bulk', requirePermission('menu:manage'), async c => {
+publishRoutes.post('/settings/publication-operations/resolve-bulk', requirePermission('menu:manage'), requireAdminFormToken, async c => {
   assertRegulatedWritesAllowed(c.env);
   const input = await c.req.json<{ reason?: unknown; ids?: unknown; filter?: unknown }>().catch(() => null);
   const reason = typeof input?.reason === 'string' ? input.reason.trim() : '';

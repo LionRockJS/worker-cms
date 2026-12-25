@@ -25,8 +25,10 @@ include approved `contentTypes.readTypes`. A declared delegated scope has no
 effect until approved under **Plugins → plugin → Page types**. An approved
 `*` grants access to concrete types; do not send `*` as a page's `page_type`.
 
-`x-acting-user-id` can carry user attribution or identify a credit payer where
-supported. It does not authenticate a user or grant that user's permissions;
+`x-acting-user-id` can carry user attribution. It cannot name a credit payer:
+charging needs the host-signed `x-acting-user-token`, otherwise the call returns
+`401 acting_token_required`. This covers metered charges, priced page creates,
+batches and duplicates, and starting a monthly subscription. `x-acting-user-id` does not authenticate a user or grant that user's permissions;
 guarded mutation evidence identifies the credential-authenticated plugin and
 records user assertions separately.
 
@@ -247,9 +249,9 @@ When the optional `credits` feature is enabled, it adds:
 | --- | --- |
 | `GET /credits` | Effective declared prices and balances. |
 | `GET /credits/quote` | Quote a declared key and quantity; quantity 1–1,000,000. |
-| `POST /credits/charge` | Charge a declared `metered` key; quantity 1–1,000,000 and `x-acting-user-id` required. Insufficient funds return 402 `insufficient_credits`. Accepts an optional plugin-scoped `charge_id` for safe retries. |
+| `POST /credits/charge` | Charge a declared `metered` key; quantity 1–1,000,000 and `x-acting-user-token` required. Insufficient funds return 402 `insufficient_credits`. Accepts an optional plugin-scoped `charge_id` for safe retries. |
 | `POST /credits/plugin-grant` | Add (positive `amount`) or take back (negative, never below zero) credits in this plugin's own wallet; `grant_id` is required and makes the call idempotent (a reuse with a different amount or currency returns 409 `grant_conflict`). The wallet pays only this plugin's costs, before the member's balance and the shared pool. |
-| `POST /credits/usage` | Report a declared `recurring` key for a user; quantity 0–1,000,000,000. |
+| `POST /credits/usage` | Report a declared `recurring` key for a user; quantity 0–1,000,000,000. Starting or restarting a subscription needs `x-acting-user-token`; a report without it can only update an existing one. |
 | `GET /credits/subscriptions` | Read this contributor's subscriptions, optionally filtered by user. |
 
 For metered charges, generate one `charge_id` per usage report and reuse it

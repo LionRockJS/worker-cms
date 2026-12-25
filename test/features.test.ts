@@ -16,7 +16,7 @@ import { createExecutionContext } from 'cloudflare:test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import cmsWorker from '../src/index';
 import { cmsConfig } from '../src/cms-config';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { unsigned } from './notice-fixtures';
 import { blueprintToLect } from '../src/core/pages/lect/blueprint';
 import { stringifyLect } from '../src/core/pages/lect/storage';
@@ -234,7 +234,7 @@ describe('roles admin anti-lockout', () => {
     const response = await fetchWorker('/admin/roles/admin', {
       method: 'POST',
       body: form({ label: 'Admin', permissions: 'content:read' }),
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
 
     expect(response.status).toBe(403);
@@ -565,7 +565,7 @@ describe('plugin URL SSRF guard', () => {
     const response = await fetchWorker('/admin/plugins-manage', {
       method: 'POST',
       body: form({ label: 'Sneaky', url, sort_order: '0' }),
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
 
     expect(response.status).toBe(200);
@@ -580,7 +580,7 @@ describe('plugin URL SSRF guard', () => {
     const response = await fetchWorker('/admin/plugins-manage', {
       method: 'POST',
       body: form({ label: 'Remote', url: 'https://plugins.example.com', sort_order: '0' }),
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
 
     expect(response.status).toBe(302);

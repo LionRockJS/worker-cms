@@ -763,7 +763,15 @@ identity, scripts and assets, file prefixes, page-type access and
 capabilities. Another administrator must approve the proposal:
 
 - list proposals with `GET /admin/plugins-manage/proposals`;
-- approve with `POST …/proposals/<id>/approve`, or reject with `…/reject`.
+- approve with `POST …/proposals/<id>/approve`, or reject with `…/reject`. Send
+  the `X-CMS-Form-Token` header with the value from the list response.
+
+Every change under `/admin/plugins-manage`, `/admin/users`, `/admin/roles`,
+`/admin/settings`, `/admin/erasure` and `/admin/audit/classes` needs that token,
+so a form inside a plugin's page cannot approve the plugin, make someone an admin,
+erase data or lower a data class. The CMS adds it to its own forms. A
+script reads it once per session from a JSON list, such as the one above or
+`GET /admin/settings/publication-operations`.
 
 The proposer cannot approve their own proposal, and a proposal goes stale if
 the plugin's registration changes first. Revocations apply at once. Leave the
@@ -1363,7 +1371,8 @@ Plugins declare their chargeable actions in the manifest (`credits`); an admin
 sets prices under **Plugins → Credits**. `page_create` costs are charged
 automatically by the host every time a page of that type is created (both the
 `/__cms` write-back API and the built-in editor); `metered` costs are reported
-by the plugin via `POST /__cms/credits/charge`; `recurring` costs bill reported
+by the plugin via `POST /__cms/credits/charge`, which needs the signed
+`x-acting-user-token` of the user who pays; `recurring` costs bill reported
 usage monthly through the cron sweep (see
 [Recurring subscriptions](#recurring-subscriptions)). Charging is atomic and
 overdraft-proof — a balance can never go below zero — and every change is

@@ -13,6 +13,7 @@ import { abortIf } from '../../../core/db/transaction-guard';
 import { accessMutationClass, accessMutationUnavailable, unsafeAccessEvidence, authorizeAccessMutation } from '../mutation-audit';
 import { safeRoleAuditValue } from '../../../core/compliance/audit/role-mutation-sql';
 import { requirePermission } from '../../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../../core/http/admin-form-token';
 import { recordPolicyDenial } from '../../../core/compliance/audit/denials';
 import type { AccessAuthorization } from '../../../core/auth/access/access-authorization';
 import { userCan } from '../../../core/auth/access/permissions';
@@ -25,8 +26,8 @@ import type { AppContext } from '../../../core/http/context';
 
 export const usersRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
-usersRoutes.use('/users', requirePermission('users:manage'));
-usersRoutes.use('/users/*', requirePermission('users:manage'));
+usersRoutes.use('/users', requirePermission('users:manage'), requireAdminFormToken);
+usersRoutes.use('/users/*', requirePermission('users:manage'), requireAdminFormToken);
 
 interface UserListRow extends Pick<User, 'id' | 'name' | 'email' | 'role'> {
   oauth_id: string | null;

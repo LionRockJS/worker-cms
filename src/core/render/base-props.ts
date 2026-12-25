@@ -4,6 +4,7 @@ import { userPermissions } from '../auth/access/permissions';
 import { recordTableReads } from '../compliance/audit/access-log';
 import { coreExtensions } from '../extensions';
 import { userIdFromContext, type AppContext } from '../http/context';
+import { adminFormTokenFor } from '../http/admin-form-token';
 import { mintFormOnceToken } from '../http/form-once/token';
 import { viewRevision } from '../http/view-revision';
 import { localeRegistry, resolveUiLocale } from '../i18n';
@@ -27,12 +28,13 @@ export async function buildBaseProps(c: AppContext): Promise<BaseTemplateProps> 
   const fallbackSiteTitle = c.env.SITE_TITLE ?? '0xCMS';
   const requestUrl = new URL(c.req.url);
   const customIcons = loadCustomIconSprite(c.env).then((sprite) => new Set(sprite?.icons));
-  const [userChrome, navItems, permissions, branding, cmsOnce, uiLocale, systemTimezone, localeState, contributed, sidebarSettings] = await Promise.all([
+  const [userChrome, navItems, permissions, branding, cmsOnce, adminFormToken, uiLocale, systemTimezone, localeState, contributed, sidebarSettings] = await Promise.all([
     fetchUserChrome(c.env.DB, userIdFromContext(c)),
     coreExtensions().sidebarNav?.(c.env) ?? [],
     userPermissions(c),
     loadAppBrandingSettings(c.env, fallbackSiteTitle, customIcons),
     mintFormOnceToken(c.env.JWT_SECRET),
+    adminFormTokenFor(c),
     resolveUiLocale(c),
     loadSystemTimezone(c.env),
     localeRegistry(c.env),
@@ -65,6 +67,7 @@ export async function buildBaseProps(c: AppContext): Promise<BaseTemplateProps> 
     pluginSettingsNav,
     viewRevision: viewRevision(c.env),
     cmsOnce,
+    adminFormToken,
     uiLocale: uiLocale.code,
     uiDirection: uiLocale.direction,
     uiLocaleOptions: localeState.uiLocales.map((locale) => ({

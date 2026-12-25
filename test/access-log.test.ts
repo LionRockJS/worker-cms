@@ -12,7 +12,7 @@
 
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { unsigned } from './notice-fixtures';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import type { JWTPayload } from '../src/types';
@@ -51,7 +51,7 @@ async function cookieFor(sub: string, role: string): Promise<string> {
 
 async function adminFetch(path: string, init: RequestInit = {}, role = 'admin'): Promise<Response> {
   const headers = new Headers(init.headers);
-  headers.set('Cookie', await cookieFor(role === 'admin' ? '1' : '2', role));
+  for (const [name, value] of Object.entries(await formAuth(await cookieFor(role === 'admin' ? '1' : '2', role)))) headers.set(name, value);
   if (!headers.has('Sec-Fetch-Site')) headers.set('Sec-Fetch-Site', 'same-origin');
   ipCounter += 1;
   headers.set('CF-Connecting-IP', `10.55.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`);

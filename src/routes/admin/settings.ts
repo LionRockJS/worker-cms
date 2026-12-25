@@ -1,6 +1,7 @@
 import { HOST_SETTINGS_KEYS, prepareHostSettingsMutation } from '../../core/compliance/evidence/settings-mutation-evidence';
 import { Hono } from 'hono';
 import { requirePermission } from '../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../core/http/admin-form-token';
 import { coreExtensions } from '../../core/extensions';
 import { localeRegistry } from '../../core/i18n';
 import { featureInstalled } from '../../features';
@@ -40,8 +41,8 @@ import { loadAdminHomeSettings, normalizeAdminHomeSettings } from '../../core/se
 
 export const settingsRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
-settingsRoutes.use('/settings/system', requirePermission('menu:manage'));
-settingsRoutes.use('/settings/system/icon-sprite', requirePermission('menu:manage'));
+settingsRoutes.use('/settings/system', requirePermission('menu:manage'), requireAdminFormToken);
+settingsRoutes.use('/settings/system/icon-sprite', requirePermission('menu:manage'), requireAdminFormToken);
 // The credit summary is a read-only view any admin user may see; editing the
 // prices happens under /plugins-manage/* which stays gated by plugin:manage.
 // So no per-route permission here — editorGuard already limits it to signed-in

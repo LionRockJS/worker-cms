@@ -146,6 +146,9 @@ export const creditsServices: FeatureServiceEntry = {
     if (!amounts.length || payer === null) {
       return { ok: true, charged: 0, refund: async () => {} };
     }
+    if (!input.payerProven) {
+      return { ok: false, status: 401, code: 'acting_token_required', message: 'The acting user must be proven by a signed token.' };
+    }
 
     const createdBy = input.contributorId ? `plugin:${input.contributorId}` : String(payer);
     const charge = await spendCurrencies(env, {

@@ -118,6 +118,21 @@
       }
     }, true);
 
+    {% if adminFormToken %}
+    // Proof that the change comes from this CMS page and not from a form in a
+    // plugin's page: see core/http/admin-form-token.ts.
+    document.addEventListener('submit', function(event) {
+      var form = event.target;
+      if (!(form instanceof HTMLFormElement) || form.method !== 'post') return;
+      if (form.querySelector('input[name="_cms_form"]')) return;
+      var input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = '_cms_form';
+      input.value = '{{ adminFormToken }}';
+      form.appendChild(input);
+    }, true);
+    {% endif %}
+
     // Double-submit guard: once a form's submit is actually going through,
     // block repeat submits and disable its buttons until the next page loads.
     // Delegated on document so it also covers client-rendered plugin fragments.

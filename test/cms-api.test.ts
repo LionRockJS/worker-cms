@@ -1,4 +1,4 @@
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
@@ -69,9 +69,10 @@ async function taxonomyApprovalScreen(registrationId: number) {
   // The manage screen resolves the plugin and takes its first-use identity pin.
   const cookie = 'access_token=' + await signJWT({ sub: '19000', name: 'Admin', email: 'admin@example.invalid',
     role: 'admin', type: 'access', exp: Math.floor(Date.now()/1000) + 900 }, env.JWT_SECRET);
+  const headers = { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin' };
   const screen = (path: string, method = 'GET') => worker.fetch(new Request(
     `https://cms.example.com/admin/plugins-manage/${registrationId}/${path}`, {
-      method, redirect: 'manual', headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' },
+      method, redirect: 'manual', headers,
     }));
   expect((await screen('page-types')).status).toBe(200);
   return screen;

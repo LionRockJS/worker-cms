@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cmsConfig } from '../src/cms-config';
-import { hashToken, signJWT } from './auth-fixtures';
+import { hashToken, signJWT, formAuth } from './auth-fixtures';
 import { unsigned } from './notice-fixtures';
 import { signedNotice } from '../src/core/http/notice';
 import { LOGIN_ERRORS } from '../src/core/view-models/login';
@@ -1467,7 +1467,7 @@ describe('admin routes', () => {
 
     const response = await fetchWorker('/admin/users/2/delete', {
       method: 'POST',
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
 
     expect(response.status).toBe(302);
@@ -1484,7 +1484,7 @@ describe('admin routes', () => {
   it('does not let an admin remove their own user', async () => {
     const response = await fetchWorker('/admin/users/1/delete', {
       method: 'POST',
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
 
     expect(response.status).toBe(302);
@@ -1503,7 +1503,7 @@ describe('admin routes', () => {
     await env.DB.prepare("UPDATE users SET role = 'editor' WHERE id = 2").run();
     const response = await fetchWorker('/admin/users/1/delete', {
       method: 'POST',
-      headers: { Cookie: otherAdminCookie },
+      headers: { ...await formAuth(otherAdminCookie) },
     });
 
     expect(response.status).toBe(403);
@@ -3377,7 +3377,7 @@ describe('capability enforcement', () => {
     const grant = await fetchWorker('/admin/roles/moderator', {
       method: 'POST',
       body: form({ permissions: 'content:write' }),
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
     expect(grant.status).toBe(302);
 
@@ -3502,7 +3502,7 @@ describe('capability enforcement', () => {
     const response = await fetchWorker('/admin/users/3', {
       method: 'POST',
       body: form({ roles: 'admin' }),
-      headers: { Cookie: `access_token=${await signTestToken({ sub: '3', email: 'manager@example.com', role: 'user-manager' })}` },
+      headers: { ...await formAuth(`access_token=${await signTestToken({ sub: '3', email: 'manager@example.com', role: 'user-manager' })}`) },
     });
 
     expect(response.status).toBe(403);
@@ -3521,7 +3521,7 @@ describe('capability enforcement', () => {
     const response = await fetchWorker('/admin/roles/role-manager', {
       method: 'POST',
       body: form({ permissions: 'users:manage' }),
-      headers: { Cookie: `access_token=${await signTestToken({ sub: '3', email: 'roles@example.com', role: 'role-manager' })}` },
+      headers: { ...await formAuth(`access_token=${await signTestToken({ sub: '3', email: 'roles@example.com', role: 'role-manager' })}`) },
     });
 
     expect(response.status).toBe(403);
@@ -3563,14 +3563,14 @@ describe('capability enforcement', () => {
     const localhost = await fetchWorker('/admin/plugins-manage', {
       method: 'POST',
       body: form({ label: 'Local', url: 'http://localhost:8787', sort_order: '0' }),
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
     expect(localhost.status).toBe(302);
 
     const loopbackIp = await fetchWorker('/admin/plugins-manage', {
       method: 'POST',
       body: form({ label: 'Loopback', url: 'http://127.0.0.1:8787', sort_order: '0' }),
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
     expect(loopbackIp.status).toBe(200);
     expect(await loopbackIp.text()).toContain('URL must be HTTPS (http is allowed only for localhost).');
@@ -3578,7 +3578,7 @@ describe('capability enforcement', () => {
     const https = await fetchWorker('/admin/plugins-manage', {
       method: 'POST',
       body: form({ label: 'Remote', url: 'https://plugins.example.com', sort_order: '0' }),
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
     expect(https.status).toBe(302);
   });
@@ -3627,7 +3627,7 @@ describe('permission-aware admin UI', () => {
         ['weight_pages', '50'],
         ['weight_trash', '5'],
       ]),
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
     expect(response.status).toBe(302);
 
@@ -3689,7 +3689,7 @@ describe('permission-aware admin UI', () => {
   });
 
   it('publishes sanitized icon sprites, exposes their previews, and falls back when an icon is replaced', async () => {
-    const headers = { Cookie: await authCookie() };
+    const headers = await formAuth(await authCookie());
     const upload = (source: string, requestHeaders = headers) => {
       const body = new FormData();
       body.set('icon_sprite', new File([source], 'icons.svg', { type: 'image/svg+xml' }));
@@ -3699,7 +3699,7 @@ describe('permission-aware admin UI', () => {
       + '<circle cx="12" cy="12" r="9" data-private="ignored" onload="ignored"/></symbol></defs></svg>';
     expect((await fetchWorker('/assets/custom-icons.svg')).status).toBe(404);
     const editor = await signTestToken({ sub: '2', email: 'editor@example.com', role: 'editor' });
-    expect((await upload(svg, { Cookie: `access_token=${editor}` })).status).toBe(403);
+    expect((await upload(svg, await formAuth(`access_token=${editor}`))).status).toBe(403);
     const uploaded = await upload(svg);
     expect(uploaded.status).toBe(303);
     expect(uploaded.headers.get('Location')).toBe('/admin/settings/system?flash=icon-sprite-uploaded');
@@ -3744,10 +3744,10 @@ describe('permission-aware admin UI', () => {
 
   it('renames sidebar links per interface language and restores defaults when cleared', async () => {
     const cookie = await authCookie();
-    const save = (fields: Record<string, string>) => fetchWorker('/admin/settings/system', {
+    const save = async (fields: Record<string, string>) => fetchWorker('/admin/settings/system', {
       method: 'POST',
       body: new URLSearchParams([['visible_items', 'pages'], ...Object.entries(fields)]),
-      headers: { Cookie: cookie },
+      headers: { ...await formAuth(cookie) },
     });
     expect((await save({
       sidebar_label_pages_en: '  Articles & News  ',
@@ -3809,7 +3809,7 @@ describe('permission-aware admin UI', () => {
     const saved = await fetchWorker('/admin/settings/system', {
       method: 'POST',
       body: form({ primary_color: '#0A66C2', app_font: 'serif', system_timezone: '+0000' }),
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
     expect(saved.status).toBe(302);
 
@@ -3835,7 +3835,7 @@ describe('permission-aware admin UI', () => {
     const reset = await fetchWorker('/admin/settings/system', {
       method: 'POST',
       body: form({ primary_color: 'rebeccapurple', app_font: 'nonexistent', system_timezone: '+0000' }),
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
     expect(reset.status).toBe(302);
     const afterInvalid = bodyData(await (await fetchWorker('/admin/settings/system', { headers: { Cookie: await authCookie() } })).text());
@@ -3849,7 +3849,7 @@ describe('permission-aware admin UI', () => {
     const response = await fetchWorker('/admin/settings/system', {
       method: 'POST',
       body: form({ admin_home_path: 'https://evil.example/admin' }),
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
     expect(response.status).toBe(302);
 
@@ -3864,7 +3864,7 @@ describe('permission-aware admin UI', () => {
     const response = await fetchWorker('/admin/settings/system', {
       method: 'POST',
       body: form({ system_timezone: 'Not/A_Timezone' }),
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
 
     expect(response.status).toBe(303);
@@ -3876,11 +3876,11 @@ describe('permission-aware admin UI', () => {
   });
 
   it('requires menu:manage for the system settings page', async () => {
-    expect((await fetchWorker('/admin/settings/system', { headers: { Cookie: await authCookie('editor') } })).status).toBe(403);
+    expect((await fetchWorker('/admin/settings/system', { headers: { ...await formAuth(await authCookie('editor')) } })).status).toBe(403);
     expect((await fetchWorker('/admin/settings/system', {
       method: 'POST',
       body: form({ visible_items: 'pages' }),
-      headers: { Cookie: await authCookie('editor') },
+      headers: { ...await formAuth(await authCookie('editor')) },
     })).status).toBe(403);
   });
 
@@ -3944,7 +3944,7 @@ describe('permission-aware admin UI', () => {
     const response = await fetchWorker('/admin/settings/content/delete', {
       method: 'POST',
       body: form({ key }),
-      headers: { Cookie: await authCookie() },
+      headers: { ...await formAuth(await authCookie()) },
     });
 
     expect(response.status).toBe(303);
@@ -3954,11 +3954,11 @@ describe('permission-aware admin UI', () => {
   });
 
   it('requires menu:manage for the content list', async () => {
-    expect((await fetchWorker('/admin/settings/content', { headers: { Cookie: await authCookie('editor') } })).status).toBe(403);
+    expect((await fetchWorker('/admin/settings/content', { headers: { ...await formAuth(await authCookie('editor')) } })).status).toBe(403);
     expect((await fetchWorker('/admin/settings/content/delete', {
       method: 'POST',
       body: form({ key: 'anything.png' }),
-      headers: { Cookie: await authCookie('editor') },
+      headers: { ...await formAuth(await authCookie('editor')) },
     })).status).toBe(403);
   });
 
@@ -4269,7 +4269,7 @@ describe('Add-block picker scope', () => {
 
 async function expectRoute(route: RouteCase): Promise<Response> {
   const headers = new Headers(route.headers);
-  if (route.authenticated) headers.set('Cookie', await authCookie());
+  if (route.authenticated) for (const [name, value] of Object.entries(await formAuth(await authCookie()))) headers.set(name, value);
   const response = await fetchWorker(route.path, {
     method: route.method,
     body: route.body,

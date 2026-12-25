@@ -21,6 +21,7 @@ import { slugify } from '../../core/http/slugs';
 import { pageTypeScopeAllows } from './page-types';
 import { asFiniteNumber, coerceLect, collectionWhere, hasSubmittedValue } from './api/serialize';
 import { forbiddenPageTypeBody } from './api/auth';
+import { currentActingUser } from './acting-user';
 import { actingUserId, generatedPageIds, existingSlugSet, allocateSlug } from './api/create';
 import { emitPluginHooks } from './api/hooks';
 import { reservePageCreates, type FeatureReservation } from '../services';
@@ -107,7 +108,7 @@ async function duplicate(c:AppContext,auth:PluginAuth,authority:Authority,body:D
   let reservation:FeatureReservation|undefined,copied=0,acknowledgedCursor=cursor,chunkIndex=0;
   let inFlight=false;
   try{
-    reservation=await reservePageCreates(c.env,{pageTypes:[{pageType,count:plans.length}],payerUserId:actingUserId(c),contributorId:auth.pluginId,operationId});
+    reservation=await reservePageCreates(c.env,{pageTypes:[{pageType,count:plans.length}],payerUserId:actingUserId(c),payerProven:!!currentActingUser(c)?.verified,contributorId:auth.pluginId,operationId});
     if(!reservation.ok){await recordPluginCreateReservationRefusal(c,source,reservation.code);return c.json({error:reservation.code,...(reservation.details??{})},reservation.status);}
     while(copied<plans.length){
       const rows=observed.pages.slice(copied,copied+BATCH+1),chunk=plans.slice(copied,copied+BATCH);

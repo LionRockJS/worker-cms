@@ -1,6 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { signJWT } from './auth-fixtures';
+import { signJWT, actingAs } from './auth-fixtures';
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache } from './plugin-fixtures';
 import { clearConfigCache } from '../src/core/content-types/content-config';
 
@@ -59,9 +59,9 @@ async function failAudit() {
   await env.DB.prepare("CREATE TRIGGER coverage_audit_fail BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END").run();
 }
 
-function api(method: string, path: string, body?: unknown) {
+async function api(method: string, path: string, body?: unknown, as: Record<string, string> = { 'x-acting-user-id': '9701' }) {
   return worker.fetch(new Request(`http://localhost/__cms${path}`, { method,
-    headers: { 'x-plugin-id': 'coverage', 'x-plugin-secret': 'coverage-secret', 'x-acting-user-id': '9701', 'content-type': 'application/json' },
+    headers: { 'x-plugin-id': 'coverage', 'x-plugin-secret': 'coverage-secret', ...as, 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   }));
 }
@@ -143,7 +143,7 @@ it.each(['/credits', '/credits/quote?key=send'])('withholds classified balances 
 
 it('covers subscription result and list records with their actual IDs', async () => {
   await classify('table', 'credit_subscriptions');
-  expect((await api('POST', '/credits/usage', { key: 'storage', quantity: 10, user_id: 9701 })).status).toBe(200);
+  expect((await api('POST', '/credits/usage', { key: 'storage', quantity: 10, user_id: 9701 }, await actingAs('coverage', 9701))).status).toBe(200);
   expect((await api('GET', '/credits/subscriptions')).status).toBe(200);
   const subscription = await env.DB.prepare('SELECT id FROM credit_subscriptions').first<{ id: number }>();
   const rows = (await env.DB.prepare("SELECT target_id, actor_user_id, acting_via FROM audit_events WHERE action = 'credit.subscription-read'").all()).results;

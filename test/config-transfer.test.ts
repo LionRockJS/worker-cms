@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import worker from '../src/index';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { clearConfigCache } from '../src/core/content-types/content-config';
 import { __clearInjectedFetchers, __injectPluginFetcher, clearManifestCache } from '../src/features/plugins/registry';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
@@ -53,7 +53,7 @@ async function call(path: string, body: BodyInit, role = 'admin'): Promise<Respo
   const ctx = createExecutionContext(); counter++;
   const response = await worker.fetch(new Request(`https://cms.example.com${path}`, {
     method: 'POST', body,
-    headers: { Cookie: await cookieFor(role), 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.97.${Math.floor(counter / 250)}.${counter % 250 + 1}` },
+    headers: { ...await formAuth(await cookieFor(role)), 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.97.${Math.floor(counter / 250)}.${counter % 250 + 1}` },
   }), { ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined }, ctx);
   await waitOnExecutionContext(ctx);
   return response;

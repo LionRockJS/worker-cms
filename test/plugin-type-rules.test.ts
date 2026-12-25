@@ -13,7 +13,7 @@ import { approvePageTypeAccess, revokePageTypeAccess } from '../src/features/plu
 import { __clearInjectedFetchers, __injectPluginFetcher, clearManifestCache } from '../src/features/plugins/registry';
 import { strictestLabels } from '../src/features/plugins/type-rules';
 import type { Env, Page } from '../src/types';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 
 const root = () => base64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
 const keyed = {
@@ -46,7 +46,7 @@ const api = async (method: string, path: string, body?: unknown): Promise<any> =
 async function admin(path: string, form?: Record<string, string>, sub = '7301', on: Env = keyed): Promise<Response> {
   const cookie = `access_token=${await signJWT({ sub, name: 'Admin', email: 'admin@example.invalid', role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET)}`;
   return send(`http://localhost/admin/plugins-manage/${path}`, { method: form ? 'POST' : 'GET', body: form ? new URLSearchParams(form) : undefined },
-    { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' }, on);
+    { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin' }, on);
 }
 /** The change the approval screen offers, or undefined. */
 async function offered(): Promise<string | undefined> {

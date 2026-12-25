@@ -5,6 +5,7 @@ import { sign, verify } from 'hono/jwt';
 import type { Env, Variables } from '../../types';
 import type { AppContext } from '../../core/http/context';
 import { requirePermission } from '../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../core/http/admin-form-token';
 import { userCan } from '../../core/auth/access/permissions';
 import { exportConfigPart, OversizedConfigRecord, type ExportPosition } from '../../core/config-transfer/export/part';
 import { ExportHierarchyError } from '../../core/config-transfer/export/readers';
@@ -124,8 +125,8 @@ async function readBundle(form: FormData): Promise<ConfigTransferBundle | null> 
 
 export const configTransferRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
-configTransferRoutes.use('/settings/transfer', requirePermission('menu:manage'));
-configTransferRoutes.use('/settings/transfer/*', requirePermission('menu:manage'));
+configTransferRoutes.use('/settings/transfer', requirePermission('menu:manage'), requireAdminFormToken);
+configTransferRoutes.use('/settings/transfer/*', requirePermission('menu:manage'), requireAdminFormToken);
 
 async function renderTransfer(
   c: AppContext,

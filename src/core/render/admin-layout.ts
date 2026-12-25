@@ -30,6 +30,7 @@ export async function adminLayout(
     pluginSettingsNav: base.pluginSettingsNav,
     viewRevision: base.viewRevision,
     cmsOnce: base.cmsOnce,
+    adminFormToken: base.adminFormToken,
     uiLocale: base.uiLocale,
     uiDirection: base.uiDirection,
     uiLocaleOptions: base.uiLocaleOptions,

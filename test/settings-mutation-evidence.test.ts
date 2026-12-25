@@ -4,7 +4,7 @@ import { beforeEach,afterEach,expect,it } from 'vitest';
 import { Hono } from 'hono';
 import { verifyJWT } from '../src/core/auth/sessions/jwt';
 import worker from '../src/index';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { HOST_SETTINGS_KEYS,prepareHostSettingsMutation } from '../src/core/compliance/evidence/settings-mutation-evidence';
 import {
   APP_BRANDING_SETTING_KEY,
@@ -26,7 +26,7 @@ afterEach(async()=>{await env.DB.prepare(`DROP TRIGGER IF EXISTS ${fault}`).run(
 function form(alternate=false){return {app_name:alternate?'Other Private Name':'Private Name',app_icon:'beaker',primary_color:alternate?'#abc':'#def',app_font:'mono',admin_home_path:alternate?'/admin?token=other-private-query':'/admin?token=private-query',system_timezone:alternate?'+0900':'+0800',show_credits:alternate?'false':'true',visible_items:'pages',weight_pages:alternate?'21':'17',sidebar_label_pages_en:alternate?'Other Private Label':'Private Label'};}
 async function call(fields:Record<string,string>=form(),overrides:Partial<Env>={},path='/admin/settings/system'){
   const ctx=createExecutionContext();counter++;
-  const response=await worker.fetch(new Request(`https://cms.example.com${path}`,{method:'POST',headers:{Cookie:cookie,'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.98.${Math.floor(counter/250)}.${counter%250+1}`},body:new URLSearchParams(fields)}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);
+  const response=await worker.fetch(new Request(`https://cms.example.com${path}`,{method:'POST',headers:{...await formAuth(cookie),'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.98.${Math.floor(counter/250)}.${counter%250+1}`},body:new URLSearchParams(fields)}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);
   await waitOnExecutionContext(ctx);return response;
 }
 async function events(){return(await env.DB.prepare("SELECT * FROM audit_events WHERE action='settings.system.update' ORDER BY seq").all()).results;}

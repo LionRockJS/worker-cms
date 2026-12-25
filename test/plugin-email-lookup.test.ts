@@ -14,7 +14,7 @@ import { approvePageTypeAccess } from '../src/features/plugins/page-types';
 import { pluginTenantId } from '../src/features/plugins/proxy';
 import { __clearInjectedFetchers, __injectPluginFetcher, clearManifestCache } from '../src/features/plugins/registry';
 import type { Env } from '../src/types';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 
 const root = () => base64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
 const keyed = {
@@ -50,7 +50,7 @@ const lookup = (value: unknown, extra: Record<string, unknown> = {}, headers: Re
 async function admin(path: string, form?: Record<string, string>): Promise<Response> {
   const cookie = `access_token=${await signJWT({ sub: '7301', name: 'Admin', email: 'admin@example.invalid', role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET)}`;
   return send(`http://localhost/admin/plugins-manage/${path}`, { method: form ? 'POST' : 'GET', body: form ? new URLSearchParams(form) : undefined },
-    { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' });
+    { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin' });
 }
 const decide = async (decision: 'approve' | 'revoke', capability = 'lookup:person') => (await admin(`${rowId}/capabilities/${decision}`, { capability })).status;
 const audits = async () => (await env.DB.prepare("SELECT * FROM audit_events WHERE action = 'plugin.email-lookup' ORDER BY seq DESC").all<Record<string, unknown>>()).results;

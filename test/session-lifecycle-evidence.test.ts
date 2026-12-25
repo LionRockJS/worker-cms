@@ -8,7 +8,7 @@ import { maintainSessionHygiene, validateAccessSession } from '../src/core/auth/
 import { SessionEvidenceUnavailableError } from '../src/core/compliance/audit/session-evidence';
 import { drainAuditMutationOutbox } from '../src/core/compliance/audit/audit-mutation-outbox';
 import { hashToken, signJWT } from '../src/core/auth/sessions/jwt';
-import { signJWT as signFixtureJWT } from './auth-fixtures';
+import { signJWT as signFixtureJWT, formAuth } from './auth-fixtures';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import type { Env } from '../src/types';
 
@@ -334,7 +334,7 @@ it('records the complete session revocation set inside atomic user deletion evid
   const access = await signFixtureJWT({ sub: '9700', email: 'operator@example.invalid', name: 'Operator', role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET);
   const ctx = createExecutionContext();
   const response = await worker.fetch(new Request(`https://cms.example.com/admin/users/${user.id}/delete`, { method: 'POST',
-    headers: { Cookie: `access_token=${access}`, 'Sec-Fetch-Site': 'same-origin' },
+    headers: { ...await formAuth(`access_token=${access}`), 'Sec-Fetch-Site': 'same-origin' },
   }), { ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined }, ctx);
   await waitOnExecutionContext(ctx); expect(response.status).toBe(302);
   expect(await env.DB.prepare('SELECT id FROM sessions WHERE user_id = ?').bind(user.id).all()).toMatchObject({ results: [] });
