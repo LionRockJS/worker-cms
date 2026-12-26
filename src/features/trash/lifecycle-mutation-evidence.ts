@@ -183,9 +183,11 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
     guard({env},dst,['id','uuid','page_type'],destinationParents,`id IN (SELECT value FROM json_each(?)) OR uuid IN (SELECT uuid FROM ${src} WHERE id IN (SELECT value FROM json_each(?)))`,[parentJson,parentJson]));
   const detached:Row[]=children.map(c=>({...c,page_id:null,source_page_id:action==='restore'?targetId(sources.find(p=>p.id===c.page_id)!):(c.source_page_id??c.page_id)}));
   const mirror=(p:Row)=>versions.some(v=>v.page_id===p.id&&MIRROR_ACTIONS.includes(String(v.action)));
-  // Purging a submission mirror erases its published source too (W12).
-  const erasures=action==='purge'?sources.filter(mirror).map(p=>String(p.uuid)):[];
   const publishing = publication();
+  // Purging a submission mirror erases its published source too (W12), and
+  // purging any other page a copy that its withdrawal left behind.
+  const copies=action==='purge'?await publishing?.publishedCopies(env,sources.filter(p=>!mirror(p)).map(p=>String(p.uuid)))??[]:[];
+  const erasures=action==='purge'?sources.filter(p=>mirror(p)||copies.includes(String(p.uuid))).map(p=>String(p.uuid)):[];
   if (erasures.length && !publishing) throw new PageLifecycleUnavailableError(true);
   const manifest=sources.map(p=>({id:p.id,uuid:p.uuid,parent_id:p.page_id,...(src==='trash_pages'?{source_parent_id:p.source_page_id}:{}),
     versions:versions.filter(v=>v.page_id===p.id).map(v=>({id:v.id,uuid:v.uuid})),links:links.filter(l=>l.page_id===p.id).map(l=>({id:l.id,uuid:l.uuid,tag_id:l.tag_id,weight:l.weight}))}));

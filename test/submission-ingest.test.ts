@@ -164,6 +164,12 @@ describe('ingestSubmissions', () => {
     expect(hookCalls[0].body.page.page_type).toBe('contact_request');
   });
 
+  it('does not take a published copy without a draft for a submission', async () => {
+    await seedLiveSubmission({ id: 100011, uuid: 'facade01-0011-4011-8011-000000000011', created_at: '2026-07-07 10:00:00', page_type: 'article', page_id: null });
+    expect(await ingestSubmissions(env)).toMatchObject({ scanned: 0, created: 0 });
+    expect(await env.DB.prepare("SELECT 1 FROM pages WHERE uuid LIKE 'facade01-0011-%'").first()).toBeNull();
+  });
+
   it('is idempotent: a second run past the cursor creates nothing', async () => {
     await seedLiveSubmission({
       id: -100002,

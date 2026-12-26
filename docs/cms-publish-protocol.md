@@ -690,9 +690,8 @@ Encrypted values (12). `publish_key` is the shared secret as base64url:
 
 It does not yet follow these points:
 
-- It imports every row whose `uuid` it does not know, also one with a positive id. If a
-  page is purged while its copy is still there, the copy comes back as a submission
-  and can then not be withdrawn (6, 11.3).
+- A plugin target cannot be asked what it holds. A withdrawal that it missed is not
+  repeated by itself, but waits for an administrator (6).
 - When it repeats a failed publication, it sends the draft as it is at that time, also
   when it was saved since (5.3).
 - Between the moment a field is labelled and the background job that encrypts older

@@ -113,5 +113,6 @@ export interface PublicationService {
   submissionMirrorIds(db: D1DatabaseClient, pageIds: number[]): Promise<Set<number>>;
   ingestSubmissions(env: Env, actor?: AuditActor, authority?: SubmissionIngestAuthority): Promise<{ scanned: number; created: number; more: boolean }>;
   eraseSubmissionSources(env: Env): Promise<number>;
+  publishedCopies(env: Env, uuids: string[]): Promise<string[]>;
   publishFlash(outcome: PublishOutcome): string;
 }

@@ -687,9 +687,8 @@ store by hand is marked <code>pull-published</code> and treated the same way.</l
 </ul>
 <p>It does not yet follow these points:</p>
 <ul>
-<li>It imports every row whose <code>uuid</code> it does not know, also one with a positive id. If a
-page is purged while its copy is still there, the copy comes back as a submission
-and can then not be withdrawn (<a href="#6-withdrawing">6</a>, <a href="#113-importing">11.3</a>).</li>
+<li>A plugin target cannot be asked what it holds. A withdrawal that it missed is not
+repeated by itself, but waits for an administrator (<a href="#6-withdrawing">6</a>).</li>
 <li>When it repeats a failed publication, it sends the draft as it is at that time, also
 when it was saved since (<a href="#53-trying-again">5.3</a>).</li>
 <li>Between the moment a field is labelled and the background job that encrypts older

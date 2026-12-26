@@ -155,9 +155,9 @@ it('captures classification assigned to trash-only content and preserves it thro
 it.each(['pull', 'ingest'])('preserves actual published-only taxonomy sensitivity during %s', async operation => {
   await env.DB.prepare("UPDATE tags SET taxonomy_slug = 'public-labels'").run();
   await classify('taxonomy', 'clinical');
-  await env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (7030, 'incoming-floor', 'Incoming private', 'incoming-floor', 'article', '{}')").run();
+  await env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (-7030, 'incoming-floor', 'Incoming private', 'incoming-floor', 'article', '{}')").run();
   await env.PUBLISHED_DB.prepare("INSERT INTO tags (id, name, slug, taxonomy_slug) VALUES (7011, 'Private association', 'private-association', 'clinical')").run();
-  await env.PUBLISHED_DB.prepare('INSERT INTO page_tags (page_id, tag_id) VALUES (7030, 7011)').run();
+  await env.PUBLISHED_DB.prepare('INSERT INTO page_tags (page_id, tag_id) VALUES (-7030, 7011)').run();
   if (operation === 'pull') {
     expect((await admin('/pages/pull/incoming-floor', new URLSearchParams())).status).toBe(302);
     expect(await env.DB.prepare("SELECT data_class, retention_class FROM audit_events WHERE action = 'page.pull' AND target_id = 'incoming-floor'").first())
