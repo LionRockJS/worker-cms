@@ -14,6 +14,7 @@ import { mergeLects, stringifyLect } from '../../../core/pages/lect/storage';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
 import { slugify } from '../../../core/http/slugs';
+import { allocateSlug, existingSlugSet } from '../../../core/pages/database/page-queries';
 import { pageTypeScopeAllows } from '../page-types';
 import { reservePageCreates, type FeatureReservation } from '../../services';
 import type { PluginPageMutationAuthority } from '../page-update-evidence';
@@ -289,36 +290,6 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   }
   emitPluginHooks(c, 'create', saved.map(page => ({ id: page.id, uuid: page.uuid, page_type: page.page_type, name: page.name, slug: page.slug })), auth.pluginId, { evidenceCommitted: true, actor: authority.actor });
   return { ok: true, created: (await openPluginPages(c, auth, saved)).map(serializePage), errors };
-}
-
-export async function existingSlugSet(db: D1DatabaseClient, baseSlugs: string[]): Promise<Set<string>> {
-  const bases = [...new Set(baseSlugs)];
-  const out = new Set<string>();
-  for (let index = 0; index < bases.length; index += 25) {
-    const chunk = bases.slice(index, index + 25);
-    // D1 caps LIKE/GLOB patterns at 50 bytes, which is shorter than a valid
-    // generated slug (for example a shipment EDM subject). Use an indexed
-    // lexical range for the `<base>-*` suffixes instead. Slugs contain only
-    // [a-z0-9-], so `.` is the exclusive upper bound immediately after `-`.
-    const where = chunk.map(() => '(slug = ? OR (slug >= ? AND slug < ?))').join(' OR ');
-    const params = chunk.flatMap((base) => [base, `${base}-`, `${base}.`]);
-    const rows = await db.prepare(`SELECT slug FROM pages WHERE ${where}`)
-      .bind(...params)
-      .all<{ slug: string }>();
-    for (const row of rows.results) out.add(row.slug);
-  }
-  return out;
-}
-
-export function allocateSlug(baseSlug: string, used: Set<string>): string {
-  let candidate = baseSlug;
-  let suffix = 2;
-  while (used.has(candidate)) {
-    candidate = `${baseSlug}-${suffix}`;
-    suffix += 1;
-  }
-  used.add(candidate);
-  return candidate;
 }
 
 export function cmsId(used: Set<number>): number {

@@ -22,7 +22,8 @@ import { pageTypeScopeAllows } from './page-types';
 import { asFiniteNumber, coerceLect, collectionWhere, hasSubmittedValue } from './api/serialize';
 import { forbiddenPageTypeBody } from './api/auth';
 import { currentActingUser } from './acting-user';
-import { actingUserId, generatedPageIds, existingSlugSet, allocateSlug } from './api/create';
+import { actingUserId, generatedPageIds } from './api/create';
+import { allocateSlug, existingSlugSet } from '../../core/pages/database/page-queries';
 import { emitPluginHooks } from './api/hooks';
 import { reservePageCreates, type FeatureReservation } from '../services';
 

@@ -14,6 +14,7 @@ import type { MutationGroup, PlannedWrite } from '../../core/compliance/evidence
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
+import { freeDraftSlugs } from '../../core/pages/database/page-queries';
 import { publication } from '../services';
 
 const PAGE=['id','uuid','created_at','updated_at','name','slug','weight','start','end','timezone','page_type','lect','page_id','creator','editors'];
@@ -62,7 +63,7 @@ async function snapshotSet(env: Env, policy: DataClassMap, queries: Array<[strin
   let index = 0;
   return queries.map(query => query ? snapshotRows<Row>(query[1], results[index++].results[0]) : []);
 }
-export async function mutatePageLifecycle(env:Env,user:JWTPayload,action:LifecycleAction,selection:LifecycleSelection={},context:ContentBatchContext={}):Promise<{count:number;pages:TrashedPageRef[]}> {
+export async function mutatePageLifecycle(env:Env,user:JWTPayload,action:LifecycleAction,selection:LifecycleSelection={},context:ContentBatchContext={}):Promise<{count:number;pages:TrashedPageRef[];reslugged:number}> {
   assertRegulatedWritesAllowed(env);
   try{return await mutate(env,user,action,selection,context);}catch(error){
     if(String(error).includes('sensitivity_reduction_requires_review') || error instanceof RecordHeldError)throw error;
@@ -127,7 +128,7 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
   if(action==='purge')base.push(abortIf(env,`EXISTS (SELECT 1 FROM record_holds WHERE ${heldWhere})`,[uuidJson]));
   if(!sources.length){
     await mutation.commit(()=>({admit:base,groups:[],expect:service?.after?.()??[]}));
-    return {count:0,pages:[]};
+    return {count:0,pages:[],reslugged:0};
   }
   for(const page of sources)for(const key of ['page_id','source_page_id'])if(page[key]!=null&&(!Number.isSafeInteger(page[key])||Number(page[key])<=0))throw new Error('Unsafe lifecycle parent');
   const parentIds=[...new Set(sources.flatMap(p=>[p.page_id,p.source_page_id]).filter((id):id is number=>typeof id==='number'))];
@@ -209,6 +210,10 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
   const leadingWrites: PlannedWrite[] = [];
   let expectedDest:Row[]=[];let expectedVersions:Row[]=[];let expectedLinks:Row[]=[];
   const parentRefs:Row[]=[];
+  // A draft may have taken the slug while the page was in trash.
+  const slugs=action==='restore'?await freeDraftSlugs(env.DB,sources.map(p=>({uuid:String(p.uuid),slug:String(p.slug)}))):new Map<string,string>();
+  const slugOf=(p:Row)=>slugs.get(String(p.uuid))??String(p.slug);
+  if(slugs.size)base.push(abortIf(env,'EXISTS (SELECT 1 FROM pages WHERE slug IN (SELECT value FROM json_each(?)) AND uuid NOT IN (SELECT value FROM json_each(?)))',[json([...slugs.values()]),uuidJson]));
   if(action!=='purge') {
     const projected=sources.map(p=>{
       const old=destinations.find(d=>d.uuid===p.uuid);
@@ -218,7 +223,7 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
       const targetParent=selectedParent?{id:targetId(selectedParent),uuid:selectedParent.uuid}:destinationParents.find(r=>parent?r.uuid===parent.uuid:r.id===original);
       if(targetParent)parentRefs.push(targetParent);
       const row:Row={id:targetId(p),uuid:p.uuid,created_at:old?.created_at??clock.now,updated_at:clock.now,page_id:targetParent?.id??null};
-      for(const field of CONTENT)row[field]=p[field];if(action==='trash')row.source_page_id=p.page_id;return row;
+      for(const field of CONTENT)row[field]=p[field];row.slug=slugOf(p);if(action==='trash')row.source_page_id=p.page_id;return row;
     });
     expectedDest=[...destinations.filter(d=>!uuids.includes(d.uuid)),...projected];json(expectedDest);
     const mapOwner=(r:Row)=>targetId(sources.find(p=>p.id===r.page_id)!);
@@ -230,7 +235,7 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
       ${CONTENT.map(f=>`s.${f}`).join(',')},NULL${action==='trash'?',s.page_id':''} FROM ${src} s WHERE s.id IN (SELECT value FROM json_each(?))
       ON CONFLICT(uuid) DO UPDATE SET ${CONTENT.map(f=>`${f}=excluded.${f}`).join(',')},updated_at=excluded.updated_at${action==='trash'?',source_page_id=excluded.source_page_id':''}`,
       args:[clock.now,clock.now,idJson],changes:sources.length },
-    { sql:`UPDATE ${dst} SET page_id=json_extract(e.value,'$.page_id') FROM json_each(?) e WHERE ${dst}.uuid=json_extract(e.value,'$.uuid')`,
+    { sql:`UPDATE ${dst} SET page_id=json_extract(e.value,'$.page_id'),slug=json_extract(e.value,'$.slug') FROM json_each(?) e WHERE ${dst}.uuid=json_extract(e.value,'$.uuid')`,
       args:[json(projected)],changes:sources.length },
     { sql:`INSERT INTO ${dv} (${VERSION.join(',')}) SELECT COALESCE((SELECT d.id FROM ${dv} d WHERE d.uuid=s.uuid),s.id),s.uuid,s.created_at,s.updated_at,d.id,s.lect,s.action
         FROM ${sv} s JOIN ${src} p ON p.id=s.page_id JOIN ${dst} d ON d.uuid=p.uuid WHERE s.page_id IN (SELECT value FROM json_each(?)) ON CONFLICT(uuid) DO NOTHING`,
@@ -290,6 +295,6 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
   }));
   // The purge has committed with the erasure recorded; a failure here leaves it pending for cron.
   if(erasures.length)await publishing?.eraseSubmissionSources(env).catch(()=>console.error(JSON.stringify({event:'submission.erasure-pending',count:erasures.length})));
-  return {count:sources.length,pages:sources.map(p=>({id:Number(p.id),uuid:String(p.uuid),name:String(p.name),slug:String(p.slug),page_type:p.page_type as string|null,
-    submission_origin:mirror(p)?1:0}))};
+  return {count:sources.length,pages:sources.map(p=>({id:Number(p.id),uuid:String(p.uuid),name:String(p.name),slug:slugOf(p),page_type:p.page_type as string|null,
+    submission_origin:mirror(p)?1:0})),reslugged:sources.filter(p=>slugOf(p)!==p.slug).length};
 }

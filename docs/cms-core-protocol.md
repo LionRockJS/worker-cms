@@ -538,6 +538,8 @@ Restoring moves a page back to drafts.
 - It MUST keep its `uuid`, versions and tag links. It MUST get its old `id` back, so
   that the pointers and parents of other pages work again.
 - If its parent is not a draft at that time, `page_id` becomes null.
+- If another draft took its slug in the meantime, it gets a new one by the rule in
+  4.1, and the CMS SHOULD tell the user.
 - It is not published again.
 
 ### 12.6 Purge
@@ -726,8 +728,6 @@ Merging (section 7). Each case merges `incoming` into `stored`:
   roles in `src/core/auth/access` and tables in `src/core/schema.sql`. The test
   vectors run against it in `test/cms-core-protocol.test.ts`.
 - It treats an empty `_blocks` as absent when it merges (section 7).
-- It does not check the slug again when it restores a page from trash, so two
-  drafts can end up with the same slug. This does not conform to 4.1.
 - It sends no event when an admin restores a version, or adds or removes a block or
   item in the editor. These saves do add a version.
 - It caches the effective types for 60 seconds.

@@ -38,6 +38,64 @@ export async function ensureUniqueDraftSlug(
   return candidate;
 }
 
+/** Every draft slug equal to a base, or a base followed by `-` and more. */
+export async function existingSlugSet(db: D1DatabaseClient, baseSlugs: string[]): Promise<Set<string>> {
+  const bases = [...new Set(baseSlugs)];
+  const out = new Set<string>();
+  for (let index = 0; index < bases.length; index += 25) {
+    const chunk = bases.slice(index, index + 25);
+    // D1 caps LIKE/GLOB patterns at 50 bytes, which is shorter than a valid
+    // generated slug (for example a shipment EDM subject). Use an indexed
+    // lexical range for the `<base>-*` suffixes instead. Slugs contain only
+    // [a-z0-9-], so `.` is the exclusive upper bound immediately after `-`.
+    const where = chunk.map(() => '(slug = ? OR (slug >= ? AND slug < ?))').join(' OR ');
+    const params = chunk.flatMap((base) => [base, `${base}-`, `${base}.`]);
+    const rows = await db.prepare(`SELECT slug FROM pages WHERE ${where}`)
+      .bind(...params)
+      .all<{ slug: string }>();
+    for (const row of rows.results) out.add(row.slug);
+  }
+  return out;
+}
+
+export function allocateSlug(baseSlug: string, used: Set<string>): string {
+  let candidate = baseSlug;
+  let suffix = 2;
+  while (used.has(candidate)) {
+    candidate = `${baseSlug}-${suffix}`;
+    suffix += 1;
+  }
+  used.add(candidate);
+  return candidate;
+}
+
+/**
+ * Slugs for pages about to become drafts, by uuid. A page keeps its slug unless
+ * a draft, or an earlier page of the same set, has it; then it gets a suffix.
+ */
+export async function freeDraftSlugs(
+  db: D1DatabaseClient,
+  pages: Array<{ uuid: string; slug: string }>,
+): Promise<Map<string, string>> {
+  const taken = await db.prepare(`SELECT slug FROM pages WHERE slug IN (SELECT value FROM json_each(?))
+    AND uuid NOT IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify(pages.map(page => page.slug)), JSON.stringify(pages.map(page => page.uuid)))
+    .all<{ slug: string }>();
+  const used = new Set(taken.results.map(row => row.slug));
+  const slugs = new Map<string, string>();
+  const clashing = pages.filter(({ uuid, slug }) => {
+    if (used.has(slug)) return true;
+    used.add(slug);
+    slugs.set(uuid, slug);
+    return false;
+  });
+  if (clashing.length) {
+    for (const slug of await existingSlugSet(db, clashing.map(page => page.slug))) used.add(slug);
+    for (const { uuid, slug } of clashing) slugs.set(uuid, allocateSlug(slug, used));
+  }
+  return slugs;
+}
+
 export async function parentPageOption(db: D1DatabaseClient, pageId: string | number | null | undefined): Promise<Page[]> {
   const id = num(pageId, 0);
   if (!id) return [];

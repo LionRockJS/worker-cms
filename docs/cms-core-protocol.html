@@ -524,6 +524,8 @@ withdrawal MUST NOT bring the page back, and the CMS SHOULD report it.</li>
 <li>It MUST keep its <code>uuid</code>, versions and tag links. It MUST get its old <code>id</code> back, so
 that the pointers and parents of other pages work again.</li>
 <li>If its parent is not a draft at that time, <code>page_id</code> becomes null.</li>
+<li>If another draft took its slug in the meantime, it gets a new one by the rule in
+<a href="#41-slug">4.1</a>, and the CMS SHOULD tell the user.</li>
 <li>It is not published again.</li>
 </ul>
 <h3 id="126-purge"><a href="#126-purge"><span class="n">12.6</span> Purge</a></h3>
@@ -690,8 +692,6 @@ with an error, not shorten the content.</li>
 roles in <code>src/core/auth/access</code> and tables in <code>src/core/schema.sql</code>. The test
 vectors run against it in <code>test/cms-core-protocol.test.ts</code>.</li>
 <li>It treats an empty <code>_blocks</code> as absent when it merges (section <a href="#7-merging">7</a>).</li>
-<li>It does not check the slug again when it restores a page from trash, so two
-drafts can end up with the same slug. This does not conform to 4.1.</li>
 <li>It sends no event when an admin restores a version, or adds or removes a block or
 item in the editor. These saves do add a version.</li>
 <li>It caches the effective types for 60 seconds.</li>
