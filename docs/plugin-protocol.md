@@ -11,7 +11,8 @@ each other over HTTPS. It is written so that a developer can build either side
 without reading the reference implementation: a new CMS that runs existing
 plugins, or a new plugin that runs on any conforming CMS. The content model that both
 sides share is in the companion document,
-[CMS Core Protocol](cms-core-protocol.md).
+[CMS Core Protocol](cms-core-protocol.md). Media, search, credits and other optional
+features are in the [CMS Features Protocol](cms-features-protocol.md).
 
 ## Contents
 
@@ -1292,7 +1293,9 @@ the parent or pointer needed to count it.
 
 ### 10.6 Credits
 
-Prices for plugin actions, paid from host-managed balances.
+Prices for plugin actions, paid from host-managed balances. Which wallet pays, and when
+recurring costs are due, is in the features protocol,
+[section 7](cms-features-protocol.md#7-credits).
 
 ```ts
 {
@@ -1745,7 +1748,8 @@ message keys and texts, including those of the plugins. Client views use it thro
 **Media.** A media value in a lect can be a path on the host, such as
 `/media/2026/cover.jpg`. A host with media storage MUST serve public media there
 without sign-in.
-A plugin that shows it on another site MUST put the host's origin in front.
+A plugin that shows it on another site MUST put the host's origin in front. Uploading and
+serving are in the features protocol, [section 4](cms-features-protocol.md#4-media).
 
 **Liquid.** On pages in the admin layout, a host that renders Liquid in the browser
 SHOULD expose LiquidJS as `window.liquidjs`. A plugin that needs a certain version

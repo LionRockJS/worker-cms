@@ -8,7 +8,8 @@ and [manifest types](../src/features/plugins/types.ts) is authoritative.
 
 The implementation-neutral contract for other hosts and plugins is
 [plugin-protocol.md](plugin-protocol.md), with the content model in
-[cms-core-protocol.md](cms-core-protocol.md). `GET /__cms/protocol` returns the
+[cms-core-protocol.md](cms-core-protocol.md) and the optional features in
+[cms-features-protocol.md](cms-features-protocol.md). `GET /__cms/protocol` returns the
 version and modules this host supports, and a manifest can declare the version it
 speaks as `protocolVersion`. A plugin that needs a newer version is not loaded.
 

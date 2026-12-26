@@ -3,7 +3,7 @@
 **Version:** 1 (draft)
 **Status:** Draft for publication
 **Reference CMS:** Worker CMS (this repository)
-**Companions:** [CMS Core Protocol](cms-core-protocol.md), [CMS Plugin Protocol](plugin-protocol.md)
+**Companions:** [CMS Core Protocol](cms-core-protocol.md), [CMS Features Protocol](cms-features-protocol.md), [CMS Plugin Protocol](plugin-protocol.md)
 
 This document specifies how a content management system (CMS) makes pages public,
 the store that holds the published copies, and how public sites read that store

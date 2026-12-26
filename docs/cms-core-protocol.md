@@ -3,7 +3,7 @@
 **Version:** 1 (draft)
 **Status:** Draft for publication
 **Reference CMS:** Worker CMS (this repository)
-**Companions:** [CMS Publish Protocol](cms-publish-protocol.md), [CMS Plugin Protocol](plugin-protocol.md)
+**Companions:** [CMS Publish Protocol](cms-publish-protocol.md), [CMS Features Protocol](cms-features-protocol.md), [CMS Plugin Protocol](plugin-protocol.md)
 
 This document specifies the content model of a content management system (CMS) and
 the rules that change it: pages, structured content, content types, tags,
@@ -67,8 +67,8 @@ depend on. It does not cover:
   plugin protocol, [13.7](plugin-protocol.md#137-host-pages-and-actions);
 - how people sign in;
 - the store that public sites read, see the [publish protocol](cms-publish-protocol.md);
-- search, media, trash screens, background jobs and audit logs. Each CMS can
-  build these its own way.
+- media, search, interface languages, credits, background work, moving settings and the
+  audit log, see the [features protocol](cms-features-protocol.md).
 
 ## 3. Conformance
 

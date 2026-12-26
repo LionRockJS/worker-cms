@@ -92,7 +92,7 @@ nav>ul{display:flex;gap:26px;padding:0 var(--gut);width:max-content}nav a{paddin
 </head>
 <body>
 <div class="bar"><a class="logo" href="https://0xcms.com/"><i>0x</i><span>0x<span>CMS</span></span></a>
-<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a><a href="https://0xcms.com/cms-core-protocol.html">Core protocol</a><a href="https://0xcms.com/cms-publish-protocol.html">Publish protocol</a><a href="https://0xcms.com/plugin-protocol.html" aria-current="page">Plugin protocol</a></div></div>
+<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a><a href="https://0xcms.com/cms-core-protocol.html">Core protocol</a><a href="https://0xcms.com/cms-publish-protocol.html">Publish protocol</a><a href="https://0xcms.com/cms-features-protocol.html">Features protocol</a><a href="https://0xcms.com/plugin-protocol.html" aria-current="page">Plugin protocol</a></div></div>
 <header id="top">
 <canvas id="net" aria-hidden="true"></canvas>
 <div class="intro">
@@ -103,7 +103,8 @@ each other over HTTPS. It is written so that a developer can build either side
 without reading the reference implementation: a new CMS that runs existing
 plugins, or a new plugin that runs on any conforming CMS. The content model that both
 sides share is in the companion document,
-<a href="cms-core-protocol.html">CMS Core Protocol</a>.</p>
+<a href="cms-core-protocol.html">CMS Core Protocol</a>. Media, search, credits and other optional
+features are in the <a href="cms-features-protocol.html">CMS Features Protocol</a>.</p>
 <p class="meta">Draft for publication<br>Reference host: Worker CMS. Reference plugin SDK: <code>@lionrockjs/worker-cms-plugin</code></p></div></div>
 <figure class="arch" id="diagram" aria-label="Calls between the host and the plugin">
 <div class="host"><b>Host</b><span>The CMS. Owns content, users and approvals.</span></div>
@@ -1097,7 +1098,9 @@ work. The host reports it but does not enforce it.</p>
 <p><code>value</code> is null when unlimited. <code>usage</code> is null when the request does not name
 the parent or pointer needed to count it.</p>
 <h3 id="106-credits"><a href="#106-credits"><span class="n">10.6</span> Credits</a></h3>
-<p>Prices for plugin actions, paid from host-managed balances.</p>
+<p>Prices for plugin actions, paid from host-managed balances. Which wallet pays, and when
+recurring costs are due, is in the features protocol,
+<a href="cms-features-protocol.html#7-credits">section 7</a>.</p>
 <div class="code"><pre tabindex="0"><code class="ts">{
   key: string,                 <i class="c">// ^[a-z0-9_]{1,64}$</i>
   label?: string, description?: string, unit?: string,
@@ -1458,7 +1461,8 @@ message keys and texts, including those of the plugins. Client views use it thro
 <p><strong>Media.</strong> A media value in a lect can be a path on the host, such as
 <code>/media/2026/cover.jpg</code>. A host with media storage MUST serve public media there
 without sign-in.
-A plugin that shows it on another site MUST put the host&#39;s origin in front.</p>
+A plugin that shows it on another site MUST put the host&#39;s origin in front. Uploading and
+serving are in the features protocol, <a href="cms-features-protocol.html#4-media">section 4</a>.</p>
 <p><strong>Liquid.</strong> On pages in the admin layout, a host that renders Liquid in the browser
 SHOULD expose LiquidJS as <code>window.liquidjs</code>. A plugin that needs a certain version
 MUST ship its own as an approved asset.</p>
