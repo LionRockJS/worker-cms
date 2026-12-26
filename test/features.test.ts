@@ -20,6 +20,7 @@ import { signJWT, formAuth } from './auth-fixtures';
 import { unsigned } from './notice-fixtures';
 import { blueprintToLect } from '../src/core/pages/lect/blueprint';
 import { stringifyLect } from '../src/core/pages/lect/storage';
+import { coreExtensions, registerCoreExtensions } from '../src/core/extensions';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { BUILD_VERSION } from '../src/generated/build-info';
 import type { JWTPayload } from '../src/types';
@@ -309,6 +310,31 @@ describe('editor server-side validation', () => {
 // ── §05 · Version revert ──────────────────────────────────────────────────────
 
 describe('version revert', () => {
+  it('announces an update for a version restore and for adding a block', async () => {
+    const notify = vi.fn(async (..._args: unknown[]) => {});
+    const original = coreExtensions().notifyPageEvent;
+    registerCoreExtensions({ notifyPageEvent: notify });
+    try {
+      await env.DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect, creator, editors) VALUES (110, 'event-uuid-110', 'Page', 'event-page', 'default', ?, 1, '1')")
+        .bind(lectWithName('Changed')).run();
+      await env.DB.prepare("INSERT INTO page_versions (id, page_id, lect, action) VALUES (510, 110, ?, 'create')")
+        .bind(lectWithName('Original')).run();
+      for (const action of [{ action: 'revert:510' }, { action: 'block-add', 'block-select': Object.keys(cmsConfig.blocks)[0] }]) {
+        notify.mockClear();
+        const response = await fetchWorker('/admin/pages/110', {
+          method: 'POST',
+          body: form({ ...action, name: 'Page', slug: 'event-page' }),
+          headers: { Cookie: await authCookie() },
+        });
+        expect(response.status).toBe(302);
+        expect(notify).toHaveBeenCalledTimes(1);
+        expect(notify.mock.calls[0].slice(2, 4)).toMatchObject(['update', [{ id: 110, uuid: 'event-uuid-110' }]]);
+      }
+    } finally {
+      registerCoreExtensions({ notifyPageEvent: original });
+    }
+  });
+
   it('rolls the draft back to a prior version and keeps the full history', async () => {
     const lectV1 = lectWithName('Original');
     const lectV2 = lectWithName('Changed');

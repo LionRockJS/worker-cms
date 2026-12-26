@@ -543,7 +543,7 @@ are not in trash.</p>
 <ul>
 <li>An event MUST be sent only after the change is stored.</li>
 <li>A save that also publishes a live page again MAY announce <code>publish</code> alone.</li>
-<li>Restoring a version SHOULD announce <code>update</code>.</li>
+<li>Restoring a version is a save, so it MUST announce <code>update</code>.</li>
 <li>Restoring from trash, a purge, a change of weight and a change to a tag have no
 event in version 1. A plugin that keeps its own copy of pages SHOULD compare it
 with the CMS from time to time.</li>
@@ -692,8 +692,6 @@ with an error, not shorten the content.</li>
 roles in <code>src/core/auth/access</code> and tables in <code>src/core/schema.sql</code>. The test
 vectors run against it in <code>test/cms-core-protocol.test.ts</code>.</li>
 <li>It treats an empty <code>_blocks</code> as absent when it merges (section <a href="#7-merging">7</a>).</li>
-<li>It sends no event when an admin restores a version, or adds or removes a block or
-item in the editor. These saves do add a version.</li>
 <li>It caches the effective types for 60 seconds.</li>
 <li>It seeds again on every save from the editor and on every plugin update that
 carries a lect.</li>

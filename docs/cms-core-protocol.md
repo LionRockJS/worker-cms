@@ -562,7 +562,7 @@ A CMS announces changes to plugins as in the plugin protocol,
 
 - An event MUST be sent only after the change is stored.
 - A save that also publishes a live page again MAY announce `publish` alone.
-- Restoring a version SHOULD announce `update`.
+- Restoring a version is a save, so it MUST announce `update`.
 - Restoring from trash, a purge, a change of weight and a change to a tag have no
   event in version 1. A plugin that keeps its own copy of pages SHOULD compare it
   with the CMS from time to time.
@@ -728,8 +728,6 @@ Merging (section 7). Each case merges `incoming` into `stored`:
   roles in `src/core/auth/access` and tables in `src/core/schema.sql`. The test
   vectors run against it in `test/cms-core-protocol.test.ts`.
 - It treats an empty `_blocks` as absent when it merges (section 7).
-- It sends no event when an admin restores a version, or adds or removes a block or
-  item in the editor. These saves do add a version.
 - It caches the effective types for 60 seconds.
 - It seeds again on every save from the editor and on every plugin update that
   carries a lect.

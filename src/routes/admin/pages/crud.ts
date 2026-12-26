@@ -641,6 +641,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     try {
       await saveDraftContent(c,{...page,lect:revertedLect},undefined,page,version);
     } catch (error) { return contentMutationUnavailable(c,error); }
+    announcePageEvent(c, 'update', { id: pageId, uuid: page.uuid, page_type: page.page_type, name: page.name, slug: page.slug }, { durableEvidence: true });
     return c.redirect(`/admin/pages/${pageId}/edit?${await notice(c, 'Version restored')}`);
   }
 
@@ -767,11 +768,11 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     }
   }
 
+  if (!autoRepublish) announcePageEvent(c, 'update', { id: pageId, uuid: page.uuid, page_type: pageTypeVal, name, slug: uniqueSlug }, {durableEvidence:true});
+
   if (isStructuredEditorAction(action)) {
     return c.redirect(`/admin/pages/${pageId}/edit?language=${encodeURIComponent(language)}${returnToParam}${nativeParam}`);
   }
-
-  if (!autoRepublish) announcePageEvent(c, 'update', { id: pageId, uuid: page.uuid, page_type: pageTypeVal, name, slug: uniqueSlug }, {durableEvidence:true});
 
   const savedFlash = autoRepublish && !republishRefused
     ? 'Page updated and published successfully'
