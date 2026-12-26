@@ -60,8 +60,7 @@ auditRoutes.post('/audit/release-drills', requirePermission('audit:read'), requi
 const EVENT_CLASSES = ['auth', 'read', 'mutation', 'export', 'admin'];
 const OUTCOMES = ['success', 'denied', 'error'];
 
-/** An action filter is slug-like by construction, so anything else is dropped.
- *  That also removes the LIKE wildcards rather than escaping them. */
+/** An action filter is slug-like by construction, so anything else is dropped. */
 function safeActionFilter(value: string | undefined): string {
   return (value ?? '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 64);
 }
@@ -98,7 +97,8 @@ auditRoutes.get('/audit', requirePermission('audit:read'), async (c) => {
   const params: unknown[] = [];
   if (eventClass) { conditions.push('ae.event_class = ?'); params.push(eventClass); }
   if (outcome) { conditions.push('ae.outcome = ?'); params.push(outcome); }
-  if (action) { conditions.push('ae.action LIKE ?'); params.push(`${action}%`); }
+  // Not LIKE: D1 refuses patterns over 50 bytes, and an action can be longer.
+  if (action) { conditions.push('substr(ae.action, 1, ?) = ?'); params.push(action.length, action); }
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
   const pageSize = dashboardPageSize(c.req.query('pagesize'));

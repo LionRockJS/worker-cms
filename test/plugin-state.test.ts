@@ -145,6 +145,20 @@ describe('plugin state API', () => {
     expect(state.map((entry) => entry.key)).toEqual(['github.connection', 'github.repo']);
   });
 
+  it('accepts a prefix as long as the longest key and reads _ as itself', async () => {
+    const start = `${'k'.repeat(60)}_`;
+    await stateApi('PUT', `/__cms/state/${start}a`, { value: 1 });
+    await stateApi('PUT', `/__cms/state/${start}abc`, { value: 2 });
+    await stateApi('PUT', `/__cms/state/${'k'.repeat(60)}xa`, { value: 3 });
+
+    for (const [prefix, keys] of [[start, [`${start}a`, `${start}abc`]], [`${start}abc`, [`${start}abc`]]] as const) {
+      const response = await stateApi('GET', `/__cms/state?prefix=${prefix}`);
+      expect(response.status).toBe(200);
+      const { state } = await response.json() as { state: Array<{ key: string }> };
+      expect(state.map((entry) => entry.key)).toEqual(keys);
+    }
+  });
+
   it('refuses malformed keys and oversize values', async () => {
     expect((await stateApi('PUT', '/__cms/state/Not Valid', { value: 1 })).status).toBe(400);
     expect((await stateApi('GET', '/__cms/state/Not Valid')).status).toBe(400);
