@@ -193,7 +193,8 @@ It SHOULD accept these:
   still not trusted.
 - A CMS MUST NOT send a `Cross-Origin-Resource-Policy` that keeps other sites from
   showing the file.
-- A CMS SHOULD answer `Range` requests. Some browsers do not play video without them.
+- A CMS SHOULD answer `Range` requests for one part of the file, as RFC 9110 describes.
+  Some browsers do not play video without them.
 
 ### 4.5 Private files
 
@@ -912,8 +913,5 @@ Archive (10.2). Fields that are not listed are null. Each entry is one segment w
 - An import makes at most 25 changes per step. The user repeats it until none are left.
 - It archives audit events in Cloudflare R2, up to 1000 per segment.
 
-It does not yet follow two points:
-
-- A search for a term over 48 bytes fails. With Chinese text the limit is lower: a term
-  can fail from about 8 characters (5.2).
-- `/media/<key>` ignores `Range` and always sends the whole file (4.4).
+It does not yet follow one point: a search for a term over 48 bytes fails. With Chinese
+text the limit is lower, and a term can fail from about 8 characters (5.2).

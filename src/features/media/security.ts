@@ -102,8 +102,29 @@ export function applyMediaResponseHeaders(headers: Headers, key: string): void {
   }
 }
 
-export async function mediaObjectResponse(bucket: R2Bucket, key: string): Promise<Response | null> {
-  const object = await bucket.get(key);
+/**
+ * The part of a file that a request asks for, 'unsatisfiable' when it starts past
+ * the end, or null for the whole file. Several parts at once, other units and
+ * malformed values are ignored, which RFC 9110 (section 14.2) allows.
+ */
+function requestedRange(request: Request, file: R2Object): { offset: number; length: number } | 'unsatisfiable' | null {
+  const [, from, to] = request.headers.get('Range')?.match(/^bytes=(\d*)-(\d*)$/) ?? [];
+  if (request.method !== 'GET' || !(from || to) || (from && to && Number(to) < Number(from))) return null;
+  const known = request.headers.get('If-Range');
+  if (known && known !== file.httpEtag) return null;
+  const offset = from ? Number(from) : Math.max(0, file.size - Number(to));
+  const end = from && to ? Math.min(Number(to) + 1, file.size) : file.size;
+  return offset < end ? { offset, length: end - offset } : 'unsatisfiable';
+}
+
+/** Serves one object. With a `request`, its Range header is answered. */
+export async function mediaObjectResponse(bucket: R2Bucket, key: string, request?: Request): Promise<Response | null> {
+  const file = request?.headers.has('Range') ? await bucket.head(key) : null;
+  const range = file && requestedRange(request!, file);
+  if (range === 'unsatisfiable') {
+    return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${file!.size}`, 'Cache-Control': 'no-store' } });
+  }
+  const object = await bucket.get(key, range ? { range } : {});
   if (!object) return null;
 
   const headers = new Headers();
@@ -111,5 +132,7 @@ export async function mediaObjectResponse(bucket: R2Bucket, key: string): Promis
   headers.set('Cache-Control', 'public, max-age=31536000');
   headers.set('ETag', object.httpEtag);
   applyMediaResponseHeaders(headers, key);
-  return new Response(object.body, { headers });
+  if (request) headers.set('Accept-Ranges', 'bytes');
+  if (range) headers.set('Content-Range', `bytes ${range.offset}-${range.offset + range.length - 1}/${object.size}`);
+  return new Response(object.body, { status: range ? 206 : 200, headers });
 }

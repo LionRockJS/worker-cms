@@ -256,7 +256,8 @@ does not count as an image here. A file that reached the store in another way is
 still not trusted.</li>
 <li>A CMS MUST NOT send a <code>Cross-Origin-Resource-Policy</code> that keeps other sites from
 showing the file.</li>
-<li>A CMS SHOULD answer <code>Range</code> requests. Some browsers do not play video without them.</li>
+<li>A CMS SHOULD answer <code>Range</code> requests for one part of the file, as RFC 9110 describes.
+Some browsers do not play video without them.</li>
 </ul>
 <h3 id="45-private-files"><a href="#45-private-files"><span class="n">4.5</span> Private files</a></h3>
 <p>OPTIONAL. A CMS MAY hold files that not everyone can see. If it does:</p>
@@ -876,12 +877,8 @@ copying and deleting of an event in the <code>events</code> plugin.</li>
 <li>An import makes at most 25 changes per step. The user repeats it until none are left.</li>
 <li>It archives audit events in Cloudflare R2, up to 1000 per segment.</li>
 </ul>
-<p>It does not yet follow two points:</p>
-<ul>
-<li>A search for a term over 48 bytes fails. With Chinese text the limit is lower: a term
-can fail from about 8 characters (<a href="#52-matching-a-term">5.2</a>).</li>
-<li><code>/media/&lt;key&gt;</code> ignores <code>Range</code> and always sends the whole file (<a href="#44-serving">4.4</a>).</li>
-</ul>
+<p>It does not yet follow one point: a search for a term over 48 bytes fails. With Chinese
+text the limit is lower, and a term can fail from about 8 characters (<a href="#52-matching-a-term">5.2</a>).</p>
 </main>
 </div>
 <script>{
