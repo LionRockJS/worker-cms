@@ -669,7 +669,7 @@ Search (section 5). Each query runs over all pages. `result` lists the slugs in 
     },
     {
       "slug": "autumn-fair", "name": "Autumn Fair", "page_type": "event", "tags": [4],
-      "lect": { "_type": "event", "seats": 120, "title": { "en": "Autumn fair" } }
+      "lect": { "_type": "event", "seats": 120, "title": { "en": "Autumn fair" }, "motto": { "en": "Say \"yes\" to C:\\fun" } }
     },
     {
       "slug": "members", "name": "Members gala", "page_type": "news", "tags": [],
@@ -684,6 +684,10 @@ Search (section 5). Each query runs over all pages. `result` lists the slugs in 
     { "case": "A path without a language", "operator": "AND", "criteria": [{ "term": "printemps", "path": "title" }], "result": ["spring-gala"] },
     { "case": "Any item", "operator": "AND", "criteria": [{ "term": "hopper", "path": "speakers[*].name.en" }], "result": ["spring-gala"] },
     { "case": "Any item of any item", "operator": "AND", "criteria": [{ "term": "closing", "path": "days[*].talks[*].title.en" }], "result": ["spring-gala"] },
+    { "case": "Quotation marks without a path", "operator": "AND", "criteria": [{ "term": "\"yes\"" }], "result": ["autumn-fair"] },
+    { "case": "Quotation marks, a path without a language", "operator": "AND", "criteria": [{ "term": "\"yes\"", "path": "motto" }], "result": ["autumn-fair"] },
+    { "case": "A backslash with the full path", "operator": "AND", "criteria": [{ "term": "c:\\fun", "path": "motto.en" }], "result": ["autumn-fair"] },
+    { "case": "Not the form in JSON", "operator": "AND", "criteria": [{ "term": "\"en\"" }], "result": [] },
     { "case": "A pointer", "operator": "AND", "criteria": [{ "term": "88", "path": "_pointers.venue" }], "result": ["spring-gala"] },
     { "case": "A number", "operator": "AND", "criteria": [{ "term": "120", "path": "seats" }], "result": ["autumn-fair"] },
     { "case": "All tags of one criterion", "operator": "AND", "criteria": [{ "tags": [4, 9] }], "result": ["spring-gala"] },
@@ -910,6 +914,6 @@ Archive (10.2). Fields that are not listed are null. Each entry is one segment w
 
 It does not yet follow two points:
 
-- A term with a quotation mark or a backslash is found only with the full path of a field,
-  language included (5.2).
+- A search for a term over 48 bytes fails. With Chinese text the limit is lower: a term
+  can fail from about 8 characters (5.2).
 - `/media/<key>` ignores `Range` and always sends the whole file (4.4).

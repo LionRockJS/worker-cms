@@ -90,6 +90,15 @@ beforeEach(async () => {
 });
 afterEach(() => { clearConfigCache(); clearManifestCache(); __clearInjectedFetchers(); });
 
+it('finds quotation marks and backslashes in the text, not in its JSON', async () => {
+  expect((await api('POST', '/pages', { page_type: 'plain', name: 'Quote', lect: { note: { en: 'Say "yes" to C:\\fun, "yes" 开' } } })).status).toBe(201);
+  for (const [term, total] of [['"yes"', 1], ['C:\\fun', 1], ['"yes" 開', 1], ['"en"', 0], ['yes\\', 0]] as const) {
+    expect((await list({ page_type: 'plain', q: term })).body.total, `q=${term}`).toBe(total);
+    expect((await search({ term }, null, { page_type: 'plain' })).body.total, `search ${term}`).toBe(total);
+    expect((await search({ term, path: 'note' }, null, { page_type: 'plain' })).body.total, `search note ${term}`).toBe(total);
+  }
+});
+
 describe('searching labelled fields', () => {
   it('gives a plugin no way to test one without a permitted user', async () => {
     for (const caller of [null, viewer, background]) {

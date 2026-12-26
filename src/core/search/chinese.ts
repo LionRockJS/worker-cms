@@ -77,6 +77,11 @@ export async function foldChinese(value: string): Promise<string> {
   return out;
 }
 
+/** `term` as it is written inside JSON text, where a quotation mark has a backslash in front. */
+export function jsonSearchTerm(term: string): string {
+  return JSON.stringify(term).slice(1, -1);
+}
+
 /** A SQLite substring pattern with one character class per Chinese variant group. */
 export async function chineseSearchPattern(term: string): Promise<{ operator: 'LIKE' | 'GLOB'; pattern: string }> {
   const like = `%${term.replaceAll(' ', '%')}%`;

@@ -6,7 +6,7 @@ import { cmsConfig } from '../../../cms-config';
 import type { BlueprintEntry, CmsConfig } from '../../../cms-config';
 import type { Page } from '../../../types';
 import { strParam } from '../../http/forms';
-import { chineseSearchPattern } from '../chinese';
+import { chineseSearchPattern, jsonSearchTerm } from '../chinese';
 import type { BlindSearch } from '../blind-index';
 import { countPageMetadata } from '../../pages/database/count-metadata';
 import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../extensions';
@@ -166,6 +166,8 @@ export async function advancedSearchCondition(
 
   if (criterion.term) {
     const { operator, pattern } = await chineseSearchPattern(criterion.term);
+    // The same term, for comparing with JSON text instead of with one value.
+    const { pattern: jsonPattern } = await chineseSearchPattern(jsonSearchTerm(criterion.term));
     // Sealed fields hold ciphertext, so they are searched through the blind
     // index instead of their JSON (see core/search/blind-index.ts).
     const declared = blind ? blind.declaringTypes(pageTypes, criterion.path) : [];
@@ -174,6 +176,10 @@ export async function advancedSearchCondition(
     if (criterion.path) {
       let plain: string;
       const plainParams: unknown[] = [];
+      // A path to an object or a list, such as a field without its language, reads as JSON text.
+      const matches = (path: string) => `json_extract(${pageAlias}.lect, ${path}) ${operator} ${jsonPattern === pattern
+        ? '?' : `iif(json_type(${pageAlias}.lect, ${path}) IN ('object', 'array'), ?, ?)`}`;
+      const matchParams = (path: string) => jsonPattern === pattern ? [path, pattern] : [path, path, jsonPattern, pattern];
       const wildcardParts = wildcardJsonPathParts(criterion.path);
       if (wildcardParts) {
         const [first, ...rest] = wildcardParts.map(sqliteJsonPath);
@@ -184,13 +190,12 @@ export async function advancedSearchCondition(
         const items = rest.map((_, i) => `json_each(${pageAlias}.lect, ${i ? `item${i - 1}.fullkey || ` : ''}?) item${i}`);
         plain = `EXISTS (
           SELECT 1 FROM ${items.join(', ')}
-          WHERE json_extract(${pageAlias}.lect, item${last}.fullkey || ?) ${operator} ?
+          WHERE ${matches(`item${last}.fullkey || ?`)}
         )`;
-        plainParams.push(...paths, pattern);
+        plainParams.push(...paths.slice(0, -1), ...matchParams(paths[paths.length - 1]));
       } else {
-        const path = sqliteJsonPath(criterion.path);
-        plain = `json_extract(${pageAlias}.lect, ?) ${operator} ?`;
-        plainParams.push(path, pattern);
+        plain = matches('?');
+        plainParams.push(...matchParams(sqliteJsonPath(criterion.path)));
       }
       if (declared.length) {
         // Types declaring the field match by token only (nothing, for a
@@ -203,7 +208,7 @@ export async function advancedSearchCondition(
       }
     } else {
       conditions.push(`(${pageAlias}.name ${operator} ? OR ${pageAlias}.lect ${operator} ?${sealed ? ` OR ${sealed.sql}` : ''})`);
-      params.push(pattern, pattern, ...(sealed?.params ?? []));
+      params.push(pattern, jsonPattern, ...(sealed?.params ?? []));
     }
   }
 
