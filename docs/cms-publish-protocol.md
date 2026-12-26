@@ -692,8 +692,6 @@ It does not yet follow these points:
 
 - A plugin target cannot be asked what it holds. A withdrawal that it missed is not
   repeated by itself, but waits for an administrator (6).
-- When it repeats a failed publication, it sends the draft as it is at that time, also
-  when it was saved since (5.3).
 - Between the moment a field is labelled and the background job that encrypts older
   values, a type with `ciphertext` can be published with a readable value (4.1). The
   same job then corrects the copy.

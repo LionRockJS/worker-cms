@@ -7,7 +7,8 @@
 // request: it rechecks the actor's authority and re-sends the target's CURRENT
 // state through the ordinary publish path (approvals, classification and
 // regulated gates included) under the same operation id. Targets a later
-// operation has touched belong to that operation and are left alone.
+// operation has touched belong to that operation and are left alone. So are
+// pages saved since: nobody decided to publish what the draft holds now.
 // ============================================================
 
 import type { AuditActor, Env, Page } from '../../types';
@@ -103,12 +104,16 @@ export async function reconcileOperation(env: Env, operation: OperationRecord, a
     return 'withheld' as const;
   };
   let failed: boolean;
+  let targets = operation.targets;
   if (operation.kind === 'publish.page') {
-    const pages = await draftPagesByUuids(env, ids);
+    const drafts = await draftPagesByUuids(env, ids);
+    const pages = drafts.filter((page) => page.updated_at <= operation.createdAt);
     if (!pages.length) {
-      await resolveOperation(env, operation.id, 'abandoned');
-      return 'abandoned';
+      const resolution = drafts.length ? 'superseded' : 'abandoned';
+      await resolveOperation(env, operation.id, resolution);
+      return resolution;
     }
+    targets = targets.filter((uuid) => !ids.includes(uuid) || pages.some((page) => page.uuid === uuid));
     const outcome = await publishPagesToTargets(env, pages, actor, undefined, scope);
     // A plugin that is away can come back, so its page types are tried again.
     if (outcome.refusedRules) return 'retry';
@@ -130,7 +135,7 @@ export async function reconcileOperation(env: Env, operation: OperationRecord, a
   }
   if (failed) return 'retry';
   // The send reported done; confirm at the destination before closing it.
-  const confirmed = await lookupOperation(env, { ...operation, attempts: operation.attempts + 1 }, adapter);
+  const confirmed = await lookupOperation(env, { ...operation, targets, attempts: operation.attempts + 1 }, adapter);
   if (confirmed.result === 'applied' || confirmed.result === 'superseded') {
     await resolveOperation(env, operation.id, confirmed.result === 'superseded' ? 'superseded' : 'reapplied');
     return confirmed.result === 'superseded' ? 'superseded' : 'reapplied';
