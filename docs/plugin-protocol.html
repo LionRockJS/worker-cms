@@ -92,7 +92,7 @@ nav>ul{display:flex;gap:26px;padding:0 var(--gut);width:max-content}nav a{paddin
 </head>
 <body>
 <div class="bar"><a class="logo" href="https://0xcms.com/"><i>0x</i><span>0x<span>CMS</span></span></a>
-<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a><a href="https://0xcms.com/cms-core-protocol.html">Core protocol</a><a href="https://0xcms.com/plugin-protocol.html" aria-current="page">Plugin protocol</a></div></div>
+<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a><a href="https://0xcms.com/cms-core-protocol.html">Core protocol</a><a href="https://0xcms.com/cms-publish-protocol.html">Publish protocol</a><a href="https://0xcms.com/plugin-protocol.html" aria-current="page">Plugin protocol</a></div></div>
 <header id="top">
 <canvas id="net" aria-hidden="true"></canvas>
 <div class="intro">
@@ -408,7 +408,8 @@ MUST refuse to serve the asset (<code>409</code>) until it is approved again.</p
 <code>__proto__</code>, <code>prototype</code> or <code>constructor</code>. <code>&quot;*&quot;</code> is a scope only. It MUST NOT be
 used as a page type in a request.</p>
 <p><code>publishLect</code> applies to owned types only. When both lists are given, <code>keep</code>
-wins. Top-level keys that start with <code>_</code> always survive.</p>
+wins. With <code>keep</code>, <code>_type</code> and <code>_pointers</code> survive as well. No other key does, so a
+type that publishes its blocks MUST name <code>_blocks</code>.</p>
 <p><code>sensitiveFields</code> declares personal or health data in owned types:</p>
 <div class="code"><pre tabindex="0"><code class="json">{
   <i class="k">&quot;guest&quot;</i>: {
@@ -1224,7 +1225,8 @@ against loops.</li>
 <h2 id="12-publish-targets"><a href="#12-publish-targets"><span class="n">12.</span> Publish targets</a></h2>
 <p><em>Module: Publishing.</em> A plugin with <code>publishTarget: true</code> can receive published
 content, once an admin approves it (<a href="#121-what-a-target-receives">12.1</a>). These calls are <strong>awaited</strong>. A non-2xx answer is reported to the editor
-as a failed target.</p>
+as a failed target. What a snapshot holds, and when a page is published or withdrawn, is
+in the <a href="cms-publish-protocol.html">CMS Publish Protocol</a>.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Request</th><th>Body</th><th>Required</th></tr></thead>
 <tbody><tr><td data-l="Request"><code>POST /__plugin/publish/page</code></td><td data-l="Body">Snapshot</td><td data-l="Required">Yes</td></tr>
 <tr><td data-l="Request"><code>POST /__plugin/publish/remove</code></td><td data-l="Body"><code>{ &quot;uuid&quot;: &quot;...&quot; }</code></td><td data-l="Required">Yes</td></tr>

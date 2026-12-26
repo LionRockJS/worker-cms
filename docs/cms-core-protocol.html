@@ -92,7 +92,7 @@ nav>ul{display:flex;gap:26px;padding:0 var(--gut);width:max-content}nav a{paddin
 </head>
 <body>
 <div class="bar"><a class="logo" href="https://0xcms.com/"><i>0x</i><span>0x<span>CMS</span></span></a>
-<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a><a href="https://0xcms.com/cms-core-protocol.html" aria-current="page">Core protocol</a><a href="https://0xcms.com/plugin-protocol.html">Plugin protocol</a></div></div>
+<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a><a href="https://0xcms.com/cms-core-protocol.html" aria-current="page">Core protocol</a><a href="https://0xcms.com/cms-publish-protocol.html">Publish protocol</a><a href="https://0xcms.com/plugin-protocol.html">Plugin protocol</a></div></div>
 <header id="top">
 <canvas id="net" aria-hidden="true"></canvas>
 <div class="intro">
@@ -101,8 +101,8 @@ nav>ul{display:flex;gap:26px;padding:0 var(--gut);width:max-content}nav a{paddin
 the rules that change it: pages, structured content, content types, tags,
 languages, roles and the page lifecycle. It is written so that a developer can
 build a CMS in any language that holds the same content, gives the same results
-and runs the same plugins. How plugins call a CMS over HTTPS is in the companion
-document.</p>
+and runs the same plugins. How pages reach public sites, and how plugins call a CMS
+over HTTPS, is in the companion documents.</p>
 <p class="meta">Draft for publication<br>Reference CMS: Worker CMS</p></div></div>
 
 </header>
@@ -155,7 +155,7 @@ one record;</li>
 <li>the admin&#39;s own screens and URLs. The few that plugins use are in the
 plugin protocol, <a href="plugin-protocol.html#137-host-pages-and-actions">13.7</a>;</li>
 <li>how people sign in;</li>
-<li>the database that public sites read;</li>
+<li>the store that public sites read, see the <a href="cms-publish-protocol.html">publish protocol</a>;</li>
 <li>search, media, trash screens, background jobs and audit logs. Each CMS can
 build these its own way.</li>
 </ul>
@@ -485,8 +485,8 @@ counts, bulk actions, exports and plugins.</li>
                        +--+ &lt;---------------------+
                                   restore</code></pre></div>
 <p>Publishing copies a draft to one or more targets. It does not change the draft,
-and a later save does not change the published copy. The transport is in the
-plugin protocol, <a href="plugin-protocol.html#12-publish-targets">section 12</a>.</p>
+and a later save does not change the published copy. The rules are in the
+<a href="cms-publish-protocol.html">publish protocol</a>.</p>
 <h3 id="121-create"><a href="#121-create"><span class="n">12.1</span> Create</a></h3>
 <p>A CMS creates a page in this order: seed the lect (<a href="#62-seeding">6.2</a>), merge the given values
 (section <a href="#7-merging">7</a>), make the slug unique (<a href="#41-slug">4.1</a>), then store the page, its tags and its

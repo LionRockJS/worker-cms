@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<!-- Generated from cms-publish-protocol.md by tools/build-plugin-protocol.mjs. Edit the Markdown, then rebuild. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMS Publish Protocol</title>
+<meta name="claude:search" content="Technical specification of how a content management system publishes pages to a database or files, how public sites read them, and how sites send submissions back, with test vectors. Developers read it to build a compatible CMS or website. A long, near-black reference page with orange and blue accents, a section menu, tables and code samples, like an RFC or API spec.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@400;500&family=Geist+Mono:wght@400;500;700&display=swap">
+<style>
+/* Colours, fonts and panel styles are those of 0xcms.com (theme.css there). */
+:root{color-scheme:dark;--bg:#0e0e0e;--ink:#ecefe6;--text:#c8cbc3;--muted:#9a9f93;--line:rgb(236 239 230/.09);--line2:rgb(236 239 230/.2);--panel:rgb(236 239 230/.018);--orange:#ff7b00;--blue:#3da1ff;
+--sans:"Barlow",ui-sans-serif,system-ui,sans-serif;--head:"Barlow Condensed","Arial Narrow",ui-sans-serif,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--gut:max(20px,2.5vw)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:88px;scrollbar-color:#2a2a29 var(--bg);background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+::selection{background:var(--orange);color:var(--bg)}
+a{color:var(--orange);text-decoration:underline;text-decoration-color:rgb(255 123 0/.4);text-underline-offset:3px}a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+strong,em{color:var(--ink)}strong{font-weight:600}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+h1,h2{font-family:var(--head);font-weight:400;letter-spacing:-.04em;color:var(--ink);text-wrap:balance;margin:0}
+h1{font-size:clamp(60px,9vw,104px);line-height:1}h1 span{display:block;color:var(--muted)}
+h2{font-size:clamp(42px,5vw,60px);line-height:1.05;margin-top:104px}
+h3{font:500 27px/1.2 var(--head);letter-spacing:-.01em;color:var(--ink);margin:56px 0 0}
+h2 a,h3 a{color:inherit;text-decoration:none}h2 a:hover,h3 a:hover{color:var(--orange)}
+.n{color:var(--muted)}h3 code{font-size:.72em;font-weight:500}
+code,pre{font-family:var(--mono)}code{font-size:.85em;color:var(--ink);overflow-wrap:anywhere}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:28px;min-height:68px;padding:0 var(--gut);background:rgb(14 14 14/.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);font:14px var(--mono)}
+.bar a{color:var(--muted);text-decoration:none;flex:none;padding:12px 0}.bar a:hover,.bar [aria-current]{color:var(--orange)}
+.bar .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;color:var(--ink)}.logo i{display:grid;place-items:center;width:36px;height:36px;border-radius:6px;border:1px solid rgb(154 159 147/.4);background:rgb(255 123 0/.12);color:var(--orange);font:700 13px var(--mono)}.logo span span{color:var(--muted)}
+.bar div{display:flex;gap:30px;overflow-x:auto}
+header{position:relative;isolation:isolate;padding:clamp(48px,7vw,96px) var(--gut) 0}
+header>*{max-width:1216px;margin-inline:auto}
+header::before{content:"";position:absolute;inset:0;z-index:-2;background:radial-gradient(rgb(236 239 230/.1) 1px,transparent 1px) 0 0/22px 22px;mask-image:radial-gradient(ellipse 80% 70% at 50% 0,#000 40%,transparent)}
+#net{position:absolute;inset:0;width:100%;height:100%;max-width:none;z-index:-1;pointer-events:none}
+.intro .pill{display:inline-flex;align-items:center;gap:9px;margin:0 0 26px;padding:6px 16px;border:1px solid var(--line);border-radius:99px;background:var(--bg);color:var(--blue);font:13px/1.4 var(--mono)}.pill::before{content:"";width:8px;height:8px;border-radius:9px;background:var(--blue)}
+.intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 64px;align-items:end}
+.intro p{margin:0;font-size:18px;color:var(--text)}.intro .meta{margin-top:18px;font:13px/1.8 var(--mono);color:var(--muted)}.meta code{font-size:1em;color:var(--ink)}
+.arch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,1fr);align-items:center;margin-top:clamp(36px,5vw,64px);padding:clamp(20px,3vw,40px);border:1px solid var(--line);border-radius:10px;background:rgb(18 18 18/.9)}
+.arch>div{align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:24px;border:1px solid;border-radius:8px;text-align:center;font:14px/1.7 var(--mono);color:var(--text)}
+.arch b{font:400 clamp(40px,5vw,60px)/1 var(--head);letter-spacing:-.03em}
+.host{border-color:rgb(61 161 255/.5)!important;background:rgb(61 161 255/.07)}.host b{color:var(--blue)}
+.plug{border-color:rgb(255 123 0/.5)!important;background:rgb(255 123 0/.08)}.plug b{color:var(--orange)}
+.arch ul{list-style:none;margin:0;padding:0 14px}
+.arch li{--c:var(--blue);position:relative;padding:9px 12px 13px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font:13px/1.6 var(--mono);color:var(--muted)}.arch li code{font-size:1em}
+.arch .from{--c:var(--orange)}
+.arch li::before,.seq [class*="-"]>span:last-child::before{content:"";position:absolute;left:0;right:8px;bottom:4px;height:2px;background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 11px);background-size:200% 100%}
+.arch li::after,.seq [class*="-"]>span:last-child::after{content:"";position:absolute;right:0;bottom:0;border:5px solid transparent;border-left:8px solid var(--c);border-right:0}
+.arch .from::before,.seq .p-h>span:last-child::before{left:8px;right:0}
+.arch .from::after,.seq .p-h>span:last-child::after{right:auto;left:0;border:5px solid transparent;border-right:8px solid var(--c);border-left:0}
+.page{display:grid;grid-template-columns:262px minmax(0,1fr);gap:64px;max-width:calc(1216px + 2*var(--gut));margin:auto;padding:0 var(--gut) 120px}
+nav{position:sticky;top:68px;align-self:start;max-height:calc(100vh - 68px);overflow-y:auto;scrollbar-width:thin;margin-top:72px;padding:28px 4px 24px 1px;font-size:15px;line-height:1.35}
+nav ul{list-style:none;margin:0;padding:0}nav a{display:block;padding:5px 0 5px 16px;text-decoration:none;color:var(--muted);border-left:1px solid var(--line2)}
+nav a:hover{color:var(--ink)}nav [aria-current]{color:var(--orange);border-color:var(--orange)}nav .n{color:inherit}
+nav ul ul{display:none;font-size:14px}nav ul ul a{padding-left:32px}nav .open>ul{display:block}nav code{font-size:.88em;color:inherit}
+main>h2:first-child{margin-top:96px}
+main>p,main>ul,main>ol{max-width:72ch}main li{margin:7px 0}main ul,main ol{padding-left:20px}main li::marker{color:var(--muted)}
+.scroll{overflow-x:auto;margin:24px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5}
+th,td{text-align:left;vertical-align:top;padding:12px 18px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}
+th{font:500 13px/1.5 var(--mono);color:var(--muted);border-color:var(--line2)}.pair td:first-child{width:34%}td:first-child code{overflow-wrap:break-word}
+.code{position:relative;margin:24px 0;border:1px solid var(--line);border-radius:10px;background:#121212;overflow:hidden}
+pre{margin:0;padding:22px 24px;overflow-x:auto;font-size:15px;line-height:1.75;color:var(--muted)}pre code{overflow-wrap:normal;color:inherit;font-size:13.5px}
+pre i{font-style:normal}.k{color:var(--orange)}.s{color:var(--blue)}
+.code button{position:absolute;top:0;right:0;min-height:44px;padding:0 18px;border:0;background:#121212;color:var(--muted);font:13px var(--mono);cursor:pointer}.code button:hover{color:var(--orange)}
+main .check{list-style:none;margin-left:-20px;padding-left:32px;position:relative}
+.check::before{content:"";position:absolute;left:0;top:5px;width:16px;height:16px;border:1px solid var(--muted);border-radius:4px}
+.seq{margin:24px 0;padding:18px 18px 22px;border:1px solid var(--line);border-radius:10px;background:#121212;font-size:15px;line-height:1.45}
+.heads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.heads b{justify-self:center;width:min(150px,92%);padding:9px 4px;border:1px solid var(--line2);border-radius:8px;font:500 15px var(--mono);color:var(--text)}.heads b:nth-child(2){border-color:rgb(61 161 255/.5);background:rgb(61 161 255/.07);color:var(--blue)}.heads b:nth-child(3){border-color:rgb(255 123 0/.5);background:rgb(255 123 0/.08);color:var(--orange)}
+main .seq ol{list-style:none;margin:0;padding:10px 0 0;background:linear-gradient(var(--line2),var(--line2)) calc(100%/6) 0/1px 100% no-repeat,linear-gradient(var(--line2),var(--line2)) 50% 0/1px 100% no-repeat,linear-gradient(var(--line2),var(--line2)) calc(500%/6) 0/1px 100% no-repeat}
+main .seq li{margin:0;padding:8px 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));text-align:center}
+.seq li>span:last-child{--c:var(--blue);background:#121212;padding:5px 8px;position:relative}.seq code{display:block}
+.seq .h>span:last-child{grid-column:3/5}.seq .p>span:last-child{grid-column:5/7}.seq .a-h>span:last-child{grid-column:2/4;--c:var(--muted)}
+.seq .h-p>span:last-child,.seq .p-h>span:last-child{grid-column:4/6}.seq .p-h>span:last-child{--c:var(--orange)}
+.seq [class*="-"]>span:last-child{padding-bottom:16px;margin-inline:2px}
+@media(max-width:940px){
+.page{display:block}
+nav{position:static;max-height:none;margin:36px calc(var(--gut)*-1) 0;padding:0;overflow-x:auto;border-block:1px solid var(--line);font:13px var(--mono)}
+nav>ul{display:flex;gap:26px;padding:0 var(--gut);width:max-content}nav a{padding:15px 0;border:0;white-space:nowrap}nav .open>ul{display:none}nav [aria-current]{color:var(--muted)}main>h2:first-child{margin-top:56px}}
+@media(max-width:760px){.intro{grid-template-columns:minmax(0,1fr)}
+.arch{grid-template-columns:44px minmax(0,1fr) 44px;padding:12px}.arch>div{padding:0;align-items:center}.arch>div span{display:none}.arch b{writing-mode:vertical-rl;font-size:32px;letter-spacing:0}.host b{transform:rotate(180deg)}.arch ul{padding:0 6px}.arch li{padding-inline:8px;font-size:12px}}
+@media(max-width:600px){.bar div{gap:20px;font-size:13px}.stack,.stack tbody{display:block}.stack thead{display:none}.stack tr{display:block;padding:12px 16px;border-bottom:1px solid var(--line)}.stack tr:last-child{border:0}
+.stack td{display:flow-root;border:0;padding:3px 0 3px 7.2em}.stack td::before{content:attr(data-l);float:left;width:6.9em;margin-left:-7.2em;color:var(--muted)}
+.stack td:empty{display:none}.pair td:first-child{width:42%}th,td{padding-inline:14px}h2{margin-top:80px}
+.seq{padding-inline:6px}.seq,.seq code{font-size:13px}.seq li>span:last-child{padding-inline:2px}}
+@media print{:root{color-scheme:light;--bg:#fff;--ink:#000;--text:#111;--muted:#555;--line:#ddd;--line2:#999;--orange:#a84f00;--blue:#0b5fa8}.bar,nav,.code button,#net,header::before{display:none}.page{display:block}.arch,.code,.seq,.code button,.seq li>span:last-child{background:#fff}h2,h3{break-after:avoid}tr,.seq{break-inside:avoid}pre{white-space:pre-wrap}}
+</style>
+</head>
+<body>
+<div class="bar"><a class="logo" href="https://0xcms.com/"><i>0x</i><span>0x<span>CMS</span></span></a>
+<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a><a href="https://0xcms.com/cms-core-protocol.html">Core protocol</a><a href="https://0xcms.com/cms-publish-protocol.html" aria-current="page">Publish protocol</a><a href="https://0xcms.com/plugin-protocol.html">Plugin protocol</a></div></div>
+<header id="top">
+<canvas id="net" aria-hidden="true"></canvas>
+<div class="intro">
+<div><p class="pill">Version 1 (draft)</p><h1>CMS Publish <span>Protocol</span></h1></div>
+<div><p>This document specifies how a content management system (CMS) makes pages public,
+the store that holds the published copies, and how public sites read that store
+and write submissions into it. It is written so that a developer can build a CMS
+that feeds existing sites, or a site that works with any CMS, in any language.</p>
+<p class="meta">Draft for publication<br>Reference CMS: Worker CMS</p></div></div>
+
+</header>
+<div class="page">
+<nav aria-label="Contents"><ul>
+<li><a href="#1-conventions"><span class="n">1.</span> Conventions</a></li>
+<li><a href="#2-scope"><span class="n">2.</span> Scope</a></li>
+<li><a href="#3-conformance"><span class="n">3.</span> Conformance</a></li>
+<li><a href="#4-the-snapshot"><span class="n">4.</span> The snapshot</a><ul><li><a href="#41-reducing-the-lect"><span class="n">4.1</span> Reducing the lect</a></li></ul></li>
+<li><a href="#5-publishing"><span class="n">5.</span> Publishing</a><ul><li><a href="#51-what-cannot-be-published"><span class="n">5.1</span> What cannot be published</a></li><li><a href="#52-carrying-it-out"><span class="n">5.2</span> Carrying it out</a></li><li><a href="#53-trying-again"><span class="n">5.3</span> Trying again</a></li></ul></li>
+<li><a href="#6-withdrawing"><span class="n">6.</span> Withdrawing</a></li>
+<li><a href="#7-tags"><span class="n">7.</span> Tags</a></li>
+<li><a href="#8-published-database"><span class="n">8.</span> Published database</a><ul><li><a href="#81-tables"><span class="n">8.1</span> Tables</a></li><li><a href="#82-writing"><span class="n">8.2</span> Writing</a></li></ul></li>
+<li><a href="#9-published-files"><span class="n">9.</span> Published files</a></li>
+<li><a href="#10-reading"><span class="n">10.</span> Reading</a><ul><li><a href="#101-which-pages-to-show"><span class="n">10.1</span> Which pages to show</a></li><li><a href="#102-finding-pages"><span class="n">10.2</span> Finding pages</a></li><li><a href="#103-showing-content"><span class="n">10.3</span> Showing content</a></li><li><a href="#104-caching"><span class="n">10.4</span> Caching</a></li></ul></li>
+<li><a href="#11-submissions"><span class="n">11.</span> Submissions</a><ul><li><a href="#111-writing-a-submission"><span class="n">11.1</span> Writing a submission</a></li><li><a href="#112-what-a-site-must-check"><span class="n">11.2</span> What a site must check</a></li><li><a href="#113-importing"><span class="n">11.3</span> Importing</a></li><li><a href="#114-afterwards"><span class="n">11.4</span> Afterwards</a></li></ul></li>
+<li><a href="#12-encrypted-values"><span class="n">12.</span> Encrypted values</a><ul><li><a href="#121-the-value"><span class="n">12.1</span> The value</a></li><li><a href="#122-the-keys"><span class="n">12.2</span> The keys</a></li></ul></li>
+<li><a href="#13-versioning-and-extension"><span class="n">13.</span> Versioning and extension</a></li>
+<li><a href="#14-security-considerations"><span class="n">14.</span> Security considerations</a></li>
+<li><a href="#appendix-a-test-vectors"><span class="n">Appendix A:</span> test vectors</a></li>
+<li><a href="#appendix-b-implementation-checklists"><span class="n">Appendix B:</span> implementation checklists</a></li>
+<li><a href="#appendix-c-reference-cms-notes"><span class="n">Appendix C:</span> reference CMS notes</a></li>
+</ul></nav>
+<main>
+<h2 id="1-conventions"><a href="#1-conventions"><span class="n">1.</span> Conventions</a></h2>
+<p>The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY and
+OPTIONAL are to be interpreted as described in RFC 2119 and RFC 8174 when, and
+only when, they appear in capitals.</p>
+<p>Page, lect, tag, taxonomy and the other content terms are defined in the
+<a href="cms-core-protocol.html#1-conventions">core protocol</a>. JSON is encoded as UTF-8.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Term">Target</td><td data-l="Meaning">A place the CMS publishes to: a database, a set of files or a plugin.</td></tr>
+<tr><td data-l="Term">Store</td><td data-l="Meaning">A target that sites read directly, in one of the two forms in sections <a href="#8-published-database">8</a> and 9.</td></tr>
+<tr><td data-l="Term">Snapshot</td><td data-l="Meaning">What the CMS sends to a target for one page.</td></tr>
+<tr><td data-l="Term">Published copy</td><td data-l="Meaning">The page as a target holds it.</td></tr>
+<tr><td data-l="Term">Site</td><td data-l="Meaning">A program that reads a store to show it to visitors.</td></tr>
+<tr><td data-l="Term">Submission</td><td data-l="Meaning">A record that a site writes into the store, such as a form answer.</td></tr></tbody></table></div>
+<h2 id="2-scope"><a href="#2-scope"><span class="n">2.</span> Scope</a></h2>
+<div class="code"><pre tabindex="0"><code>            snapshot            read
+  +-----+  ----------&gt; +-------+ --------&gt; +------+
+  | CMS |              | Store |           | Site |
+  +-----+ &lt;----------  +-------+ &lt;-------- +------+
+             import             submission</code></pre></div>
+<p>This document does not cover:</p>
+<ul>
+<li>drafts, versions and trash, see the core protocol,
+<a href="cms-core-protocol.html#12-page-lifecycle">section 12</a>;</li>
+<li>how a CMS sends a snapshot to a plugin, see the plugin protocol,
+<a href="plugin-protocol.html#12-publish-targets">section 12</a>;</li>
+<li>the public addresses, design and search of a site;</li>
+<li>how a CMS records failed operations, or who approves a publication.</li>
+</ul>
+<h2 id="3-conformance"><a href="#3-conformance"><span class="n">3.</span> Conformance</a></h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Role</th><th>Follows</th><th>OPTIONAL parts</th></tr></thead>
+<tbody><tr><td data-l="Role">CMS</td><td data-l="Follows">4 to 7, and 8 or 9</td><td data-l="OPTIONAL parts">The other store form, submissions (<a href="#11-submissions">11</a>), encrypted values (<a href="#12-encrypted-values">12</a>)</td></tr>
+<tr><td data-l="Role">Site that reads</td><td data-l="Follows">8 or 9, and 10</td><td data-l="OPTIONAL parts">Encrypted values (<a href="#12-encrypted-values">12</a>)</td></tr>
+<tr><td data-l="Role">Site that writes</td><td data-l="Follows">8 and 11</td><td data-l="OPTIONAL parts"></td></tr></tbody></table></div>
+<ul>
+<li>A CMS that publishes only to plugins follows 4 to 7 and needs no store.</li>
+<li>Submissions need the database. The files are read-only for sites.</li>
+<li>To run a site that already exists, a CMS MUST offer the form that the site reads.
+Every site known today reads the database (<a href="#8-published-database">8</a>) as SQLite.</li>
+</ul>
+<h2 id="4-the-snapshot"><a href="#4-the-snapshot"><span class="n">4.</span> The snapshot</a></h2>
+<p>A snapshot holds everything a target needs for one page, taken from the draft at one
+moment. The JSON form and its fields are in the plugin protocol,
+<a href="plugin-protocol.html#12-publish-targets">section 12</a>.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Part</th><th>Content</th></tr></thead>
+<tbody><tr><td data-l="Part"><code>page</code></td><td data-l="Content">The page fields of the core protocol, <a href="cms-core-protocol.html#4-page">section 4</a>. <code>lect</code> is reduced as in <a href="#41-reducing-the-lect">4.1</a></td></tr>
+<tr><td data-l="Part"><code>tags</code></td><td data-l="Content">The page&#39;s tag links, ordered by their weight</td></tr>
+<tr><td data-l="Part"><code>tagCatalogue</code></td><td data-l="Content">Each tag behind those links once, in full</td></tr>
+<tr><td data-l="Part"><code>publishedAt</code></td><td data-l="Content">Time of publishing, in ISO 8601 UTC</td></tr></tbody></table></div>
+<ul>
+<li><code>id</code> and <code>uuid</code> MUST be those of the draft. Pointers, parents and tag links are ids,
+so they work in the store only when the ids agree.</li>
+<li>Page access limits, versions and other data about editing MUST NOT be sent.</li>
+<li>All targets of one publication MUST get the same snapshot, apart from what the
+plugin protocol hides from a single plugin,
+<a href="plugin-protocol.html#121-what-a-target-receives">12.1</a>.</li>
+</ul>
+<h3 id="41-reducing-the-lect"><a href="#41-reducing-the-lect"><span class="n">4.1</span> Reducing the lect</a></h3>
+<p>A CMS MUST reduce the lect before it leaves for any target, in this order:</p>
+<ol>
+<li><strong>Field rule.</strong> Apply the <code>publishLect</code> rule of the page type, if it has one.
+<code>keep</code> leaves only the named top-level keys, and <code>drop</code> removes the named ones.
+When both are given, <code>keep</code> wins. With <code>keep</code>, <code>_type</code> and <code>_pointers</code> stay as
+well. No other key does, so <code>_blocks</code> MUST be named to be published.</li>
+<li><strong>Privacy labels.</strong> Remove each field that <code>sensitiveFields</code> labels, unless its
+type publishes encrypted values and the class is <code>pii</code>. Then its value stays
+encrypted (section <a href="#12-encrypted-values">12</a>). A <code>phi</code> field is removed in every case, and a readable
+value of a labelled field MUST NOT be sent.</li>
+</ol>
+<p>The second step comes last so that no field rule can bring a private field back. A
+type without rule or labels is sent whole.</p>
+<p>The rules come from the plugin that owns the type, see the plugin protocol,
+<a href="plugin-protocol.html#57-content-types">5.7</a>, or from the CMS itself. That section also
+says what applies while the plugin is away.</p>
+<p>A page&#39;s <code>name</code> and <code>slug</code> are not reduced. They are public, so personal data does
+not belong in them.</p>
+<h2 id="5-publishing"><a href="#5-publishing"><span class="n">5.</span> Publishing</a></h2>
+<p>Publishing is always a decision of a user who may do it, or of a plugin with
+approval. A save MUST NOT publish, except for a type listed in a plugin&#39;s
+<code>autoPublishTypes</code> when the page is already published.</p>
+<h3 id="51-what-cannot-be-published"><a href="#51-what-cannot-be-published"><span class="n">5.1</span> What cannot be published</a></h3>
+<p>A CMS MUST refuse the whole page, and send nothing to any target, when:</p>
+<ul>
+<li>it is an imported submission (<a href="#113-importing">11.3</a>), because its original is already in the store;</li>
+<li>the rules of its page type are not known (<a href="#41-reducing-the-lect">4.1</a>); or</li>
+<li>its type or one of its tags is classified as health data, if the CMS has such a
+classification, or that classification cannot be read.</li>
+</ul>
+<p>A refusal is not a failed target. The CMS MUST tell the user the reason, and MUST NOT
+announce <code>publish</code>.</p>
+<h3 id="52-carrying-it-out"><a href="#52-carrying-it-out"><span class="n">5.2</span> Carrying it out</a></h3>
+<ol>
+<li>Take the snapshot.</li>
+<li>Send it to each target that may receive the page type. One target that fails MUST
+NOT stop the others.</li>
+<li>Report the targets that failed, by name. When no target may receive the page, say
+so. It was not published.</li>
+<li>Announce <code>publish</code>, see the core protocol,
+<a href="cms-core-protocol.html#127-events">12.7</a>.</li>
+</ol>
+<ul>
+<li>Publishing the same page again replaces the copy completely. A field, link or tag
+that is no longer in the snapshot MUST be gone from it.</li>
+<li>The copy is found by <code>uuid</code>.</li>
+<li>Several pages MAY be sent together. Each page MUST be either fully written or not
+written.</li>
+</ul>
+<h3 id="53-trying-again"><a href="#53-trying-again"><span class="n">5.3</span> Trying again</a></h3>
+<p>A target can store the page and still fail to answer. Every operation MUST therefore
+be safe to repeat, and a CMS SHOULD give each one an id that it keeps on a repeat.</p>
+<p>A CMS MAY repeat a failed operation by itself. Before it does:</p>
+<ul>
+<li>It MUST check everything in <a href="#51-what-cannot-be-published">5.1</a> again, and that the user may still publish.</li>
+<li>It MUST NOT overwrite the result of a later operation on the same page.</li>
+<li>If the draft was saved since, it SHOULD leave the page to the user. The draft can
+hold unfinished text that nobody decided to publish.</li>
+</ul>
+<h2 id="6-withdrawing"><a href="#6-withdrawing"><span class="n">6.</span> Withdrawing</a></h2>
+<p>Withdrawing removes the copy with its links and keys from every target. It takes only
+the <code>uuid</code>.</p>
+<ul>
+<li>It MUST be sent to every target, also to one that may no longer receive the page
+type.</li>
+<li>Removing an unknown <code>uuid</code> succeeds.</li>
+<li>It MUST NOT remove a submission (<a href="#114-afterwards">11.4</a>), and the user MUST be told when nothing was
+withdrawn.</li>
+<li>A target that fails MUST be reported, because the page can still be public there.</li>
+<li>The CMS announces <code>unpublish</code>, see the core protocol,
+<a href="cms-core-protocol.html#127-events">12.7</a>.</li>
+<li>Files that the page shows stay where they are.</li>
+</ul>
+<p>Moving a page to trash withdraws it, see the core protocol,
+<a href="cms-core-protocol.html#124-trash">12.4</a>. A withdrawal can fail, so a page in trash can
+still have a copy. A CMS MUST NOT purge such a page and forget about it: it has to keep
+the <code>uuid</code> and repeat the withdrawal until it succeeds.</p>
+<h2 id="7-tags"><a href="#7-tags"><span class="n">7.</span> Tags</a></h2>
+<p>A store holds its own list of tags, with the ids of the CMS. A site needs it to turn
+a link into a name.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Change in the CMS</th><th>Change in the store</th></tr></thead>
+<tbody><tr><td data-l="Change in the CMS">A page is published</td><td data-l="Change in the store">The tags in <code>tagCatalogue</code> are added or replaced, before the links</td></tr>
+<tr><td data-l="Change in the CMS">A tag is created or changed</td><td data-l="Change in the store">That tag is added or replaced</td></tr>
+<tr><td data-l="Change in the CMS">A taxonomy&#39;s slug changes, or it is deleted</td><td data-l="Change in the store">All its tags are replaced</td></tr>
+<tr><td data-l="Change in the CMS">A tag is deleted</td><td data-l="Change in the store">The tag and its links are removed, and <code>parent_tag</code> becomes null on its children</td></tr></tbody></table></div>
+<ul>
+<li>Changes to tags SHOULD reach the store at once. They do not need a page to be
+published again.</li>
+<li>Taxonomies are not published. <code>taxonomy_slug</code> on a tag is the key to group by.</li>
+<li>A tag can arrive before its parent.</li>
+<li>A CMS SHOULD offer to send all tags again, for a store that missed some.</li>
+</ul>
+<p>Files hold tags inside each page, so there a renamed tag stays as it was until the
+page is published again.</p>
+<h2 id="8-published-database"><a href="#8-published-database"><span class="n">8.</span> Published database</a></h2>
+<p>The names below are part of this protocol, since sites query the tables directly.</p>
+<p>One database belongs to exactly one CMS. Two CMSs would mix up their ids, and each
+would import the pages of the other as submissions (<a href="#113-importing">11.3</a>).</p>
+<h3 id="81-tables"><a href="#81-tables"><span class="n">8.1</span> Tables</a></h3>
+<p><code>pages</code>:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Column</th><th>Type</th><th>Content</th></tr></thead>
+<tbody><tr><td data-l="Column"><code>id</code></td><td data-l="Type">64-bit integer, unique</td><td data-l="Content">Id of the draft. Negative for a submission</td></tr>
+<tr><td data-l="Column"><code>uuid</code></td><td data-l="Type">text, unique</td><td data-l="Content"><code>uuid</code> of the page</td></tr>
+<tr><td data-l="Column"><code>created_at</code></td><td data-l="Type">text</td><td data-l="Content">When the row was first written</td></tr>
+<tr><td data-l="Column"><code>updated_at</code></td><td data-l="Type">text</td><td data-l="Content">When the row was last written</td></tr>
+<tr><td data-l="Column"><code>name</code>, <code>slug</code></td><td data-l="Type">text</td><td data-l="Content">As in the draft. <code>slug</code> is <strong>not</strong> unique here</td></tr>
+<tr><td data-l="Column"><code>weight</code></td><td data-l="Type">number</td><td data-l="Content">Sort order</td></tr>
+<tr><td data-l="Column"><code>start</code>, <code>end</code>, <code>timezone</code></td><td data-l="Type">text or null</td><td data-l="Content">Publication window</td></tr>
+<tr><td data-l="Column"><code>page_type</code></td><td data-l="Type">text or null</td><td data-l="Content">Null means <code>default</code></td></tr>
+<tr><td data-l="Column"><code>lect</code></td><td data-l="Type">text or null</td><td data-l="Content">The reduced lect, encoded as JSON</td></tr>
+<tr><td data-l="Column"><code>page_id</code></td><td data-l="Type">64-bit integer or null</td><td data-l="Content">Parent page id</td></tr>
+<tr><td data-l="Column"><code>creator</code>, <code>editors</code></td><td data-l="Type">integer, text, or null</td><td data-l="Content">For the CMS only. It MAY leave them null</td></tr></tbody></table></div>
+<p><code>page_tags</code>:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Column</th><th>Type</th><th>Content</th></tr></thead>
+<tbody><tr><td data-l="Column"><code>id</code></td><td data-l="Type">64-bit integer, unique</td><td data-l="Content">Chosen by the store</td></tr>
+<tr><td data-l="Column"><code>uuid</code></td><td data-l="Type">text, unique</td><td data-l="Content"><code>uuid</code> of the link</td></tr>
+<tr><td data-l="Column"><code>page_id</code></td><td data-l="Type">64-bit integer</td><td data-l="Content"><code>id</code> in <code>pages</code></td></tr>
+<tr><td data-l="Column"><code>tag_id</code></td><td data-l="Type">64-bit integer</td><td data-l="Content"><code>id</code> in <code>tags</code></td></tr>
+<tr><td data-l="Column"><code>weight</code></td><td data-l="Type">number</td><td data-l="Content">Sort order of the link</td></tr>
+<tr><td data-l="Column"><code>created_at</code>, <code>updated_at</code></td><td data-l="Type">text</td><td data-l="Content">As in <code>pages</code></td></tr></tbody></table></div>
+<p><code>tags</code>:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Column</th><th>Type</th><th>Content</th></tr></thead>
+<tbody><tr><td data-l="Column"><code>id</code></td><td data-l="Type">64-bit integer, unique</td><td data-l="Content">Id of the tag in the CMS</td></tr>
+<tr><td data-l="Column"><code>uuid</code>, <code>slug</code></td><td data-l="Type">text, unique</td><td data-l="Content">As in the CMS</td></tr>
+<tr><td data-l="Column"><code>name</code>, <code>weight</code>, <code>taxonomy_slug</code>, <code>parent_tag</code>, <code>lect</code></td><td data-l="Type">as in the core protocol, <a href="cms-core-protocol.html#9-tags-and-taxonomies">section 9</a></td><td data-l="Content"><code>lect</code> is text, encoded as JSON</td></tr>
+<tr><td data-l="Column"><code>created_at</code>, <code>updated_at</code></td><td data-l="Type">text</td><td data-l="Content">As in <code>pages</code></td></tr></tbody></table></div>
+<p><code>published_page_keys</code> exists only with encrypted values, see <a href="#122-the-keys">12.2</a>.</p>
+<ul>
+<li><code>created_at</code> and <code>updated_at</code> are UTC, written as <code>2026-04-02 10:30:00</code>.</li>
+<li>The database MUST fill in <code>uuid</code>, <code>created_at</code> and <code>updated_at</code> when an insert leaves
+them out. Sites that write submissions rely on it.</li>
+<li>A database MAY have more columns and tables. A site MUST name the columns it reads
+and MUST NOT depend on others.</li>
+</ul>
+<h3 id="82-writing"><a href="#82-writing"><span class="n">8.2</span> Writing</a></h3>
+<ul>
+<li>The CMS MUST write the tags of a page before its links, so that no link points to
+nothing.</li>
+<li>The CMS MUST write a page, its links and its keys in one transaction.</li>
+<li>The CMS MUST NOT change or remove a row it did not write. The exceptions are in
+<a href="#113-importing">11.3</a> and 11.4.</li>
+<li>The CMS alone creates and changes the tables. A site MUST NOT.</li>
+</ul>
+<h2 id="9-published-files"><a href="#9-published-files"><span class="n">9.</span> Published files</a></h2>
+<p>The second form is a set of JSON files, for a site without a database:</p>
+<div class="scroll"><table class="pair"><thead><tr><th>File</th><th>Content</th></tr></thead>
+<tbody><tr><td data-l="File"><code>pages/&lt;uuid&gt;.json</code></td><td data-l="Content">One page</td></tr>
+<tr><td data-l="File"><code>index.json</code></td><td data-l="Content">A list of all pages</td></tr></tbody></table></div>
+<p>A page file has <code>uuid</code>, <code>name</code>, <code>slug</code>, <code>weight</code>, <code>start</code>, <code>end</code>, <code>timezone</code>,
+<code>page_type</code>, <code>lect</code>, <code>tags</code> and <code>published_at</code>. Here <code>lect</code> is an object, not text.
+Each entry of <code>tags</code> has the link&#39;s <code>uuid</code>, <code>tag_id</code> and <code>weight</code> and the tag&#39;s
+<code>slug</code>, <code>name</code> and <code>taxonomy_slug</code>.</p>
+<p>The index is <code>{ &quot;generated_at&quot;: &quot;...&quot;, &quot;pages&quot;: [...] }</code>. An entry has <code>uuid</code>, <code>name</code>,
+<code>slug</code>, <code>page_type</code>, <code>weight</code> and <code>published_at</code>. Its order has no meaning.</p>
+<ul>
+<li>The CMS MUST write the page file before the index. To withdraw a page it MUST remove
+the file before the entry.</li>
+<li>A site MUST treat a listed page without a file as withdrawn.</li>
+<li>The files carry no page <code>id</code> and no <code>page_id</code>. A site cannot follow pointers and
+parents in this form. A site that needs them reads the database.</li>
+<li>The window of a page is in its file and not in the index, so a site MUST read the
+file before it shows a page from the index.</li>
+</ul>
+<h2 id="10-reading"><a href="#10-reading"><span class="n">10.</span> Reading</a></h2>
+<h3 id="101-which-pages-to-show"><a href="#101-which-pages-to-show"><span class="n">10.1</span> Which pages to show</a></h3>
+<p>A store holds more than public pages. Submissions are in it, and so are pages that
+only one kind of site shows behind a signed link, such as the guests of an event.</p>
+<ul>
+<li>A site MUST have a list of the page types it shows, and MUST ignore every other type
+in pages, lists, tag pages, search and feeds. A list of types to hide is not enough:
+the next plugin brings a new one.</li>
+<li>A site MUST check the window of a page on each read, see the core protocol,
+<a href="cms-core-protocol.html#42-publication-window">4.2</a>. A page that is <code>scheduled</code> or
+<code>ended</code> MUST look the same as one that does not exist.</li>
+<li>A site MUST NOT show <code>creator</code>, <code>editors</code> or the lect keys <code>_modifier</code> and
+<code>_updated_at</code>.</li>
+</ul>
+<h3 id="102-finding-pages"><a href="#102-finding-pages"><span class="n">10.2</span> Finding pages</a></h3>
+<ul>
+<li><strong>By slug.</strong> Look for the type and the slug together. Two copies can share a slug,
+because a draft can be renamed and give its old slug to another page before either
+is published again. Take the one that was written last.</li>
+<li><strong>Lists.</strong> Order by <code>weight</code>, then by <code>name</code>. Pages of a tag are ordered by the
+weight of the link first.</li>
+<li><strong>Parents and pointers.</strong> Both hold page ids. The page behind an id can be a draft,
+withdrawn, outside its window, or of a type the site does not show. All of these
+count as no page.</li>
+<li><strong>Tags.</strong> <code>tag_id</code> can point to no tag, and <code>parent_tag</code> to no parent. A site MUST
+NOT drop a page because of it.</li>
+</ul>
+<h3 id="103-showing-content"><a href="#103-showing-content"><span class="n">10.3</span> Showing content</a></h3>
+<ul>
+<li>The rules for order, languages and changed fields are in the core protocol,
+<a href="cms-core-protocol.html#53-reading">5.3</a>. The translated name of a tag is in its lect.</li>
+<li>A lect is not safe HTML. A site MUST escape it, or sanitize it where rich text is
+allowed.</li>
+<li>A lect that cannot be read counts as empty.</li>
+<li>A media value such as <code>/media/2026/cover.jpg</code> is a path on the CMS. A site MUST put
+the CMS&#39;s origin in front, or serve the same files under that path itself.</li>
+</ul>
+<h3 id="104-caching"><a href="#104-caching"><span class="n">10.4</span> Caching</a></h3>
+<p>Nothing tells a site that a page was withdrawn, and a window can end at any minute. A
+site SHOULD therefore keep pages in caches for minutes at most, unless something clears
+the cache on a <code>publish</code> and <code>unpublish</code> event.</p>
+<h2 id="11-submissions"><a href="#11-submissions"><span class="n">11.</span> Submissions</a></h2>
+<p>A site can accept input, such as an answer to an invitation, without calling the CMS.
+It writes a row into the published database, and the CMS imports it later.</p>
+<h3 id="111-writing-a-submission"><a href="#111-writing-a-submission"><span class="n">11.1</span> Writing a submission</a></h3>
+<p>A submission is one new row in <code>pages</code>:</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Column</th><th>Value</th></tr></thead>
+<tbody><tr><td data-l="Column"><code>id</code></td><td data-l="Value">A <strong>negative</strong> integer, at least −(2^53 − 1). Random enough not to repeat</td></tr>
+<tr><td data-l="Column"><code>uuid</code></td><td data-l="Value">A new random one, or left out</td></tr>
+<tr><td data-l="Column"><code>created_at</code></td><td data-l="Value">Left out, or the current time. The import follows this order</td></tr>
+<tr><td data-l="Column"><code>name</code></td><td data-l="Value">A short label for editors, not empty</td></tr>
+<tr><td data-l="Column"><code>slug</code></td><td data-l="Value">Matches <code>^[a-z0-9-]+$</code></td></tr>
+<tr><td data-l="Column"><code>page_type</code></td><td data-l="Value">A type kept for submissions. It MUST NOT be a type that a site shows</td></tr>
+<tr><td data-l="Column"><code>lect</code></td><td data-l="Value">A valid lect, encoded as JSON</td></tr>
+<tr><td data-l="Column"><code>page_id</code></td><td data-l="Value">The published page it belongs to, or null</td></tr></tbody></table></div>
+<ul>
+<li>The site MUST only insert. It MUST NOT change or delete a row, not even its own. A
+correction is a new submission.</li>
+<li>It MUST NOT write to other tables.</li>
+<li>It MUST take <code>page_id</code> from a page it found in the store, never from the visitor
+without a check.</li>
+<li>An insert that fails because the <code>id</code> exists SHOULD be tried again with another id.</li>
+<li>It MAY read its own submissions, for example to show an earlier answer. It MUST
+expect labelled fields to be missing or encrypted after the import (<a href="#113-importing">11.3</a>).</li>
+</ul>
+<p>Negative ids keep submissions apart from pages. The CMS uses only positive ones.</p>
+<h3 id="112-what-a-site-must-check"><a href="#112-what-a-site-must-check"><span class="n">11.2</span> What a site must check</a></h3>
+<p>The CMS trusts nothing in a submission, but the site is the only one that sees the
+visitor. It MUST check there that the request is allowed, for example by a signed link,
+and it SHOULD limit size, number and rate.</p>
+<h3 id="113-importing"><a href="#113-importing"><span class="n">11.3</span> Importing</a></h3>
+<p>A CMS imports submissions regularly, and when a plugin asks for it, see the plugin
+protocol, <a href="plugin-protocol.html#101-publishing">10.1</a>.</p>
+<p>For each row with a negative id whose <code>uuid</code> it does not know:</p>
+<ol>
+<li>Create a draft with the same <code>uuid</code>, a new positive <code>id</code>, and the row&#39;s <code>name</code>,
+<code>slug</code>, window, <code>page_type</code>, <code>weight</code>, <code>lect</code> and <code>created_at</code>. A slug that is taken
+gets a number, see the core protocol, <a href="cms-core-protocol.html#41-slug">4.1</a>.</li>
+<li>Keep <code>page_id</code> if it is the id of a draft. Otherwise set it to null.</li>
+<li>Add a first version that marks the draft as an imported submission for good. The
+mark MUST survive edits, trash and restore.</li>
+<li>Announce <code>submission</code>, and not <code>create</code>.</li>
+</ol>
+<ul>
+<li>An import MUST be safe to repeat. The <code>uuid</code> tells whether a row was imported.</li>
+<li>A <code>uuid</code> in trash, or one that was erased (<a href="#114-afterwards">11.4</a>), MUST NOT be imported again.</li>
+<li>The CMS SHOULD NOT import a row with a positive id. That is a published copy whose
+page is gone, and it should be withdrawn (section <a href="#6-withdrawing">6</a>).</li>
+<li>The row stays in the store as it was written. The one exception is a type with
+privacy labels: once the draft is stored, the CMS MUST replace the row&#39;s lect with
+the reduced one (<a href="#41-reducing-the-lect">4.1</a>). Until then the store holds what the visitor sent.</li>
+</ul>
+<h3 id="114-afterwards"><a href="#114-afterwards"><span class="n">11.4</span> Afterwards</a></h3>
+<p>An imported submission can be edited and deleted like any draft. It cannot be published
+or withdrawn.</p>
+<ul>
+<li>Moving it to trash leaves the row in the store.</li>
+<li>Purging it MUST delete the row as well. The CMS MUST remember the <code>uuid</code> before it
+tries, repeat until it succeeds, and never import that <code>uuid</code> again, not even from a
+store that was restored from a backup.</li>
+</ul>
+<h2 id="12-encrypted-values"><a href="#12-encrypted-values"><span class="n">12.</span> Encrypted values</a></h2>
+<p><em>OPTIONAL.</em> A page type whose <code>sensitiveFields</code> says <code>&quot;publish&quot;: &quot;ciphertext&quot;</code> sends its
+<code>pii</code> fields encrypted. Only a site that holds the publish key can read them. A site
+without the key MUST treat such a value as missing and MUST NOT show the encrypted
+text.</p>
+<h3 id="121-the-value"><a href="#121-the-value"><span class="n">12.1</span> The value</a></h3>
+<p>An encrypted value is a string in place of a scalar:</p>
+<div class="code"><pre tabindex="0"><code>enc:1:&lt;key version&gt;:&lt;base64url( iv | ciphertext | tag )&gt;</code></pre></div>
+<ul>
+<li>AES-256-GCM, with an <code>iv</code> of 12 bytes and a <code>tag</code> of 16 bytes. Base64url has no
+padding.</li>
+<li>The key is the page&#39;s data key of that version (<a href="#122-the-keys">12.2</a>).</li>
+<li>The additional data is the UTF-8 text
+<code>0xcms/lect-field/v1|&lt;page uuid&gt;|&lt;field&gt;|&lt;language&gt;</code>. <code>field</code> is the path as it was
+declared, with <code>[*]</code> for a repeatable, such as <code>guests[*].email</code>. <code>language</code> is empty
+for a value that is not localized. A value copied elsewhere therefore does not open.</li>
+<li>The plain text is the JSON form of the scalar, so a number comes back as a number.</li>
+<li>Null and the empty string are not encrypted.</li>
+</ul>
+<h3 id="122-the-keys"><a href="#122-the-keys"><span class="n">12.2</span> The keys</a></h3>
+<p>Each page has its own data keys. The CMS writes them into the published database,
+wrapped, in the same transaction as the page:</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Column of <code>published_page_keys</code></th><th>Content</th></tr></thead>
+<tbody><tr><td data-l="Column of published_page_keys"><code>page_uuid</code></td><td data-l="Content"><code>uuid</code> of the page</td></tr>
+<tr><td data-l="Column of published_page_keys"><code>version</code></td><td data-l="Content">Integer from 1. Unique per page</td></tr>
+<tr><td data-l="Column of published_page_keys"><code>wrapped_dek</code></td><td data-l="Content">The data key, wrapped with AES-KW (RFC 3394), as base64url without padding</td></tr></tbody></table></div>
+<p>The wrapping key is derived from the <em>publish key</em>, 32 random bytes that the CMS and
+those sites share as a secret: HKDF with SHA-256, an empty salt, the info text
+<code>0xcms/publish-key-wrap/v1</code> and an output of 32 bytes.</p>
+<ul>
+<li>Publishing replaces all key rows of the page, and withdrawing removes them.</li>
+<li>Keys MUST NOT be sent to files or to plugins.</li>
+<li>A CMS MUST NOT publish encrypted values to the database when it has no publish key.</li>
+<li>To erase a page&#39;s personal data, a CMS destroys the data keys here and in its own
+storage.</li>
+</ul>
+<h2 id="13-versioning-and-extension"><a href="#13-versioning-and-extension"><span class="n">13.</span> Versioning and extension</a></h2>
+<p>This is version 1.</p>
+<ul>
+<li>New optional columns, tables and file fields MAY be added within a version. Sites
+MUST ignore what they do not know.</li>
+<li>Removing or changing the meaning of anything here requires a new version.</li>
+</ul>
+<h2 id="14-security-considerations"><a href="#14-security-considerations"><span class="n">14.</span> Security considerations</a></h2>
+<ul>
+<li><strong>The store is not public.</strong> It holds personal data, pages with a later <code>start</code> and
+types that need a signed link. A database MUST be reachable only by the CMS and its
+sites. The files MUST NOT be served to the public as they are, unless every page in
+them may be seen now.</li>
+<li><strong>Read access.</strong> A site that writes no submissions SHOULD have access that can only
+read.</li>
+<li><strong>Input.</strong> Everything in a submission comes from a stranger, and editors and plugins
+see it later. Whoever shows it MUST escape it.</li>
+<li><strong>Leftovers.</strong> A copy without a page in the CMS stays public, and nobody sees it in the
+admin. A CMS SHOULD compare the store with its drafts from time to time.</li>
+<li><strong>Erasure.</strong> A request to erase personal data has to reach the store, the files, the
+plugins that received the page and the submissions.</li>
+<li><strong>The publish key.</strong> Whoever has it and the database can read every encrypted value.
+Give it only to a site that must show such values.</li>
+</ul>
+<h2 id="appendix-a-test-vectors"><a href="#appendix-a-test-vectors"><span class="n">Appendix A:</span> test vectors</a></h2>
+<p>These are part of the protocol.</p>
+<p>Reducing the lect (<a href="#41-reducing-the-lect">4.1</a>):</p>
+<div class="code"><pre tabindex="0"><code class="json">[
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Without a rule the lect is sent whole&quot;</i>,
+    <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>, <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;text&quot;</i>, <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i> }] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>, <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;text&quot;</i>, <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i> }] }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;keep leaves the named keys, _type and _pointers&quot;</i>,
+    <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;event&quot;</i>: <i class="s">&quot;7&quot;</i> }, <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;text&quot;</i>, <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i> }], <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Ada&quot;</i> }, <i class="k">&quot;phone&quot;</i>: <i class="s">&quot;555&quot;</i> },
+    <i class="k">&quot;publishLect&quot;</i>: { <i class="k">&quot;keep&quot;</i>: [<i class="s">&quot;name&quot;</i>] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;event&quot;</i>: <i class="s">&quot;7&quot;</i> }, <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Ada&quot;</i> } }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An empty keep leaves no content&quot;</i>,
+    <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;file&quot;</i>, <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Contract&quot;</i> } },
+    <i class="k">&quot;publishLect&quot;</i>: { <i class="k">&quot;keep&quot;</i>: [] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;file&quot;</i> }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;drop removes the named keys&quot;</i>,
+    <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>, <i class="k">&quot;passcode&quot;</i>: <i class="s">&quot;1234&quot;</i> },
+    <i class="k">&quot;publishLect&quot;</i>: { <i class="k">&quot;drop&quot;</i>: [<i class="s">&quot;passcode&quot;</i>] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i> }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;keep wins over drop&quot;</i>,
+    <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>, <i class="k">&quot;place&quot;</i>: <i class="s">&quot;Hall&quot;</i> },
+    <i class="k">&quot;publishLect&quot;</i>: { <i class="k">&quot;keep&quot;</i>: [<i class="s">&quot;date&quot;</i>], <i class="k">&quot;drop&quot;</i>: [<i class="s">&quot;date&quot;</i>] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i> }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Labelled fields are removed, also when keep names them&quot;</i>,
+    <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;a@example.com&quot;</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;new&quot;</i>, <i class="k">&quot;visits&quot;</i>: [{ <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;note&quot;</i>: <i class="s">&quot;x&quot;</i>, <i class="k">&quot;day&quot;</i>: <i class="s">&quot;1&quot;</i> }] },
+    <i class="k">&quot;publishLect&quot;</i>: { <i class="k">&quot;keep&quot;</i>: [<i class="s">&quot;email&quot;</i>, <i class="s">&quot;status&quot;</i>, <i class="s">&quot;visits&quot;</i>] },
+    <i class="k">&quot;sensitiveFields&quot;</i>: { <i class="k">&quot;fields&quot;</i>: { <i class="k">&quot;email&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;pii&quot;</i> }, <i class="k">&quot;visits[*].note&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;phi&quot;</i> } } },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;new&quot;</i>, <i class="k">&quot;visits&quot;</i>: [{ <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;day&quot;</i>: <i class="s">&quot;1&quot;</i> }] }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;ciphertext keeps encrypted pii and still removes phi&quot;</i>,
+    <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg&quot;</i>, <i class="k">&quot;diagnosis&quot;</i>: <i class="s">&quot;x&quot;</i> },
+    <i class="k">&quot;sensitiveFields&quot;</i>: { <i class="k">&quot;publish&quot;</i>: <i class="s">&quot;ciphertext&quot;</i>, <i class="k">&quot;fields&quot;</i>: { <i class="k">&quot;email&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;pii&quot;</i> }, <i class="k">&quot;diagnosis&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;phi&quot;</i> } } },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg&quot;</i> }
+  }
+]</code></pre></div>
+<p>Window (<a href="#101-which-pages-to-show">10.1</a>). <code>now</code> is in UTC, and every page is published:</p>
+<div class="code"><pre tabindex="0"><code class="json">[
+  { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;No window&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">null</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;live&quot;</i> },
+  { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Without a time zone the time is UTC&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T09:59:59Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-05-01T10:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;scheduled&quot;</i> },
+  { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Live at the exact start&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-05-01T10:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;live&quot;</i> },
+  { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Ended at the exact end&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">null</i>, <i class="k">&quot;end&quot;</i>: <i class="s">&quot;2026-05-01 10:00:00&quot;</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;ended&quot;</i> },
+  { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Offset as time zone&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T01:59:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-05-01T10:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;+0800&quot;</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;scheduled&quot;</i> },
+  { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Named time zone in summer time&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-07-01T08:30:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-07-01T09:30&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;Europe/London&quot;</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;live&quot;</i> },
+  { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Named time zone in winter time&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-01-15T08:30:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-01-15T09:30&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;Europe/London&quot;</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;scheduled&quot;</i> },
+  { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An offset in the value wins&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-05-01T10:00Z&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;Asia/Hong_Kong&quot;</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;live&quot;</i> },
+  { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A date alone starts at 00:00&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T00:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;live&quot;</i> },
+  { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;The end is checked first&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-06-01T00:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">&quot;2026-04-01T00:00&quot;</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;ended&quot;</i> },
+  { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An unreadable bound is ignored&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;soon&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;live&quot;</i> }
+]</code></pre></div>
+<p>Writing a page (<a href="#8-published-database">8</a>, <a href="#9-published-files">9</a>). Times that the store sets are left out, as are the ids of links:</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;snapshot&quot;</i>: {
+    <i class="k">&quot;page&quot;</i>: {
+      <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
+      <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-04-01T09:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;Asia/Hong_Kong&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
+      <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;event\&quot;,\&quot;_pointers\&quot;:{\&quot;venue\&quot;:\&quot;88\&quot;},\&quot;title\&quot;:{\&quot;en\&quot;:\&quot;Gala\&quot;}}&quot;</i>,
+      <i class="k">&quot;page_id&quot;</i>: <i class="s">1100</i>, <i class="k">&quot;creator&quot;</i>: <i class="s">null</i>, <i class="k">&quot;editors&quot;</i>: <i class="s">null</i>
+    },
+    <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i> }],
+    <i class="k">&quot;tagCatalogue&quot;</i>: [{
+      <i class="k">&quot;id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
+      <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;parent_tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;name\&quot;:{\&quot;fr\&quot;:\&quot;Conception\&quot;}}&quot;</i>
+    }],
+    <i class="k">&quot;publishedAt&quot;</i>: <i class="s">&quot;2026-04-02T10:30:00.000Z&quot;</i>
+  },
+  <i class="k">&quot;database&quot;</i>: {
+    <i class="k">&quot;pages&quot;</i>: [{
+      <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
+      <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-04-01T09:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;Asia/Hong_Kong&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
+      <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;event\&quot;,\&quot;_pointers\&quot;:{\&quot;venue\&quot;:\&quot;88\&quot;},\&quot;title\&quot;:{\&quot;en\&quot;:\&quot;Gala\&quot;}}&quot;</i>,
+      <i class="k">&quot;page_id&quot;</i>: <i class="s">1100</i>, <i class="k">&quot;creator&quot;</i>: <i class="s">null</i>, <i class="k">&quot;editors&quot;</i>: <i class="s">null</i>
+    }],
+    <i class="k">&quot;page_tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;page_id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i> }],
+    <i class="k">&quot;tags&quot;</i>: [{
+      <i class="k">&quot;id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
+      <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;parent_tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;name\&quot;:{\&quot;fr\&quot;:\&quot;Conception\&quot;}}&quot;</i>
+    }]
+  },
+  <i class="k">&quot;files&quot;</i>: {
+    <i class="k">&quot;pages/0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d.json&quot;</i>: {
+      <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
+      <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-04-01T09:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;Asia/Hong_Kong&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
+      <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;88&quot;</i> }, <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Gala&quot;</i> } },
+      <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i> }],
+      <i class="k">&quot;published_at&quot;</i>: <i class="s">&quot;2026-04-02T10:30:00.000Z&quot;</i>
+    },
+    <i class="k">&quot;index.json&quot;</i>: {
+      <i class="k">&quot;pages&quot;</i>: [{
+        <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
+        <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>, <i class="k">&quot;published_at&quot;</i>: <i class="s">&quot;2026-04-02T10:30:00.000Z&quot;</i>
+      }]
+    }
+  }
+}</code></pre></div>
+<p>Importing a submission (<a href="#11-submissions">11</a>). <code>row</code> is what the site inserts. <code>draft</code> is the page the CMS
+makes of it when page 1201 is a draft. Its <code>id</code> is new and positive:</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;row&quot;</i>: {
+    <i class="k">&quot;id&quot;</i>: -<i class="s">11657894412345</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Ada Lovelace&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;response-1201-1777629600000&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
+    <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;rsvp_response&quot;</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;rsvp_response\&quot;,\&quot;status\&quot;:\&quot;confirmed\&quot;}&quot;</i>, <i class="k">&quot;page_id&quot;</i>: <i class="s">1201</i>
+  },
+  <i class="k">&quot;draft&quot;</i>: {
+    <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Ada Lovelace&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;response-1201-1777629600000&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
+    <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;rsvp_response&quot;</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;rsvp_response\&quot;,\&quot;status\&quot;:\&quot;confirmed\&quot;}&quot;</i>, <i class="k">&quot;page_id&quot;</i>: <i class="s">1201</i>
+  }
+}</code></pre></div>
+<p>Encrypted values (<a href="#12-encrypted-values">12</a>). <code>publish_key</code> is the shared secret as base64url:</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;publish_key&quot;</i>: <i class="s">&quot;AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&quot;</i>,
+  <i class="k">&quot;page_uuid&quot;</i>: <i class="s">&quot;5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11&quot;</i>,
+  <i class="k">&quot;version&quot;</i>: <i class="s">1</i>,
+  <i class="k">&quot;wrapped_dek&quot;</i>: <i class="s">&quot;ybWNuunoDCqZgB3zH1RFHBvUuCJOk5gVRh42sO8-EKQuPy3Br7pU1w&quot;</i>,
+  <i class="k">&quot;values&quot;</i>: [
+    { <i class="k">&quot;field&quot;</i>: <i class="s">&quot;name&quot;</i>, <i class="k">&quot;language&quot;</i>: <i class="s">&quot;en&quot;</i>, <i class="k">&quot;encrypted&quot;</i>: <i class="s">&quot;enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg&quot;</i>, <i class="k">&quot;value&quot;</i>: <i class="s">&quot;Ada Lovelace&quot;</i> },
+    { <i class="k">&quot;field&quot;</i>: <i class="s">&quot;guests[*].age&quot;</i>, <i class="k">&quot;language&quot;</i>: <i class="s">&quot;&quot;</i>, <i class="k">&quot;encrypted&quot;</i>: <i class="s">&quot;enc:1:1:MjM0NTY3ODk6Ozw9y6VMc6eeZpwsgqWHPROkyv1U&quot;</i>, <i class="k">&quot;value&quot;</i>: <i class="s">36</i> }
+  ]
+}</code></pre></div>
+<h2 id="appendix-b-implementation-checklists"><a href="#appendix-b-implementation-checklists"><span class="n">Appendix B:</span> implementation checklists</a></h2>
+<p><strong>CMS</strong></p>
+<ul>
+<li class="check">Keeps the draft&#39;s ids for pages and tags (<a href="#4-the-snapshot">4</a>, <a href="#7-tags">7</a>)</li>
+<li class="check">Reduces the lect as in the test vectors, privacy labels last (<a href="#41-reducing-the-lect">4.1</a>)</li>
+<li class="check">Refuses submissions and types whose rules are not known (<a href="#51-what-cannot-be-published">5.1</a>)</li>
+<li class="check">Reports failed targets, and a page that no target may receive (<a href="#52-carrying-it-out">5.2</a>)</li>
+<li class="check">Replaces a copy completely and by <code>uuid</code> (<a href="#52-carrying-it-out">5.2</a>)</li>
+<li class="check">Repeats a failed operation only after checking again (<a href="#53-trying-again">5.3</a>)</li>
+<li class="check">Withdraws from every target, and before it forgets a purged page (<a href="#6-withdrawing">6</a>)</li>
+<li class="check">Sends changed and deleted tags at once (<a href="#7-tags">7</a>)</li>
+<li class="check">Writes tags before links, and a page with its links in one transaction (<a href="#82-writing">8.2</a>)</li>
+<li class="check">Writes a page file before the index (<a href="#9-published-files">9</a>)</li>
+<li class="check">Imports each submission once, under its <code>uuid</code> (<a href="#113-importing">11.3</a>)</li>
+<li class="check">Replaces labelled values in the store after an import (<a href="#113-importing">11.3</a>)</li>
+<li class="check">Deletes the row of a purged submission and never imports it again (<a href="#114-afterwards">11.4</a>)</li>
+<li class="check">Sends keys only to the database (<a href="#122-the-keys">12.2</a>)</li>
+</ul>
+<p><strong>Site that reads</strong></p>
+<ul>
+<li class="check">Shows only page types on its own list (<a href="#101-which-pages-to-show">10.1</a>)</li>
+<li class="check">Checks the window on each read (<a href="#101-which-pages-to-show">10.1</a>)</li>
+<li class="check">Copes with shared slugs and with ids that lead nowhere (<a href="#102-finding-pages">10.2</a>)</li>
+<li class="check">Escapes content, and adds the CMS&#39;s origin to media paths (<a href="#103-showing-content">10.3</a>)</li>
+<li class="check">Keeps caches short (<a href="#104-caching">10.4</a>)</li>
+<li class="check">Never shows an encrypted value (<a href="#12-encrypted-values">12</a>)</li>
+</ul>
+<p><strong>Site that writes</strong></p>
+<ul>
+<li class="check">Only inserts, only into <code>pages</code>, with a negative id (<a href="#111-writing-a-submission">11.1</a>)</li>
+<li class="check">Uses a page type that no site shows (<a href="#111-writing-a-submission">11.1</a>)</li>
+<li class="check">Checks the visitor and limits input (<a href="#112-what-a-site-must-check">11.2</a>)</li>
+</ul>
+<h2 id="appendix-c-reference-cms-notes"><a href="#appendix-c-reference-cms-notes"><span class="n">Appendix C:</span> reference CMS notes</a></h2>
+<p><em>Informative.</em> These describe Worker CMS and are not requirements.</p>
+<ul>
+<li>The code is in <code>src/features/publish</code>, and the tables are in
+<code>migrations/published</code>. The test vectors run against it in
+<code>test/cms-publish-protocol.test.ts</code>.</li>
+<li><code>PUBLISH_TARGETS</code> selects the stores: <code>d1</code> is the database and <code>r2</code> the files. The
+database is Cloudflare D1, which is SQLite.</li>
+<li>With <code>keep</code> it also leaves the key <code>_draft</code>.</li>
+<li>It adds the column <code>last_operation_id</code> to <code>pages</code> and <code>tags</code>, and the same id to the
+metadata of a page file, to find out whether an operation arrived.</li>
+<li>It does not lock <code>index.json</code>, so two publications at the same time can lose an entry.
+The next publication of that page adds it again.</li>
+<li>It imports up to 8 submissions per run and starts again from the first row once a day.
+The version action <code>ingest-submission</code> marks them. A page that a user pulls from the
+store by hand is marked <code>pull-published</code> and treated the same way.</li>
+</ul>
+<p>It does not yet follow these points:</p>
+<ul>
+<li>It imports every row whose <code>uuid</code> it does not know, also one with a positive id. If a
+page is purged while its copy is still there, the copy comes back as a submission
+and can then not be withdrawn (<a href="#6-withdrawing">6</a>, <a href="#113-importing">11.3</a>).</li>
+<li>When it repeats a failed publication, it sends the draft as it is at that time, also
+when it was saved since (<a href="#53-trying-again">5.3</a>).</li>
+<li>Between the moment a field is labelled and the background job that encrypts older
+values, a type with <code>ciphertext</code> can be published with a readable value (<a href="#41-reducing-the-lect">4.1</a>). The
+same job then corrects the copy.</li>
+<li>An imported submission keeps its slug when a draft already has it (<a href="#113-importing">11.3</a>).</li>
+<li>The admin reports success when a page had no target, or when a submission was not
+withdrawn (<a href="#52-carrying-it-out">5.2</a>, <a href="#6-withdrawing">6</a>).</li>
+</ul>
+</main>
+</div>
+<script>{
+const links=new Map([...document.querySelectorAll('nav a')].map(a=>[a.hash.slice(1),a]));
+const heads=[...document.querySelectorAll('main h2,main h3')];
+let current;
+const mark=()=>{
+  let now=heads[0];
+  for(const h of heads){if(h.getBoundingClientRect().top>150)break;now=h}
+  if(now===current)return;
+  current=now;
+  document.querySelectorAll('nav [aria-current]').forEach(a=>a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav .open').forEach(li=>li.classList.remove('open'));
+  const a=links.get(now.id),li=a.closest('nav>ul>li');
+  a.setAttribute('aria-current','true');li.classList.add('open');
+  const nav=a.closest('nav');
+  if(nav.scrollHeight>nav.clientHeight+1&&getComputedStyle(nav).position==='sticky')nav.scrollTop=a.offsetTop-nav.clientHeight/2;
+};
+addEventListener('scroll',mark,{passive:true});mark();
+for(const box of document.querySelectorAll('.code')){
+  const b=document.createElement('button');b.type='button';b.textContent='Copy';
+  b.onclick=async()=>{
+    try{await navigator.clipboard.writeText(box.querySelector('code').textContent);b.textContent='Copied'}
+    catch{b.textContent='Copy failed'}
+    setTimeout(()=>{b.textContent='Copy'},1500);
+  };
+  box.append(b);
+}
+// The drifting network behind 0xcms.com, here only behind the page header.
+const net=document.getElementById('net'),pen=net.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)');
+let dots=[],w=0,h=0,shown=true,frame=0;
+const draw=()=>{
+  pen.clearRect(0,0,w,h);pen.lineWidth=1;
+  for(const d of dots){d.x=(d.x+d.u+w)%w;d.y=(d.y+d.v+h)%h}
+  dots.forEach((d,i)=>{
+    for(const e of dots.slice(i+1)){const far=Math.hypot(d.x-e.x,d.y-e.y);if(far<130){pen.strokeStyle='rgb(236 239 230/'+(1-far/130)*.16+')';pen.beginPath();pen.moveTo(d.x,d.y);pen.lineTo(e.x,e.y);pen.stroke()}}
+    pen.fillStyle=i%7?'rgb(236 239 230/.45)':'rgb(255 123 0/.8)';pen.fillRect(d.x-1.5,d.y-1.5,3,3);
+  });
+  frame=shown&&!still.matches?requestAnimationFrame(draw):0;
+};
+const size=()=>{
+  const k=Math.min(devicePixelRatio||1,2);w=net.clientWidth;h=net.clientHeight;if(!w||!h)return;
+  net.width=w*k;net.height=h*k;pen.setTransform(k,0,0,k,0,0);
+  dots=Array.from({length:Math.min(80,Math.round(w*h/13000))},()=>({x:Math.random()*w,y:Math.random()*h,u:(Math.random()-.5)*.25,v:(Math.random()-.5)*.25}));
+  cancelAnimationFrame(frame);draw();
+};
+const resized=new ResizeObserver(size);resized.observe(net);
+const seen=new IntersectionObserver(([e])=>{shown=e.isIntersecting;cancelAnimationFrame(frame);if(shown&&w)draw()});seen.observe(net);
+}</script>
+</body>
+</html>

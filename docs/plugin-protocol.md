@@ -387,7 +387,8 @@ Page-type slugs MUST match `^[a-z][a-z0-9_-]{0,63}$` and MUST NOT be
 used as a page type in a request.
 
 `publishLect` applies to owned types only. When both lists are given, `keep`
-wins. Top-level keys that start with `_` always survive.
+wins. With `keep`, `_type` and `_pointers` survive as well. No other key does, so a
+type that publishes its blocks MUST name `_blocks`.
 
 `sensitiveFields` declares personal or health data in owned types:
 
@@ -1461,7 +1462,8 @@ plugin can lengthen a hold but MUST NOT be able to shorten one.
 
 *Module: Publishing.* A plugin with `publishTarget: true` can receive published
 content, once an admin approves it (12.1). These calls are **awaited**. A non-2xx answer is reported to the editor
-as a failed target.
+as a failed target. What a snapshot holds, and when a page is published or withdrawn, is
+in the [CMS Publish Protocol](cms-publish-protocol.md).
 
 | Request | Body | Required |
 | --- | --- | --- |

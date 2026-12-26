@@ -1,5 +1,5 @@
 // Builds the HTML page of a protocol from its Markdown in docs/, which stays the source.
-// Usage: node tools/build-plugin-protocol.mjs [plugin-protocol | cms-core-protocol]
+// Usage: node tools/build-plugin-protocol.mjs [plugin-protocol | cms-core-protocol | cms-publish-protocol]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Marked } from 'marked';
 
@@ -16,6 +16,12 @@ const doc = {
     title: 'CMS Core Protocol',
     heading: 'CMS Core <span>Protocol</span>',
     search: 'Technical specification of the content model of a content management system: pages, structured content, blueprints, merge rules, content types, tags, languages, roles and page lifecycle, with test vectors. Developers read it to build a compatible CMS.',
+    reference: 'Reference CMS: Worker CMS',
+  },
+  'cms-publish-protocol': {
+    title: 'CMS Publish Protocol',
+    heading: 'CMS Publish <span>Protocol</span>',
+    search: 'Technical specification of how a content management system publishes pages to a database or files, how public sites read them, and how sites send submissions back, with test vectors. Developers read it to build a compatible CMS or website.',
     reference: 'Reference CMS: Worker CMS',
   },
 }[name];
@@ -115,8 +121,8 @@ const md = new Marked({
       const html = this.parser.parseInline(tokens);
       // The protocols link to each other. Links to other files in this repository would be
       // dead wherever the page is hosted.
-      href = href.replace(/^((?:plugin|cms-core)-protocol)\.md(?=#|$)/, '$1.html');
-      if (/^(?:plugin|cms-core)-protocol\.html/.test(href)) return `<a href="${esc(href)}">${html}</a>`;
+      href = href.replace(/^((?:plugin|cms-core|cms-publish)-protocol)\.md(?=#|$)/, '$1.html');
+      if (/^(?:plugin|cms-core|cms-publish)-protocol\.html/.test(href)) return `<a href="${esc(href)}">${html}</a>`;
       return href.startsWith('#') || /^https?:/.test(href) ? `<a href="${esc(href)}">${html}</a>` : `<code>${html}</code>`;
     },
   },
@@ -296,7 +302,7 @@ const html = `<!DOCTYPE html>
 </head>
 <body>
 <div class="bar"><a class="logo" href="https://0xcms.com/"><i>0x</i><span>0x<span>CMS</span></span></a>
-<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a>${['cms-core-protocol', 'plugin-protocol'].map((n) => `<a href="https://0xcms.com/${n}.html"${n === name ? ' aria-current="page"' : ''}>${n === 'plugin-protocol' ? 'Plugin' : 'Core'} protocol</a>`).join('')}</div></div>
+<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a>${Object.entries({ 'cms-core-protocol': 'Core', 'cms-publish-protocol': 'Publish', 'plugin-protocol': 'Plugin' }).map(([n, label]) => `<a href="https://0xcms.com/${n}.html"${n === name ? ' aria-current="page"' : ''}>${label} protocol</a>`).join('')}</div></div>
 <header id="top">
 <canvas id="net" aria-hidden="true"></canvas>
 <div class="intro">

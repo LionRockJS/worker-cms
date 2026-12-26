@@ -3,14 +3,14 @@
 **Version:** 1 (draft)
 **Status:** Draft for publication
 **Reference CMS:** Worker CMS (this repository)
-**Companion:** [CMS Plugin Protocol](plugin-protocol.md)
+**Companions:** [CMS Publish Protocol](cms-publish-protocol.md), [CMS Plugin Protocol](plugin-protocol.md)
 
 This document specifies the content model of a content management system (CMS) and
 the rules that change it: pages, structured content, content types, tags,
 languages, roles and the page lifecycle. It is written so that a developer can
 build a CMS in any language that holds the same content, gives the same results
-and runs the same plugins. How plugins call a CMS over HTTPS is in the companion
-document.
+and runs the same plugins. How pages reach public sites, and how plugins call a CMS
+over HTTPS, is in the companion documents.
 
 ## Contents
 
@@ -66,7 +66,7 @@ depend on. It does not cover:
 - the admin's own screens and URLs. The few that plugins use are in the
   plugin protocol, [13.7](plugin-protocol.md#137-host-pages-and-actions);
 - how people sign in;
-- the database that public sites read;
+- the store that public sites read, see the [publish protocol](cms-publish-protocol.md);
 - search, media, trash screens, background jobs and audit logs. Each CMS can
   build these its own way.
 
@@ -491,8 +491,8 @@ Which events about a limited page reach a plugin is in the plugin protocol,
 ```
 
 Publishing copies a draft to one or more targets. It does not change the draft,
-and a later save does not change the published copy. The transport is in the
-plugin protocol, [section 12](plugin-protocol.md#12-publish-targets).
+and a later save does not change the published copy. The rules are in the
+[publish protocol](cms-publish-protocol.md).
 
 ### 12.1 Create
 
