@@ -9,7 +9,9 @@ This document specifies how a content management system (the *host*) and an
 independently deployed extension (a *plugin*) discover, authenticate and call
 each other over HTTPS. It is written so that a developer can build either side
 without reading the reference implementation: a new CMS that runs existing
-plugins, or a new plugin that runs on any conforming CMS.
+plugins, or a new plugin that runs on any conforming CMS. The content model that both
+sides share is in the companion document,
+[CMS Core Protocol](cms-core-protocol.md).
 
 ## Contents
 
@@ -58,7 +60,7 @@ they appear in capitals.
 | Tenant id | The host's canonical origin, such as `https://cms.example.com`. |
 | Pairwise secret | The shared secret for exactly one (host, plugin) pair. |
 | Page | The unit of content. Every page has a *page type*. |
-| Lect | A page's structured content, a JSON object (section 8). |
+| Lect | A page's structured content, a JSON object, see 8.2. |
 | Blueprint | The field declaration for a page type. |
 | Owned type | A page type declared in the plugin's own blueprint. |
 | Delegated type | A page type owned elsewhere that a plugin asks to read or write. |
@@ -195,7 +197,7 @@ Every other `/__plugin/*` route MUST require it.
 | --- | --- |
 | `id` | Stable user id, a number or string. Use this for identity |
 | `email`, `name` | Display values. A host MAY mask them as `***`, so a plugin MUST NOT rely on them. A plugin that needs the email asks for it, see 8.9 |
-| `role` | Comma-separated role names |
+| `role` | Comma-separated role names. Every host has `admin`, `editor`, `moderator` and `viewer`, see core protocol [11.2](cms-core-protocol.md#112-roles) |
 | `permissions` | Only the permissions **this plugin** declared and this user holds |
 | `pii_reveal` | Whether the user may see protected fields on the host. It grants the plugin nothing by itself, see 8.8 |
 | `acting_token` | OPTIONAL proof of this user's request, see 4.6 |
@@ -639,82 +641,41 @@ return a value, and a host MUST NOT show one.
 
 ## 8. Content model
 
+Sections 8.1 to 8.4 are defined by the [CMS Core Protocol](cms-core-protocol.md),
+version 1. A host MUST follow that document. A plugin MUST follow what it says about
+pages, lects, blueprints and merging. The rest of this section is about calls between
+the two.
+
 ### 8.1 Page
 
-```json
-{
-  "id": 1201,
-  "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d",
-  "page_type": "event",
-  "name": "Spring Gala",
-  "slug": "spring-gala",
-  "weight": 5,
-  "start": null,
-  "end": null,
-  "timezone": null,
-  "page_id": null,
-  "created_at": "2026-04-01 09:00:00",
-  "updated_at": "2026-04-02 10:30:00",
-  "lect": { "_type": "event", "date": "2026-05-01" }
-}
-```
-
-| Field | Meaning |
-| --- | --- |
-| `id` | Integer, unique in this host's draft store |
-| `uuid` | Stable across draft and published copies. Use it for external references |
-| `slug` | Unique. The host appends `-2`, `-3` and so on when needed |
-| `weight` | Sort order, lower first |
-| `start`, `end`, `timezone` | Publication window. `timezone` is an IANA name or a fixed offset such as `+0000` |
-| `page_id` | Parent page id, or null |
-| `lect` | Structured content |
+`Page` in this document is the object in core protocol
+[section 4](cms-core-protocol.md#4-page). That section also covers slugs, the
+publication window and parents.
 
 ### 8.2 Lect
 
-A lect is a flat JSON object:
+The `lect` of a page is defined in core protocol
+[section 5](cms-core-protocol.md#5-lect): attributes, localized fields, pointers,
+repeatables and blocks.
 
-| Content | Form | Example |
-| --- | --- | --- |
-| Attribute | Top-level scalar | `"date": "2026-05-01"` |
-| Localized field | Object keyed by language | `"title": { "en": "Gala", "fr": "Gala" }` |
-| Pointer | Page id **as a string** under `_pointers` | `"_pointers": { "venue": "88" }` |
-| Repeatable | Array of objects | `"speakers": [{ "_weight": 0, "name": { "en": "A" } }]` |
-| Block | Entry in `_blocks` | `{ "_type": "text", "_id": "...", "_weight": 0 }` |
-| Embedded tags | `_tags` | Host-defined |
-
-- Pointer values MUST be written as strings. Filters compare pointers as text, so
-  a host is not required to match the number `88` when asked for `88`. Readers
-  SHOULD accept both forms.
-- Keys that start with `_` are reserved for the protocol and the host.
-- Array members MUST be objects. A host drops scalar members.
-- `__proto__`, `prototype` and `constructor` MUST be removed at every level.
-- A host MAY add bookkeeping such as `_modifier` and `_updated_at`.
+A plugin can write content before it knows which languages the host uses. It SHOULD
+then use the language code `mis`, which every host supports. `GET /content-meta`
+(9.10) lists the languages.
 
 ### 8.3 Blueprint entries
 
-| Entry | Declares |
-| --- | --- |
-| `"@name"` or `"@name:type"` | Attribute |
-| `"*name"` or `"*name:type"` | Pointer to another page |
-| `"name"` or `"name:type"` | Localized field, rendered as `text` by default |
-| `{ "name": [entries] }` | Repeatable |
+The entries of a blueprint, and how a host seeds a new page from them, are defined
+in core protocol [section 6](cms-core-protocol.md#6-blueprints).
 
-`type` selects an editor field renderer. It does not change what is stored. A
-double underscore nests: `link__url` is stored at `link.url`.
-
-**Seeding.** The host seeds a new page from its blueprint, so each repeatable
-starts with one empty item. Readers MUST ignore items with no real value and MUST
-NOT use the length of an array as evidence that data exists.
+Each repeatable of a new page starts with one empty item. A plugin MUST ignore items
+with no real value and MUST NOT use the length of an array as evidence that data
+exists.
 
 ### 8.4 Merge rules
 
-Updates merge a partial lect into the stored one:
-
-1. Objects merge recursively.
-2. Arrays merge item by item by index, and the result takes the **incoming**
-   array's length. To add or remove an item, send the complete array.
-3. Scalars replace.
-4. Keys that are absent from the update keep their stored value.
+A host merges a partial lect into the stored one by core protocol
+[section 7](cms-core-protocol.md#7-merging). To add or remove an item of an array, a
+plugin MUST send the complete array.
 
 ### 8.5 Masked values
 
@@ -2114,7 +2075,7 @@ update cannot trigger it again.
 - [ ] Charges only users proven by an acting token (10.6), if it has credits
 - [ ] Refuses plugins that need an unsupported version and serves `/protocol` (16)
 - [ ] Implements every route in section 9 with the stated error codes
-- [ ] Follows the lect merge and seeding rules (8.3, 8.4)
+- [ ] Follows the core protocol, including its test vectors (8)
 - [ ] Preserves stored values when a mask is written back (8.5)
 - [ ] Refuses filters and searches that would give away labelled fields (8.6)
 - [ ] Offers email lookup only with its own approval, a limit and a log, if at all (8.7)

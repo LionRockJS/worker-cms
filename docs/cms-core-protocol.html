@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<!-- Generated from cms-core-protocol.md by tools/build-plugin-protocol.mjs. Edit the Markdown, then rebuild. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMS Core Protocol</title>
+<meta name="claude:search" content="Technical specification of the content model of a content management system: pages, structured content, blueprints, merge rules, content types, tags, languages, roles and page lifecycle, with test vectors. Developers read it to build a compatible CMS. A long, near-black reference page with orange and blue accents, a section menu, tables and code samples, like an RFC or API spec.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@400;500&family=Geist+Mono:wght@400;500;700&display=swap">
+<style>
+/* Colours, fonts and panel styles are those of 0xcms.com (theme.css there). */
+:root{color-scheme:dark;--bg:#0e0e0e;--ink:#ecefe6;--text:#c8cbc3;--muted:#9a9f93;--line:rgb(236 239 230/.09);--line2:rgb(236 239 230/.2);--panel:rgb(236 239 230/.018);--orange:#ff7b00;--blue:#3da1ff;
+--sans:"Barlow",ui-sans-serif,system-ui,sans-serif;--head:"Barlow Condensed","Arial Narrow",ui-sans-serif,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--gut:max(20px,2.5vw)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:88px;scrollbar-color:#2a2a29 var(--bg);background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+::selection{background:var(--orange);color:var(--bg)}
+a{color:var(--orange);text-decoration:underline;text-decoration-color:rgb(255 123 0/.4);text-underline-offset:3px}a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+strong,em{color:var(--ink)}strong{font-weight:600}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+h1,h2{font-family:var(--head);font-weight:400;letter-spacing:-.04em;color:var(--ink);text-wrap:balance;margin:0}
+h1{font-size:clamp(60px,9vw,104px);line-height:1}h1 span{display:block;color:var(--muted)}
+h2{font-size:clamp(42px,5vw,60px);line-height:1.05;margin-top:104px}
+h3{font:500 27px/1.2 var(--head);letter-spacing:-.01em;color:var(--ink);margin:56px 0 0}
+h2 a,h3 a{color:inherit;text-decoration:none}h2 a:hover,h3 a:hover{color:var(--orange)}
+.n{color:var(--muted)}h3 code{font-size:.72em;font-weight:500}
+code,pre{font-family:var(--mono)}code{font-size:.85em;color:var(--ink);overflow-wrap:anywhere}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:28px;min-height:68px;padding:0 var(--gut);background:rgb(14 14 14/.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);font:14px var(--mono)}
+.bar a{color:var(--muted);text-decoration:none;flex:none;padding:12px 0}.bar a:hover,.bar [aria-current]{color:var(--orange)}
+.bar .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;color:var(--ink)}.logo i{display:grid;place-items:center;width:36px;height:36px;border-radius:6px;border:1px solid rgb(154 159 147/.4);background:rgb(255 123 0/.12);color:var(--orange);font:700 13px var(--mono)}.logo span span{color:var(--muted)}
+.bar div{display:flex;gap:30px;overflow-x:auto}
+header{position:relative;isolation:isolate;padding:clamp(48px,7vw,96px) var(--gut) 0}
+header>*{max-width:1216px;margin-inline:auto}
+header::before{content:"";position:absolute;inset:0;z-index:-2;background:radial-gradient(rgb(236 239 230/.1) 1px,transparent 1px) 0 0/22px 22px;mask-image:radial-gradient(ellipse 80% 70% at 50% 0,#000 40%,transparent)}
+#net{position:absolute;inset:0;width:100%;height:100%;max-width:none;z-index:-1;pointer-events:none}
+.intro .pill{display:inline-flex;align-items:center;gap:9px;margin:0 0 26px;padding:6px 16px;border:1px solid var(--line);border-radius:99px;background:var(--bg);color:var(--blue);font:13px/1.4 var(--mono)}.pill::before{content:"";width:8px;height:8px;border-radius:9px;background:var(--blue)}
+.intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 64px;align-items:end}
+.intro p{margin:0;font-size:18px;color:var(--text)}.intro .meta{margin-top:18px;font:13px/1.8 var(--mono);color:var(--muted)}.meta code{font-size:1em;color:var(--ink)}
+.arch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,1fr);align-items:center;margin-top:clamp(36px,5vw,64px);padding:clamp(20px,3vw,40px);border:1px solid var(--line);border-radius:10px;background:rgb(18 18 18/.9)}
+.arch>div{align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:24px;border:1px solid;border-radius:8px;text-align:center;font:14px/1.7 var(--mono);color:var(--text)}
+.arch b{font:400 clamp(40px,5vw,60px)/1 var(--head);letter-spacing:-.03em}
+.host{border-color:rgb(61 161 255/.5)!important;background:rgb(61 161 255/.07)}.host b{color:var(--blue)}
+.plug{border-color:rgb(255 123 0/.5)!important;background:rgb(255 123 0/.08)}.plug b{color:var(--orange)}
+.arch ul{list-style:none;margin:0;padding:0 14px}
+.arch li{--c:var(--blue);position:relative;padding:9px 12px 13px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font:13px/1.6 var(--mono);color:var(--muted)}.arch li code{font-size:1em}
+.arch .from{--c:var(--orange)}
+.arch li::before,.seq [class*="-"]>span:last-child::before{content:"";position:absolute;left:0;right:8px;bottom:4px;height:2px;background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 11px);background-size:200% 100%}
+.arch li::after,.seq [class*="-"]>span:last-child::after{content:"";position:absolute;right:0;bottom:0;border:5px solid transparent;border-left:8px solid var(--c);border-right:0}
+.arch .from::before,.seq .p-h>span:last-child::before{left:8px;right:0}
+.arch .from::after,.seq .p-h>span:last-child::after{right:auto;left:0;border:5px solid transparent;border-right:8px solid var(--c);border-left:0}
+.page{display:grid;grid-template-columns:262px minmax(0,1fr);gap:64px;max-width:calc(1216px + 2*var(--gut));margin:auto;padding:0 var(--gut) 120px}
+nav{position:sticky;top:68px;align-self:start;max-height:calc(100vh - 68px);overflow-y:auto;scrollbar-width:thin;margin-top:72px;padding:28px 4px 24px 1px;font-size:15px;line-height:1.35}
+nav ul{list-style:none;margin:0;padding:0}nav a{display:block;padding:5px 0 5px 16px;text-decoration:none;color:var(--muted);border-left:1px solid var(--line2)}
+nav a:hover{color:var(--ink)}nav [aria-current]{color:var(--orange);border-color:var(--orange)}nav .n{color:inherit}
+nav ul ul{display:none;font-size:14px}nav ul ul a{padding-left:32px}nav .open>ul{display:block}nav code{font-size:.88em;color:inherit}
+main>h2:first-child{margin-top:96px}
+main>p,main>ul,main>ol{max-width:72ch}main li{margin:7px 0}main ul,main ol{padding-left:20px}main li::marker{color:var(--muted)}
+.scroll{overflow-x:auto;margin:24px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5}
+th,td{text-align:left;vertical-align:top;padding:12px 18px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}
+th{font:500 13px/1.5 var(--mono);color:var(--muted);border-color:var(--line2)}.pair td:first-child{width:34%}td:first-child code{overflow-wrap:break-word}
+.code{position:relative;margin:24px 0;border:1px solid var(--line);border-radius:10px;background:#121212;overflow:hidden}
+pre{margin:0;padding:22px 24px;overflow-x:auto;font-size:15px;line-height:1.75;color:var(--muted)}pre code{overflow-wrap:normal;color:inherit;font-size:13.5px}
+pre i{font-style:normal}.k{color:var(--orange)}.s{color:var(--blue)}
+.code button{position:absolute;top:0;right:0;min-height:44px;padding:0 18px;border:0;background:#121212;color:var(--muted);font:13px var(--mono);cursor:pointer}.code button:hover{color:var(--orange)}
+main .check{list-style:none;margin-left:-20px;padding-left:32px;position:relative}
+.check::before{content:"";position:absolute;left:0;top:5px;width:16px;height:16px;border:1px solid var(--muted);border-radius:4px}
+.seq{margin:24px 0;padding:18px 18px 22px;border:1px solid var(--line);border-radius:10px;background:#121212;font-size:15px;line-height:1.45}
+.heads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.heads b{justify-self:center;width:min(150px,92%);padding:9px 4px;border:1px solid var(--line2);border-radius:8px;font:500 15px var(--mono);color:var(--text)}.heads b:nth-child(2){border-color:rgb(61 161 255/.5);background:rgb(61 161 255/.07);color:var(--blue)}.heads b:nth-child(3){border-color:rgb(255 123 0/.5);background:rgb(255 123 0/.08);color:var(--orange)}
+main .seq ol{list-style:none;margin:0;padding:10px 0 0;background:linear-gradient(var(--line2),var(--line2)) calc(100%/6) 0/1px 100% no-repeat,linear-gradient(var(--line2),var(--line2)) 50% 0/1px 100% no-repeat,linear-gradient(var(--line2),var(--line2)) calc(500%/6) 0/1px 100% no-repeat}
+main .seq li{margin:0;padding:8px 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));text-align:center}
+.seq li>span:last-child{--c:var(--blue);background:#121212;padding:5px 8px;position:relative}.seq code{display:block}
+.seq .h>span:last-child{grid-column:3/5}.seq .p>span:last-child{grid-column:5/7}.seq .a-h>span:last-child{grid-column:2/4;--c:var(--muted)}
+.seq .h-p>span:last-child,.seq .p-h>span:last-child{grid-column:4/6}.seq .p-h>span:last-child{--c:var(--orange)}
+.seq [class*="-"]>span:last-child{padding-bottom:16px;margin-inline:2px}
+@media(max-width:940px){
+.page{display:block}
+nav{position:static;max-height:none;margin:36px calc(var(--gut)*-1) 0;padding:0;overflow-x:auto;border-block:1px solid var(--line);font:13px var(--mono)}
+nav>ul{display:flex;gap:26px;padding:0 var(--gut);width:max-content}nav a{padding:15px 0;border:0;white-space:nowrap}nav .open>ul{display:none}nav [aria-current]{color:var(--muted)}main>h2:first-child{margin-top:56px}}
+@media(max-width:760px){.intro{grid-template-columns:minmax(0,1fr)}
+.arch{grid-template-columns:44px minmax(0,1fr) 44px;padding:12px}.arch>div{padding:0;align-items:center}.arch>div span{display:none}.arch b{writing-mode:vertical-rl;font-size:32px;letter-spacing:0}.host b{transform:rotate(180deg)}.arch ul{padding:0 6px}.arch li{padding-inline:8px;font-size:12px}}
+@media(max-width:600px){.bar div{gap:20px;font-size:13px}.stack,.stack tbody{display:block}.stack thead{display:none}.stack tr{display:block;padding:12px 16px;border-bottom:1px solid var(--line)}.stack tr:last-child{border:0}
+.stack td{display:flow-root;border:0;padding:3px 0 3px 7.2em}.stack td::before{content:attr(data-l);float:left;width:6.9em;margin-left:-7.2em;color:var(--muted)}
+.stack td:empty{display:none}.pair td:first-child{width:42%}th,td{padding-inline:14px}h2{margin-top:80px}
+.seq{padding-inline:6px}.seq,.seq code{font-size:13px}.seq li>span:last-child{padding-inline:2px}}
+@media print{:root{color-scheme:light;--bg:#fff;--ink:#000;--text:#111;--muted:#555;--line:#ddd;--line2:#999;--orange:#a84f00;--blue:#0b5fa8}.bar,nav,.code button,#net,header::before{display:none}.page{display:block}.arch,.code,.seq,.code button,.seq li>span:last-child{background:#fff}h2,h3{break-after:avoid}tr,.seq{break-inside:avoid}pre{white-space:pre-wrap}}
+</style>
+</head>
+<body>
+<div class="bar"><a class="logo" href="https://0xcms.com/"><i>0x</i><span>0x<span>CMS</span></span></a>
+<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a><a href="https://0xcms.com/cms-core-protocol.html" aria-current="page">Core protocol</a><a href="https://0xcms.com/plugin-protocol.html">Plugin protocol</a></div></div>
+<header id="top">
+<canvas id="net" aria-hidden="true"></canvas>
+<div class="intro">
+<div><p class="pill">Version 1 (draft)</p><h1>CMS Core <span>Protocol</span></h1></div>
+<div><p>This document specifies the content model of a content management system (CMS) and
+the rules that change it: pages, structured content, content types, tags,
+languages, roles and the page lifecycle. It is written so that a developer can
+build a CMS in any language that holds the same content, gives the same results
+and runs the same plugins. How plugins call a CMS over HTTPS is in the companion
+document.</p>
+<p class="meta">Draft for publication<br>Reference CMS: Worker CMS</p></div></div>
+
+</header>
+<div class="page">
+<nav aria-label="Contents"><ul>
+<li><a href="#1-conventions"><span class="n">1.</span> Conventions</a></li>
+<li><a href="#2-scope"><span class="n">2.</span> Scope</a></li>
+<li><a href="#3-conformance"><span class="n">3.</span> Conformance</a></li>
+<li><a href="#4-page"><span class="n">4.</span> Page</a><ul><li><a href="#41-slug"><span class="n">4.1</span> Slug</a></li><li><a href="#42-publication-window"><span class="n">4.2</span> Publication window</a></li><li><a href="#43-parent"><span class="n">4.3</span> Parent</a></li></ul></li>
+<li><a href="#5-lect"><span class="n">5.</span> Lect</a><ul><li><a href="#51-rules-for-stored-content"><span class="n">5.1</span> Rules for stored content</a></li><li><a href="#52-reserved-keys"><span class="n">5.2</span> Reserved keys</a></li><li><a href="#53-reading"><span class="n">5.3</span> Reading</a></li></ul></li>
+<li><a href="#6-blueprints"><span class="n">6.</span> Blueprints</a><ul><li><a href="#61-entries"><span class="n">6.1</span> Entries</a></li><li><a href="#62-seeding"><span class="n">6.2</span> Seeding</a></li><li><a href="#63-blocks"><span class="n">6.3</span> Blocks</a></li></ul></li>
+<li><a href="#7-merging"><span class="n">7.</span> Merging</a></li>
+<li><a href="#8-content-types"><span class="n">8.</span> Content types</a><ul><li><a href="#81-sources"><span class="n">8.1</span> Sources</a></li><li><a href="#82-lists"><span class="n">8.2</span> Lists</a></li><li><a href="#83-names"><span class="n">8.3</span> Names</a></li><li><a href="#84-when-a-type-goes-away"><span class="n">8.4</span> When a type goes away</a></li></ul></li>
+<li><a href="#9-tags-and-taxonomies"><span class="n">9.</span> Tags and taxonomies</a></li>
+<li><a href="#10-languages"><span class="n">10.</span> Languages</a></li>
+<li><a href="#11-users-roles-and-permissions"><span class="n">11.</span> Users, roles and permissions</a><ul><li><a href="#111-users"><span class="n">11.1</span> Users</a></li><li><a href="#112-roles"><span class="n">11.2</span> Roles</a></li><li><a href="#113-permissions"><span class="n">11.3</span> Permissions</a></li><li><a href="#114-page-access"><span class="n">11.4</span> Page access</a></li></ul></li>
+<li><a href="#12-page-lifecycle"><span class="n">12.</span> Page lifecycle</a><ul><li><a href="#121-create"><span class="n">12.1</span> Create</a></li><li><a href="#122-save"><span class="n">12.2</span> Save</a></li><li><a href="#123-versions"><span class="n">12.3</span> Versions</a></li><li><a href="#124-trash"><span class="n">12.4</span> Trash</a></li><li><a href="#125-restore"><span class="n">12.5</span> Restore</a></li><li><a href="#126-purge"><span class="n">12.6</span> Purge</a></li><li><a href="#127-events"><span class="n">12.7</span> Events</a></li></ul></li>
+<li><a href="#13-versioning-and-extension"><span class="n">13.</span> Versioning and extension</a></li>
+<li><a href="#14-security-considerations"><span class="n">14.</span> Security considerations</a></li>
+<li><a href="#appendix-a-test-vectors"><span class="n">Appendix A:</span> test vectors</a></li>
+<li><a href="#appendix-b-implementation-checklists"><span class="n">Appendix B:</span> implementation checklists</a></li>
+<li><a href="#appendix-c-reference-cms-notes"><span class="n">Appendix C:</span> reference CMS notes</a></li>
+</ul></nav>
+<main>
+<h2 id="1-conventions"><a href="#1-conventions"><span class="n">1.</span> Conventions</a></h2>
+<p>The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY and
+OPTIONAL are to be interpreted as described in RFC 2119 and RFC 8174 when, and
+only when, they appear in capitals.</p>
+<ul>
+<li>Content is JSON, encoded as UTF-8.</li>
+<li>Regular expressions use ECMAScript syntax.</li>
+<li><em>Scalar</em> means a JSON string, number, boolean or null.</li>
+</ul>
+<div class="scroll"><table class="pair"><thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Term">CMS</td><td data-l="Meaning">The system that stores content and lets people edit it. The plugin protocol calls it the host.</td></tr>
+<tr><td data-l="Term">Page</td><td data-l="Meaning">The unit of content. Every page has a <em>page type</em>.</td></tr>
+<tr><td data-l="Term">Lect</td><td data-l="Meaning">A page&#39;s structured content, a JSON object (section <a href="#5-lect">5</a>).</td></tr>
+<tr><td data-l="Term">Blueprint</td><td data-l="Meaning">The list of fields a page type or block type declares (section <a href="#6-blueprints">6</a>).</td></tr>
+<tr><td data-l="Term">Block</td><td data-l="Meaning">A typed part of a page that an editor can add, remove and reorder.</td></tr>
+<tr><td data-l="Term">Taxonomy</td><td data-l="Meaning">A named group of tags.</td></tr>
+<tr><td data-l="Term">Draft</td><td data-l="Meaning">The working copy of a page, which editors change.</td></tr>
+<tr><td data-l="Term">Published copy</td><td data-l="Meaning">The copy of a page that was sent to public sites.</td></tr>
+<tr><td data-l="Term">Reader</td><td data-l="Meaning">Any program that reads content: a site, a plugin or an export tool.</td></tr></tbody></table></div>
+<h2 id="2-scope"><a href="#2-scope"><span class="n">2.</span> Scope</a></h2>
+<p>This document covers what plugins, public sites and content from another CMS
+depend on. It does not cover:</p>
+<ul>
+<li>how content is stored. A CMS MAY use any database, and need not store a page as
+one record;</li>
+<li>the admin&#39;s own screens and URLs. The few that plugins use are in the
+plugin protocol, <a href="plugin-protocol.html#137-host-pages-and-actions">13.7</a>;</li>
+<li>how people sign in;</li>
+<li>the database that public sites read;</li>
+<li>search, media, trash screens, background jobs and audit logs. Each CMS can
+build these its own way.</li>
+</ul>
+<h2 id="3-conformance"><a href="#3-conformance"><span class="n">3.</span> Conformance</a></h2>
+<p>A CMS conforms if it follows sections <a href="#4-page">4</a> to 12. These parts are OPTIONAL:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Part</th><th>Section</th><th>Without it</th></tr></thead>
+<tbody><tr><td data-l="Part">Types defined by an admin</td><td data-l="Section"><a href="#81-sources">8.1</a></td><td data-l="Without it">Types come only from the CMS itself and from plugins</td></tr>
+<tr><td data-l="Part">Custom roles</td><td data-l="Section"><a href="#112-roles">11.2</a></td><td data-l="Without it">Only the four standard roles exist</td></tr>
+<tr><td data-l="Part">Page access</td><td data-l="Section"><a href="#114-page-access">11.4</a></td><td data-l="Without it">Roles alone decide who can read and change a page</td></tr>
+<tr><td data-l="Part">Version history</td><td data-l="Section"><a href="#123-versions">12.3</a></td><td data-l="Without it">A save cannot be undone, and <code>if_lect</code> still works</td></tr></tbody></table></div>
+<p>A reader conforms if it follows sections <a href="#4-page">4</a> to 6 and 10.</p>
+<p>To run existing plugins, a CMS MUST also be a host in the plugin protocol. This
+document alone does not make plugins work.</p>
+<h2 id="4-page"><a href="#4-page"><span class="n">4.</span> Page</a></h2>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>,
+  <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>,
+  <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
+  <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>,
+  <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
+  <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
+  <i class="k">&quot;start&quot;</i>: <i class="s">null</i>,
+  <i class="k">&quot;end&quot;</i>: <i class="s">null</i>,
+  <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>,
+  <i class="k">&quot;page_id&quot;</i>: <i class="s">null</i>,
+  <i class="k">&quot;created_at&quot;</i>: <i class="s">&quot;2026-04-01 09:00:00&quot;</i>,
+  <i class="k">&quot;updated_at&quot;</i>: <i class="s">&quot;2026-04-02 10:30:00&quot;</i>,
+  <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i> }
+}</code></pre></div>
+<div class="scroll"><table class="pair"><thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Field"><code>id</code></td><td data-l="Meaning">Positive integer, at most 2^53 − 1. Unique among this CMS&#39;s drafts</td></tr>
+<tr><td data-l="Field"><code>uuid</code></td><td data-l="Meaning">Stable across draft, trash and published copies. Use it for external references</td></tr>
+<tr><td data-l="Field"><code>page_type</code></td><td data-l="Meaning">Slug of the page type, see <a href="#83-names">8.3</a>. <code>default</code> when none is given</td></tr>
+<tr><td data-l="Field"><code>name</code></td><td data-l="Meaning">Name shown to editors. REQUIRED and not empty</td></tr>
+<tr><td data-l="Field"><code>slug</code></td><td data-l="Meaning">See 4.1</td></tr>
+<tr><td data-l="Field"><code>weight</code></td><td data-l="Meaning">Number, default 5. Sort order, lower first</td></tr>
+<tr><td data-l="Field"><code>start</code>, <code>end</code>, <code>timezone</code></td><td data-l="Meaning">Publication window, see <a href="#42-publication-window">4.2</a></td></tr>
+<tr><td data-l="Field"><code>page_id</code></td><td data-l="Meaning">Parent page id, or null, see <a href="#43-parent">4.3</a></td></tr>
+<tr><td data-l="Field"><code>created_at</code>, <code>updated_at</code></td><td data-l="Meaning">Set by the CMS</td></tr>
+<tr><td data-l="Field"><code>lect</code></td><td data-l="Meaning">Structured content, see section <a href="#5-lect">5</a></td></tr></tbody></table></div>
+<p>The page&#39;s <code>name</code> is for editors and lists. A title for visitors belongs in the
+lect, where it can be translated.</p>
+<h3 id="41-slug"><a href="#41-slug"><span class="n">4.1</span> Slug</a></h3>
+<ul>
+<li>A slug MUST match <code>^[a-z0-9-]+$</code>.</li>
+<li>It MUST be unique among drafts of every page type. When a wanted slug is taken,
+the CMS appends <code>-2</code>, then <code>-3</code> and so on. It MUST NOT refuse the page.</li>
+<li>To make a slug from a name: lower-case it, replace each run of characters
+outside <code>a-z</code> and <code>0-9</code> with one <code>-</code>, then remove <code>-</code> from both ends. If nothing
+is left, use the page type.</li>
+</ul>
+<p>A caller MUST read the slug it was given from the response and not assume that it
+got the one it asked for.</p>
+<h3 id="42-publication-window"><a href="#42-publication-window"><span class="n">4.2</span> Publication window</a></h3>
+<p><code>start</code> and <code>end</code> are local date-times such as <code>2026-05-01T18:30</code>. The <code>T</code> MAY be a
+space, the seconds MAY be present, and the time MAY be left out, which means
+00:00. A value MAY end in <code>Z</code> or an offset such as <code>+08:00</code>, which then wins over
+<code>timezone</code>.</p>
+<p><code>timezone</code> is an IANA name such as <code>Asia/Hong_Kong</code>, or an offset such as <code>+0800</code>.
+When it is missing or not known, the time is read as UTC.</p>
+<p>The status of a page follows from the window, in this order:</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Status</th><th>When</th></tr></thead>
+<tbody><tr><td data-l="Status"><code>draft</code></td><td data-l="When">There is no published copy</td></tr>
+<tr><td data-l="Status"><code>ended</code></td><td data-l="When"><code>end</code> is now or earlier</td></tr>
+<tr><td data-l="Status"><code>scheduled</code></td><td data-l="When"><code>start</code> is later than now</td></tr>
+<tr><td data-l="Status"><code>live</code></td><td data-l="When">Otherwise</td></tr></tbody></table></div>
+<p>A bound that is null or cannot be read is ignored. The window does not publish
+anything by itself. A site that shows published pages MUST check it on each read.</p>
+<h3 id="43-parent"><a href="#43-parent"><span class="n">4.3</span> Parent</a></h3>
+<p><code>page_id</code> links a page to its parent in the same CMS. A CMS MUST refuse, or store
+as null, a parent that does not exist when the page is saved. The parent can go
+away later, so a reader MUST treat an id that matches no page as no parent.</p>
+<h2 id="5-lect"><a href="#5-lect"><span class="n">5.</span> Lect</a></h2>
+<p>A lect is a flat JSON object:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Content</th><th>Form</th><th>Example</th></tr></thead>
+<tbody><tr><td data-l="Content">Attribute</td><td data-l="Form">Top-level scalar</td><td data-l="Example"><code>&quot;date&quot;: &quot;2026-05-01&quot;</code></td></tr>
+<tr><td data-l="Content">Localized field</td><td data-l="Form">Object keyed by language</td><td data-l="Example"><code>&quot;title&quot;: { &quot;en&quot;: &quot;Gala&quot;, &quot;fr&quot;: &quot;Gala&quot; }</code></td></tr>
+<tr><td data-l="Content">Pointer</td><td data-l="Form">Id <strong>as a string</strong> under <code>_pointers</code></td><td data-l="Example"><code>&quot;_pointers&quot;: { &quot;venue&quot;: &quot;88&quot; }</code></td></tr>
+<tr><td data-l="Content">Repeatable</td><td data-l="Form">Array of objects</td><td data-l="Example"><code>&quot;speakers&quot;: [{ &quot;_weight&quot;: 0, &quot;name&quot;: { &quot;en&quot;: &quot;A&quot; } }]</code></td></tr>
+<tr><td data-l="Content">Block</td><td data-l="Form">Entry in <code>_blocks</code></td><td data-l="Example"><code>{ &quot;_type&quot;: &quot;text&quot;, &quot;_id&quot;: &quot;...&quot;, &quot;_weight&quot;: 0 }</code></td></tr>
+<tr><td data-l="Content">Embedded tags</td><td data-l="Form"><code>_tags</code></td><td data-l="Example">Defined by the CMS</td></tr></tbody></table></div>
+<p>An item of a repeatable and a block are lects too. They can hold attributes,
+localized fields, <code>_pointers</code> and repeatables of their own.</p>
+<h3 id="51-rules-for-stored-content"><a href="#51-rules-for-stored-content"><span class="n">5.1</span> Rules for stored content</a></h3>
+<ul>
+<li>Pointer values MUST be written as strings. Filters compare pointers as text, so
+a CMS is not required to match the number <code>88</code> when asked for <code>88</code>. Readers
+SHOULD accept both forms.</li>
+<li>Array members MUST be objects. A CMS drops scalar members.</li>
+<li>The keys <code>__proto__</code>, <code>prototype</code> and <code>constructor</code> MUST be removed at every
+level, in every programming language.</li>
+<li>A CMS MUST keep fields that the blueprint does not declare. A plugin can store
+its own fields, and a type can lose a field and get it back.</li>
+</ul>
+<h3 id="52-reserved-keys"><a href="#52-reserved-keys"><span class="n">5.2</span> Reserved keys</a></h3>
+<p>Keys that start with <code>_</code> are reserved for the protocol and the CMS.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Key"><code>_type</code></td><td data-l="Meaning">Page type or block type</td></tr>
+<tr><td data-l="Key"><code>_id</code></td><td data-l="Meaning">Opaque string that names a block. SHOULD be unique within the page</td></tr>
+<tr><td data-l="Key"><code>_name</code></td><td data-l="Meaning">A label for a block, shown to editors</td></tr>
+<tr><td data-l="Key"><code>_weight</code></td><td data-l="Meaning">Sort order of an item or block</td></tr>
+<tr><td data-l="Key"><code>_pointers</code></td><td data-l="Meaning">Pointers</td></tr>
+<tr><td data-l="Key"><code>_blocks</code></td><td data-l="Meaning">Blocks</td></tr>
+<tr><td data-l="Key"><code>_tags</code></td><td data-l="Meaning">Embedded tags</td></tr>
+<tr><td data-l="Key"><code>_modifier</code>, <code>_updated_at</code></td><td data-l="Meaning">OPTIONAL bookkeeping: the user id of the last save, 0 for a plugin, and its time</td></tr></tbody></table></div>
+<p>A block without <code>_type</code> is of type <code>default</code>. A block without <code>_weight</code> has its
+position in the array as its weight.</p>
+<p>A field SHOULD NOT be named <code>attributes</code>, <code>pointers</code>, <code>values</code>, <code>blocks</code> or <code>tags</code>.
+An older content shape used these keys, and a CMS that still reads it can mistake a
+lect for one.</p>
+<h3 id="53-reading"><a href="#53-reading"><span class="n">5.3</span> Reading</a></h3>
+<ul>
+<li><strong>Order.</strong> Items and blocks are ordered by <code>_weight</code>, lower first. Equal weights
+keep their array order, and a missing weight counts as 0. Readers MUST NOT rely
+on array order alone.</li>
+<li><strong>Language.</strong> To read a localized field in a language: use the value for that
+language if the key exists, then the value for the default content language,
+then an empty string. An empty value under an existing key counts as a value, so
+an editor can leave a translation blank on purpose.</li>
+<li><strong>Drift.</strong> A blueprint can change after content was stored. A reader that
+expects a localized field and finds a scalar SHOULD use the scalar for every
+language.</li>
+</ul>
+<h2 id="6-blueprints"><a href="#6-blueprints"><span class="n">6.</span> Blueprints</a></h2>
+<p>A blueprint is a JSON array of entries:</p>
+<div class="code"><pre tabindex="0"><code class="json">[
+  <i class="s">&quot;@date:date&quot;</i>,
+  <i class="s">&quot;*venue:page/venue&quot;</i>,
+  <i class="s">&quot;title&quot;</i>,
+  <i class="s">&quot;link__label&quot;</i>,
+  <i class="s">&quot;@link__url:url&quot;</i>,
+  { <i class="k">&quot;speakers&quot;</i>: [<i class="s">&quot;@email:email&quot;</i>, <i class="s">&quot;name&quot;</i>, <i class="s">&quot;*company:page/company&quot;</i>] }
+]</code></pre></div>
+<h3 id="61-entries"><a href="#61-entries"><span class="n">6.1</span> Entries</a></h3>
+<div class="scroll"><table class="pair"><thead><tr><th>Entry</th><th>Declares</th></tr></thead>
+<tbody><tr><td data-l="Entry"><code>&quot;@name&quot;</code> or <code>&quot;@name:type&quot;</code></td><td data-l="Declares">Attribute</td></tr>
+<tr><td data-l="Entry"><code>&quot;*name&quot;</code> or <code>&quot;*name:type&quot;</code></td><td data-l="Declares">Pointer to another page</td></tr>
+<tr><td data-l="Entry"><code>&quot;name&quot;</code> or <code>&quot;name:type&quot;</code></td><td data-l="Declares">Localized field</td></tr>
+<tr><td data-l="Entry"><code>{ &quot;name&quot;: [entries] }</code></td><td data-l="Declares">Repeatable</td></tr></tbody></table></div>
+<ul>
+<li><code>type</code> selects the control an editor sees. It MUST NOT change what is stored.
+Without one it is <code>text</code>, and for a pointer <code>page/basic</code>. A CMS that does not
+know a type MUST show a text control and MUST NOT refuse the blueprint.</li>
+<li>For a pointer, <code>page/&lt;type&gt;</code> names the page type it points to.</li>
+<li>A double underscore nests: <code>link__url</code> is stored at <code>link.url</code>. This applies to
+attributes and localized fields. A pointer keeps its name as it is:
+<code>*link__page</code> is stored at <code>_pointers.link__page</code>.</li>
+<li>Repeatables can nest. Editors and forms need to support only two levels.</li>
+</ul>
+<h3 id="62-seeding"><a href="#62-seeding"><span class="n">6.2</span> Seeding</a></h3>
+<p>A CMS seeds the lect of a new page from its blueprint, before it merges the
+values it was given (section <a href="#7-merging">7</a>):</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Entry</th><th>Seeded as</th></tr></thead>
+<tbody><tr><td data-l="Entry">The page itself</td><td data-l="Seeded as"><code>_type</code> set to the page type</td></tr>
+<tr><td data-l="Entry">Attribute</td><td data-l="Seeded as"><code>&quot;&quot;</code></td></tr>
+<tr><td data-l="Entry">Pointer</td><td data-l="Seeded as"><code>&quot;&quot;</code> under <code>_pointers</code></td></tr>
+<tr><td data-l="Entry">Localized field</td><td data-l="Seeded as"><code>{ &quot;&lt;default language&gt;&quot;: &quot;&quot; }</code></td></tr>
+<tr><td data-l="Entry">Repeatable</td><td data-l="Seeded as">One item with <code>_weight</code> 0, seeded from its own entries</td></tr></tbody></table></div>
+<p>So each repeatable starts with one empty item. Readers MUST ignore items with no
+real value and MUST NOT use the length of an array as evidence that data exists.</p>
+<p>A CMS MAY seed again on later saves, so that pages gain fields added to the
+blueprint. Stored values always win over seeded ones.</p>
+<p>A page type without a blueprint is seeded from the blueprint named <code>default</code>.</p>
+<h3 id="63-blocks"><a href="#63-blocks"><span class="n">6.3</span> Blocks</a></h3>
+<p>A block type has a blueprint of its own. A new block is seeded in the same way,
+with <code>_type</code> set to the block type, plus <code>_id</code>, <code>_name</code> and <code>_weight</code>. Its weight
+is one more than the highest weight among the page&#39;s blocks. A new item of a
+repeatable gets its weight in the same way.</p>
+<h2 id="7-merging"><a href="#7-merging"><span class="n">7.</span> Merging</a></h2>
+<p>A save or an update merges an incoming lect into the stored one:</p>
+<ol>
+<li>Objects merge recursively.</li>
+<li>Arrays merge item by item by index, and the result takes the <strong>incoming</strong>
+array&#39;s length. To add or remove an item, send the complete array.</li>
+<li>Scalars replace, null included. A scalar also replaces an object or array,
+and the other way round.</li>
+<li>Keys that are absent from the incoming lect keep their stored value.</li>
+</ol>
+<p>Both sides are first cleaned by the rules in <a href="#51-rules-for-stored-content">5.1</a>.</p>
+<p>There is one exception to rule 2. A CMS MAY treat an empty <code>_blocks</code> in the
+incoming lect as absent. A sender MUST NOT rely on <code>&quot;_blocks&quot;: []</code> to remove the
+last block.</p>
+<p>Because items merge by index, a sender that removes an item from the middle of a
+list MUST send every field of the items after it. A field left out keeps the value
+of the item that was at that index before.</p>
+<p>Appendix A has inputs and expected results.</p>
+<p>Masked values are handled before the merge, see the plugin protocol,
+<a href="plugin-protocol.html#85-masked-values">8.5</a>.</p>
+<h2 id="8-content-types"><a href="#8-content-types"><span class="n">8.</span> Content types</a></h2>
+<p>A CMS has one <em>effective</em> set of content types:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Part</th><th>Shape</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Part">Page types</td><td data-l="Shape"><code>{ [slug]: entries }</code></td><td data-l="Meaning">Blueprint of each page type</td></tr>
+<tr><td data-l="Part">Block types</td><td data-l="Shape"><code>{ [slug]: entries }</code></td><td data-l="Meaning">Blueprint of each block type</td></tr>
+<tr><td data-l="Part">Block lists</td><td data-l="Shape"><code>{ [page type]: slugs }</code></td><td data-l="Meaning">Blocks an editor can add to a page</td></tr>
+<tr><td data-l="Part">Taxonomies</td><td data-l="Shape"><code>{ [slug]: name }</code></td><td data-l="Meaning">See section <a href="#9-tags-and-taxonomies">9</a></td></tr>
+<tr><td data-l="Part">Taxonomy lists</td><td data-l="Shape"><code>{ [page type]: slugs }</code></td><td data-l="Meaning">Taxonomies an editor can use on a page</td></tr></tbody></table></div>
+<h3 id="81-sources"><a href="#81-sources"><span class="n">8.1</span> Sources</a></h3>
+<p>The set is built from these sources, in this order:</p>
+<ol>
+<li>types built into the CMS;</li>
+<li>types from plugins that an admin approved, see the plugin protocol,
+<a href="plugin-protocol.html#57-content-types">5.7</a>;</li>
+<li>types an admin defined, if the CMS supports them.</li>
+</ol>
+<p>A later source replaces an entry with the same slug as a whole. Blueprints are
+never merged. A CMS MUST NOT let a plugin or an admin replace a built-in type.</p>
+<p>A CMS MAY let an admin add blocks and taxonomies to the lists of a type from
+another source. These additions come last. They can only add, never remove.</p>
+<p>A change MUST reach every part of the CMS within a short time. One minute is
+RECOMMENDED as the limit.</p>
+<h3 id="82-lists"><a href="#82-lists"><span class="n">8.2</span> Lists</a></h3>
+<p>A page type without a block list offers every block type. One without a taxonomy
+list offers every taxonomy. The lists guide editors. A CMS MUST keep blocks and
+tags that are on a page but not in the lists.</p>
+<h3 id="83-names"><a href="#83-names"><span class="n">8.3</span> Names</a></h3>
+<p>Slugs of page types and block types MUST match <code>^[a-z][a-z0-9_-]{0,63}$</code> and MUST
+NOT be <code>prototype</code> or <code>constructor</code>. <code>*</code> is a scope in the plugin protocol and
+never a page type.</p>
+<p>A CMS MUST have a page type and a block type named <code>default</code>.</p>
+<h3 id="84-when-a-type-goes-away"><a href="#84-when-a-type-goes-away"><span class="n">8.4</span> When a type goes away</a></h3>
+<p>Removing a type, or the plugin that declares it, MUST NOT delete or change its
+pages. They keep their <code>page_type</code> and lect, and are edited with the <code>default</code>
+blueprint until the type is back.</p>
+<h2 id="9-tags-and-taxonomies"><a href="#9-tags-and-taxonomies"><span class="n">9.</span> Tags and taxonomies</a></h2>
+<p>A taxonomy has a <code>name</code> and a <code>slug</code>. Both are unique.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Tag field</th><th>Meaning</th></tr></thead>
+<tbody><tr><td data-l="Tag field"><code>id</code></td><td data-l="Meaning">Positive integer, unique among this CMS&#39;s tags</td></tr>
+<tr><td data-l="Tag field"><code>uuid</code></td><td data-l="Meaning">Stable across CMS and published copies</td></tr>
+<tr><td data-l="Tag field"><code>name</code></td><td data-l="Meaning">Name shown to editors. REQUIRED</td></tr>
+<tr><td data-l="Tag field"><code>slug</code></td><td data-l="Meaning">Unique among all tags, in every taxonomy</td></tr>
+<tr><td data-l="Tag field"><code>weight</code></td><td data-l="Meaning">Number, default 5. Sort order, lower first, then by name</td></tr>
+<tr><td data-l="Tag field"><code>taxonomy_slug</code></td><td data-l="Meaning">The taxonomy, or null</td></tr>
+<tr><td data-l="Tag field"><code>parent_tag</code></td><td data-l="Meaning">Id of the parent tag, or null</td></tr>
+<tr><td data-l="Tag field"><code>lect</code></td><td data-l="Meaning">Structured content. <code>name</code> holds the translated names</td></tr></tbody></table></div>
+<ul>
+<li>Pages refer to tags by id. Tags refer to their taxonomy by slug.</li>
+<li>A CMS MUST refuse a parent that would make a loop.</li>
+<li>Changing a taxonomy&#39;s slug MUST move its tags along.</li>
+<li>Deleting a taxonomy MUST keep its tags and set their <code>taxonomy_slug</code> to null.</li>
+<li>Deleting a tag MUST remove it from every page, in drafts and in trash, and set
+<code>parent_tag</code> to null on its children.</li>
+<li>The tags of a page are not part of its lect.</li>
+</ul>
+<h2 id="10-languages"><a href="#10-languages"><span class="n">10.</span> Languages</a></h2>
+<p>A CMS has a list of content languages and one default content language, which
+MUST be on the list.</p>
+<ul>
+<li>A code is a lower-case language tag that matches
+<code>^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$</code>, such as <code>en</code> or <code>zh-hant</code>. A CMS MUST accept
+other spellings on input, such as <code>zh_Hant</code>, and store the lower-case form.</li>
+<li>A CMS MUST support the code <code>mis</code>, which means that no language was stated. It MUST
+accept and keep content under <code>mis</code>, even when that is not on its list. <code>mis</code>
+SHOULD be the default. Existing plugins write under it without asking which
+languages are on, and with another default readers do not fall back to it (<a href="#53-reading">5.3</a>).</li>
+<li>Removing a language from the list MUST NOT delete the content stored in it.</li>
+<li>Changing the default language does not move content. Values stay under the code
+they were written with.</li>
+</ul>
+<p>The language of the admin&#39;s own interface is a separate choice. It MUST NOT change
+which content is read or written.</p>
+<h2 id="11-users-roles-and-permissions"><a href="#11-users-roles-and-permissions"><span class="n">11.</span> Users, roles and permissions</a></h2>
+<h3 id="111-users"><a href="#111-users"><span class="n">11.1</span> Users</a></h3>
+<p>A user has a stable <code>id</code>, a name, an email address and one or more roles. Only the
+<code>id</code> identifies a user. Several users can share an email address, and it can
+change.</p>
+<p>A CMS MUST check on every request that the user is still allowed to sign in and
+which roles they hold now.</p>
+<h3 id="112-roles"><a href="#112-roles"><span class="n">11.2</span> Roles</a></h3>
+<p>A user&#39;s roles are written as one string of comma-separated names, such as
+<code>editor,moderator</code>. Names are lower case and match
+<code>^[a-z0-9]+(?:-[a-z0-9]+)*$</code>. A user holds the permissions of all their roles
+together.</p>
+<p>A CMS MUST have these four roles under these names, because plugins use them to
+decide who sees what:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Role</th><th>Meant for</th><th>Default content permissions</th></tr></thead>
+<tbody><tr><td data-l="Role"><code>admin</code></td><td data-l="Meant for">Full control</td><td data-l="Default content permissions">Every permission, plugin permissions included</td></tr>
+<tr><td data-l="Role"><code>editor</code></td><td data-l="Meant for">People who write</td><td data-l="Default content permissions"><code>content:read</code>, <code>content:write</code>, <code>content:publish</code>, <code>content:delete</code>, <code>content:import</code>, <code>trash:restore</code>, <code>tag:write</code>, <code>taxonomy:write</code>, <code>media:upload</code></td></tr>
+<tr><td data-l="Role"><code>moderator</code></td><td data-l="Meant for">People who review</td><td data-l="Default content permissions"><code>content:read</code>, <code>content:publish</code>, <code>content:delete</code>, <code>trash:restore</code></td></tr>
+<tr><td data-l="Role"><code>viewer</code></td><td data-l="Meant for">People with an account only</td><td data-l="Default content permissions">None</td></tr></tbody></table></div>
+<ul>
+<li><code>admin</code> MUST always hold every permission. A CMS MUST NOT let anyone reduce it,
+and MUST NOT let the last admin lose the role.</li>
+<li>A new user without a stated role MUST be a <code>viewer</code>.</li>
+<li>The permissions of the other three roles are defaults that an admin MAY change.</li>
+<li>A user SHOULD NOT be able to grant a permission they do not hold.</li>
+<li>A CMS MAY let admins define more roles.</li>
+</ul>
+<h3 id="113-permissions"><a href="#113-permissions"><span class="n">11.3</span> Permissions</a></h3>
+<p>A permission is a name of the form <code>&lt;area&gt;:&lt;action&gt;</code>. These cover the parts in
+this document. A CMS SHOULD use these names, because a plugin&#39;s navigation can
+refer to them:</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Permission</th><th>Allows</th></tr></thead>
+<tbody><tr><td data-l="Permission"><code>content:read</code></td><td data-l="Allows">Reading drafts</td></tr>
+<tr><td data-l="Permission"><code>content:write</code></td><td data-l="Allows">Creating and changing pages</td></tr>
+<tr><td data-l="Permission"><code>content:publish</code></td><td data-l="Allows">Publishing and withdrawing pages, and changing their window</td></tr>
+<tr><td data-l="Permission"><code>content:delete</code></td><td data-l="Allows">Moving pages to trash</td></tr>
+<tr><td data-l="Permission"><code>trash:restore</code>, <code>trash:purge</code></td><td data-l="Allows">Restoring pages from trash, and deleting them for good</td></tr>
+<tr><td data-l="Permission"><code>tag:write</code>, <code>taxonomy:write</code></td><td data-l="Allows">Changing tags, and changing taxonomies</td></tr>
+<tr><td data-l="Permission"><code>pagetype:write</code>, <code>blocktype:write</code></td><td data-l="Allows">Changing types that an admin defined</td></tr>
+<tr><td data-l="Permission"><code>users:manage</code>, <code>roles:manage</code></td><td data-l="Allows">Changing users and their roles, and changing roles</td></tr>
+<tr><td data-l="Permission"><code>plugin:manage</code></td><td data-l="Allows">Registering and configuring plugins</td></tr>
+<tr><td data-l="Permission"><code>menu:manage</code></td><td data-l="Allows">Changing system settings</td></tr>
+<tr><td data-l="Permission"><code>pii:reveal</code></td><td data-l="Allows">Seeing personal data that is masked for others</td></tr></tbody></table></div>
+<p>A CMS MAY add more. A plugin&#39;s own permissions start with its id, see the plugin
+protocol, <a href="plugin-protocol.html#55-permissions">5.5</a>. A CMS MUST ignore a plugin
+permission whose name equals one of its own. Otherwise an admin who grants it to a
+role would grant something else than its label says.</p>
+<h3 id="114-page-access"><a href="#114-page-access"><span class="n">11.4</span> Page access</a></h3>
+<p>A CMS MAY limit a single page to certain people. If it does:</p>
+<ul>
+<li>The limit MUST be stored apart from the lect. Otherwise anyone who can edit the
+content could change it, and restoring an old version would bring back access
+that was taken away.</li>
+<li>It MUST apply to every way of reading or changing the page: lists, search,
+counts, bulk actions, exports and plugins.</li>
+<li>It MUST survive trash and restore.</li>
+<li>It MUST NOT be sent to publish targets.</li>
+<li>An <code>admin</code> keeps access to every page.</li>
+</ul>
+<p>Which events about a limited page reach a plugin is in the plugin protocol,
+<a href="plugin-protocol.html#11-lifecycle-hooks">section 11</a>.</p>
+<h2 id="12-page-lifecycle"><a href="#12-page-lifecycle"><span class="n">12.</span> Page lifecycle</a></h2>
+<div class="code"><pre tabindex="0"><code>             create                 delete               purge
+  (nothing) --------&gt; DRAFT ------------------&gt; TRASH ----------&gt; (gone)
+                       ^  |                       |
+                  save |  |                       |
+                       +--+ &lt;---------------------+
+                                  restore</code></pre></div>
+<p>Publishing copies a draft to one or more targets. It does not change the draft,
+and a later save does not change the published copy. The transport is in the
+plugin protocol, <a href="plugin-protocol.html#12-publish-targets">section 12</a>.</p>
+<h3 id="121-create"><a href="#121-create"><span class="n">12.1</span> Create</a></h3>
+<p>A CMS creates a page in this order: seed the lect (<a href="#62-seeding">6.2</a>), merge the given values
+(section <a href="#7-merging">7</a>), make the slug unique (<a href="#41-slug">4.1</a>), then store the page, its tags and its
+first version together. If one of them fails, the CMS MUST keep none of them.</p>
+<h3 id="122-save"><a href="#122-save"><span class="n">12.2</span> Save</a></h3>
+<p>A save merges the lect and replaces the page fields it was given. The page, its
+tags and the new version MUST be stored together.</p>
+<p>Two people can save the same page. A CMS SHOULD notice that the page changed since
+it was read, and MUST do so when a plugin sends <code>if_lect</code>, see the plugin protocol,
+<a href="plugin-protocol.html#97-updates">9.7</a>.</p>
+<h3 id="123-versions"><a href="#123-versions"><span class="n">12.3</span> Versions</a></h3>
+<ul>
+<li>Each save adds a version with the complete lect as stored, a time and a short
+action label.</li>
+<li>A version holds the lect only. It does not hold the name, slug, window, tags or
+page access.</li>
+<li>The page&#39;s own lect is the current content. The newest version is a copy of it,
+so deleting history never changes the page.</li>
+<li>Restoring a version is a normal save of its lect. It adds a version and leaves
+the page&#39;s other fields as they are.</li>
+</ul>
+<h3 id="124-trash"><a href="#124-trash"><span class="n">12.4</span> Trash</a></h3>
+<p>Deleting a page moves it to trash with its versions and tag links. A trashed page
+MUST NOT appear in lists, lookups or searches of drafts.</p>
+<ul>
+<li>The CMS MUST withdraw the published copy as well. The one exception is the
+bulk route in the plugin protocol, <a href="plugin-protocol.html#99-deletion">9.9</a>.</li>
+<li>The move MUST be stored before the published copy is withdrawn. A failed
+withdrawal MUST NOT bring the page back, and the CMS SHOULD report it.</li>
+<li>Child pages stay where they are. Their <code>page_id</code> then matches no page (<a href="#43-parent">4.3</a>).</li>
+</ul>
+<h3 id="125-restore"><a href="#125-restore"><span class="n">12.5</span> Restore</a></h3>
+<p>Restoring moves a page back to drafts.</p>
+<ul>
+<li>It MUST keep its <code>uuid</code>, versions and tag links. It MUST get its old <code>id</code> back, so
+that the pointers and parents of other pages work again.</li>
+<li>If its parent is not a draft at that time, <code>page_id</code> becomes null.</li>
+<li>It is not published again.</li>
+</ul>
+<h3 id="126-purge"><a href="#126-purge"><span class="n">12.6</span> Purge</a></h3>
+<p>A purge deletes a trashed page for good, with its versions, tag links and page
+access. It also deletes the trashed pages below it. It MUST NOT touch pages that
+are not in trash.</p>
+<h3 id="127-events"><a href="#127-events"><span class="n">12.7</span> Events</a></h3>
+<p>A CMS announces changes to plugins as in the plugin protocol,
+<a href="plugin-protocol.html#11-lifecycle-hooks">section 11</a>:</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Change</th><th>Event</th></tr></thead>
+<tbody><tr><td data-l="Change">Create</td><td data-l="Event"><code>create</code></td></tr>
+<tr><td data-l="Change">Save</td><td data-l="Event"><code>update</code></td></tr>
+<tr><td data-l="Change">Publish, withdraw</td><td data-l="Event"><code>publish</code>, <code>unpublish</code></td></tr>
+<tr><td data-l="Change">Move to trash</td><td data-l="Event"><code>delete</code></td></tr></tbody></table></div>
+<ul>
+<li>An event MUST be sent only after the change is stored.</li>
+<li>A save that also publishes a live page again MAY announce <code>publish</code> alone.</li>
+<li>Restoring a version SHOULD announce <code>update</code>.</li>
+<li>Restoring from trash, a purge, a change of weight and a change to a tag have no
+event in version 1. A plugin that keeps its own copy of pages SHOULD compare it
+with the CMS from time to time.</li>
+</ul>
+<h2 id="13-versioning-and-extension"><a href="#13-versioning-and-extension"><span class="n">13.</span> Versioning and extension</a></h2>
+<p>This is version 1. Version 1 of the plugin protocol uses it.</p>
+<ul>
+<li>New optional fields, reserved keys, permissions and field types MAY be added
+within a version. Readers MUST ignore what they do not know, and a CMS MUST keep
+unknown fields in a lect when it saves a page.</li>
+<li>Removing or changing the meaning of anything here requires a new version.</li>
+</ul>
+<h2 id="14-security-considerations"><a href="#14-security-considerations"><span class="n">14.</span> Security considerations</a></h2>
+<ul>
+<li><strong>Object keys.</strong> Lects and blueprints come from outside. The keys in <a href="#51-rules-for-stored-content">5.1</a> can
+change the behavior of a JavaScript program, and content moves between systems,
+so every CMS removes them.</li>
+<li><strong>Output.</strong> A lect is not safe HTML. Whoever displays it MUST escape it, or
+sanitize it where rich text is allowed.</li>
+<li><strong>Pointers and parents.</strong> An id in a lect proves nothing. A CMS MUST check that a
+user may read the page behind it before it shows its name.</li>
+<li><strong>Roles.</strong> Role names are labels for navigation and defaults. A CMS MUST check
+permissions on every request, and MUST NOT rely on a hidden menu item.</li>
+<li><strong>History.</strong> Versions and trash still hold content that an editor removed. A
+request to erase personal data has to reach them too.</li>
+<li><strong>Size.</strong> A CMS SHOULD limit the size and nesting depth of a lect and answer
+with an error, not shorten the content.</li>
+</ul>
+<h2 id="appendix-a-test-vectors"><a href="#appendix-a-test-vectors"><span class="n">Appendix A:</span> test vectors</a></h2>
+<p>These are part of the protocol. The default content language is <code>mis</code>.</p>
+<p>Seeding (<a href="#62-seeding">6.2</a>). The blueprint of page type <code>event</code>:</p>
+<div class="code"><pre tabindex="0"><code class="json">[<i class="s">&quot;@date:date&quot;</i>, <i class="s">&quot;*venue:page/venue&quot;</i>, <i class="s">&quot;name&quot;</i>, <i class="s">&quot;link__label&quot;</i>, <i class="s">&quot;@link__url&quot;</i>, <i class="s">&quot;*link__page&quot;</i>, { <i class="k">&quot;speakers&quot;</i>: [<i class="s">&quot;@email&quot;</i>, <i class="s">&quot;name&quot;</i>, <i class="s">&quot;*photo&quot;</i>, { <i class="k">&quot;talks&quot;</i>: [<i class="s">&quot;title&quot;</i>] }] }]</code></pre></div>
+<p>gives this lect:</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
+  <i class="k">&quot;date&quot;</i>: <i class="s">&quot;&quot;</i>,
+  <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;&quot;</i>, <i class="k">&quot;link__page&quot;</i>: <i class="s">&quot;&quot;</i> },
+  <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;mis&quot;</i>: <i class="s">&quot;&quot;</i> },
+  <i class="k">&quot;link&quot;</i>: { <i class="k">&quot;label&quot;</i>: { <i class="k">&quot;mis&quot;</i>: <i class="s">&quot;&quot;</i> }, <i class="k">&quot;url&quot;</i>: <i class="s">&quot;&quot;</i> },
+  <i class="k">&quot;speakers&quot;</i>: [
+    {
+      <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>,
+      <i class="k">&quot;email&quot;</i>: <i class="s">&quot;&quot;</i>,
+      <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;mis&quot;</i>: <i class="s">&quot;&quot;</i> },
+      <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;photo&quot;</i>: <i class="s">&quot;&quot;</i> },
+      <i class="k">&quot;talks&quot;</i>: [{ <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;mis&quot;</i>: <i class="s">&quot;&quot;</i> } }]
+    }
+  ]
+}</code></pre></div>
+<p>Merging (section <a href="#7-merging">7</a>). Each case merges <code>incoming</code> into <code>stored</code>:</p>
+<div class="code"><pre tabindex="0"><code class="json">[
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An absent key keeps its value&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>, <i class="k">&quot;place&quot;</i>: <i class="s">&quot;Hall&quot;</i> },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;place&quot;</i>: <i class="s">&quot;Garden&quot;</i> },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>, <i class="k">&quot;place&quot;</i>: <i class="s">&quot;Garden&quot;</i> }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Languages merge&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Gala&quot;</i> } },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;fr&quot;</i>: <i class="s">&quot;Fête&quot;</i> } },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Gala&quot;</i>, <i class="k">&quot;fr&quot;</i>: <i class="s">&quot;Fête&quot;</i> } }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Pointers merge&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;88&quot;</i>, <i class="k">&quot;host&quot;</i>: <i class="s">&quot;12&quot;</i> } },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;90&quot;</i> } },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;90&quot;</i>, <i class="k">&quot;host&quot;</i>: <i class="s">&quot;12&quot;</i> } }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An array takes the incoming length, and its items merge by index&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;name&quot;</i>: <i class="s">&quot;A&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;a@example.com&quot;</i> }, { <i class="k">&quot;name&quot;</i>: <i class="s">&quot;B&quot;</i> }] },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;name&quot;</i>: <i class="s">&quot;C&quot;</i> }] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;name&quot;</i>: <i class="s">&quot;C&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;a@example.com&quot;</i> }] }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An empty array removes every item&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;name&quot;</i>: <i class="s">&quot;A&quot;</i> }] },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [] }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Null replaces&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>, <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Gala&quot;</i> } },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;date&quot;</i>: <i class="s">null</i>, <i class="k">&quot;title&quot;</i>: <i class="s">null</i> },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;date&quot;</i>: <i class="s">null</i>, <i class="k">&quot;title&quot;</i>: <i class="s">null</i> }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A scalar replaces an object&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Gala&quot;</i> } },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;title&quot;</i>: <i class="s">&quot;Gala&quot;</i> },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;title&quot;</i>: <i class="s">&quot;Gala&quot;</i> }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An object replaces a scalar&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;title&quot;</i>: <i class="s">&quot;Gala&quot;</i> },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Gala&quot;</i> } },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Gala&quot;</i> } }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Scalar array members are dropped&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: {},
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;photos&quot;</i>: [<i class="s">&quot;a&quot;</i>, <i class="s">1</i>, { <i class="k">&quot;name&quot;</i>: <i class="s">&quot;b&quot;</i> }, <i class="s">null</i>] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;photos&quot;</i>: [{ <i class="k">&quot;name&quot;</i>: <i class="s">&quot;b&quot;</i> }] }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Unsafe keys are dropped at every level&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: {},
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;constructor&quot;</i>: <i class="s">&quot;x&quot;</i>, <i class="k">&quot;link&quot;</i>: { <i class="k">&quot;prototype&quot;</i>: <i class="s">&quot;y&quot;</i>, <i class="k">&quot;url&quot;</i>: <i class="s">&quot;/&quot;</i> } },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;link&quot;</i>: { <i class="k">&quot;url&quot;</i>: <i class="s">&quot;/&quot;</i> } }
+  }
+]</code></pre></div>
+<h2 id="appendix-b-implementation-checklists"><a href="#appendix-b-implementation-checklists"><span class="n">Appendix B:</span> implementation checklists</a></h2>
+<p><strong>CMS</strong></p>
+<ul>
+<li class="check">Gives every page an integer id and a uuid that never changes (<a href="#4-page">4</a>)</li>
+<li class="check">Makes taken slugs unique instead of refusing them (<a href="#41-slug">4.1</a>)</li>
+<li class="check">Works out the status from the window and its time zone (<a href="#42-publication-window">4.2</a>)</li>
+<li class="check">Removes unsafe keys and scalar array members, and keeps unknown fields (<a href="#51-rules-for-stored-content">5.1</a>)</li>
+<li class="check">Seeds and merges as in the test vectors (<a href="#62-seeding">6.2</a>, <a href="#7-merging">7</a>)</li>
+<li class="check">Builds the effective types in the stated order (<a href="#81-sources">8.1</a>)</li>
+<li class="check">Keeps pages when their type goes away (<a href="#84-when-a-type-goes-away">8.4</a>)</li>
+<li class="check">Refuses tag loops, and cleans up links when a tag is deleted (<a href="#9-tags-and-taxonomies">9</a>)</li>
+<li class="check">Accepts and keeps content under the language <code>mis</code> (<a href="#10-languages">10</a>)</li>
+<li class="check">Has the roles <code>admin</code>, <code>editor</code>, <code>moderator</code> and <code>viewer</code> (<a href="#112-roles">11.2</a>)</li>
+<li class="check">Always has at least one admin (<a href="#112-roles">11.2</a>)</li>
+<li class="check">Ignores plugin permissions named like its own (<a href="#113-permissions">11.3</a>)</li>
+<li class="check">Keeps page access out of the lect and applies it everywhere, if it has it (<a href="#114-page-access">11.4</a>)</li>
+<li class="check">Stores a page, its tags and its version together (<a href="#121-create">12.1</a>, <a href="#122-save">12.2</a>)</li>
+<li class="check">Withdraws the published copy when a page is deleted (<a href="#124-trash">12.4</a>)</li>
+<li class="check">Restores a page under its old id (<a href="#125-restore">12.5</a>)</li>
+</ul>
+<p><strong>Reader</strong></p>
+<ul>
+<li class="check">Sorts items and blocks by <code>_weight</code> (<a href="#53-reading">5.3</a>)</li>
+<li class="check">Falls back to the default language only when the key is missing (<a href="#53-reading">5.3</a>)</li>
+<li class="check">Ignores empty seeded items (<a href="#62-seeding">6.2</a>)</li>
+<li class="check">Accepts pointers as strings or numbers (<a href="#51-rules-for-stored-content">5.1</a>), and pointers to missing pages (<a href="#43-parent">4.3</a>)</li>
+<li class="check">Checks the publication window on each read (<a href="#42-publication-window">4.2</a>)</li>
+<li class="check">Escapes content on output (<a href="#14-security-considerations">14</a>)</li>
+</ul>
+<h2 id="appendix-c-reference-cms-notes"><a href="#appendix-c-reference-cms-notes"><span class="n">Appendix C:</span> reference CMS notes</a></h2>
+<p><em>Informative.</em> These describe Worker CMS and are not requirements.</p>
+<ul>
+<li>Content rules are in <code>src/core/pages/lect</code>, types in <code>src/core/content-types</code>,
+roles in <code>src/core/auth/access</code> and tables in <code>src/core/schema.sql</code>. The test
+vectors run against it in <code>test/cms-core-protocol.test.ts</code>.</li>
+<li>It treats an empty <code>_blocks</code> as absent when it merges (section <a href="#7-merging">7</a>).</li>
+<li>It does not check the slug again when it restores a page from trash, so two
+drafts can end up with the same slug. This does not conform to 4.1.</li>
+<li>It sends no event when an admin restores a version, or adds or removes a block or
+item in the editor. These saves do add a version.</li>
+<li>It caches the effective types for 60 seconds.</li>
+<li>It seeds again on every save from the editor and on every plugin update that
+carries a lect.</li>
+<li>Its page access (<a href="#114-page-access">11.4</a>) is described in <code>page-access.md</code>. A page
+that a signed-in user creates starts out private to that user.</li>
+<li>It has more permissions than 11.3 lists, for features such as credits, audit and
+regulated data. They are in <code>src/types.ts</code>.</li>
+<li>A page under a record hold cannot be purged.</li>
+<li>It also reads an older content shape with the keys <code>attributes</code>, <code>pointers</code>,
+<code>values</code>, <code>items</code>, <code>blocks</code> and <code>tags</code>, and converts it. It takes a lect for that
+shape when it has no other keys and at least one of these besides <code>items</code>.</li>
+</ul>
+</main>
+</div>
+<script>{
+const links=new Map([...document.querySelectorAll('nav a')].map(a=>[a.hash.slice(1),a]));
+const heads=[...document.querySelectorAll('main h2,main h3')];
+let current;
+const mark=()=>{
+  let now=heads[0];
+  for(const h of heads){if(h.getBoundingClientRect().top>150)break;now=h}
+  if(now===current)return;
+  current=now;
+  document.querySelectorAll('nav [aria-current]').forEach(a=>a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav .open').forEach(li=>li.classList.remove('open'));
+  const a=links.get(now.id),li=a.closest('nav>ul>li');
+  a.setAttribute('aria-current','true');li.classList.add('open');
+  const nav=a.closest('nav');
+  if(nav.scrollHeight>nav.clientHeight+1&&getComputedStyle(nav).position==='sticky')nav.scrollTop=a.offsetTop-nav.clientHeight/2;
+};
+addEventListener('scroll',mark,{passive:true});mark();
+for(const box of document.querySelectorAll('.code')){
+  const b=document.createElement('button');b.type='button';b.textContent='Copy';
+  b.onclick=async()=>{
+    try{await navigator.clipboard.writeText(box.querySelector('code').textContent);b.textContent='Copied'}
+    catch{b.textContent='Copy failed'}
+    setTimeout(()=>{b.textContent='Copy'},1500);
+  };
+  box.append(b);
+}
+// The drifting network behind 0xcms.com, here only behind the page header.
+const net=document.getElementById('net'),pen=net.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)');
+let dots=[],w=0,h=0,shown=true,frame=0;
+const draw=()=>{
+  pen.clearRect(0,0,w,h);pen.lineWidth=1;
+  for(const d of dots){d.x=(d.x+d.u+w)%w;d.y=(d.y+d.v+h)%h}
+  dots.forEach((d,i)=>{
+    for(const e of dots.slice(i+1)){const far=Math.hypot(d.x-e.x,d.y-e.y);if(far<130){pen.strokeStyle='rgb(236 239 230/'+(1-far/130)*.16+')';pen.beginPath();pen.moveTo(d.x,d.y);pen.lineTo(e.x,e.y);pen.stroke()}}
+    pen.fillStyle=i%7?'rgb(236 239 230/.45)':'rgb(255 123 0/.8)';pen.fillRect(d.x-1.5,d.y-1.5,3,3);
+  });
+  frame=shown&&!still.matches?requestAnimationFrame(draw):0;
+};
+const size=()=>{
+  const k=Math.min(devicePixelRatio||1,2);w=net.clientWidth;h=net.clientHeight;if(!w||!h)return;
+  net.width=w*k;net.height=h*k;pen.setTransform(k,0,0,k,0,0);
+  dots=Array.from({length:Math.min(80,Math.round(w*h/13000))},()=>({x:Math.random()*w,y:Math.random()*h,u:(Math.random()-.5)*.25,v:(Math.random()-.5)*.25}));
+  cancelAnimationFrame(frame);draw();
+};
+const resized=new ResizeObserver(size);resized.observe(net);
+const seen=new IntersectionObserver(([e])=>{shown=e.isIntersecting;cancelAnimationFrame(frame);if(shown&&w)draw()});seen.observe(net);
+}</script>
+</body>
+</html>

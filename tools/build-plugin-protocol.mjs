@@ -1,10 +1,26 @@
-// Builds docs/plugin-protocol.html from docs/plugin-protocol.md, which stays the source.
-// Usage: node tools/build-plugin-protocol.mjs
+// Builds the HTML page of a protocol from its Markdown in docs/, which stays the source.
+// Usage: node tools/build-plugin-protocol.mjs [plugin-protocol | cms-core-protocol]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Marked } from 'marked';
 
 const root = new URL('../docs/', import.meta.url);
-const source = readFileSync(new URL('plugin-protocol.md', root), 'utf8');
+const name = process.argv[2] ?? 'plugin-protocol';
+const doc = {
+  'plugin-protocol': {
+    title: 'CMS Plugin Protocol',
+    heading: 'CMS Plugin <span>Protocol</span>',
+    search: 'Technical specification of the HTTP protocol between a content management system and its plugins: manifest, authentication, enrollment, host API, hooks, publishing and admin UI. Developers read it to build a compatible CMS or plugin.',
+    reference: 'Reference host: Worker CMS. Reference plugin SDK: <code>@lionrockjs/worker-cms-plugin</code>',
+  },
+  'cms-core-protocol': {
+    title: 'CMS Core Protocol',
+    heading: 'CMS Core <span>Protocol</span>',
+    search: 'Technical specification of the content model of a content management system: pages, structured content, blueprints, merge rules, content types, tags, languages, roles and page lifecycle, with test vectors. Developers read it to build a compatible CMS.',
+    reference: 'Reference CMS: Worker CMS',
+  },
+}[name];
+if (!doc) throw new Error(`Unknown protocol ${name}`);
+const source = readFileSync(new URL(`${name}.md`, root), 'utf8');
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const fail = (message) => { throw new Error(message); };
@@ -97,7 +113,10 @@ const md = new Marked({
     },
     link({ href, tokens }) {
       const html = this.parser.parseInline(tokens);
-      // Links to other files in this repository would be dead wherever the page is hosted.
+      // The protocols link to each other. Links to other files in this repository would be
+      // dead wherever the page is hosted.
+      href = href.replace(/^((?:plugin|cms-core)-protocol)\.md(?=#|$)/, '$1.html');
+      if (/^(?:plugin|cms-core)-protocol\.html/.test(href)) return `<a href="${esc(href)}">${html}</a>`;
       return href.startsWith('#') || /^https?:/.test(href) ? `<a href="${esc(href)}">${html}</a>` : `<code>${html}</code>`;
     },
   },
@@ -107,14 +126,14 @@ const [intro, rest] = source.split(/^## Contents$/m);
 const bodyMd = rest.slice(rest.indexOf('\n---\n') + 5);
 const abstract = intro.slice(intro.indexOf('This document specifies'));
 let body = md.parse(bodyMd);
-if (!architectureSeen || !enrollmentSeen) fail('A drawing in the Markdown changed; update its figure here.');
+if (name === 'plugin-protocol' && (!architectureSeen || !enrollmentSeen)) fail('A drawing in the Markdown changed; update its figure here.');
 
 // ── Section numbers in prose become links ──
 const byNumber = new Map(headings.filter((h) => h.number).map((h) => [h.number, h.id]));
 const ref = (n) => (byNumber.has(n) ? `<a href="#${byNumber.get(n)}">${n}</a>` : fail(`No section ${n}`));
 const refs = (list) => list.replace(/\d+(?:\.\d+)?/g, ref);
 body = body
-  .split(/(<pre[\s\S]*?<\/pre>|<h\d[\s\S]*?<\/h\d>|<code>[\s\S]*?<\/code>)/)
+  .split(/(<pre[\s\S]*?<\/pre>|<h\d[\s\S]*?<\/h\d>|<code>[\s\S]*?<\/code>|<a [\s\S]*?<\/a>)/)
   .map((part, i) => (i % 2 ? part : part
     .replace(/(<td data-l="Section">)([\d., ]+)(<\/td>)/g, (_, a, n, b) => a + refs(n) + b)
     .replace(/\b(sections?\s+|see\s+)(\d+(?:\.\d+)?)\b/g, (_, a, n) => a + ref(n))
@@ -263,13 +282,13 @@ const seen=new IntersectionObserver(([e])=>{shown=e.isIntersecting;cancelAnimati
 }`;
 
 const html = `<!DOCTYPE html>
-<!-- Generated from plugin-protocol.md by tools/build-plugin-protocol.mjs. Edit the Markdown, then rebuild. -->
+<!-- Generated from ${name}.md by tools/build-plugin-protocol.mjs. Edit the Markdown, then rebuild. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CMS Plugin Protocol</title>
-<meta name="claude:search" content="Technical specification of the HTTP protocol between a content management system and its plugins: manifest, authentication, enrollment, content model, host API, hooks, publishing and admin UI. Developers read it to build a compatible CMS or plugin. A long, near-black reference page with orange and blue accents, a section menu, tables and code samples, like an RFC or API spec.">
+<title>${doc.title}</title>
+<meta name="claude:search" content="${doc.search} A long, near-black reference page with orange and blue accents, a section menu, tables and code samples, like an RFC or API spec.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@400;500&family=Geist+Mono:wght@400;500;700&display=swap">
@@ -277,13 +296,13 @@ const html = `<!DOCTYPE html>
 </head>
 <body>
 <div class="bar"><a class="logo" href="https://0xcms.com/"><i>0x</i><span>0x<span>CMS</span></span></a>
-<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a><a href="https://0xcms.com/plugin-protocol.html" aria-current="page">Plugin protocol</a></div></div>
+<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a>${['cms-core-protocol', 'plugin-protocol'].map((n) => `<a href="https://0xcms.com/${n}.html"${n === name ? ' aria-current="page"' : ''}>${n === 'plugin-protocol' ? 'Plugin' : 'Core'} protocol</a>`).join('')}</div></div>
 <header id="top">
 <canvas id="net" aria-hidden="true"></canvas>
 <div class="intro">
-<div><p class="pill">Version ${esc(version)}</p><h1>CMS Plugin <span>Protocol</span></h1></div>
-<div>${md.parse(abstract)}<p class="meta">${esc(status)}<br>Reference host: Worker CMS. Reference plugin SDK: <code>@lionrockjs/worker-cms-plugin</code></p></div></div>
-${architecture}
+<div><p class="pill">Version ${esc(version)}</p><h1>${doc.heading}</h1></div>
+<div>${md.parse(abstract)}<p class="meta">${esc(status)}<br>${doc.reference}</p></div></div>
+${name === 'plugin-protocol' ? architecture : ''}
 </header>
 <div class="page">
 <nav aria-label="Contents"><ul>
@@ -296,5 +315,5 @@ ${body}</main>
 </body>
 </html>
 `;
-writeFileSync(new URL('plugin-protocol.html', root), html);
-console.log(`docs/plugin-protocol.html: ${headings.length} headings, ${html.length} characters`);
+writeFileSync(new URL(`${name}.html`, root), html);
+console.log(`docs/${name}.html: ${headings.length} headings, ${html.length} characters`);

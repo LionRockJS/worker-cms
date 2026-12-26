@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CMS Plugin Protocol</title>
-<meta name="claude:search" content="Technical specification of the HTTP protocol between a content management system and its plugins: manifest, authentication, enrollment, content model, host API, hooks, publishing and admin UI. Developers read it to build a compatible CMS or plugin. A long, near-black reference page with orange and blue accents, a section menu, tables and code samples, like an RFC or API spec.">
+<meta name="claude:search" content="Technical specification of the HTTP protocol between a content management system and its plugins: manifest, authentication, enrollment, host API, hooks, publishing and admin UI. Developers read it to build a compatible CMS or plugin. A long, near-black reference page with orange and blue accents, a section menu, tables and code samples, like an RFC or API spec.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@400;500&family=Geist+Mono:wght@400;500;700&display=swap">
@@ -92,7 +92,7 @@ nav>ul{display:flex;gap:26px;padding:0 var(--gut);width:max-content}nav a{paddin
 </head>
 <body>
 <div class="bar"><a class="logo" href="https://0xcms.com/"><i>0x</i><span>0x<span>CMS</span></span></a>
-<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a><a href="https://0xcms.com/plugin-protocol.html" aria-current="page">Plugin protocol</a></div></div>
+<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a><a href="https://0xcms.com/cms-core-protocol.html">Core protocol</a><a href="https://0xcms.com/plugin-protocol.html" aria-current="page">Plugin protocol</a></div></div>
 <header id="top">
 <canvas id="net" aria-hidden="true"></canvas>
 <div class="intro">
@@ -101,7 +101,9 @@ nav>ul{display:flex;gap:26px;padding:0 var(--gut);width:max-content}nav a{paddin
 independently deployed extension (a <em>plugin</em>) discover, authenticate and call
 each other over HTTPS. It is written so that a developer can build either side
 without reading the reference implementation: a new CMS that runs existing
-plugins, or a new plugin that runs on any conforming CMS.</p>
+plugins, or a new plugin that runs on any conforming CMS. The content model that both
+sides share is in the companion document,
+<a href="cms-core-protocol.html">CMS Core Protocol</a>.</p>
 <p class="meta">Draft for publication<br>Reference host: Worker CMS. Reference plugin SDK: <code>@lionrockjs/worker-cms-plugin</code></p></div></div>
 <figure class="arch" id="diagram" aria-label="Calls between the host and the plugin">
 <div class="host"><b>Host</b><span>The CMS. Owns content, users and approvals.</span></div>
@@ -159,7 +161,7 @@ one host. Consumers SHOULD NOT assume one exact format.</li>
 <tr><td data-l="Term">Tenant id</td><td data-l="Meaning">The host&#39;s canonical origin, such as <code>https://cms.example.com</code>.</td></tr>
 <tr><td data-l="Term">Pairwise secret</td><td data-l="Meaning">The shared secret for exactly one (host, plugin) pair.</td></tr>
 <tr><td data-l="Term">Page</td><td data-l="Meaning">The unit of content. Every page has a <em>page type</em>.</td></tr>
-<tr><td data-l="Term">Lect</td><td data-l="Meaning">A page&#39;s structured content, a JSON object (section <a href="#8-content-model">8</a>).</td></tr>
+<tr><td data-l="Term">Lect</td><td data-l="Meaning">A page&#39;s structured content, a JSON object, see <a href="#82-lect">8.2</a>.</td></tr>
 <tr><td data-l="Term">Blueprint</td><td data-l="Meaning">The field declaration for a page type.</td></tr>
 <tr><td data-l="Term">Owned type</td><td data-l="Meaning">A page type declared in the plugin&#39;s own blueprint.</td></tr>
 <tr><td data-l="Term">Delegated type</td><td data-l="Meaning">A page type owned elsewhere that a plugin asks to read or write.</td></tr>
@@ -266,7 +268,7 @@ answer <code>500</code>.</p>
 <div class="scroll"><table class="pair"><thead><tr><th>Field</th><th>Meaning</th></tr></thead>
 <tbody><tr><td data-l="Field"><code>id</code></td><td data-l="Meaning">Stable user id, a number or string. Use this for identity</td></tr>
 <tr><td data-l="Field"><code>email</code>, <code>name</code></td><td data-l="Meaning">Display values. A host MAY mask them as <code>***</code>, so a plugin MUST NOT rely on them. A plugin that needs the email asks for it, see <a href="#89-knowing-who-is-signed-in">8.9</a></td></tr>
-<tr><td data-l="Field"><code>role</code></td><td data-l="Meaning">Comma-separated role names</td></tr>
+<tr><td data-l="Field"><code>role</code></td><td data-l="Meaning">Comma-separated role names. Every host has <code>admin</code>, <code>editor</code>, <code>moderator</code> and <code>viewer</code>, see core protocol <a href="cms-core-protocol.html#112-roles">11.2</a></td></tr>
 <tr><td data-l="Field"><code>permissions</code></td><td data-l="Meaning">Only the permissions <strong>this plugin</strong> declared and this user holds</td></tr>
 <tr><td data-l="Field"><code>pii_reveal</code></td><td data-l="Meaning">Whether the user may see protected fields on the host. It grants the plugin nothing by itself, see <a href="#88-seeing-real-contact-details">8.8</a></td></tr>
 <tr><td data-l="Field"><code>acting_token</code></td><td data-l="Meaning">OPTIONAL proof of this user&#39;s request, see <a href="#46-acting-for-a-user">4.6</a></td></tr></tbody></table></div>
@@ -595,68 +597,31 @@ names in <code>vars</code> that have a value and removes the names in <code>clea
 <code>value_too_large</code>.</li>
 </ul>
 <h2 id="8-content-model"><a href="#8-content-model"><span class="n">8.</span> Content model</a></h2>
+<p>Sections 8.1 to 8.4 are defined by the <a href="cms-core-protocol.html">CMS Core Protocol</a>,
+version 1. A host MUST follow that document. A plugin MUST follow what it says about
+pages, lects, blueprints and merging. The rest of this section is about calls between
+the two.</p>
 <h3 id="81-page"><a href="#81-page"><span class="n">8.1</span> Page</a></h3>
-<div class="code"><pre tabindex="0"><code class="json">{
-  <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>,
-  <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>,
-  <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
-  <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>,
-  <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
-  <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
-  <i class="k">&quot;start&quot;</i>: <i class="s">null</i>,
-  <i class="k">&quot;end&quot;</i>: <i class="s">null</i>,
-  <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>,
-  <i class="k">&quot;page_id&quot;</i>: <i class="s">null</i>,
-  <i class="k">&quot;created_at&quot;</i>: <i class="s">&quot;2026-04-01 09:00:00&quot;</i>,
-  <i class="k">&quot;updated_at&quot;</i>: <i class="s">&quot;2026-04-02 10:30:00&quot;</i>,
-  <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i> }
-}</code></pre></div>
-<div class="scroll"><table class="pair"><thead><tr><th>Field</th><th>Meaning</th></tr></thead>
-<tbody><tr><td data-l="Field"><code>id</code></td><td data-l="Meaning">Integer, unique in this host&#39;s draft store</td></tr>
-<tr><td data-l="Field"><code>uuid</code></td><td data-l="Meaning">Stable across draft and published copies. Use it for external references</td></tr>
-<tr><td data-l="Field"><code>slug</code></td><td data-l="Meaning">Unique. The host appends <code>-2</code>, <code>-3</code> and so on when needed</td></tr>
-<tr><td data-l="Field"><code>weight</code></td><td data-l="Meaning">Sort order, lower first</td></tr>
-<tr><td data-l="Field"><code>start</code>, <code>end</code>, <code>timezone</code></td><td data-l="Meaning">Publication window. <code>timezone</code> is an IANA name or a fixed offset such as <code>+0000</code></td></tr>
-<tr><td data-l="Field"><code>page_id</code></td><td data-l="Meaning">Parent page id, or null</td></tr>
-<tr><td data-l="Field"><code>lect</code></td><td data-l="Meaning">Structured content</td></tr></tbody></table></div>
+<p><code>Page</code> in this document is the object in core protocol
+<a href="cms-core-protocol.html#4-page">section 4</a>. That section also covers slugs, the
+publication window and parents.</p>
 <h3 id="82-lect"><a href="#82-lect"><span class="n">8.2</span> Lect</a></h3>
-<p>A lect is a flat JSON object:</p>
-<div class="scroll"><table class="stack"><thead><tr><th>Content</th><th>Form</th><th>Example</th></tr></thead>
-<tbody><tr><td data-l="Content">Attribute</td><td data-l="Form">Top-level scalar</td><td data-l="Example"><code>&quot;date&quot;: &quot;2026-05-01&quot;</code></td></tr>
-<tr><td data-l="Content">Localized field</td><td data-l="Form">Object keyed by language</td><td data-l="Example"><code>&quot;title&quot;: { &quot;en&quot;: &quot;Gala&quot;, &quot;fr&quot;: &quot;Gala&quot; }</code></td></tr>
-<tr><td data-l="Content">Pointer</td><td data-l="Form">Page id <strong>as a string</strong> under <code>_pointers</code></td><td data-l="Example"><code>&quot;_pointers&quot;: { &quot;venue&quot;: &quot;88&quot; }</code></td></tr>
-<tr><td data-l="Content">Repeatable</td><td data-l="Form">Array of objects</td><td data-l="Example"><code>&quot;speakers&quot;: [{ &quot;_weight&quot;: 0, &quot;name&quot;: { &quot;en&quot;: &quot;A&quot; } }]</code></td></tr>
-<tr><td data-l="Content">Block</td><td data-l="Form">Entry in <code>_blocks</code></td><td data-l="Example"><code>{ &quot;_type&quot;: &quot;text&quot;, &quot;_id&quot;: &quot;...&quot;, &quot;_weight&quot;: 0 }</code></td></tr>
-<tr><td data-l="Content">Embedded tags</td><td data-l="Form"><code>_tags</code></td><td data-l="Example">Host-defined</td></tr></tbody></table></div>
-<ul>
-<li>Pointer values MUST be written as strings. Filters compare pointers as text, so
-a host is not required to match the number <code>88</code> when asked for <code>88</code>. Readers
-SHOULD accept both forms.</li>
-<li>Keys that start with <code>_</code> are reserved for the protocol and the host.</li>
-<li>Array members MUST be objects. A host drops scalar members.</li>
-<li><code>__proto__</code>, <code>prototype</code> and <code>constructor</code> MUST be removed at every level.</li>
-<li>A host MAY add bookkeeping such as <code>_modifier</code> and <code>_updated_at</code>.</li>
-</ul>
+<p>The <code>lect</code> of a page is defined in core protocol
+<a href="cms-core-protocol.html#5-lect">section 5</a>: attributes, localized fields, pointers,
+repeatables and blocks.</p>
+<p>A plugin can write content before it knows which languages the host uses. It SHOULD
+then use the language code <code>mis</code>, which every host supports. <code>GET /content-meta</code>
+(<a href="#910-get-content-meta">9.10</a>) lists the languages.</p>
 <h3 id="83-blueprint-entries"><a href="#83-blueprint-entries"><span class="n">8.3</span> Blueprint entries</a></h3>
-<div class="scroll"><table class="pair"><thead><tr><th>Entry</th><th>Declares</th></tr></thead>
-<tbody><tr><td data-l="Entry"><code>&quot;@name&quot;</code> or <code>&quot;@name:type&quot;</code></td><td data-l="Declares">Attribute</td></tr>
-<tr><td data-l="Entry"><code>&quot;*name&quot;</code> or <code>&quot;*name:type&quot;</code></td><td data-l="Declares">Pointer to another page</td></tr>
-<tr><td data-l="Entry"><code>&quot;name&quot;</code> or <code>&quot;name:type&quot;</code></td><td data-l="Declares">Localized field, rendered as <code>text</code> by default</td></tr>
-<tr><td data-l="Entry"><code>{ &quot;name&quot;: [entries] }</code></td><td data-l="Declares">Repeatable</td></tr></tbody></table></div>
-<p><code>type</code> selects an editor field renderer. It does not change what is stored. A
-double underscore nests: <code>link__url</code> is stored at <code>link.url</code>.</p>
-<p><strong>Seeding.</strong> The host seeds a new page from its blueprint, so each repeatable
-starts with one empty item. Readers MUST ignore items with no real value and MUST
-NOT use the length of an array as evidence that data exists.</p>
+<p>The entries of a blueprint, and how a host seeds a new page from them, are defined
+in core protocol <a href="cms-core-protocol.html#6-blueprints">section 6</a>.</p>
+<p>Each repeatable of a new page starts with one empty item. A plugin MUST ignore items
+with no real value and MUST NOT use the length of an array as evidence that data
+exists.</p>
 <h3 id="84-merge-rules"><a href="#84-merge-rules"><span class="n">8.4</span> Merge rules</a></h3>
-<p>Updates merge a partial lect into the stored one:</p>
-<ol>
-<li>Objects merge recursively.</li>
-<li>Arrays merge item by item by index, and the result takes the <strong>incoming</strong>
-array&#39;s length. To add or remove an item, send the complete array.</li>
-<li>Scalars replace.</li>
-<li>Keys that are absent from the update keep their stored value.</li>
-</ol>
+<p>A host merges a partial lect into the stored one by core protocol
+<a href="cms-core-protocol.html#7-merging">section 7</a>. To add or remove an item of an array, a
+plugin MUST send the complete array.</p>
 <h3 id="85-masked-values"><a href="#85-masked-values"><span class="n">8.5</span> Masked values</a></h3>
 <p>A host MAY mask personal data in API responses. The default mask is <code>***</code>, which
 no plugin can mistake for a value. An admin can let a plugin see the real values
@@ -1763,7 +1728,7 @@ update cannot trigger it again.</p>
 <li class="check">Charges only users proven by an acting token (<a href="#106-credits">10.6</a>), if it has credits</li>
 <li class="check">Refuses plugins that need an unsupported version and serves <code>/protocol</code> (<a href="#16-versioning-and-extension">16</a>)</li>
 <li class="check">Implements every route in section <a href="#9-host-api-core">9</a> with the stated error codes</li>
-<li class="check">Follows the lect merge and seeding rules (<a href="#83-blueprint-entries">8.3</a>, <a href="#84-merge-rules">8.4</a>)</li>
+<li class="check">Follows the core protocol, including its test vectors (<a href="#8-content-model">8</a>)</li>
 <li class="check">Preserves stored values when a mask is written back (<a href="#85-masked-values">8.5</a>)</li>
 <li class="check">Refuses filters and searches that would give away labelled fields (<a href="#86-searching-labelled-fields">8.6</a>)</li>
 <li class="check">Offers email lookup only with its own approval, a limit and a log, if at all (<a href="#87-looking-up-an-email-address">8.7</a>)</li>

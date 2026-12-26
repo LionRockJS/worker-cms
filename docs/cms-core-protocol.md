@@ -1,0 +1,743 @@
+# CMS Core Protocol
+
+**Version:** 1 (draft)
+**Status:** Draft for publication
+**Reference CMS:** Worker CMS (this repository)
+**Companion:** [CMS Plugin Protocol](plugin-protocol.md)
+
+This document specifies the content model of a content management system (CMS) and
+the rules that change it: pages, structured content, content types, tags,
+languages, roles and the page lifecycle. It is written so that a developer can
+build a CMS in any language that holds the same content, gives the same results
+and runs the same plugins. How plugins call a CMS over HTTPS is in the companion
+document.
+
+## Contents
+
+1. [Conventions](#1-conventions)
+2. [Scope](#2-scope)
+3. [Conformance](#3-conformance)
+4. [Page](#4-page)
+5. [Lect](#5-lect)
+6. [Blueprints](#6-blueprints)
+7. [Merging](#7-merging)
+8. [Content types](#8-content-types)
+9. [Tags and taxonomies](#9-tags-and-taxonomies)
+10. [Languages](#10-languages)
+11. [Users, roles and permissions](#11-users-roles-and-permissions)
+12. [Page lifecycle](#12-page-lifecycle)
+13. [Versioning and extension](#13-versioning-and-extension)
+14. [Security considerations](#14-security-considerations)
+15. [Appendix A: test vectors](#appendix-a-test-vectors)
+16. [Appendix B: implementation checklists](#appendix-b-implementation-checklists)
+17. [Appendix C: reference CMS notes](#appendix-c-reference-cms-notes)
+
+---
+
+## 1. Conventions
+
+The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED, MAY and
+OPTIONAL are to be interpreted as described in RFC 2119 and RFC 8174 when, and
+only when, they appear in capitals.
+
+- Content is JSON, encoded as UTF-8.
+- Regular expressions use ECMAScript syntax.
+- *Scalar* means a JSON string, number, boolean or null.
+
+| Term | Meaning |
+| --- | --- |
+| CMS | The system that stores content and lets people edit it. The plugin protocol calls it the host. |
+| Page | The unit of content. Every page has a *page type*. |
+| Lect | A page's structured content, a JSON object (section 5). |
+| Blueprint | The list of fields a page type or block type declares (section 6). |
+| Block | A typed part of a page that an editor can add, remove and reorder. |
+| Taxonomy | A named group of tags. |
+| Draft | The working copy of a page, which editors change. |
+| Published copy | The copy of a page that was sent to public sites. |
+| Reader | Any program that reads content: a site, a plugin or an export tool. |
+
+## 2. Scope
+
+This document covers what plugins, public sites and content from another CMS
+depend on. It does not cover:
+
+- how content is stored. A CMS MAY use any database, and need not store a page as
+  one record;
+- the admin's own screens and URLs. The few that plugins use are in the
+  plugin protocol, [13.7](plugin-protocol.md#137-host-pages-and-actions);
+- how people sign in;
+- the database that public sites read;
+- search, media, trash screens, background jobs and audit logs. Each CMS can
+  build these its own way.
+
+## 3. Conformance
+
+A CMS conforms if it follows sections 4 to 12. These parts are OPTIONAL:
+
+| Part | Section | Without it |
+| --- | --- | --- |
+| Types defined by an admin | 8.1 | Types come only from the CMS itself and from plugins |
+| Custom roles | 11.2 | Only the four standard roles exist |
+| Page access | 11.4 | Roles alone decide who can read and change a page |
+| Version history | 12.3 | A save cannot be undone, and `if_lect` still works |
+
+A reader conforms if it follows sections 4 to 6 and 10.
+
+To run existing plugins, a CMS MUST also be a host in the plugin protocol. This
+document alone does not make plugins work.
+
+## 4. Page
+
+```json
+{
+  "id": 1201,
+  "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d",
+  "page_type": "event",
+  "name": "Spring Gala",
+  "slug": "spring-gala",
+  "weight": 5,
+  "start": null,
+  "end": null,
+  "timezone": null,
+  "page_id": null,
+  "created_at": "2026-04-01 09:00:00",
+  "updated_at": "2026-04-02 10:30:00",
+  "lect": { "_type": "event", "date": "2026-05-01" }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Positive integer, at most 2^53 − 1. Unique among this CMS's drafts |
+| `uuid` | Stable across draft, trash and published copies. Use it for external references |
+| `page_type` | Slug of the page type, see 8.3. `default` when none is given |
+| `name` | Name shown to editors. REQUIRED and not empty |
+| `slug` | See 4.1 |
+| `weight` | Number, default 5. Sort order, lower first |
+| `start`, `end`, `timezone` | Publication window, see 4.2 |
+| `page_id` | Parent page id, or null, see 4.3 |
+| `created_at`, `updated_at` | Set by the CMS |
+| `lect` | Structured content, see section 5 |
+
+The page's `name` is for editors and lists. A title for visitors belongs in the
+lect, where it can be translated.
+
+### 4.1 Slug
+
+- A slug MUST match `^[a-z0-9-]+$`.
+- It MUST be unique among drafts of every page type. When a wanted slug is taken,
+  the CMS appends `-2`, then `-3` and so on. It MUST NOT refuse the page.
+- To make a slug from a name: lower-case it, replace each run of characters
+  outside `a-z` and `0-9` with one `-`, then remove `-` from both ends. If nothing
+  is left, use the page type.
+
+A caller MUST read the slug it was given from the response and not assume that it
+got the one it asked for.
+
+### 4.2 Publication window
+
+`start` and `end` are local date-times such as `2026-05-01T18:30`. The `T` MAY be a
+space, the seconds MAY be present, and the time MAY be left out, which means
+00:00. A value MAY end in `Z` or an offset such as `+08:00`, which then wins over
+`timezone`.
+
+`timezone` is an IANA name such as `Asia/Hong_Kong`, or an offset such as `+0800`.
+When it is missing or not known, the time is read as UTC.
+
+The status of a page follows from the window, in this order:
+
+| Status | When |
+| --- | --- |
+| `draft` | There is no published copy |
+| `ended` | `end` is now or earlier |
+| `scheduled` | `start` is later than now |
+| `live` | Otherwise |
+
+A bound that is null or cannot be read is ignored. The window does not publish
+anything by itself. A site that shows published pages MUST check it on each read.
+
+### 4.3 Parent
+
+`page_id` links a page to its parent in the same CMS. A CMS MUST refuse, or store
+as null, a parent that does not exist when the page is saved. The parent can go
+away later, so a reader MUST treat an id that matches no page as no parent.
+
+## 5. Lect
+
+A lect is a flat JSON object:
+
+| Content | Form | Example |
+| --- | --- | --- |
+| Attribute | Top-level scalar | `"date": "2026-05-01"` |
+| Localized field | Object keyed by language | `"title": { "en": "Gala", "fr": "Gala" }` |
+| Pointer | Id **as a string** under `_pointers` | `"_pointers": { "venue": "88" }` |
+| Repeatable | Array of objects | `"speakers": [{ "_weight": 0, "name": { "en": "A" } }]` |
+| Block | Entry in `_blocks` | `{ "_type": "text", "_id": "...", "_weight": 0 }` |
+| Embedded tags | `_tags` | Defined by the CMS |
+
+An item of a repeatable and a block are lects too. They can hold attributes,
+localized fields, `_pointers` and repeatables of their own.
+
+### 5.1 Rules for stored content
+
+- Pointer values MUST be written as strings. Filters compare pointers as text, so
+  a CMS is not required to match the number `88` when asked for `88`. Readers
+  SHOULD accept both forms.
+- Array members MUST be objects. A CMS drops scalar members.
+- The keys `__proto__`, `prototype` and `constructor` MUST be removed at every
+  level, in every programming language.
+- A CMS MUST keep fields that the blueprint does not declare. A plugin can store
+  its own fields, and a type can lose a field and get it back.
+
+### 5.2 Reserved keys
+
+Keys that start with `_` are reserved for the protocol and the CMS.
+
+| Key | Meaning |
+| --- | --- |
+| `_type` | Page type or block type |
+| `_id` | Opaque string that names a block. SHOULD be unique within the page |
+| `_name` | A label for a block, shown to editors |
+| `_weight` | Sort order of an item or block |
+| `_pointers` | Pointers |
+| `_blocks` | Blocks |
+| `_tags` | Embedded tags |
+| `_modifier`, `_updated_at` | OPTIONAL bookkeeping: the user id of the last save, 0 for a plugin, and its time |
+
+A block without `_type` is of type `default`. A block without `_weight` has its
+position in the array as its weight.
+
+A field SHOULD NOT be named `attributes`, `pointers`, `values`, `blocks` or `tags`.
+An older content shape used these keys, and a CMS that still reads it can mistake a
+lect for one.
+
+### 5.3 Reading
+
+- **Order.** Items and blocks are ordered by `_weight`, lower first. Equal weights
+  keep their array order, and a missing weight counts as 0. Readers MUST NOT rely
+  on array order alone.
+- **Language.** To read a localized field in a language: use the value for that
+  language if the key exists, then the value for the default content language,
+  then an empty string. An empty value under an existing key counts as a value, so
+  an editor can leave a translation blank on purpose.
+- **Drift.** A blueprint can change after content was stored. A reader that
+  expects a localized field and finds a scalar SHOULD use the scalar for every
+  language.
+
+## 6. Blueprints
+
+A blueprint is a JSON array of entries:
+
+```json
+[
+  "@date:date",
+  "*venue:page/venue",
+  "title",
+  "link__label",
+  "@link__url:url",
+  { "speakers": ["@email:email", "name", "*company:page/company"] }
+]
+```
+
+### 6.1 Entries
+
+| Entry | Declares |
+| --- | --- |
+| `"@name"` or `"@name:type"` | Attribute |
+| `"*name"` or `"*name:type"` | Pointer to another page |
+| `"name"` or `"name:type"` | Localized field |
+| `{ "name": [entries] }` | Repeatable |
+
+- `type` selects the control an editor sees. It MUST NOT change what is stored.
+  Without one it is `text`, and for a pointer `page/basic`. A CMS that does not
+  know a type MUST show a text control and MUST NOT refuse the blueprint.
+- For a pointer, `page/<type>` names the page type it points to.
+- A double underscore nests: `link__url` is stored at `link.url`. This applies to
+  attributes and localized fields. A pointer keeps its name as it is:
+  `*link__page` is stored at `_pointers.link__page`.
+- Repeatables can nest. Editors and forms need to support only two levels.
+
+### 6.2 Seeding
+
+A CMS seeds the lect of a new page from its blueprint, before it merges the
+values it was given (section 7):
+
+| Entry | Seeded as |
+| --- | --- |
+| The page itself | `_type` set to the page type |
+| Attribute | `""` |
+| Pointer | `""` under `_pointers` |
+| Localized field | `{ "<default language>": "" }` |
+| Repeatable | One item with `_weight` 0, seeded from its own entries |
+
+So each repeatable starts with one empty item. Readers MUST ignore items with no
+real value and MUST NOT use the length of an array as evidence that data exists.
+
+A CMS MAY seed again on later saves, so that pages gain fields added to the
+blueprint. Stored values always win over seeded ones.
+
+A page type without a blueprint is seeded from the blueprint named `default`.
+
+### 6.3 Blocks
+
+A block type has a blueprint of its own. A new block is seeded in the same way,
+with `_type` set to the block type, plus `_id`, `_name` and `_weight`. Its weight
+is one more than the highest weight among the page's blocks. A new item of a
+repeatable gets its weight in the same way.
+
+## 7. Merging
+
+A save or an update merges an incoming lect into the stored one:
+
+1. Objects merge recursively.
+2. Arrays merge item by item by index, and the result takes the **incoming**
+   array's length. To add or remove an item, send the complete array.
+3. Scalars replace, null included. A scalar also replaces an object or array,
+   and the other way round.
+4. Keys that are absent from the incoming lect keep their stored value.
+
+Both sides are first cleaned by the rules in 5.1.
+
+There is one exception to rule 2. A CMS MAY treat an empty `_blocks` in the
+incoming lect as absent. A sender MUST NOT rely on `"_blocks": []` to remove the
+last block.
+
+Because items merge by index, a sender that removes an item from the middle of a
+list MUST send every field of the items after it. A field left out keeps the value
+of the item that was at that index before.
+
+Appendix A has inputs and expected results.
+
+Masked values are handled before the merge, see the plugin protocol,
+[8.5](plugin-protocol.md#85-masked-values).
+
+## 8. Content types
+
+A CMS has one *effective* set of content types:
+
+| Part | Shape | Meaning |
+| --- | --- | --- |
+| Page types | `{ [slug]: entries }` | Blueprint of each page type |
+| Block types | `{ [slug]: entries }` | Blueprint of each block type |
+| Block lists | `{ [page type]: slugs }` | Blocks an editor can add to a page |
+| Taxonomies | `{ [slug]: name }` | See section 9 |
+| Taxonomy lists | `{ [page type]: slugs }` | Taxonomies an editor can use on a page |
+
+### 8.1 Sources
+
+The set is built from these sources, in this order:
+
+1. types built into the CMS;
+2. types from plugins that an admin approved, see the plugin protocol,
+   [5.7](plugin-protocol.md#57-content-types);
+3. types an admin defined, if the CMS supports them.
+
+A later source replaces an entry with the same slug as a whole. Blueprints are
+never merged. A CMS MUST NOT let a plugin or an admin replace a built-in type.
+
+A CMS MAY let an admin add blocks and taxonomies to the lists of a type from
+another source. These additions come last. They can only add, never remove.
+
+A change MUST reach every part of the CMS within a short time. One minute is
+RECOMMENDED as the limit.
+
+### 8.2 Lists
+
+A page type without a block list offers every block type. One without a taxonomy
+list offers every taxonomy. The lists guide editors. A CMS MUST keep blocks and
+tags that are on a page but not in the lists.
+
+### 8.3 Names
+
+Slugs of page types and block types MUST match `^[a-z][a-z0-9_-]{0,63}$` and MUST
+NOT be `prototype` or `constructor`. `*` is a scope in the plugin protocol and
+never a page type.
+
+A CMS MUST have a page type and a block type named `default`.
+
+### 8.4 When a type goes away
+
+Removing a type, or the plugin that declares it, MUST NOT delete or change its
+pages. They keep their `page_type` and lect, and are edited with the `default`
+blueprint until the type is back.
+
+## 9. Tags and taxonomies
+
+A taxonomy has a `name` and a `slug`. Both are unique.
+
+| Tag field | Meaning |
+| --- | --- |
+| `id` | Positive integer, unique among this CMS's tags |
+| `uuid` | Stable across CMS and published copies |
+| `name` | Name shown to editors. REQUIRED |
+| `slug` | Unique among all tags, in every taxonomy |
+| `weight` | Number, default 5. Sort order, lower first, then by name |
+| `taxonomy_slug` | The taxonomy, or null |
+| `parent_tag` | Id of the parent tag, or null |
+| `lect` | Structured content. `name` holds the translated names |
+
+- Pages refer to tags by id. Tags refer to their taxonomy by slug.
+- A CMS MUST refuse a parent that would make a loop.
+- Changing a taxonomy's slug MUST move its tags along.
+- Deleting a taxonomy MUST keep its tags and set their `taxonomy_slug` to null.
+- Deleting a tag MUST remove it from every page, in drafts and in trash, and set
+  `parent_tag` to null on its children.
+- The tags of a page are not part of its lect.
+
+## 10. Languages
+
+A CMS has a list of content languages and one default content language, which
+MUST be on the list.
+
+- A code is a lower-case language tag that matches
+  `^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$`, such as `en` or `zh-hant`. A CMS MUST accept
+  other spellings on input, such as `zh_Hant`, and store the lower-case form.
+- A CMS MUST support the code `mis`, which means that no language was stated. It MUST
+  accept and keep content under `mis`, even when that is not on its list. `mis`
+  SHOULD be the default. Existing plugins write under it without asking which
+  languages are on, and with another default readers do not fall back to it (5.3).
+- Removing a language from the list MUST NOT delete the content stored in it.
+- Changing the default language does not move content. Values stay under the code
+  they were written with.
+
+The language of the admin's own interface is a separate choice. It MUST NOT change
+which content is read or written.
+
+## 11. Users, roles and permissions
+
+### 11.1 Users
+
+A user has a stable `id`, a name, an email address and one or more roles. Only the
+`id` identifies a user. Several users can share an email address, and it can
+change.
+
+A CMS MUST check on every request that the user is still allowed to sign in and
+which roles they hold now.
+
+### 11.2 Roles
+
+A user's roles are written as one string of comma-separated names, such as
+`editor,moderator`. Names are lower case and match
+`^[a-z0-9]+(?:-[a-z0-9]+)*$`. A user holds the permissions of all their roles
+together.
+
+A CMS MUST have these four roles under these names, because plugins use them to
+decide who sees what:
+
+| Role | Meant for | Default content permissions |
+| --- | --- | --- |
+| `admin` | Full control | Every permission, plugin permissions included |
+| `editor` | People who write | `content:read`, `content:write`, `content:publish`, `content:delete`, `content:import`, `trash:restore`, `tag:write`, `taxonomy:write`, `media:upload` |
+| `moderator` | People who review | `content:read`, `content:publish`, `content:delete`, `trash:restore` |
+| `viewer` | People with an account only | None |
+
+- `admin` MUST always hold every permission. A CMS MUST NOT let anyone reduce it,
+  and MUST NOT let the last admin lose the role.
+- A new user without a stated role MUST be a `viewer`.
+- The permissions of the other three roles are defaults that an admin MAY change.
+- A user SHOULD NOT be able to grant a permission they do not hold.
+- A CMS MAY let admins define more roles.
+
+### 11.3 Permissions
+
+A permission is a name of the form `<area>:<action>`. These cover the parts in
+this document. A CMS SHOULD use these names, because a plugin's navigation can
+refer to them:
+
+| Permission | Allows |
+| --- | --- |
+| `content:read` | Reading drafts |
+| `content:write` | Creating and changing pages |
+| `content:publish` | Publishing and withdrawing pages, and changing their window |
+| `content:delete` | Moving pages to trash |
+| `trash:restore`, `trash:purge` | Restoring pages from trash, and deleting them for good |
+| `tag:write`, `taxonomy:write` | Changing tags, and changing taxonomies |
+| `pagetype:write`, `blocktype:write` | Changing types that an admin defined |
+| `users:manage`, `roles:manage` | Changing users and their roles, and changing roles |
+| `plugin:manage` | Registering and configuring plugins |
+| `menu:manage` | Changing system settings |
+| `pii:reveal` | Seeing personal data that is masked for others |
+
+A CMS MAY add more. A plugin's own permissions start with its id, see the plugin
+protocol, [5.5](plugin-protocol.md#55-permissions). A CMS MUST ignore a plugin
+permission whose name equals one of its own. Otherwise an admin who grants it to a
+role would grant something else than its label says.
+
+### 11.4 Page access
+
+A CMS MAY limit a single page to certain people. If it does:
+
+- The limit MUST be stored apart from the lect. Otherwise anyone who can edit the
+  content could change it, and restoring an old version would bring back access
+  that was taken away.
+- It MUST apply to every way of reading or changing the page: lists, search,
+  counts, bulk actions, exports and plugins.
+- It MUST survive trash and restore.
+- It MUST NOT be sent to publish targets.
+- An `admin` keeps access to every page.
+
+Which events about a limited page reach a plugin is in the plugin protocol,
+[section 11](plugin-protocol.md#11-lifecycle-hooks).
+
+## 12. Page lifecycle
+
+```
+             create                 delete               purge
+  (nothing) --------> DRAFT ------------------> TRASH ----------> (gone)
+                       ^  |                       |
+                  save |  |                       |
+                       +--+ <---------------------+
+                                  restore
+```
+
+Publishing copies a draft to one or more targets. It does not change the draft,
+and a later save does not change the published copy. The transport is in the
+plugin protocol, [section 12](plugin-protocol.md#12-publish-targets).
+
+### 12.1 Create
+
+A CMS creates a page in this order: seed the lect (6.2), merge the given values
+(section 7), make the slug unique (4.1), then store the page, its tags and its
+first version together. If one of them fails, the CMS MUST keep none of them.
+
+### 12.2 Save
+
+A save merges the lect and replaces the page fields it was given. The page, its
+tags and the new version MUST be stored together.
+
+Two people can save the same page. A CMS SHOULD notice that the page changed since
+it was read, and MUST do so when a plugin sends `if_lect`, see the plugin protocol,
+[9.7](plugin-protocol.md#97-updates).
+
+### 12.3 Versions
+
+- Each save adds a version with the complete lect as stored, a time and a short
+  action label.
+- A version holds the lect only. It does not hold the name, slug, window, tags or
+  page access.
+- The page's own lect is the current content. The newest version is a copy of it,
+  so deleting history never changes the page.
+- Restoring a version is a normal save of its lect. It adds a version and leaves
+  the page's other fields as they are.
+
+### 12.4 Trash
+
+Deleting a page moves it to trash with its versions and tag links. A trashed page
+MUST NOT appear in lists, lookups or searches of drafts.
+
+- The CMS MUST withdraw the published copy as well. The one exception is the
+  bulk route in the plugin protocol, [9.9](plugin-protocol.md#99-deletion).
+- The move MUST be stored before the published copy is withdrawn. A failed
+  withdrawal MUST NOT bring the page back, and the CMS SHOULD report it.
+- Child pages stay where they are. Their `page_id` then matches no page (4.3).
+
+### 12.5 Restore
+
+Restoring moves a page back to drafts.
+
+- It MUST keep its `uuid`, versions and tag links. It MUST get its old `id` back, so
+  that the pointers and parents of other pages work again.
+- If its parent is not a draft at that time, `page_id` becomes null.
+- It is not published again.
+
+### 12.6 Purge
+
+A purge deletes a trashed page for good, with its versions, tag links and page
+access. It also deletes the trashed pages below it. It MUST NOT touch pages that
+are not in trash.
+
+### 12.7 Events
+
+A CMS announces changes to plugins as in the plugin protocol,
+[section 11](plugin-protocol.md#11-lifecycle-hooks):
+
+| Change | Event |
+| --- | --- |
+| Create | `create` |
+| Save | `update` |
+| Publish, withdraw | `publish`, `unpublish` |
+| Move to trash | `delete` |
+
+- An event MUST be sent only after the change is stored.
+- A save that also publishes a live page again MAY announce `publish` alone.
+- Restoring a version SHOULD announce `update`.
+- Restoring from trash, a purge, a change of weight and a change to a tag have no
+  event in version 1. A plugin that keeps its own copy of pages SHOULD compare it
+  with the CMS from time to time.
+
+## 13. Versioning and extension
+
+This is version 1. Version 1 of the plugin protocol uses it.
+
+- New optional fields, reserved keys, permissions and field types MAY be added
+  within a version. Readers MUST ignore what they do not know, and a CMS MUST keep
+  unknown fields in a lect when it saves a page.
+- Removing or changing the meaning of anything here requires a new version.
+
+## 14. Security considerations
+
+- **Object keys.** Lects and blueprints come from outside. The keys in 5.1 can
+  change the behavior of a JavaScript program, and content moves between systems,
+  so every CMS removes them.
+- **Output.** A lect is not safe HTML. Whoever displays it MUST escape it, or
+  sanitize it where rich text is allowed.
+- **Pointers and parents.** An id in a lect proves nothing. A CMS MUST check that a
+  user may read the page behind it before it shows its name.
+- **Roles.** Role names are labels for navigation and defaults. A CMS MUST check
+  permissions on every request, and MUST NOT rely on a hidden menu item.
+- **History.** Versions and trash still hold content that an editor removed. A
+  request to erase personal data has to reach them too.
+- **Size.** A CMS SHOULD limit the size and nesting depth of a lect and answer
+  with an error, not shorten the content.
+
+## Appendix A: test vectors
+
+These are part of the protocol. The default content language is `mis`.
+
+Seeding (6.2). The blueprint of page type `event`:
+
+```json
+["@date:date", "*venue:page/venue", "name", "link__label", "@link__url", "*link__page", { "speakers": ["@email", "name", "*photo", { "talks": ["title"] }] }]
+```
+
+gives this lect:
+
+```json
+{
+  "_type": "event",
+  "date": "",
+  "_pointers": { "venue": "", "link__page": "" },
+  "name": { "mis": "" },
+  "link": { "label": { "mis": "" }, "url": "" },
+  "speakers": [
+    {
+      "_weight": 0,
+      "email": "",
+      "name": { "mis": "" },
+      "_pointers": { "photo": "" },
+      "talks": [{ "_weight": 0, "title": { "mis": "" } }]
+    }
+  ]
+}
+```
+
+Merging (section 7). Each case merges `incoming` into `stored`:
+
+```json
+[
+  {
+    "case": "An absent key keeps its value",
+    "stored": { "date": "2026-05-01", "place": "Hall" },
+    "incoming": { "place": "Garden" },
+    "result": { "date": "2026-05-01", "place": "Garden" }
+  },
+  {
+    "case": "Languages merge",
+    "stored": { "title": { "en": "Gala" } },
+    "incoming": { "title": { "fr": "Fête" } },
+    "result": { "title": { "en": "Gala", "fr": "Fête" } }
+  },
+  {
+    "case": "Pointers merge",
+    "stored": { "_pointers": { "venue": "88", "host": "12" } },
+    "incoming": { "_pointers": { "venue": "90" } },
+    "result": { "_pointers": { "venue": "90", "host": "12" } }
+  },
+  {
+    "case": "An array takes the incoming length, and its items merge by index",
+    "stored": { "speakers": [{ "name": "A", "email": "a@example.com" }, { "name": "B" }] },
+    "incoming": { "speakers": [{ "name": "C" }] },
+    "result": { "speakers": [{ "name": "C", "email": "a@example.com" }] }
+  },
+  {
+    "case": "An empty array removes every item",
+    "stored": { "speakers": [{ "name": "A" }] },
+    "incoming": { "speakers": [] },
+    "result": { "speakers": [] }
+  },
+  {
+    "case": "Null replaces",
+    "stored": { "date": "2026-05-01", "title": { "en": "Gala" } },
+    "incoming": { "date": null, "title": null },
+    "result": { "date": null, "title": null }
+  },
+  {
+    "case": "A scalar replaces an object",
+    "stored": { "title": { "en": "Gala" } },
+    "incoming": { "title": "Gala" },
+    "result": { "title": "Gala" }
+  },
+  {
+    "case": "An object replaces a scalar",
+    "stored": { "title": "Gala" },
+    "incoming": { "title": { "en": "Gala" } },
+    "result": { "title": { "en": "Gala" } }
+  },
+  {
+    "case": "Scalar array members are dropped",
+    "stored": {},
+    "incoming": { "photos": ["a", 1, { "name": "b" }, null] },
+    "result": { "photos": [{ "name": "b" }] }
+  },
+  {
+    "case": "Unsafe keys are dropped at every level",
+    "stored": {},
+    "incoming": { "constructor": "x", "link": { "prototype": "y", "url": "/" } },
+    "result": { "link": { "url": "/" } }
+  }
+]
+```
+
+## Appendix B: implementation checklists
+
+**CMS**
+
+- [ ] Gives every page an integer id and a uuid that never changes (4)
+- [ ] Makes taken slugs unique instead of refusing them (4.1)
+- [ ] Works out the status from the window and its time zone (4.2)
+- [ ] Removes unsafe keys and scalar array members, and keeps unknown fields (5.1)
+- [ ] Seeds and merges as in the test vectors (6.2, 7)
+- [ ] Builds the effective types in the stated order (8.1)
+- [ ] Keeps pages when their type goes away (8.4)
+- [ ] Refuses tag loops, and cleans up links when a tag is deleted (9)
+- [ ] Accepts and keeps content under the language `mis` (10)
+- [ ] Has the roles `admin`, `editor`, `moderator` and `viewer` (11.2)
+- [ ] Always has at least one admin (11.2)
+- [ ] Ignores plugin permissions named like its own (11.3)
+- [ ] Keeps page access out of the lect and applies it everywhere, if it has it (11.4)
+- [ ] Stores a page, its tags and its version together (12.1, 12.2)
+- [ ] Withdraws the published copy when a page is deleted (12.4)
+- [ ] Restores a page under its old id (12.5)
+
+**Reader**
+
+- [ ] Sorts items and blocks by `_weight` (5.3)
+- [ ] Falls back to the default language only when the key is missing (5.3)
+- [ ] Ignores empty seeded items (6.2)
+- [ ] Accepts pointers as strings or numbers (5.1), and pointers to missing pages (4.3)
+- [ ] Checks the publication window on each read (4.2)
+- [ ] Escapes content on output (14)
+
+## Appendix C: reference CMS notes
+
+*Informative.* These describe Worker CMS and are not requirements.
+
+- Content rules are in `src/core/pages/lect`, types in `src/core/content-types`,
+  roles in `src/core/auth/access` and tables in `src/core/schema.sql`. The test
+  vectors run against it in `test/cms-core-protocol.test.ts`.
+- It treats an empty `_blocks` as absent when it merges (section 7).
+- It does not check the slug again when it restores a page from trash, so two
+  drafts can end up with the same slug. This does not conform to 4.1.
+- It sends no event when an admin restores a version, or adds or removes a block or
+  item in the editor. These saves do add a version.
+- It caches the effective types for 60 seconds.
+- It seeds again on every save from the editor and on every plugin update that
+  carries a lect.
+- Its page access (11.4) is described in [page-access.md](page-access.md). A page
+  that a signed-in user creates starts out private to that user.
+- It has more permissions than 11.3 lists, for features such as credits, audit and
+  regulated data. They are in `src/types.ts`.
+- A page under a record hold cannot be purged.
+- It also reads an older content shape with the keys `attributes`, `pointers`,
+  `values`, `items`, `blocks` and `tags`, and converts it. It takes a lect for that
+  shape when it has no other keys and at least one of these besides `items`.
