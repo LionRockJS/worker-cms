@@ -46,7 +46,10 @@ export function normalizeLect(value: unknown): Lect {
 }
 
 export function mergeLects(target: Lect, source: Lect): Lect {
-  return deepMergeLect(normalizeLect(target), normalizeLect(source));
+  const merged = deepMergeLect(normalizeLect(target), normalizeLect(source));
+  // Normalizing drops an empty _blocks, but a sender means "remove every block".
+  if (Array.isArray(source._blocks) && !source._blocks.length) delete merged._blocks;
+  return merged;
 }
 
 export function stringifyLect(lect: Lect): string {

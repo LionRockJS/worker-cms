@@ -335,9 +335,9 @@ and the other way round.</li>
 <li>Keys that are absent from the incoming lect keep their stored value.</li>
 </ol>
 <p>Both sides are first cleaned by the rules in <a href="#51-rules-for-stored-content">5.1</a>.</p>
-<p>There is one exception to rule 2. A CMS MAY treat an empty <code>_blocks</code> in the
-incoming lect as absent. A sender MUST NOT rely on <code>&quot;_blocks&quot;: []</code> to remove the
-last block.</p>
+<p>Rule 2 applies to <code>_blocks</code> too: <code>&quot;_blocks&quot;: []</code> removes every block, and the result
+then has no <code>_blocks</code> key. A sender that does not want to change the blocks MUST
+leave the key out.</p>
 <p>Because items merge by index, a sender that removes an item from the middle of a
 list MUST send every field of the items after it. A field left out keeps the value
 of the item that was at that index before.</p>
@@ -626,6 +626,18 @@ with an error, not shorten the content.</li>
     <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [] }
   },
   {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An empty _blocks removes every block&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>, <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;text&quot;</i> }] },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;_blocks&quot;</i>: [] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i> }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A lect without _blocks keeps the blocks&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;text&quot;</i>, <i class="k">&quot;_name&quot;</i>: <i class="s">&quot;&quot;</i>, <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i> }] },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i> },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>, <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;text&quot;</i>, <i class="k">&quot;_name&quot;</i>: <i class="s">&quot;&quot;</i>, <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i> }] }
+  },
+  {
     <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Null replaces&quot;</i>,
     <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>, <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Gala&quot;</i> } },
     <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;date&quot;</i>: <i class="s">null</i>, <i class="k">&quot;title&quot;</i>: <i class="s">null</i> },
@@ -691,7 +703,6 @@ with an error, not shorten the content.</li>
 <li>Content rules are in <code>src/core/pages/lect</code>, types in <code>src/core/content-types</code>,
 roles in <code>src/core/auth/access</code> and tables in <code>src/core/schema.sql</code>. The test
 vectors run against it in <code>test/cms-core-protocol.test.ts</code>.</li>
-<li>It treats an empty <code>_blocks</code> as absent when it merges (section <a href="#7-merging">7</a>).</li>
 <li>It caches the effective types for 60 seconds.</li>
 <li>It seeds again on every save from the editor and on every plugin update that
 carries a lect.</li>

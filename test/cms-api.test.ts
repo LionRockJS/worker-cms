@@ -1121,6 +1121,20 @@ describe('Plugin API create / read / list / update / delete', () => {
     expect(versions.results.map((v) => v.action).sort()).toEqual(['create', 'update from google sheet']);
   });
 
+  it.each(['object', 'JSON string'])('removes every block when an update sends an empty _blocks in a %s', async (form) => {
+    const sent = (lect: object) => form === 'object' ? lect : JSON.stringify(lect);
+    const created = (await (await cmsApi('POST', '/__cms/pages', {
+      page_type: 'guest', name: 'Blocks', lect: { _blocks: [{ _type: 'text' }] },
+    })).json() as { page: { id: number } }).page;
+    const blocks = async (lect: object) => {
+      expect((await cmsApi('PUT', `/__cms/pages/${created.id}`, { lect: sent(lect) })).status).toBe(200);
+      const row = await env.DB.prepare('SELECT lect FROM pages WHERE id = ?').bind(created.id).first<{ lect: string }>();
+      return JSON.parse(row!.lect)._blocks;
+    };
+    expect(await blocks({ status: 'kept' })).toHaveLength(1);
+    expect(await blocks({ _blocks: [] })).toBeUndefined();
+  });
+
   it('compare-and-swaps a page lect and rejects a stale concurrent update', async () => {
     const created = (await (await cmsApi('POST', '/__cms/pages', {
       page_type: 'guest', name: 'Concurrent guest', lect: { status: 'invited', version: 0 },

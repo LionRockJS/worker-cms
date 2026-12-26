@@ -79,7 +79,10 @@ export function serializePartialPage(row: Page, fields: string[]): Partial<ApiPa
 /** Accepts lect as a parsed object or a JSON string; anything else becomes empty. */
 export function coerceLect(value: unknown): Lect {
   if (!value) return {};
-  if (typeof value === 'string') return safeParseLect(value);
+  if (typeof value === 'string') {
+    // Left as sent: the merge normalizes it, and has to see an empty _blocks.
+    try { return coerceLect(JSON.parse(value)); } catch { return {}; }
+  }
   if (typeof value === 'object') return value as Lect;
   return {};
 }

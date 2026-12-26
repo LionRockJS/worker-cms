@@ -298,9 +298,9 @@ A save or an update merges an incoming lect into the stored one:
 
 Both sides are first cleaned by the rules in 5.1.
 
-There is one exception to rule 2. A CMS MAY treat an empty `_blocks` in the
-incoming lect as absent. A sender MUST NOT rely on `"_blocks": []` to remove the
-last block.
+Rule 2 applies to `_blocks` too: `"_blocks": []` removes every block, and the result
+then has no `_blocks` key. A sender that does not want to change the blocks MUST
+leave the key out.
 
 Because items merge by index, a sender that removes an item from the middle of a
 list MUST send every field of the items after it. A field left out keeps the value
@@ -658,6 +658,18 @@ Merging (section 7). Each case merges `incoming` into `stored`:
     "result": { "speakers": [] }
   },
   {
+    "case": "An empty _blocks removes every block",
+    "stored": { "date": "2026-05-01", "_blocks": [{ "_type": "text" }] },
+    "incoming": { "_blocks": [] },
+    "result": { "date": "2026-05-01" }
+  },
+  {
+    "case": "A lect without _blocks keeps the blocks",
+    "stored": { "_blocks": [{ "_type": "text", "_name": "", "_weight": 0 }] },
+    "incoming": { "date": "2026-05-01" },
+    "result": { "date": "2026-05-01", "_blocks": [{ "_type": "text", "_name": "", "_weight": 0 }] }
+  },
+  {
     "case": "Null replaces",
     "stored": { "date": "2026-05-01", "title": { "en": "Gala" } },
     "incoming": { "date": null, "title": null },
@@ -727,7 +739,6 @@ Merging (section 7). Each case merges `incoming` into `stored`:
 - Content rules are in `src/core/pages/lect`, types in `src/core/content-types`,
   roles in `src/core/auth/access` and tables in `src/core/schema.sql`. The test
   vectors run against it in `test/cms-core-protocol.test.ts`.
-- It treats an empty `_blocks` as absent when it merges (section 7).
 - It caches the effective types for 60 seconds.
 - It seeds again on every save from the editor and on every plugin update that
   carries a lect.
