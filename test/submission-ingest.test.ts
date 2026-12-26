@@ -164,6 +164,20 @@ describe('ingestSubmissions', () => {
     expect(hookCalls[0].body.page.page_type).toBe('contact_request');
   });
 
+  it('gives a submission a free slug when a draft or another submission has its own', async () => {
+    await seedDraftPage(GUEST_ID, 'guest');
+    for (const n of [12, 13]) {
+      await seedLiveSubmission({ id: -100000 - n, uuid: `facade01-00${n}-4001-8001-000000000001`, created_at: `2026-07-07 10:00:${n}`, page_type: 'contact_request', page_id: null });
+    }
+    await env.PUBLISHED_DB.prepare("UPDATE pages SET slug = ? WHERE uuid LIKE 'facade01-%'").bind(`page-${GUEST_ID}`).run();
+    expect((await ingestSubmissions(env)).created).toBe(2);
+    const slugs = async (db: D1DatabaseClient) => (await db.prepare("SELECT slug FROM pages WHERE uuid LIKE 'facade01-%' ORDER BY uuid").all<{ slug: string }>())
+      .results.map((row) => row.slug);
+    expect(await slugs(env.DB)).toEqual([`page-${GUEST_ID}-2`, `page-${GUEST_ID}-3`]);
+    // The visitor's row stays as it was written.
+    expect(await slugs(env.PUBLISHED_DB)).toEqual([`page-${GUEST_ID}`, `page-${GUEST_ID}`]);
+  });
+
   it('does not take a published copy without a draft for a submission', async () => {
     await seedLiveSubmission({ id: 100011, uuid: 'facade01-0011-4011-8011-000000000011', created_at: '2026-07-07 10:00:00', page_type: 'article', page_id: null });
     expect(await ingestSubmissions(env)).toMatchObject({ scanned: 0, created: 0 });

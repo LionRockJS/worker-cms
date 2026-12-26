@@ -688,8 +688,5 @@ Encrypted values (12). `publish_key` is the shared secret as base64url:
   The version action `ingest-submission` marks them. A page that a user pulls from the
   store by hand is marked `pull-published` and treated the same way.
 
-It does not yet follow these points:
-
-- A plugin target cannot be asked what it holds. A withdrawal that it missed is not
-  repeated by itself, but waits for an administrator (6).
-- An imported submission keeps its slug when a draft already has it (11.3).
+It does not yet follow one point: a plugin target cannot be asked what it holds, so a
+withdrawal that it missed is not repeated by itself, but waits for an administrator (6).

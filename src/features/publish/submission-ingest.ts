@@ -9,6 +9,7 @@ import { fingerprint, guard, json, resultGuard, snapshot, snapshotRows, snapshot
 import { beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import type { MutationGroup, PlannedWrite } from '../../core/compliance/evidence/audited-mutation/contracts';
 import { NEXT_SNAPSHOT_ID_SQL } from '../../core/db/snapshot-id';
+import { freeDraftSlugs } from '../../core/pages/database/page-queries';
 import { readD1PageSource } from './d1';
 import { liveSourceReads } from './read-audit';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
@@ -168,6 +169,9 @@ export async function ingestSubmissions(
       plans.push({ ...row, page_id: row.page_id !== null && parentIds.has(row.page_id) ? row.page_id : null, versionUuid: crypto.randomUUID() });
     }
   }
+  // The visitor's site cannot know which slugs the drafts have.
+  const slugs = plans.length ? await freeDraftSlugs(db, plans) : new Map<string, string>();
+  for (const plan of plans) plan.slug = slugs.get(plan.uuid) ?? plan.slug;
   // The draft mirror stores declared fields sealed.
   const fields = await LectFieldCrypto.forEnv(env);
   const sourceLects = new Map(plans.map(plan => [plan.uuid, plan.lect]));
@@ -220,6 +224,7 @@ export async function ingestSubmissions(
     ...stateChecks(),
     guard(context, 'settings', CURSOR_FIELDS, cursorRows, 'key=?', cursorArgs),
     guard(context, 'pages', IDENTITY_FIELDS, drafts, UUID_SET, uuidArgs),
+    abortIf(env, 'EXISTS (SELECT 1 FROM pages WHERE slug IN (SELECT value FROM json_each(?)))', [json([...slugs.values()])]),
     guard(context, 'page_sensitivity_floors', ['uuid', 'level'], floors, UUID_SET, floorArgs),
   ];
   const leadingWrites: PlannedWrite[] = [];
