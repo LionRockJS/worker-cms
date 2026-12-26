@@ -110,10 +110,18 @@ async function buildSnapshots(env: Env, pages: Page[], fields: SealedFields, rul
   const tagsByPage = await readSnapshotTags(env, pages.map((page) => page.id));
   const publishedAt = new Date().toISOString();
 
+  // A field labelled a moment ago can still hold values in clear until the
+  // sweep reaches the draft. Seal those here: a type that publishes ciphertext
+  // must never send them readable.
+  const crypto = await fields();
+  const clear = pages.filter(({ page_type, lect }) => crypto.publishesCiphertext(page_type) && crypto.hasPlaintext(page_type, lect));
+  const lects = await crypto.sealMany(clear.map((page) => ({ pageType: page.page_type, pageUuid: page.uuid, lect: page.lect })));
+  const sealed = new Map(clear.map((page, index) => [page.id, lects[index]]));
+
   // The W4b R5 marker is bookkeeping for this database, not content: it never
   // travels, so approved snapshot shapes stay as they are.
   return pages.map(({ last_operation_id: _marker, ...page }) => ({
-    page: { ...page, lect: project(page as Page) },
+    page: { ...page, lect: project({ page_type: page.page_type, lect: sealed.get(page.id) ?? page.lect }) },
     ...(tagsByPage.get(page.id) ?? { tags: [], tagCatalogue: [] }),
     publishedAt,
   }));

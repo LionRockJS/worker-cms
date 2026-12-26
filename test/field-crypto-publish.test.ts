@@ -100,6 +100,20 @@ describe('D1 publication', () => {
     expect(await liveKeys()).toEqual([]);
   });
 
+  it('seals a value the draft still holds in clear, and leaves the draft to the sweep', async () => {
+    declare('ciphertext');
+    const lect = JSON.stringify(plain);
+    await env.DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (?, ?, 'Published', 'published', 'default', ?)").bind(id, uuid, lect).run();
+    expect((await publishPageToTargets(cfg, id, actor))?.failures ?? []).toEqual([]);
+    expect(await live()).not.toContain('陳大文');
+    const published = JSON.parse((await live())!);
+    expect(published.body).toEqual(plain.body);
+    expect(published.diagnosis).toBeUndefined();
+    const [key] = await liveKeys();
+    expect(await decryptPublished(published.name.mis, key.wrapped_dek, 'name', 'mis')).toBe('陳大文');
+    expect((await env.DB.prepare('SELECT lect FROM pages WHERE id = ?').bind(id).first<{ lect: string }>())?.lect).toBe(lect);
+  });
+
   it('refuses to publish ciphertext without the publish root', async () => {
     declare('ciphertext');
     await seed();
