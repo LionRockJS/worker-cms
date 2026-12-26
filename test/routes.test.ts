@@ -3458,6 +3458,23 @@ describe('capability enforcement', () => {
     expect(taxerTag.status).toBe(403);
   });
 
+  it('takes a long term in the lookup APIs', async () => {
+    const name = 'Annual General Meeting of the Harbour Society, second session';
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO pages (id, name, slug, page_type) VALUES (990, ?, 'agm', 'default')").bind(name),
+      env.DB.prepare("INSERT INTO tags (id, name, slug) VALUES (990, ?, 'agm')").bind(name),
+      env.DB.prepare("INSERT INTO users (id, oauth_id, email, name, role) VALUES (990, 'test:990', 'harbour@example.invalid', ?, 'viewer')").bind(name),
+    ]);
+    const cookie = await authCookie();
+    for (const path of ['pages/default', 'parent-pages', 'parent-tags', 'users']) {
+      for (const [term, ids] of [[name.toUpperCase(), [990]], [name.replace('second', 'third'), []]] as const) {
+        const response = await fetchWorker(`/admin/api/${path}?q=${encodeURIComponent(term)}`, { headers: { Cookie: cookie } });
+        expect(response.status, path).toBe(200);
+        expect((await response.json<Array<{ id: number }>>()).map((row) => row.id), path).toEqual(ids);
+      }
+    }
+  });
+
   it('requires content:read for draft page lookup APIs', async () => {
     await env.DB.prepare('INSERT INTO roles (name, label, builtin) VALUES (?, ?, 0)').bind('tagger', 'Tagger').run();
     await env.DB.prepare('INSERT INTO role_permissions (role, permission) VALUES (?, ?)').bind('tagger', 'tag:write').run();

@@ -7,6 +7,7 @@ import { recordRead, recordPageReads, recordTagReads } from '../../core/complian
 import { queryFingerprint } from '../../core/compliance/audit/read-classification';
 import { getLectLocalizedValue } from '../../core/pages/lect/fields';
 import { safeParseLect } from '../../core/pages/lect/storage';
+import { plainTextMatch } from '../../core/search/text-match';
 import type { Env, Variables, Tag, Taxonomy } from '../../types';
 import { num } from '../../core/http/forms';
 import { requirePageListing, requirePermission } from '../../core/auth/access/guards';
@@ -22,9 +23,9 @@ apiRoutes.get('/api/parent-pages', requirePageListing, async (c) => {
   const conditions = [access.sql];
 
   if (query) {
-    const term = `%${query.replaceAll(' ', '%')}%`;
-    conditions.push('(name LIKE ? OR slug LIKE ?)');
-    params.push(term, term);
+    const text = plainTextMatch(query);
+    conditions.push(`(${text.sql('name')} OR ${text.sql('slug')})`);
+    params.push(...text.params, ...text.params);
   }
 
   if (excludeId) {
@@ -64,9 +65,9 @@ apiRoutes.get('/api/parent-tags', requirePermission('content:read'), async (c) =
   const conditions: string[] = [];
 
   if (query) {
-    const term = `%${query.replaceAll(' ', '%')}%`;
-    conditions.push('(name LIKE ? OR slug LIKE ?)');
-    params.push(term, term);
+    const text = plainTextMatch(query);
+    conditions.push(`(${text.sql('name')} OR ${text.sql('slug')})`);
+    params.push(...text.params, ...text.params);
   }
 
   if (excludeId) {
@@ -103,9 +104,9 @@ apiRoutes.get('/api/users', requirePermission('content:write'), async (c) => {
   let whereSql = 'WHERE disabled_at IS NULL';
 
   if (query) {
-    const term = `%${query.replaceAll(' ', '%')}%`;
-    whereSql += ' AND (name LIKE ? OR email LIKE ?)';
-    params.push(term, term);
+    const text = plainTextMatch(query);
+    whereSql += ` AND (${text.sql('name')} OR ${text.sql('email')})`;
+    params.push(...text.params, ...text.params);
   }
 
   const users = await c.env.DB.prepare(
@@ -142,9 +143,9 @@ apiRoutes.get('/api/pages/:type', requirePageListing, async (c) => {
     conditions.push('id = ?');
     params.push(id);
   } else if (query) {
-    const term = `%${query.replaceAll(' ', '%')}%`;
-    conditions.push('(name LIKE ? OR slug LIKE ?)');
-    params.push(term, term);
+    const text = plainTextMatch(query);
+    conditions.push(`(${text.sql('name')} OR ${text.sql('slug')})`);
+    params.push(...text.params, ...text.params);
   }
 
   const pages = await c.env.DB.prepare(

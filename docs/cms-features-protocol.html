@@ -295,6 +295,7 @@ total.</li>
 <li>A space stands for any characters, or none. <code>spring gala</code> finds &quot;Spring charity gala&quot;,
 but <code>gala spring</code> does not.</li>
 <li><code>%</code> and <code>_</code> MAY match more than themselves.</li>
+<li>A long term MUST work too. Some databases limit the length of a pattern.</li>
 <li>Without a <code>path</code>, the term is looked up in the page&#39;s name and in the whole lect. A
 CMS MAY also match the names of keys there.</li>
 <li>With a <code>path</code>, only the value there counts. A path to a localized field without a
@@ -685,6 +686,7 @@ bytes in hex, and <code>result</code> is the stored type or the error:</p>
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Quotation marks, a path without a language&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;\&quot;yes\&quot;&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;motto&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;autumn-fair&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A backslash with the full path&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;c:\\fun&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;motto.en&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;autumn-fair&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Not the form in JSON&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;\&quot;en\&quot;&quot;</i> }], <i class="k">&quot;result&quot;</i>: [] },
+    { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A long term&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;ada lovelace grace hopper opening panel closing remarks&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A pointer&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;88&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;_pointers.venue&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A number&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;120&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;seats&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;autumn-fair&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;All tags of one criterion&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;tags&quot;</i>: [<i class="s">4</i>, <i class="s">9</i>] }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
@@ -877,8 +879,6 @@ copying and deleting of an event in the <code>events</code> plugin.</li>
 <li>An import makes at most 25 changes per step. The user repeats it until none are left.</li>
 <li>It archives audit events in Cloudflare R2, up to 1000 per segment.</li>
 </ul>
-<p>It does not yet follow one point: a search for a term over 48 bytes fails. With Chinese
-text the limit is lower, and a term can fail from about 8 characters (<a href="#52-matching-a-term">5.2</a>).</p>
 </main>
 </div>
 <script>{

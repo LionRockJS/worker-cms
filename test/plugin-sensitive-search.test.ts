@@ -99,6 +99,15 @@ it('finds quotation marks and backslashes in the text, not in its JSON', async (
   }
 });
 
+it('takes a long term in a text search', async () => {
+  const text = 'Annual dinner of the harbour society "開幕典禮暨頒獎晚會"';
+  expect((await api('POST', '/pages', { page_type: 'plain', name: 'Long', lect: { note: { en: text } } })).status).toBe(201);
+  for (const [term, total] of [[text, 1], ['开幕典礼暨颁奖晚会', 1], [`${text} zebra`, 0]] as const) {
+    expect((await list({ page_type: 'plain', q: term })).body.total, `q=${term}`).toBe(total);
+    expect((await search({ term }, null, { page_type: 'plain' })).body.total, `search ${term}`).toBe(total);
+  }
+});
+
 describe('searching labelled fields', () => {
   it('gives a plugin no way to test one without a permitted user', async () => {
     for (const caller of [null, viewer, background]) {

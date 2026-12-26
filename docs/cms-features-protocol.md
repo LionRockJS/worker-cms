@@ -239,6 +239,7 @@ A term matches a text that contains it.
 - A space stands for any characters, or none. `spring gala` finds "Spring charity gala",
   but `gala spring` does not.
 - `%` and `_` MAY match more than themselves.
+- A long term MUST work too. Some databases limit the length of a pattern.
 - Without a `path`, the term is looked up in the page's name and in the whole lect. A
   CMS MAY also match the names of keys there.
 - With a `path`, only the value there counts. A path to a localized field without a
@@ -689,6 +690,7 @@ Search (section 5). Each query runs over all pages. `result` lists the slugs in 
     { "case": "Quotation marks, a path without a language", "operator": "AND", "criteria": [{ "term": "\"yes\"", "path": "motto" }], "result": ["autumn-fair"] },
     { "case": "A backslash with the full path", "operator": "AND", "criteria": [{ "term": "c:\\fun", "path": "motto.en" }], "result": ["autumn-fair"] },
     { "case": "Not the form in JSON", "operator": "AND", "criteria": [{ "term": "\"en\"" }], "result": [] },
+    { "case": "A long term", "operator": "AND", "criteria": [{ "term": "ada lovelace grace hopper opening panel closing remarks" }], "result": ["spring-gala"] },
     { "case": "A pointer", "operator": "AND", "criteria": [{ "term": "88", "path": "_pointers.venue" }], "result": ["spring-gala"] },
     { "case": "A number", "operator": "AND", "criteria": [{ "term": "120", "path": "seats" }], "result": ["autumn-fair"] },
     { "case": "All tags of one criterion", "operator": "AND", "criteria": [{ "tags": [4, 9] }], "result": ["spring-gala"] },
@@ -912,6 +914,3 @@ Archive (10.2). Fields that are not listed are null. Each entry is one segment w
   copying and deleting of an event in the `events` plugin.
 - An import makes at most 25 changes per step. The user repeats it until none are left.
 - It archives audit events in Cloudflare R2, up to 1000 per segment.
-
-It does not yet follow one point: a search for a term over 48 bytes fails. With Chinese
-text the limit is lower, and a term can fail from about 8 characters (5.2).

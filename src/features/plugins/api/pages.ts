@@ -44,7 +44,8 @@ import {
 } from './serialize';
 import { createPages } from './create';
 import { emitPluginHooks } from './hooks';
-import { chineseSearchPattern, jsonSearchTerm } from '../../../core/search/chinese';
+import { jsonSearchTerm } from '../../../core/search/chinese';
+import { textMatch } from '../../../core/search/text-match';
 import { advancedSearchOperator, advancedSearchOrder, advancedSearchSort, advancedSearchSortPath, performAdvancedSearch } from '../../../core/search/database/search';
 import { blueprintToLect } from '../../../core/pages/lect/blueprint';
 import { mergeLects, safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
@@ -313,12 +314,12 @@ pagesApiRoutes.get('/pages', async (c) => {
     }
   }
   if (q) {
-    const { operator, pattern } = await chineseSearchPattern(q);
-    const { pattern: jsonPattern } = await chineseSearchPattern(jsonSearchTerm(q));
+    const text = await textMatch(q);
+    const json = await textMatch(jsonSearchTerm(q));
     // Labelled fields are ciphertext in `lect`, so a permitted user's text is matched in the blind index too.
     const labelled = sensitive ? await (await BlindSearch.forEnv(c.env, true)).condition([pageType], '', q, 'p') : null;
-    where += ` AND (name ${operator} ? OR slug ${operator} ? OR lect ${operator} ?${labelled ? ` OR ${labelled.sql}` : ''})`;
-    params.push(pattern, pattern, jsonPattern, ...(labelled?.params ?? []));
+    where += ` AND (${text.sql('name')} OR ${text.sql('slug')} OR ${json.sql('lect')}${labelled ? ` OR ${labelled.sql}` : ''})`;
+    params.push(...text.params, ...text.params, ...json.params, ...(labelled?.params ?? []));
   }
 
   // count=0 skips the COUNT(*) (a scan of the whole filtered set) — callers

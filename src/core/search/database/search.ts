@@ -6,7 +6,8 @@ import { cmsConfig } from '../../../cms-config';
 import type { BlueprintEntry, CmsConfig } from '../../../cms-config';
 import type { Page } from '../../../types';
 import { strParam } from '../../http/forms';
-import { chineseSearchPattern, jsonSearchTerm } from '../chinese';
+import { jsonSearchTerm } from '../chinese';
+import { textMatch } from '../text-match';
 import type { BlindSearch } from '../blind-index';
 import { countPageMetadata } from '../../pages/database/count-metadata';
 import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../extensions';
@@ -165,9 +166,10 @@ export async function advancedSearchCondition(
   const params: unknown[] = [];
 
   if (criterion.term) {
-    const { operator, pattern } = await chineseSearchPattern(criterion.term);
+    const text = await textMatch(criterion.term);
     // The same term, for comparing with JSON text instead of with one value.
-    const { pattern: jsonPattern } = await chineseSearchPattern(jsonSearchTerm(criterion.term));
+    const jsonTerm = jsonSearchTerm(criterion.term);
+    const json = jsonTerm === criterion.term ? text : await textMatch(jsonTerm);
     // Sealed fields hold ciphertext, so they are searched through the blind
     // index instead of their JSON (see core/search/blind-index.ts).
     const declared = blind ? blind.declaringTypes(pageTypes, criterion.path) : [];
@@ -177,9 +179,13 @@ export async function advancedSearchCondition(
       let plain: string;
       const plainParams: unknown[] = [];
       // A path to an object or a list, such as a field without its language, reads as JSON text.
-      const matches = (path: string) => `json_extract(${pageAlias}.lect, ${path}) ${operator} ${jsonPattern === pattern
-        ? '?' : `iif(json_type(${pageAlias}.lect, ${path}) IN ('object', 'array'), ?, ?)`}`;
-      const matchParams = (path: string) => jsonPattern === pattern ? [path, pattern] : [path, path, jsonPattern, pattern];
+      const matches = (path: string) => {
+        const value = `json_extract(${pageAlias}.lect, ${path})`;
+        return json === text ? text.sql(value)
+          : `iif(json_type(${pageAlias}.lect, ${path}) IN ('object', 'array'), ${json.sql(value)}, ${text.sql(value)})`;
+      };
+      const matchParams = (path: string) => json === text ? [path, ...text.params]
+        : [path, path, ...json.params, path, ...text.params];
       const wildcardParts = wildcardJsonPathParts(criterion.path);
       if (wildcardParts) {
         const [first, ...rest] = wildcardParts.map(sqliteJsonPath);
@@ -207,8 +213,8 @@ export async function advancedSearchCondition(
         params.push(...plainParams);
       }
     } else {
-      conditions.push(`(${pageAlias}.name ${operator} ? OR ${pageAlias}.lect ${operator} ?${sealed ? ` OR ${sealed.sql}` : ''})`);
-      params.push(pattern, jsonPattern, ...(sealed?.params ?? []));
+      conditions.push(`(${text.sql(`${pageAlias}.name`)} OR ${json.sql(`${pageAlias}.lect`)}${sealed ? ` OR ${sealed.sql}` : ''})`);
+      params.push(...text.params, ...json.params, ...(sealed?.params ?? []));
     }
   }
 
