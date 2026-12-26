@@ -768,7 +768,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     }
   }
 
-  if (!autoRepublish) announcePageEvent(c, 'update', { id: pageId, uuid: page.uuid, page_type: pageTypeVal, name, slug: uniqueSlug }, {durableEvidence:true});
+  if (!autoRepublish || republishRefused) announcePageEvent(c, 'update', { id: pageId, uuid: page.uuid, page_type: pageTypeVal, name, slug: uniqueSlug }, {durableEvidence:true});
 
   if (isStructuredEditorAction(action)) {
     return c.redirect(`/admin/pages/${pageId}/edit?language=${encodeURIComponent(language)}${returnToParam}${nativeParam}`);

@@ -26,7 +26,7 @@ export interface DraftPublicationRow extends Page {
   hasLiveLectDrift?: boolean;
 }
 
-export type PublishRefusal = 'submission' | 'regulated' | 'classification_unavailable' | 'writes_unavailable' | 'rules_unavailable';
+export type PublishRefusal = 'submission' | 'regulated' | 'classification_unavailable' | 'writes_unavailable' | 'rules_unavailable' | 'no_target';
 
 export interface PublishOutcome {
   /** Targets that were attempted, in order. */
@@ -41,7 +41,8 @@ export interface PublishOutcome {
    * with, and unpublishing/trashing one would DELETE that live row — or it holds
    * regulated data, which is never published, or deployment write containment
    * prevents any publication, or the plugin that decides what this page type
-   * publishes is away and the CMS has no record of its rules.
+   * publishes is away and the CMS has no record of its rules, or no target
+   * may receive its page type.
    */
   refused?: boolean;
   /** Which refusal it was, for the message the admin sees. */
@@ -51,7 +52,8 @@ export interface PublishOutcome {
 export interface BulkPublishOutcome {
   targets: string[];
   failures: string[];
-  /** Pages handed to the targets, in input order. */
+  /** Pages handed to a target, in input order. A page no target may receive is
+   *  in neither this list nor `refused`. */
   published: Page[];
   /** Pages skipped before an adapter: all input under deployment containment;
    * otherwise submission mirrors, regulated pages, then unknown rules. */

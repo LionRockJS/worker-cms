@@ -260,6 +260,7 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
   const fields = sealedFields(env);
   const built = (await buildSnapshots(env, [page], fields, rules))[0];
   const adapters = (await getPublishAdapters(env, fields)).filter((adapter) => takes(adapter, page));
+  if (!adapters.length) return refusal('no_target');
   return runOnAll(adapters, async (adapter) => {
     const snapshot = outgoing(adapter, built);
     const delivery = await auditPublishTransfer(env, adapter, 'page', [snapshot.page], snapshot.tagCatalogue, actor, [snapshot]);
@@ -320,12 +321,7 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
   const refusals = { refused, refusedRegulated, ...(refusedRules.length ? { refusedRules } : {}) };
   const adapters = configured.filter((adapter) => publishable.some((page) => takes(adapter, page)));
   const targets = adapters.map((adapter) => adapter.id);
-  // Without a target for any of them there is nothing to fan out to, but the
-  // pages still count as handled — the single-page path reports the same empty
-  // `targets` and leaves the caller to decide what that means.
-  if (!publishable.length || !adapters.length) {
-    return { targets, failures: [], published: publishable, ...refusals };
-  }
+  if (!adapters.length) return { targets, failures: [], published: [], ...refusals };
 
   const built = await buildSnapshots(env, publishable, fields, rules);
   const failures: string[] = [];
@@ -596,6 +592,7 @@ export function publishFlash(outcome: PublishOutcome): string {
   if (outcome.refusedReason === 'rules_unavailable') {
     return 'Not published: the plugin that decides what this page type makes public could not be reached. Try again when it is back online';
   }
+  if (outcome.refusedReason === 'no_target') return 'Not published: no publish target takes this page type';
   if (outcome.refused) return 'Submission pages cannot be published — they mirror source data from the published database';
   const failed = describeFailures(outcome);
   if (!failed) return 'Page published successfully';

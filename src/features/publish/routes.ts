@@ -301,6 +301,9 @@ publishRoutes.post('/pages/:id/unpublish', requirePermission('content:publish'),
   if (!page) return c.notFound();
 
   const outcome = await unpublishPageFromTargets(c.env, page.uuid, await isSubmissionMirror(c.env.DB, pageId), contextActor(c));
+  if (outcome.refused) {
+    return c.redirect(appendQuery(backHref, await notice(c, 'Submission pages cannot be unpublished — they mirror source data from the published database')));
+  }
 
   announcePageEvent(c, 'unpublish', {
     id: pageId,

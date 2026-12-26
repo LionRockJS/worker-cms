@@ -696,5 +696,3 @@ It does not yet follow these points:
   values, a type with `ciphertext` can be published with a readable value (4.1). The
   same job then corrects the copy.
 - An imported submission keeps its slug when a draft already has it (11.3).
-- The admin reports success when a page had no target, or when a submission was not
-  withdrawn (5.2, 6).
