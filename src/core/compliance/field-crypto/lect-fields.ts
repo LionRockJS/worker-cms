@@ -36,7 +36,7 @@ export interface SealInput {
   previous?: string | null;
   /** The page a copy was made from: its sealed values are re-sealed for this page. */
   sourceUuid?: string;
-  /** The writer cannot see declared values, so they keep their stored values. */
+  /** A mask posted by a restricted writer preserves the previous value. */
   keepPrevious?: boolean;
 }
 
@@ -227,6 +227,11 @@ export class LectFieldCrypto {
     return Object.keys(declaration.fields).some((field) => leavesAt(parsed, field.split('.')).some((leaf) => !isSealed(leaf)));
   }
 
+  /** The values of one field that this lect still holds in clear. */
+  clearValues(lect: string | null, field: string): Scalar[] {
+    return leavesAt(parse(lect), field.split('.')).filter((leaf) => !isSealed(leaf));
+  }
+
   /**
    * Whether a published copy holds something publication would not put
    * there now: a value of a stripped field, or a value in clear.
@@ -279,7 +284,7 @@ export class LectFieldCrypto {
     for (const field of Object.keys(declaration.fields)) {
       next = await mapPath(next, previous, field.split('.'), async (value, before, lang) => {
         const context: FieldContext = { pageUuid: input.pageUuid, field, lang };
-        if (input.keepPrevious && before !== undefined) return before;
+        if (input.keepPrevious && value === SEALED_MASK && before !== undefined) return before;
         if (isSealed(value) && input.sourceUuid && input.sourceUuid !== input.pageUuid) {
           const copied = await this.#tryOpen({ ...context, pageUuid: input.sourceUuid }, value);
           if (copied !== undefined) return sealValue(this.keys, context, copied);
@@ -294,19 +299,19 @@ export class LectFieldCrypto {
    * Opens declared values for a viewer who may see them, or replaces them with
    * SEALED_MASK for one who may not. Masking needs no key, and covers
    * plaintext a declared field still holds from before it was declared.
-   * A value whose key was shredded opens as ''.
+   * A value whose key was shredded opens as ''. 'pii' opens personal data only.
    */
-  async open(input: OpenInput, reveal: boolean): Promise<Opened> {
+  async open(input: OpenInput, reveal: boolean | 'pii'): Promise<Opened> {
     const declaration = this.declaration(input.pageType);
     const lect = parse(input.lect);
     if (!declaration || !lect) return { lect: input.lect, sensitive: false };
     let sensitive = false;
     let next: unknown = lect;
-    for (const field of Object.keys(declaration.fields)) {
+    for (const [field, rule] of Object.entries(declaration.fields)) {
       next = await mapPath(next, undefined, field.split('.'), async (value, _before, lang) => {
         if (value === null || value === '') return value;
         sensitive = true;
-        if (!reveal) return SEALED_MASK;
+        if (!reveal || (reveal === 'pii' && rule.class !== 'pii')) return SEALED_MASK;
         try {
           return await openValue(this.keys, { pageUuid: input.pageUuid, field, lang }, value);
         } catch (error) {

@@ -1,9 +1,11 @@
 // Settings export/import screen (/admin/settings/transfer).
+import { classificationLabel } from '../../core/compliance/classification/labels';
 import { Hono } from 'hono';
 import { sign, verify } from 'hono/jwt';
 import type { Env, Variables } from '../../types';
 import type { AppContext } from '../../core/http/context';
 import { requirePermission } from '../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../core/http/admin-form-token';
 import { userCan } from '../../core/auth/access/permissions';
 import { exportConfigPart, OversizedConfigRecord, type ExportPosition } from '../../core/config-transfer/export/part';
 import { ExportHierarchyError } from '../../core/config-transfer/export/readers';
@@ -123,8 +125,8 @@ async function readBundle(form: FormData): Promise<ConfigTransferBundle | null> 
 
 export const configTransferRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
-configTransferRoutes.use('/settings/transfer', requirePermission('menu:manage'));
-configTransferRoutes.use('/settings/transfer/*', requirePermission('menu:manage'));
+configTransferRoutes.use('/settings/transfer', requirePermission('menu:manage'), requireAdminFormToken);
+configTransferRoutes.use('/settings/transfer/*', requirePermission('menu:manage'), requireAdminFormToken);
 
 async function renderTransfer(
   c: AppContext,
@@ -176,10 +178,12 @@ configTransferRoutes.post('/settings/transfer/export', async (c) => {
     exportedAt, ...result.next, exp: Math.floor(Date.now() / 1000) + 86400,
   }, key, 'HS256');
   const suffix = next || part > 1 ? `-part-${String(part).padStart(3, '0')}` : '';
-  return new Response(result.body, {
+  const label = classificationLabel();
+  if (label) result.bundle.classification = label;
+  return new Response(JSON.stringify(result.bundle), {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Content-Disposition': `attachment; filename="cms-settings-${exportedAt.slice(0, 10)}${suffix}.json"`,
+      'Content-Disposition': `attachment; filename="${label ? label + '-' : ''}cms-settings-${exportedAt.slice(0, 10)}${suffix}.json"`,
       'Cache-Control': 'no-store',
       ...(next ? { 'X-Next-Cursor': next } : {}),
     },

@@ -187,8 +187,12 @@ creditApiRoutes.post('/credits/charge', async (c) => {
   if (chargeId !== undefined && (typeof chargeId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(chargeId))) {
     return c.json({ error: 'invalid_charge_id' }, 400);
   }
-  const payer = actingUserId(c);
-  if (payer === null) return c.json({ error: 'acting_user_required' }, 400);
+  // Only a host-signed token proves who pays. A bare x-acting-user-id would
+  // let a plugin spend the balance of a user who never asked it for anything.
+  const acting = coreExtensions().actingUser?.(c) ?? null;
+  if (!acting) return c.json({ error: 'acting_user_required' }, 400);
+  if (!acting.verified) return c.json({ error: 'acting_token_required' }, 401);
+  const payer = acting.id;
   const entityType = typeof body.entity_type === 'string' ? body.entity_type.slice(0, 60) : undefined;
   const entityId = typeof body.entity_id === 'string' || typeof body.entity_id === 'number' ? String(body.entity_id).slice(0, 60) : undefined;
   const note = typeof body.note === 'string' ? body.note.slice(0, 300) : undefined;
@@ -362,8 +366,9 @@ function subscriptionJson(row: CreditSubscriptionRow) {
 // charges, only manifest-declared keys are accepted and the price comes from
 // host-side configuration. `user_id` in the body (fallback: the acting user)
 // says whose usage this is. When a host-signed acting token proves the user,
-// a body user_id must name the same user; under PLUGIN_ACTING_USER_STRICT
-// only the verified user is accepted.
+// a body user_id must name the same user. Starting a subscription needs that
+// proof. Without it (a scheduled report) a plugin can only update one the user
+// already has, and under PLUGIN_ACTING_USER_STRICT not even that.
 creditApiRoutes.post('/credits/usage', async (c) => {
   const auth = await authenticateCaller(c);
   if (auth instanceof Response) return auth;
@@ -389,8 +394,8 @@ creditApiRoutes.post('/credits/usage', async (c) => {
   const userId = acting?.verified || strict ? acting?.id ?? null : bodyUserId > 0 ? bodyUserId : acting?.id ?? null;
   if (userId === null || userId <= 0) return c.json({ error: 'user_required' }, 400);
 
-  const report = await reportSubscriptionUsage(c, auth, { userId, credit, quantity });
-  if (!report.ok) return c.json({ error: 'unknown_user' }, 400);
+  const report = await reportSubscriptionUsage(c, auth, { userId, proven: !!acting?.verified, credit, quantity });
+  if (!report.ok) return c.json({ error: report.error }, report.error === 'acting_token_required' ? 401 : 400);
   if (report.subscription) recordTableReads('credit.subscription-read', 'credit_subscriptions', [report.subscription.id], readActor(c, auth.callerId));
   announceContributor(c, auth.callerId);
   return c.json({

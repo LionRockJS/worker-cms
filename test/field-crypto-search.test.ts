@@ -166,15 +166,25 @@ describe('plugin search and filters', () => {
 
   const names = (body: { pages: Array<{ name: string }> }) => body.pages.map((page) => page.name).sort();
 
-  it('filters by an exact sealed value, ignoring case', async () => {
-    const one = await (await call('GET', '/pages?page_type=guest&field_key=email&field_value=ALICE@example.com')).json<{ pages: Array<{ name: string }> }>();
-    expect(names(one)).toEqual(['alice']);
-    const none = await (await call('GET', '/pages?page_type=guest&field_key=email&field_value=alice')).json<{ pages: Array<{ name: string }> }>();
-    expect(names(none)).toEqual([]);
+  it('refuses to match a sealed field without a permitted user', async () => {
+    const refused = [
+      await call('GET', '/pages?page_type=guest&field_key=email&field_value=ALICE@example.com'),
+      await call('POST', '/pages/search', { page_type: 'guest', criteria: [{ path: 'email', term: 'example.org' }] }),
+    ];
+    for (const response of refused) {
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: 'masked_field', field: 'email' });
+    }
   });
 
-  it('searches a sealed field by part of its value', async () => {
-    const found = await (await call('POST', '/pages/search', { page_type: 'guest', criteria: [{ path: 'email', term: 'example.org' }] })).json<{ pages: Array<{ name: string }> }>();
-    expect(names(found)).toEqual(['bob']);
+  it('leaves sealed fields out when the plugin asks on behalf of someone who may not see them', async () => {
+    const search = async (body: object) => (await call('POST', '/pages/search', { page_type: 'guest', criteria: [{ term: 'example.org' }], ...body })).json<{ pages: Array<{ name: string }>; sealed: boolean }>();
+    expect(names(await search({}))).toEqual([]);
+    expect(names(await search({ sealed: true }))).toEqual([]);
+    const hidden = await search({ sealed: false });
+    expect(hidden.pages).toEqual([]);
+    expect(hidden.sealed).toBe(false);
+    // Sorting by a sealed field would order by ciphertext, so it is ignored.
+    expect((await call('POST', '/pages/search', { page_type: 'guest', criteria: [], sort: 'email' })).status).toBe(200);
   });
 });

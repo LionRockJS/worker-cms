@@ -10,6 +10,7 @@ import { approvePageTypeAccess, revokePageTypeAccess } from '../src/features/plu
 import { projectLect } from '../src/features/publish/projection';
 import { limitedBytes } from '../src/core/http/body-limit';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
+import { formAuth } from './auth-fixtures';
 
 const worker = (exports as unknown as { default: Fetcher }).default;
 const pluginId = 'assessment-plugin';
@@ -217,7 +218,7 @@ it('revokes an access-only logout request and denies replay', async () => {
 
 it('lets an administrator review and approve a newly declared concrete page type', async () => {
   const row = await env.DB.prepare('SELECT id FROM plugins WHERE url = ?').bind(url).first<{ id: number }>();
-  const headers = { Cookie: await cookie(), Origin: 'https://cms.example.com', 'content-type': 'application/x-www-form-urlencoded' };
+  const headers = { ...await formAuth(await cookie()), Origin: 'https://cms.example.com', 'content-type': 'application/x-www-form-urlencoded' };
   const review = await worker.fetch(`https://cms.example.com/admin/plugins-manage/${row!.id}/page-types`, { headers });
   expect(await review.text()).toContain('assessment');
   const response = await worker.fetch(`https://cms.example.com/admin/plugins-manage/${row!.id}/page-types/approve`, {

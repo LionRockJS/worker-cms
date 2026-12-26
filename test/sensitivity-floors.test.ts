@@ -1,6 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { unsigned } from './notice-fixtures';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { resolveDataClasses } from '../src/core/compliance/classification/resolve';
@@ -61,9 +61,9 @@ async function associate() { await env.DB.prepare('INSERT INTO page_tags (page_i
 async function failAudit() {
   await env.DB.prepare("CREATE TRIGGER floor_audit_fail BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END").run();
 }
-function admin(path: string, body?: URLSearchParams) {
+async function admin(path: string, body?: URLSearchParams) {
   return worker.fetch(new Request(`http://localhost/admin${path}`, { method: body ? 'POST' : 'GET', redirect: 'manual',
-    headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.95.0.${++requestNo}`, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+    headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.95.0.${++requestNo}`, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
     body: body?.toString(),
   }));
 }

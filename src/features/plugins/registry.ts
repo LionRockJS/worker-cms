@@ -14,6 +14,7 @@ import type { Env } from '../../types';
 import {
   manifestDeclaresUi,
   pluginPermissions,
+  PROTOCOL_VERSION,
   type PluginHookEvent,
   type PluginIdentityApproval,
   type PluginManifest,
@@ -129,6 +130,10 @@ async function loadManifest(url: string, fetcher: Fetcher, fresh = false): Promi
       return null;
     }
     const manifest = candidate;
+    if ((manifest.protocolVersion ?? 1) > PROTOCOL_VERSION) {
+      console.error(`Plugin ${url} needs plugin protocol ${manifest.protocolVersion}; this CMS supports ${PROTOCOL_VERSION}`);
+      return null;
+    }
     manifestCache.set(url, { manifest, expires: Date.now() + MANIFEST_TTL_MS });
     return manifest;
   } catch (error) {
@@ -180,6 +185,8 @@ function isPluginManifest(value: unknown): value is PluginManifest {
   if (typeof value.id !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(value.id)) return false;
   if (typeof value.name !== 'string' || !value.name.trim() || value.name.length > 200) return false;
   if (typeof value.version !== 'string' || !value.version.trim() || value.version.length > 100) return false;
+  if (value.protocolVersion !== undefined
+    && !(Number.isSafeInteger(value.protocolVersion) && Number(value.protocolVersion) >= 1)) return false;
   for (const key of ['trustLevel', 'trust_level']) {
     if (value[key] !== undefined && !['server-only', 'sandboxed-ui', 'trusted-ui'].includes(String(value[key]))) return false;
   }
@@ -500,6 +507,11 @@ export async function allPluginPermissions(env: Env): Promise<Array<{ value: str
     }
   }
   return result;
+}
+
+/** When this isolate fetched the manifest it holds for a plugin URL (ms). */
+export function manifestFetchedAt(url: string): number {
+  return (manifestCache.get(url)?.expires ?? 0) - MANIFEST_TTL_MS;
 }
 
 /** Clears the per-isolate manifest cache (after admin mutations / in tests). */

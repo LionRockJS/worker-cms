@@ -12,6 +12,7 @@ import type { Context } from 'hono';
 import type { Env, Variables } from '../../../types';
 import { authenticatePlugin } from './auth';
 import { listFilePrefixApprovals } from '../file-prefixes';
+import { includeClassification, labelFile } from '../../../core/compliance/classification/labels';
 import { resolveDataClasses } from '../../../core/compliance/classification/resolve';
 import { auditReads, auditUnavailable } from '../../../core/compliance/audit/access-log';
 import type { PendingRead } from '../../../core/compliance/audit/types';
@@ -77,6 +78,9 @@ function objectHeaders(object: R2Object): Headers {
   object.writeHttpMetadata(headers);
   headers.set('cache-control', 'no-store');
   headers.set('etag', object.httpEtag);
+  const stored = object.customMetadata?.cmsClassification;
+  if (stored === 'pii' || stored === 'phi') includeClassification(stored);
+  labelFile(headers, object.key);
   return headers;
 }
 
@@ -264,7 +268,7 @@ filesApiRoutes.put('/files', async (c) => {
   }
   try {
     await access.bucket.put(key, bytes, {
-      customMetadata: { cmsPrivate: '1', cmsUploadId: operationId },
+      customMetadata: { cmsPrivate: '1', cmsUploadId: operationId, ...(dataClass !== 'none' ? { cmsClassification: dataClass } : {}) },
       httpMetadata: { contentType: c.req.header('content-type') || 'application/octet-stream' },
     });
   } catch {

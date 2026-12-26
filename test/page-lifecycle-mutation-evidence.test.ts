@@ -107,6 +107,22 @@ it('refuses matching link UUIDs with incompatible metadata',async()=>{
   await env.DB.prepare("INSERT INTO pages(id,uuid,name,slug,page_type,lect) VALUES (11100,'trash-uuid-11020','Existing','existing','article','{}')").run();await env.DB.prepare("INSERT INTO page_tags(id,uuid,page_id,tag_id,weight) VALUES (16000,'link-11020',11100,11030,99)").run();const before=await state();expect((await call('restore')).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);
 });
 it('inherits taxonomy sensitivity while preserving floors across a move',async()=>{await classify('taxonomy','clinical');expect((await call('trash')).status).toBe(302);expect((await events())[0].data_class).toBe('phi');expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid='draft-uuid-11010'").first()).toEqual({level:2});});
+it('gives a restored page a free slug when a draft took its own',async()=>{
+  await env.DB.prepare("UPDATE pages SET slug=CASE id WHEN 11010 THEN 'private-slug-11020' ELSE 'private-slug-11020-2' END WHERE id IN (11010,11011)").run();
+  const response=await call('restore');expect(response.status).toBe(302);
+  expect(new URL(response.headers.get('Location')!,'https://cms.example.com').searchParams.get('flash')).toContain('with a new slug');
+  expect(await env.DB.prepare('SELECT slug FROM pages WHERE id=11020').first()).toEqual({slug:'private-slug-11020-3'});
+});
+it('keeps slugs unique within one bulk restore',async()=>{
+  await env.DB.prepare("UPDATE trash_pages SET slug=CASE id WHEN 11022 THEN 'same-2' ELSE 'same' END").run();
+  expect((await call('restoreBulk')).status).toBe(302);
+  const slugs=(await env.DB.prepare('SELECT slug FROM pages WHERE id>=11020 ORDER BY slug').all<{slug:string}>()).results.map(row=>row.slug);
+  expect(slugs).toEqual(['same','same-2','same-3']);
+});
+it('refuses a restore if a draft takes the slug before its write batch',async()=>{
+  const DB=race(()=>env.DB.prepare("UPDATE pages SET slug='private-slug-11020' WHERE id=11010").run());
+  expect((await call('restore',{DB})).status).toBe(503);expect(await env.DB.prepare('SELECT id FROM pages WHERE id=11020').first()).toBeNull();
+});
 it('refuses new matches in a bulk scope after its snapshot',async()=>{const DB=race(()=>env.DB.prepare("INSERT INTO trash_pages(id,uuid,name,slug,page_type,lect) VALUES (11123,'new-uuid','New','new','article','{}')").run());expect((await call('restoreBulk',{DB})).status).toBe(503);expect((await env.DB.prepare('SELECT * FROM trash_pages').all()).results).toHaveLength(4);expect(await events()).toEqual([]);});
 it('refuses a new descendant after the purge closure was captured',async()=>{const DB=race(()=>env.DB.prepare("INSERT INTO trash_pages(id,uuid,name,slug,page_type,lect,page_id) VALUES (11123,'new-child','New','new','article','{}',11022)").run());expect((await call('purge',{DB})).status).toBe(503);expect((await env.DB.prepare('SELECT * FROM trash_pages').all()).results).toHaveLength(4);expect(await events()).toEqual([]);});
 it('rechecks the current destination parent before restoring its child',async()=>{await env.DB.prepare('UPDATE trash_pages SET source_page_id=11010 WHERE id=11020').run();expect((await call('restore',{DB:race(()=>env.DB.prepare('DELETE FROM pages WHERE id=11010').run())})).status).toBe(503);expect(await events()).toEqual([]);});

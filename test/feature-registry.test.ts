@@ -17,6 +17,7 @@ describe('feature registry', () => {
     // should show up as a change here rather than passing silently.
     expect(features.map((feature) => feature.id).sort()).toEqual([
       'audit',
+      'collaboration',
       'credits',
       'i18n',
       'jobs',

@@ -125,7 +125,9 @@ describe('the public media routes', () => {
   it('still serves a pii prefix — only phi is withheld', async () => {
     // Withholding pii would take every public photograph of a person with it.
     await classify('contacts/', 'pii');
-    expect((await fetchPath(`/media/${CONTACT_KEY}`)).status).toBe(200);
+    const response = await fetchPath(`/media/${CONTACT_KEY}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('X-CMS-Classification')).toBe('PII');
   });
 
   it('applies the most specific prefix, not the first', async () => {
@@ -173,6 +175,8 @@ describe('the authenticated route for withheld objects', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(response.headers.get('ETag')).toBeNull();
+    expect(response.headers.get('X-CMS-Classification')).toBe('PHI');
+    expect(response.headers.get('Content-Disposition')).toContain('PHI-scan.png');
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG_BYTES);
   });
 
@@ -217,7 +221,7 @@ describe('uploading into a classified prefix', () => {
     expect(payload.success).toBe(true);
 
     const key = payload.files[0].replace(/^\/media\//, '');
-    expect((await env.MEDIA_BUCKET.head(key))?.customMetadata?.cmsPrivate).toBe('1');
+    expect((await env.MEDIA_BUCKET.head(key))?.customMetadata).toMatchObject({ cmsPrivate: '1', cmsClassification: 'phi' });
 
     // Withheld by classification now, and by the marker even if it is dropped.
     expect((await fetchPath(`/media/${key}`)).status).toBe(404);
@@ -251,6 +255,8 @@ describe('the Files browser', () => {
     const response = await fetchPath('/admin/settings/content', {}, 'admin');
     expect(response.status).toBe(200);
     const body = await response.text();
+    expect(body).toContain('data-cms-classification="PHI"');
+    expect(body).toContain('"classification":"PHI"');
     expect(body).toContain('/admin/media/records/charts/scan.png');
     expect(body).toContain('/media/upload/open/photo.png');
   });

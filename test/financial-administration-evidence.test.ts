@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext,waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach,afterEach,expect,it,vi } from 'vitest';
 import worker from '../src/index';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { clearConfigCache } from '../src/core/content-types/content-config';
 import type { Env } from '../src/types';
@@ -27,7 +27,7 @@ beforeEach(async()=>{
 afterEach(async()=>{for(const name of [fault,`${fault}_second`])await env.DB.prepare(`DROP TRIGGER IF EXISTS ${name}`).run();clearRolePermissionsCache();clearConfigCache();vi.restoreAllMocks();});
 async function call(op:Op,overrides:Partial<Env>={},fields:Record<string,string>={},path:string=ops[op][0]){
  const ctx=createExecutionContext();counter++;
- const response=await worker.fetch(new Request(`https://cms.example.com${path}`,{method:'POST',headers:{Cookie:cookie,'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.103.${Math.floor(counter/250)}.${counter%250+1}`},body:new URLSearchParams({amount:'10',currency:'credit',note:'private free-text note',recipient:'private-recipient@example.invalid',...fields})}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
+ const response=await worker.fetch(new Request(`https://cms.example.com${path}`,{method:'POST',headers:{...await formAuth(cookie),'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.103.${Math.floor(counter/250)}.${counter%250+1}`},body:new URLSearchParams({amount:'10',currency:'credit',note:'private free-text note',recipient:'private-recipient@example.invalid',...fields})}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
 }
 async function state(){return Promise.all(tables.map(async table=>(await env.DB.prepare(`SELECT * FROM ${table} ORDER BY ${table.endsWith('ledger')?'id':table==='credit_wallets'?'user_id,currency':'currency'}`).all()).results));}
 async function events(){return(await env.DB.prepare("SELECT * FROM audit_events WHERE action IN ('user.credits.adjust','credits.shared.adjust','user.credits.transfer','user.credits.donate','user.credits.share') ORDER BY seq").all()).results;}

@@ -12,7 +12,7 @@
 
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { unsigned } from './notice-fixtures';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import type { JWTPayload } from '../src/types';
@@ -51,7 +51,7 @@ async function cookieFor(sub: string, role: string): Promise<string> {
 
 async function adminFetch(path: string, init: RequestInit = {}, role = 'admin'): Promise<Response> {
   const headers = new Headers(init.headers);
-  headers.set('Cookie', await cookieFor(role === 'admin' ? '1' : '2', role));
+  for (const [name, value] of Object.entries(await formAuth(await cookieFor(role === 'admin' ? '1' : '2', role)))) headers.set(name, value);
   if (!headers.has('Sec-Fetch-Site')) headers.set('Sec-Fetch-Site', 'same-origin');
   ipCounter += 1;
   headers.set('CF-Connecting-IP', `10.55.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`);
@@ -114,6 +114,8 @@ describe('read logging', () => {
     const response = await adminFetch(`/admin/pages/${id}/read`);
     expect(response.status).toBe(200);
 
+    expect(response.headers.has('X-CMS-Classification')).toBe(false);
+    expect(await response.text()).not.toContain('data-cms-classification=');
     // Not "eventually one row" — nothing, ever. This is what keeps the cost of
     // the mechanism at zero for an install with no regulated data.
     await readRows().toEqual([]);
@@ -123,7 +125,10 @@ describe('read logging', () => {
     const [id] = await seedPages(1, 'note');
     await classify('page_type', 'note', 'pii');
 
-    expect((await adminFetch(`/admin/pages/${id}/read`)).status).toBe(200);
+    const response = await adminFetch(`/admin/pages/${id}/read`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('X-CMS-Classification')).toBe('PII');
+    expect(await response.text()).toContain('<span data-cms-classification="PII" hidden>PII</span>');
 
     await readRows().toMatchObject([{
       action: 'page.read',
@@ -328,6 +333,23 @@ describe('nested and administrative sensitive reads', () => {
       await env.DB.prepare('DELETE FROM trash_pages WHERE id = 8400').run();
       await env.DB.prepare('DELETE FROM tags WHERE id = 8401').run();
     }
+  });
+
+  it('labels account screens and preserves the strongest class in the access review CSV', async () => {
+    expect(await (await adminFetch('/admin/profile')).text()).toContain('data-cms-classification="PII"');
+    await env.DB.prepare('UPDATE users SET oauth_id = NULL WHERE id = 2').run();
+    const screen = await adminFetch('/admin/users');
+    expect(screen.status).toBe(200);
+    expect(await screen.text()).toContain('data-cms-classification="PII"');
+    await classify('table', 'users', 'pii');
+    await classify('table', 'sessions', 'phi');
+    const csv = await adminFetch('/admin/users/access-review.csv');
+    expect(csv.headers.get('X-CMS-Classification')).toBe('PHI');
+    expect(csv.headers.get('Content-Disposition')).toContain('PHI-access-review-');
+    const [header, ...rows] = (await csv.text()).trim().split('\r\n');
+    expect(header).toContain('classification');
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row).toMatch(/,"?PHI"?$/);
   });
 
   it.each(['/admin/users', '/admin/users/2/edit'])('withholds classified user administration data at %s when auditing fails', async path => {

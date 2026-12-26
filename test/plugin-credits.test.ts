@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import cms from '../src/index';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
 import { clearConfigCache } from '../src/core/content-types/content-config';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth, actingAs } from './auth-fixtures';
 import {
   declaredCredits,
   getCreditBalances,
@@ -71,21 +71,21 @@ async function registerPlugin(): Promise<void> {
   } as unknown as Fetcher);
 }
 
-function pluginRequest(userId: number, method: string, path: string, body?: unknown): Request {
+async function pluginRequest(userId: number, method: string, path: string, body?: unknown): Promise<Request> {
   return new Request(`http://localhost${path}`, {
     method,
     headers: {
       'x-plugin-secret': PLUGIN_SECRET,
       'x-plugin-id': PLUGIN_ID,
-      'x-acting-user-id': String(userId),
+      ...await actingAs(PLUGIN_ID, userId),
       ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 }
 
-function cmsApiAs(userId: number, method: string, path: string, body?: unknown): Promise<Response> {
-  return worker.fetch(pluginRequest(userId, method, path, body));
+async function cmsApiAs(userId: number, method: string, path: string, body?: unknown): Promise<Response> {
+  return worker.fetch(await pluginRequest(userId, method, path, body));
 }
 
 async function adminFetch(path: string, init: RequestInit = {}): Promise<Response> {
@@ -100,7 +100,7 @@ async function adminFetch(path: string, init: RequestInit = {}): Promise<Respons
     iat: now,
   } as JWTPayload, env.JWT_SECRET);
   const headers = new Headers(init.headers);
-  headers.set('Cookie', `access_token=${token}`);
+  for (const [name, value] of Object.entries(await formAuth(`access_token=${token}`))) headers.set(name, value);
   headers.set('Sec-Fetch-Site', 'same-origin');
   ipCounter += 1;
   headers.set('CF-Connecting-IP', `10.8.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`);
@@ -362,7 +362,7 @@ describe('grant API', () => {
       }),
     } as D1Database;
     const ctx = createExecutionContext();
-    const firstResponse = await cms.fetch(pluginRequest(PAYER_ID, 'POST', path, body), { ...env, DB }, ctx);
+    const firstResponse = await cms.fetch(await pluginRequest(PAYER_ID, 'POST', path, body), { ...env, DB }, ctx);
     await waitOnExecutionContext(ctx);
     expect(competingResponse).toBeDefined();
     const original = { ok: true, charged: 20, currency: 'credit', balance: source === 'user' ? 20 : 0, source };

@@ -1,4 +1,4 @@
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
@@ -22,6 +22,7 @@ const MANIFEST = {
   name: 'Events Suite',
   version: '1.0.0',
   hooks: ['delete', 'submission'],
+  capabilities: ['publish:trigger'],
   contentTypes: {
     blueprint: {
       event: ['@start', '@end', 'name:text/title', 'location'],
@@ -68,9 +69,10 @@ async function taxonomyApprovalScreen(registrationId: number) {
   // The manage screen resolves the plugin and takes its first-use identity pin.
   const cookie = 'access_token=' + await signJWT({ sub: '19000', name: 'Admin', email: 'admin@example.invalid',
     role: 'admin', type: 'access', exp: Math.floor(Date.now()/1000) + 900 }, env.JWT_SECRET);
+  const headers = { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin' };
   const screen = (path: string, method = 'GET') => worker.fetch(new Request(
     `https://cms.example.com/admin/plugins-manage/${registrationId}/${path}`, {
-      method, redirect: 'manual', headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' },
+      method, redirect: 'manual', headers,
     }));
   expect((await screen('page-types')).status).toBe(200);
   return screen;
@@ -389,7 +391,8 @@ describe('Plugin API create / read / list / update / delete', () => {
     expect(createRes.status).toBe(201);
     const created = (await createRes.json() as { page: { id: number; slug: string; page_type: string } }).page;
     expect(created.page_type).toBe('guest');
-    expect(created.slug).toBe('ada-lovelace');
+    expect(created.slug).toBe('***');
+    expect(await env.DB.prepare('SELECT slug FROM pages WHERE id=?').bind(created.id).first('slug')).toBe('ada-lovelace');
 
     // A create version was minted as the page's newest snapshot.
     const version = await env.DB.prepare(
@@ -400,7 +403,7 @@ describe('Plugin API create / read / list / update / delete', () => {
     const readRes = await cmsApi('GET', `/__cms/pages/${created.id}`);
     expect(readRes.status).toBe(200);
     const read = (await readRes.json() as { page: { lect: Record<string, unknown> } }).page;
-    expect((read.lect.name as { en: string }).en).toBe('Ada Lovelace');
+    expect((read.lect.name as { en: string }).en).toBe('***');
     expect(read.lect['@status']).toBe('confirmed');
   });
 
@@ -604,15 +607,16 @@ describe('Plugin API create / read / list / update / delete', () => {
 
     const traditional = await (await cmsApi('GET', '/__cms/pages?page_type=guest&q=%E8%98%87')).json() as { total: number; pages: Array<{ name: string }> };
     expect(traditional.total).toBe(1);
-    expect(traditional.pages[0].name).toBe('Su Sheng');
+    expect(traditional.pages[0].name).toBe('***');
+    expect(JSON.stringify(traditional)).not.toMatch(/Su Sheng|苏生|su@example/);
 
     const simplified = await (await cmsApi('GET', '/__cms/pages?page_type=guest&q=%E8%8B%8F')).json() as { total: number; pages: Array<{ name: string }> };
     expect(simplified.total).toBe(1);
-    expect(simplified.pages[0].name).toBe('Su Sheng');
+    expect(simplified.pages[0].name).toBe('***');
 
     const regional = await cmsApi('GET', `/__cms/pages?page_type=guest&q=${encodeURIComponent('裏綫')}`);
     expect(regional.status).toBe(200);
-    expect(await regional.json()).toMatchObject({ total: 1, pages: [{ name: 'Su Sheng' }] });
+    expect(await regional.json()).toMatchObject({ total: 1, pages: [{ name: '***' }] });
   });
 
   it('filters search results by multiple pointer values', async () => {
@@ -982,6 +986,21 @@ describe('Plugin API create / read / list / update / delete', () => {
     expect(body.pages[0].name).toBe('Tagged Confirmed');
   });
 
+  it('sorts a search by a blueprint field, ignoring case and with blanks last', async () => {
+    for (const [name, last_name] of [['One', { en: 'beta' }], ['Two', { mis: 'Alpha' }], ['Three', ''], ['Four', { en: 'Gamma' }]] as const) {
+      await cmsApi('POST', '/__cms/pages', { page_type: 'guest', name, lect: { last_name, marker: name } });
+    }
+    const names = async (sort: string, order: string) => {
+      const response = await cmsApi('POST', '/__cms/pages/search', { page_type: 'guest', criteria: [], sort, order });
+      return (await response.json() as { pages: Array<{ lect: { marker: string } }> }).pages.map((page) => page.lect.marker);
+    };
+    expect(await names('last_name', 'ASC')).toEqual(['Two', 'One', 'Four', 'Three']);
+    expect(await names('last_name', 'DESC')).toEqual(['Four', 'One', 'Two', 'Three']);
+    // Anything that is not a declared field keeps the default order.
+    const fallback = await cmsApi('POST', '/__cms/pages/search', { page_type: 'guest', criteria: [], sort: "name') --" });
+    expect(fallback.status).toBe(200);
+  });
+
   it('rejects listing a type the plugin neither owns nor may read', async () => {
     const res = await cmsApi('GET', '/__cms/pages?page_type=article');
     expect(res.status).toBe(403);
@@ -1020,7 +1039,7 @@ describe('Plugin API create / read / list / update / delete', () => {
     // Read is allowed (contact is a declared readType)…
     const readRes = await cmsApi('GET', `/__cms/pages/${contact!.id}`);
     expect(readRes.status).toBe(200);
-    expect((await readRes.json() as { page: { name: string } }).page.name).toBe('Ada Lovelace');
+    expect((await readRes.json() as { page: { name: string } }).page.name).toBe('***');
 
     const listRes = await cmsApi('GET', '/__cms/pages?page_type=contact');
     expect(listRes.status).toBe(200);
@@ -1053,7 +1072,30 @@ describe('Plugin API create / read / list / update / delete', () => {
     expect(allowed.status).toBe(200);
     const body = await allowed.json() as { total: number; pages: Array<{ name: string }> };
     expect(body.total).toBe(1);
-    expect(body.pages[0].name).toBe('Ada Lovelace');
+    expect(body.pages[0].name).toBe('***');
+  });
+
+  it('gives partial masks only to a plugin that asks, and saves them back as the stored values', async () => {
+    const created = (await (await cmsApi('POST', '/__cms/pages', {
+      page_type: 'guest', name: 'Edith Clarke', lect: { name: { en: 'Edith Clarke' }, email: 'edith.clarke@example.com', '@status': 'invited' },
+    })).json() as { page: { id: number } }).page;
+    const path = `/__cms/pages/${created.id}`;
+    const read = async (headers?: Record<string, string>) =>
+      (await (await cmsApi('GET', path, undefined, headers)).json() as { page: { name: string; slug: string; lect: Record<string, unknown> } }).page;
+    const style = { 'x-mask-style': 'partial' };
+
+    for (const headers of [undefined, { 'x-mask-style': 'full' }]) {
+      expect(await read(headers)).toMatchObject({ name: '***', slug: '***', lect: { email: '***' } });
+    }
+    const shown = await read(style);
+    expect(shown).toMatchObject({ name: 'Ed***h Cl***e', slug: '***', lect: { email: 'ed***e@ex***e.com', name: { en: 'Ed***h Cl***e' } } });
+
+    // The snapshot a plugin sends back is compared in the style it was read in.
+    const body = { name: shown.name, slug: shown.slug, lect: { ...shown.lect, '@status': 'confirmed' }, if_lect: shown.lect };
+    expect((await cmsApi('PUT', path, body)).status).toBe(409);
+    expect((await cmsApi('PUT', path, body, style)).status).toBe(200);
+    expect(await env.DB.prepare("SELECT name, json_extract(lect,'$.email') AS email, json_extract(lect,'$.name.en') AS en, json_extract(lect,'$.\"@status\"') AS status FROM pages WHERE id=?").bind(created.id).first())
+      .toEqual({ name: 'Edith Clarke', email: 'edith.clarke@example.com', en: 'Edith Clarke', status: 'confirmed' });
   });
 
   it('partial-updates a page and mints an update version', async () => {
@@ -1069,13 +1111,28 @@ describe('Plugin API create / read / list / update / delete', () => {
     const updated = (await updateRes.json() as { page: { lect: Record<string, unknown> } }).page;
     // Changed field applied, untouched field preserved (partial merge).
     expect(updated.lect['@status']).toBe('confirmed');
-    expect((updated.lect.name as { en: string }).en).toBe('Edith');
+    expect((updated.lect.name as { en: string }).en).toBe('***');
+    expect(await env.DB.prepare("SELECT json_extract(lect,'$.name.en') AS value FROM pages WHERE id=?").bind(created.id).first('value')).toBe('Edith');
 
     // Both a create and an update version exist (order-independent: the time-based
     // version id has a random component, so same-second inserts aren't ordered).
     const versions = await env.DB.prepare('SELECT action FROM page_versions WHERE page_id = ?')
       .bind(created.id).all<{ action: string }>();
     expect(versions.results.map((v) => v.action).sort()).toEqual(['create', 'update from google sheet']);
+  });
+
+  it.each(['object', 'JSON string'])('removes every block when an update sends an empty _blocks in a %s', async (form) => {
+    const sent = (lect: object) => form === 'object' ? lect : JSON.stringify(lect);
+    const created = (await (await cmsApi('POST', '/__cms/pages', {
+      page_type: 'guest', name: 'Blocks', lect: { _blocks: [{ _type: 'text' }] },
+    })).json() as { page: { id: number } }).page;
+    const blocks = async (lect: object) => {
+      expect((await cmsApi('PUT', `/__cms/pages/${created.id}`, { lect: sent(lect) })).status).toBe(200);
+      const row = await env.DB.prepare('SELECT lect FROM pages WHERE id = ?').bind(created.id).first<{ lect: string }>();
+      return JSON.parse(row!.lect)._blocks;
+    };
+    expect(await blocks({ status: 'kept' })).toHaveLength(1);
+    expect(await blocks({ _blocks: [] })).toBeUndefined();
   });
 
   it('compare-and-swaps a page lect and rejects a stale concurrent update', async () => {
@@ -1416,7 +1473,7 @@ describe('Plugin API batch writes', () => {
       expect(clone.lect._pointers.event).toBe('99');               // repointed
       expect(clone.lect._pointers.mail_list).toBe(String(targetList.id));
       expect(clone.lect.checkin).toBeUndefined();                  // dropped
-      expect(String(clone.lect.email)).toContain('@x.com');        // identity carried over
+      expect(clone.lect.email).toBe('***');
     }
 
     // The source guests are untouched.
@@ -1582,6 +1639,14 @@ describe('Plugin API content-meta, tag ensure, and lookup projections', () => {
     expect(guestPaths).toContain('email');
     expect(guestPaths).toContain('name');
     expect(body.path_specs.guest.find((spec) => spec.path === 'name')?.kind).toBe('localized');
+  });
+
+  it('lists the tags of requested taxonomies only', async () => {
+    await env.DB.prepare("INSERT INTO taxonomies(name,slug) VALUES ('Topic','topic')").run();
+    await env.DB.prepare("INSERT INTO tags(name,slug,taxonomy_slug) VALUES ('Sport','sport-tag','topic')").run();
+    const body = await (await cmsApi('GET', '/__cms/content-meta?types=guest&tags=topic')).json() as { tags: unknown[] };
+    expect(body.tags).toEqual([{ id: expect.any(Number), name: 'Sport', taxonomy_slug: 'topic' }]);
+    expect(await (await cmsApi('GET', '/__cms/content-meta?types=guest')).json()).not.toHaveProperty('tags');
   });
 
   it('lists sensitive field paths, never values, for the requested types', async () => {

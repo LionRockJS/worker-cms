@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext,waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach,afterEach,expect,it,vi } from 'vitest';
 import worker from '../src/index';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { clearConfigCache } from '../src/core/content-types/content-config';
 import { __injectPluginFetcher,__clearInjectedFetchers,clearManifestCache,getPlugins } from '../src/features/plugins/registry';
 import { creditsServices } from '../src/features/credits/services';
@@ -26,7 +26,7 @@ beforeEach(async()=>{
 afterEach(async()=>{await env.DB.prepare(`DROP TRIGGER IF EXISTS ${fault}`).run();clearConfigCache();clearManifestCache();__clearInjectedFetchers();vi.restoreAllMocks();});
 async function call(op:Op,overrides:Partial<Env>={},fields:Record<string,string>={}){
  const ctx=createExecutionContext();counter++;
- const response=await worker.fetch(new Request(`https://cms.example.com/admin/plugins-manage/21010/${op}`,{method:'POST',headers:{Cookie:cookie,'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.104.${Math.floor(counter/250)}.${counter%250+1}`},body:new URLSearchParams({value_private_limit:'7',value_private_price:'8',...fields})}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
+ const response=await worker.fetch(new Request(`https://cms.example.com/admin/plugins-manage/21010/${op}`,{method:'POST',headers:{...await formAuth(cookie),'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.104.${Math.floor(counter/250)}.${counter%250+1}`},body:new URLSearchParams({value_private_limit:'7',value_private_price:'8',...fields})}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
 }
 async function state(){return Promise.all(['plugins','plugin_identity_approvals','plugin_page_type_approvals','settings'].map(async table=>(await env.DB.prepare(`SELECT * FROM ${table} ORDER BY ${table==='settings'?'key':table==='plugin_identity_approvals'?'plugin_row_id':'id'}`).all()).results));}
 async function events(){return(await env.DB.prepare("SELECT * FROM audit_events WHERE action IN ('plugin.limits.update','plugin.credits.update') ORDER BY seq").all()).results;}

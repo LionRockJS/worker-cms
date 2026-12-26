@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
 import { requirePermission } from '../../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../../core/http/admin-form-token';
 import { recordPolicyDenial } from '../../../core/compliance/audit/denials';
 import { permissionsFor, splitRoles } from '../../../core/auth/access/roles';
 import { getRoleForEdit } from '../role-store';
@@ -25,7 +26,7 @@ async function adminAuthorization(c: AppContext, permission: 'roles:manage' | 'u
   return result;
 }
 
-ipAccessRoutes.post('/roles/:name/ip-access', requirePermission('roles:manage'), async c => {
+ipAccessRoutes.post('/roles/:name/ip-access', requirePermission('roles:manage'), requireAdminFormToken, async c => {
   const { authorization, refused } = await adminAuthorization(c, 'roles:manage');
   if (refused) return refused;
   const name = c.req.param('name');
@@ -69,7 +70,7 @@ ipAccessRoutes.post('/roles/:name/ip-access', requirePermission('roles:manage'),
   return c.redirect(`/admin/roles/${encodeURIComponent(name)}/edit`);
 });
 
-ipAccessRoutes.post('/users/:id/ip-access', requirePermission('users:manage'), async c => {
+ipAccessRoutes.post('/users/:id/ip-access', requirePermission('users:manage'), requireAdminFormToken, async c => {
   const { authorization, refused } = await adminAuthorization(c, 'users:manage');
   if (refused) return refused;
   const id = c.req.param('id');

@@ -25,10 +25,12 @@ import type {
 import type { PublishOutcome, BulkPublishOutcome, BulkUnpublishOutcome, PublishRefusal } from '../publication';
 import { d1Adapter } from './d1';
 import { coreExtensions } from '../../core/extensions';
+import { maskLectContactFields } from '../../core/render/privacy';
+import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { pluginAdapter } from './plugin-adapter';
 import { r2Adapter } from './r2';
 import { isSubmissionMirror, submissionMirrorIds } from './submission-mirrors';
-import { publishedPageKeys, publishProjector, sealedFields, type SealedFields } from './projection';
+import { publishedPageKeys, publishLectRules, publishProjector, sealedFields, type PublishLectRules, type SealedFields } from './projection';
 import { regulatedPages } from '../../core/compliance/regulated/pages';
 import { auditPublishTransfer, auditWithdrawal, sendPublicationDelivery, PublicationDispatchRefusedError, withdrawalReads, type WithdrawalRead } from './audit';
 import type { AuditActor } from '../../core/compliance/audit/types';
@@ -37,6 +39,21 @@ import { resolveDataClasses } from '../../core/compliance/classification/resolve
 import { inventoried } from '../../core/compliance/regulated/profile';
 import { auditLiveReads } from './read-audit';
 import { regulatedWritesBlocked } from '../../core/compliance/regulated/writes';
+
+/** Whether this destination is approved to receive the page's type. */
+const takes = (adapter: PublishAdapter, page: Page): boolean => adapter.accepts?.(page.page_type ?? 'default') ?? true;
+
+const maskedLect = (lect: string | null): string | null =>
+  lect === null ? null : stringifyLect(maskLectContactFields(safeParseLect(lect)).lect);
+const outgoingTags = (adapter: PublishAdapter, tags: PublishedTag[]): PublishedTag[] =>
+  adapter.hidesContacts ? tags.map((tag) => ({ ...tag, lect: maskedLect(tag.lect) })) : tags;
+
+/** The snapshot as this destination may see it. */
+const outgoing = (adapter: PublishAdapter, snapshot: PublishSnapshot): PublishSnapshot => (adapter.hidesContacts ? {
+  ...snapshot,
+  page: { ...snapshot.page, lect: maskedLect(snapshot.page.lect) },
+  tagCatalogue: outgoingTags(adapter, snapshot.tagCatalogue),
+} : snapshot);
 
 const refusal = (reason: PublishRefusal): PublishOutcome => (
   { targets: [], failures: [], refused: true, refusedReason: reason }
@@ -84,12 +101,12 @@ export async function getPublishAdapters(env: Env, fields: SealedFields = sealed
  * that goes on to use the same Page objects (lifecycle hooks, audit) still sees
  * the unthinned draft lect.
  */
-async function buildSnapshots(env: Env, pages: Page[], fields: SealedFields = sealedFields(env)): Promise<PublishSnapshot[]> {
+async function buildSnapshots(env: Env, pages: Page[], fields: SealedFields, rules: PublishLectRules): Promise<PublishSnapshot[]> {
   if (!pages.length) return [];
 
   // Data minimization: project the lect BEFORE fan-out so every publish
   // target (D1, R2, plugin targets) receives the same thinned snapshot.
-  const project = await publishProjector(env, fields);
+  const project = await publishProjector(env, fields, rules);
   const tagsByPage = await readSnapshotTags(env, pages.map((page) => page.id));
   const publishedAt = new Date().toISOString();
 
@@ -237,11 +254,14 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
   const regulated = await regulatedPages(env, [page]);
   if (regulated.unavailable) return refusal('classification_unavailable');
   if (regulated.ids.has(page.id)) return refusal('regulated');
+  const rules = await publishLectRules(env);
+  if (rules[page.page_type ?? ''] === null) return refusal('rules_unavailable');
 
   const fields = sealedFields(env);
-  const snapshot = (await buildSnapshots(env, [page], fields))[0];
-  const adapters = await getPublishAdapters(env, fields);
+  const built = (await buildSnapshots(env, [page], fields, rules))[0];
+  const adapters = (await getPublishAdapters(env, fields)).filter((adapter) => takes(adapter, page));
   return runOnAll(adapters, async (adapter) => {
+    const snapshot = outgoing(adapter, built);
     const delivery = await auditPublishTransfer(env, adapter, 'page', [snapshot.page], snapshot.tagCatalogue, actor, [snapshot]);
     await sendPublicationDelivery(env, delivery, () => adapter.publish(snapshot, { operationId: delivery.id }));
   });
@@ -264,7 +284,8 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
  *
  * Submission mirrors and regulated pages are refused exactly as in the
  * single-page path, and reported in `refused` instead of being sent to any
- * adapter. A classification outage refuses the whole slice.
+ * adapter, as are pages whose publishing rules are not known. A classification
+ * outage refuses the whole slice.
  */
 /** W4b R5c: restrict a send to one target and reuse an operation id, for reconciliation. */
 export interface OperationScope {
@@ -279,10 +300,8 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
   if (regulatedWritesBlocked(env)) return { targets: [], failures: [], published: [], refused: pages,
     refusedRegulated: [], refusedReason: 'writes_unavailable' };
   const fields = sealedFields(env);
-  const adapters = scoped(await getPublishAdapters(env, fields), scope);
-  const targets = adapters.map((adapter) => adapter.id);
-  const empty = { targets, failures: [], published: [], refused: [], refusedRegulated: [] };
-  if (!pages.length) return empty;
+  const configured = scoped(await getPublishAdapters(env, fields), scope);
+  if (!pages.length) return { targets: configured.map((adapter) => adapter.id), failures: [], published: [], refused: [], refusedRegulated: [] };
 
   const mirrors = await submissionMirrorIds(env.DB, pages.map((page) => page.id));
   const candidates = pages.filter((page) => !mirrors.has(page.id));
@@ -292,19 +311,26 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
     ? candidates
     : candidates.filter((page) => regulated.ids.has(page.id));
   const regulatedIds = new Set(refusedRegulated.map((page) => page.id));
+  const rules = await publishLectRules(env);
+  const unregulated = candidates.filter((page) => !regulatedIds.has(page.id));
+  const refusedRules = unregulated.filter((page) => rules[page.page_type ?? ''] === null);
 
-  const refused = [...pages.filter((page) => mirrors.has(page.id)), ...refusedRegulated];
-  const publishable = candidates.filter((page) => !regulatedIds.has(page.id));
-  // Without a configured target there is nothing to fan out to, but the pages
-  // still count as handled — the single-page path reports the same empty
+  const refused = [...pages.filter((page) => mirrors.has(page.id)), ...refusedRegulated, ...refusedRules];
+  const publishable = unregulated.filter((page) => !refusedRules.includes(page));
+  const refusals = { refused, refusedRegulated, ...(refusedRules.length ? { refusedRules } : {}) };
+  const adapters = configured.filter((adapter) => publishable.some((page) => takes(adapter, page)));
+  const targets = adapters.map((adapter) => adapter.id);
+  // Without a target for any of them there is nothing to fan out to, but the
+  // pages still count as handled — the single-page path reports the same empty
   // `targets` and leaves the caller to decide what that means.
   if (!publishable.length || !adapters.length) {
-    return { targets, failures: [], published: publishable, refused, refusedRegulated };
+    return { targets, failures: [], published: publishable, ...refusals };
   }
 
-  const snapshots = await buildSnapshots(env, publishable, fields);
+  const built = await buildSnapshots(env, publishable, fields, rules);
   const failures: string[] = [];
   const results = await Promise.allSettled(adapters.map(async (adapter) => {
+    const snapshots = built.filter((snapshot) => takes(adapter, snapshot.page)).map((snapshot) => outgoing(adapter, snapshot));
     if (adapter.publishMany) {
       const delivery = await auditPublishTransfer(env, adapter, 'page', snapshots.map(s => s.page), snapshots.flatMap(s => s.tagCatalogue), actor, snapshots, scope?.operationId);
       await sendPublicationDelivery(env, delivery, () => adapter.publishMany!(snapshots, { operationId: delivery.id }),
@@ -325,7 +351,9 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
     }
   });
 
-  return { targets, failures, published: publishable, refused, refusedRegulated };
+  // A page no approved target takes was not published anywhere.
+  const published = publishable.filter((page) => adapters.some((adapter) => takes(adapter, page)));
+  return { targets, failures, published, ...refusals };
 }
 
 /**
@@ -475,7 +503,7 @@ export async function publishTagsToTargets(
   scope?: OperationScope,
 ): Promise<PublishOutcome & { count: number; refusedCount?: number }> {
   if (regulatedWritesBlocked(env)) return { ...refusal('writes_unavailable'), count: 0 };
-  const adapters = scoped(await getPublishAdapters(env), scope).filter((adapter) => adapter.publishTags);
+  const adapters = scoped(await getPublishAdapters(env), scope).filter((adapter) => adapter.publishTags && (adapter.accepts?.(null) ?? true));
   const targets = adapters.map((adapter) => adapter.id);
   if (!adapters.length || (tagIds && !tagIds.length)) return { targets, failures: [], count: 0 };
   const classes = await resolveDataClasses(env, true);
@@ -498,7 +526,7 @@ export async function publishTagsToTargets(
   // an adapter that batches (D1) turns each chunk into one round-trip.
   const outcome = await runOnAll(adapters, async (adapter) => {
     for (let index = 0; index < tags.length; index += TAG_SYNC_CHUNK) {
-      const chunk = tags.slice(index, index + TAG_SYNC_CHUNK);
+      const chunk = outgoingTags(adapter, tags.slice(index, index + TAG_SYNC_CHUNK));
       const delivery = await auditPublishTransfer(env, adapter, 'tags', [], chunk, actor, undefined, scope?.operationId);
       await sendPublicationDelivery(env, delivery, () => adapter.publishTags!(chunk, { operationId: delivery.id }));
     }
@@ -564,6 +592,9 @@ export function publishFlash(outcome: PublishOutcome): string {
   }
   if (outcome.refusedReason === 'classification_unavailable') {
     return 'Not published: the data classification could not be read, so regulated data cannot be ruled out';
+  }
+  if (outcome.refusedReason === 'rules_unavailable') {
+    return 'Not published: the plugin that decides what this page type makes public could not be reached. Try again when it is back online';
   }
   if (outcome.refused) return 'Submission pages cannot be published — they mirror source data from the published database';
   const failed = describeFailures(outcome);

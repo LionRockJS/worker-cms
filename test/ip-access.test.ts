@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, expect, it } from 'vitest';
 import worker from '../src/index';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { createAuthSession } from '../src/core/auth/sessions/sessions';
 import { accountIpAllowed, ipMatchesRoleAllowlists } from '../src/core/auth/access/ip-policy';
 import { connectingIp } from '../src/core/http/client-ip';
@@ -16,7 +16,7 @@ beforeEach(async () => {
 });
 async function request(path: string, body?: Record<string, string>, ip: string | null = '192.0.2.10') {
   const ctx = createExecutionContext();
-  const headers: Record<string,string> = { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'CF-Ray': 'ip-policy-test' };
+  const headers: Record<string,string> = { ...cookie.startsWith('access_token=') ? await formAuth(cookie) : { Cookie: cookie }, 'Sec-Fetch-Site': 'same-origin', 'CF-Ray': 'ip-policy-test' };
   if (ip) headers['CF-Connecting-IP'] = ip;
   if (body) headers['Content-Type'] = 'application/x-www-form-urlencoded';
   const response = await worker.fetch(new Request(`https://cms.example.com${path}`, { method: body ? 'POST' : 'GET', headers, body: body ? new URLSearchParams(body) : undefined }), { ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined }, ctx);

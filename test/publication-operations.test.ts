@@ -6,7 +6,7 @@ import { r2Adapter } from '../src/features/publish/r2';
 import { pluginAdapter } from '../src/features/publish/plugin-adapter';
 import { MAX_RECONCILE_ATTEMPTS, reconcileOperation, reconcileOperations } from '../src/features/publish/operations';
 import { operationRecord } from '../src/core/compliance/operations/external-operations';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 
 // W4b R5b/R5c: destination markers, lookups and reconciliation.
 const worker = (exports as unknown as { default: Fetcher }).default;
@@ -150,9 +150,9 @@ it('sends the operation id to plugin publish targets', async () => {
 it('lets an administrator list and resolve uncertain operations, with the reason audited', async () => {
   await env.DB.prepare("INSERT INTO users (id, oauth_id, name, email, role) VALUES (5802, 'test:5802', 'Operator', 'operator@example.com', 'admin')").run();
   const token = await signJWT({ sub: '5802', name: 'Operator', email: 'operator@example.com', role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET);
-  const call = (path: string, method = 'GET', body?: unknown) => worker.fetch(new Request(`http://localhost/admin/settings/publication-operations${path}`, {
+  const call = async (path: string, method = 'GET', body?: unknown) => worker.fetch(new Request(`http://localhost/admin/settings/publication-operations${path}`, {
     method, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual',
-    headers: { Cookie: `access_token=${token}`, 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' },
+    headers: { ...await formAuth(`access_token=${token}`), 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' },
   }));
   await publishPageToTargets(testEnv(), 5800, actor);
   const [id] = await operations();
@@ -173,9 +173,9 @@ it('lets an administrator list and resolve uncertain operations, with the reason
 it('lets an administrator close many uncertain operations at once, by filter or by id, under one audited reason', async () => {
   await env.DB.prepare("INSERT INTO users (id, oauth_id, name, email, role) VALUES (5803, 'test:5803', 'Operator', 'bulk@example.com', 'admin')").run();
   const token = await signJWT({ sub: '5803', name: 'Operator', email: 'bulk@example.com', role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET);
-  const bulk = (body: unknown) => worker.fetch(new Request('http://localhost/admin/settings/publication-operations/resolve-bulk', {
+  const bulk = async (body: unknown) => worker.fetch(new Request('http://localhost/admin/settings/publication-operations/resolve-bulk', {
     method: 'POST', body: JSON.stringify(body), redirect: 'manual',
-    headers: { Cookie: `access_token=${token}`, 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' },
+    headers: { ...await formAuth(`access_token=${token}`), 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' },
   }));
   const add = (id: string, kind: string, destination: string, state = 'uncertain', createdAt = '2026-12-01 10:00:00') => env.DB.prepare(
     `INSERT INTO external_operations (id, kind, destination, targets, actor, data_class, state, lease_until, created_at)

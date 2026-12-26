@@ -3,11 +3,8 @@ main = "src/index.ts"
 compatibility_date = "2026-07-14"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
-# Minify the bundle before upload. Wrangler ships unminified by default, which
-# was ~732 kB of source here; minified it is ~400 kB (138 kB gzipped, and gzip
-# is what counts against the size limit). Purely a build setting.
-# Export names survive minification, so the Durable Object class_name bindings
-# below still resolve.
+# Export names still resolve Durable Object bindings. Measure with npm run size.
+keep_names = false
 minify = true
 
 # Assets and the bundle are both build outputs, so wrangler builds them itself.
@@ -141,6 +138,11 @@ simple = { limit = 30, period = 60 }
 [vars]
 # Optional per-file limit in whole MiB for editor and plugin uploads (default 25).
 # MAX_UPLOAD_MB = "50"
+
+# Optional /.well-known/security.txt. Replace both examples and renew before expiry.
+# Use a monitored mailto: or HTTPS contact and a future UTC timestamp.
+# SECURITY_TXT_CONTACT="mailto:security@example.org"
+# SECURITY_TXT_EXPIRES="2027-06-01T00:00:00Z"
 # MEDIA_SCAN_REQUIRED = "true"
 # PUBLISH_APPROVALS_REQUIRED = "true"
 # PLUGINS is a deprecated service-binding-era setting and is intentionally unset.

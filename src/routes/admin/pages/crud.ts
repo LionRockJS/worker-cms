@@ -42,13 +42,12 @@ import {
 } from '../../../core/pages/database/page-queries';
 import { fetchEditorUsers, fetchUserName } from '../../../core/auth/accounts/database/user-display';
 import { renderPage } from '../../../core/render/chrome';
-import { maskLectContactFields, maskPrivateValue } from '../../../core/render/privacy';
+import { MASK, isMasked, retainMaskedContacts, maskLectContactFields, maskPrivateValue, pageTypeHasPrivacyFields } from '../../../core/render/privacy';
 import { LectFieldCrypto } from '../../../core/compliance/field-crypto/lect-fields';
 import type { AppContext } from '../../../core/http/context';
 import { languageFromRequest, uiTranslator } from '../../../core/i18n';
 import { requirePermission } from '../../../core/auth/access/guards';
 import { userCan } from '../../../core/auth/access/permissions';
-import { notifyPageSaved } from '../../../core/durable-objects/page-sync-client';
 import { contextActor } from '../../../core/compliance/audit/envelope';
 import { recordPageReads } from '../../../core/compliance/audit/access-log';
 import {
@@ -60,6 +59,7 @@ import {
   preferNativeEditor,
   structuredEditorProps,
   withNativeFlag,
+  pageEditorScripts,
 } from './editor';
 
 
@@ -93,7 +93,9 @@ pageCrudRoutes.get('/pages/new', requirePermission('content:write'), async (c) =
   const lect = blueprintToLect(pageType, config.blueprint, config.defaultLanguage);
   const backHref = safeAdminReturnPath(c.req.query('return_to'));
 
-  const pluginView = await maybePluginEditView(c, {
+  const privateEditor = pageTypeHasPrivacyFields(config.blueprint[pageType])
+    || maskLectContactFields(lect).hasContactFields || !!(await LectFieldCrypto.forEnv(c.env)).declaration(pageType);
+  const pluginView = !privateEditor && await maybePluginEditView(c, {
     mode: 'new',
     action: '/admin/pages',
     backHref,
@@ -118,6 +120,7 @@ pageCrudRoutes.get('/pages/new', requirePermission('content:write'), async (c) =
   recordTagReads('tag.editor-options', taxonomy.tags);
   recordTaxonomyReads('taxonomy.editor-options', taxonomy.taxonomies);
   return renderPage(c, editorPage, {
+    editorScripts: privateEditor ? [] : await pageEditorScripts(c, pageType),
     parentPages: [],
     tags: taxonomy.tags,
     taxonomies: taxonomy.taxonomies,
@@ -188,7 +191,9 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
       language,
     );
 
-    const pluginView = await maybePluginEditView(c, {
+    const privateEditor = pageTypeHasPrivacyFields(config.blueprint[pageType])
+      || maskLectContactFields(lect).hasContactFields || !!(await LectFieldCrypto.forEnv(c.env)).declaration(pageType);
+    const pluginView = !privateEditor && await maybePluginEditView(c, {
       mode: 'new',
       action: '/admin/pages',
       backHref,
@@ -206,6 +211,7 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
     recordTagReads('tag.editor-options', taxonomy.tags);
     recordTaxonomyReads('taxonomy.editor-options', taxonomy.taxonomies);
     return renderPage(c, editorPage, {
+      editorScripts: privateEditor ? [] : await pageEditorScripts(c, pageType),
       parentPages,
       tags: taxonomy.tags,
       taxonomies: taxonomy.taxonomies,
@@ -344,6 +350,11 @@ function pageIdList(value: unknown): number[] | null {
 // Same structured content as the editor, rendered as static text instead of
 // inputs, either in the built-in read view or in a delegated read view.
 
+function visibleVersion(data: { version?: PageVersion | null; currentVersion?: PageVersion | null }, lect: string | null) {
+  const version = data.version ?? data.currentVersion;
+  return version ? { ...version, lect } : undefined;
+}
+
 /**
  * Declared lect fields as this viewer may see them: opened with `pii:reveal`,
  * masked without. `lect` is the previewed version when there is one, else the
@@ -357,20 +368,25 @@ async function openViewedLects(
 ): Promise<{ lect: string | null; draftLect: string | null; versions: PageVersion[]; sensitive: boolean; openedFields: string[] }> {
   const fields = await LectFieldCrypto.forEnv(c.env);
   const declaration = fields.declaration(page.page_type);
-  if (!declaration) {
-    return { lect: data.version?.lect ?? page.lect, draftLect: page.lect, versions: data.versions, sensitive: false, openedFields: [] };
-  }
-  const open = (lect: string | null) => fields.open({ pageType: page.page_type, pageUuid: page.uuid, lect }, canReveal);
+  const open = async (stored: string | null) => {
+    const result = await fields.open({ pageType: page.page_type, pageUuid: page.uuid, lect: stored }, canReveal);
+    const contacts = maskLectContactFields(safeParseLect(result.lect), true);
+    return {
+      lect: !canReveal && contacts.hasContactFields ? stringifyLect(contacts.lect) : result.lect,
+      sensitive: result.sensitive || contacts.hasContactFields,
+    };
+  };
   const draft = await open(page.lect);
   const preview = data.version ? await open(data.version.lect) : draft;
-  const versions = await Promise.all(data.versions.map(async (version) => ({ ...version, lect: (await open(version.lect)).lect })));
+  const history = await Promise.all(data.versions.map(version => open(version.lect)));
+  const versions = data.versions.map((version, i) => ({ ...version, lect: history[i].lect }));
   return {
     lect: preview.lect,
     draftLect: draft.lect,
     versions,
-    sensitive: draft.sensitive || preview.sensitive,
+    sensitive: draft.sensitive || preview.sensitive || history.some(v => v.sensitive),
     // The declared paths this viewer sees in clear, for the editor's marker.
-    openedFields: canReveal ? Object.keys(declaration.fields) : [],
+    openedFields: canReveal && declaration ? Object.keys(declaration.fields) : [],
   };
 }
 
@@ -392,8 +408,8 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
   const canReveal = await userCan(c, 'pii:reveal');
   const viewed = await openViewedLects(c, page, data, canReveal);
   const originalLect = lectForPage(config, pageType, viewed.lect);
-  const masked = maskLectContactFields(originalLect);
-  const hideContact = masked.hasContactFields && !canReveal;
+  const masked = maskLectContactFields(originalLect, true);
+  const hideContact = !canReveal && (masked.hasContactFields || pageTypeHasPrivacyFields(config.blueprint[pageType]));
   const lect = hideContact ? masked.lect : originalLect;
   const name = hideContact ? maskPrivateValue(page.name, 'name') : page.name;
   const slug = hideContact ? '***' : page.slug;
@@ -401,7 +417,7 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
 
   // A plugin that owns this page type's read view renders it (unless ?native=1).
   const access = await pagePolicy(c.env, page.uuid);
-  const pluginView = !hideContact && !access?.enabled && await maybePluginReadView(c, {
+  const pluginView = !viewed.sensitive && !pageTypeHasPrivacyFields(config.blueprint[pageType]) && !hideContact && !access?.enabled && await maybePluginReadView(c, {
     editHref: `/admin/pages/${pageId}/edit`,
     backHref,
     language,
@@ -433,7 +449,7 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
     canEdit: await requestPageAllowed(c, pageId, 'write'),
     modifierName: modifierName ?? undefined,
     editorUsers,
-    version: data.version ?? data.currentVersion ?? undefined,
+    version: visibleVersion(data, viewed.lect),
     isVersionPreview: !!data.version,
     liveVersionId: data.liveVersionId,
     parentPages: data.parentPages,
@@ -475,12 +491,15 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
   const pageType = page.page_type ?? 'default';
   const canReveal = await userCan(c, 'pii:reveal');
   const viewed = await openViewedLects(c, page, data, canReveal);
-  if (viewed.sensitive && canReveal) recordPageReads('page.pii-reveal', [page]);
+  const contactPage = pageTypeHasPrivacyFields(config.blueprint[pageType]) || maskLectContactFields(safeParseLect(page.lect)).hasContactFields;
+  const hideContact = contactPage && !canReveal;
+  if ((viewed.sensitive || contactPage) && canReveal) recordPageReads('page.pii-reveal', [page]);
   const lect = lectForPage(config, pageType, viewed.lect);
 
   const access = await pagePolicy(c.env, page.uuid);
   const manageAccess = canManagePageAccess(c.get('user'), access?.owner_id ?? page.creator);
-  const pluginView = !access?.enabled && await maybePluginEditView(c, {
+  const privateEditor = viewed.sensitive || contactPage || !!(await LectFieldCrypto.forEnv(c.env)).declaration(pageType);
+  const pluginView = !privateEditor && !access?.enabled && await maybePluginEditView(c, {
     mode: 'edit',
     action: `/admin/pages/${pageId}`,
     backHref,
@@ -510,7 +529,8 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
   ]);
 
   return renderPage(c, editorPage, {
-    page: { ...page, lect: stringifyLect(lect) },
+    editorScripts: privateEditor ? [] : await pageEditorScripts(c, pageType),
+    page: { ...page, name: hideContact ? maskPrivateValue(page.name, 'name') : page.name, slug: hideContact ? MASK : page.slug, lect: stringifyLect(lect) },
     creatorName: creatorName ?? undefined,
     pageAccessHref: manageAccess ? `/admin/pages/${pageId}/access` : '',
     canPublishPage: await userCan(c, 'content:publish'),
@@ -518,7 +538,7 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
     showLegacyEditors: !access?.enabled && await userCan(c, 'content:write'),
     modifierName: modifierName ?? undefined,
     editorUsers,
-    version: data.version ?? data.currentVersion ?? undefined,
+    version: visibleVersion(data, viewed.lect),
     isVersionPreview: !!data.version,
     liveVersionId: data.liveVersionId,
     publicationStatus: data.publicationStatus,
@@ -572,14 +592,21 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
   if (action === 'publish' && !canPublish) return c.text('Forbidden', 403);
   const backHref = safeAdminReturnPath(form.get('return_to'));
 
-  const name = str(form.get('name'));
-  const slug = str(form.get('slug'));
-  const errors = validatePageBasics(name, slug);
-
   const page = await c.env.DB.prepare('SELECT * FROM pages WHERE id = ?')
     .bind(pageId)
     .first<Page>();
   if (!page) return c.notFound();
+  const canReveal = await userCan(c, 'pii:reveal');
+  const contactPage = pageTypeHasPrivacyFields(config.blueprint[page.page_type ?? 'default']) || maskLectContactFields(safeParseLect(page.lect)).hasContactFields;
+  const hidden = contactPage && !canReveal;
+  const requestedType = nullableStr(form.get('page_type'));
+  if (!canReveal && requestedType && requestedType !== (page.page_type ?? 'default')
+    && (contactPage || (await LectFieldCrypto.forEnv(c.env)).declaration(page.page_type))) {
+    return c.text('Forbidden', 403);
+  }
+  const name = hidden && isMasked(form.get('name')) ? page.name : str(form.get('name'));
+  const slug = hidden && isMasked(form.get('slug')) ? page.slug : str(form.get('slug'));
+  const errors = validatePageBasics(name, slug);
   const access = await pagePolicy(c.env, page.uuid);
 
   if (action.startsWith('delete-version:')) {
@@ -614,6 +641,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     try {
       await saveDraftContent(c,{...page,lect:revertedLect},undefined,page,version);
     } catch (error) { return contentMutationUnavailable(c,error); }
+    announcePageEvent(c, 'update', { id: pageId, uuid: page.uuid, page_type: page.page_type, name: page.name, slug: page.slug }, { durableEvidence: true });
     return c.redirect(`/admin/pages/${pageId}/edit?${await notice(c, 'Version restored')}`);
   }
 
@@ -629,7 +657,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
       try {
         await saveDraftContent(c, { ...page, lect: rawLect }, undefined, page, undefined, 'raw-edit');
       } catch (error) { return contentMutationUnavailable(c, error); }
-      await notifyPageSaved(c.env, pageId);
+      await coreExtensions().collaboration?.notify(c.env, pageId, 'saved');
       announcePageEvent(c, 'update', { id: pageId, uuid: page.uuid, page_type: page.page_type, name: page.name, slug: page.slug }, { durableEvidence: true });
       const returnToParam = backHref !== '/admin' ? `&return_to=${encodeURIComponent(backHref)}` : '';
       const nativeParam = preferNativeEditor(c) ? '&native=1' : '';
@@ -641,10 +669,11 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     recordPageReads('page.validation-read', [page]);
     const data = await editorPageData(c, page, nullableStr(form.get('page_id')) ?? page.page_id);
     const pageType = nullableStr(form.get('page_type')) ?? page.page_type ?? 'default';
-    const viewed = await openViewedLects(c, page, data, await userCan(c, 'pii:reveal'));
+    const viewed = await openViewedLects(c, page, data, canReveal);
     const lect = lectFromForm(config, pageType, lectForPage(config, pageType, viewed.lect), form, language);
 
-    const pluginView = !access?.enabled && await maybePluginEditView(c, {
+    const privateEditor = viewed.sensitive || contactPage || !!(await LectFieldCrypto.forEnv(c.env)).declaration(pageType);
+    const pluginView = !privateEditor && !access?.enabled && await maybePluginEditView(c, {
       mode: 'edit',
       action: `/admin/pages/${pageId}`,
       backHref,
@@ -660,12 +689,13 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     // validation error doesn't silently revert their selection.
     const formEditors = access?.enabled ? page.editors : editorsFromForm(form);
     return renderPage(c, editorPage, {
-      page: { ...page, editors: formEditors },
+      editorScripts: privateEditor ? [] : await pageEditorScripts(c, pageType),
+      page: { ...page, name: hidden ? maskPrivateValue(name, 'name') : name, slug: hidden ? MASK : slug, lect: stringifyLect(lect), editors: formEditors },
       showLegacyEditors: !access?.enabled,
       canPublishPage: canPublish,
       canDeletePage: await userCan(c, 'content:delete'),
       editorUsers: await fetchEditorUsers(c.env.DB, formEditors),
-      version: data.version ?? data.currentVersion ?? undefined,
+      version: visibleVersion(data, viewed.lect),
       liveVersionId: data.liveVersionId,
       publicationStatus: data.publicationStatus,
       isPublished: data.isPublished,
@@ -695,9 +725,11 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
   const pageIdVal = requestedParent ?? (page.page_id && !await requestPageAllowed(c, page.page_id, 'read') ? page.page_id : null);
   const weightVal = num(form.get('weight'));
   const editorsVal = access?.enabled ? page.editors : editorsFromForm(form);
+  const existing = lectForPage(config, pageTypeVal, page.lect);
+  const posted = lectFromForm(config, pageTypeVal, existing, form, language);
   const lect = applyStructuredAction(
     config,
-    lectFromForm(config, pageTypeVal, lectForPage(config, pageTypeVal, page.lect), form, language),
+    canReveal ? posted : retainMaskedContacts(posted, existing),
     pageTypeVal,
     action,
     form,
@@ -709,7 +741,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     await saveDraftContent(c,{name,slug:uniqueSlug,weight:weightVal,start:startVal,end:endVal,timezone:timezoneVal,
       page_type:pageTypeVal,lect:lectVal,page_id:await resolveParentPageId(c.env.DB,pageIdVal),creator:page.creator,editors:editorsVal},form.getAll('tag_ids'),page,undefined,action || 'update');
   } catch (error) { return contentMutationUnavailable(c,error); }
-  await notifyPageSaved(c.env, pageId);
+  await coreExtensions().collaboration?.notify(c.env, pageId, 'saved');
 
   // Preserve where the editor returns to (e.g. a plugin dashboard) across saves,
   // so the back arrow / Cancel button still point there after a save reload.
@@ -736,11 +768,11 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     }
   }
 
+  if (!autoRepublish) announcePageEvent(c, 'update', { id: pageId, uuid: page.uuid, page_type: pageTypeVal, name, slug: uniqueSlug }, {durableEvidence:true});
+
   if (isStructuredEditorAction(action)) {
     return c.redirect(`/admin/pages/${pageId}/edit?language=${encodeURIComponent(language)}${returnToParam}${nativeParam}`);
   }
-
-  if (!autoRepublish) announcePageEvent(c, 'update', { id: pageId, uuid: page.uuid, page_type: pageTypeVal, name, slug: uniqueSlug }, {durableEvidence:true});
 
   const savedFlash = autoRepublish && !republishRefused
     ? 'Page updated and published successfully'

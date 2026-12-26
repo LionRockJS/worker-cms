@@ -1,9 +1,9 @@
-import { pageAllowed, pagePolicy } from '../auth/access/page-access';
-import { writesPaused } from '../http/write-pause';
-import { resolveDataClasses } from '../compliance/classification/resolve';
-import { regulatedPages } from '../compliance/regulated/pages';
-import { sessionIdleTtl, validateAccessSession } from '../auth/sessions/sessions';
-import { effectivePermissions, resolveRolePermissions } from '../auth/access/roles';
+import { pageAllowed, pagePolicy } from '../../core/auth/access/page-access';
+import { writesPaused } from '../../core/http/write-pause';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
+import { regulatedPages } from '../../core/compliance/regulated/pages';
+import { sessionIdleTtl, validateAccessSession } from '../../core/auth/sessions/sessions';
+import { effectivePermissions, resolveRolePermissions } from '../../core/auth/access/roles';
 // Durable Object: one instance per page, handles hybrid WebSocket live sync.
 //
 // Model: a live overlay of *uncommitted* edits on top of the last-saved page.

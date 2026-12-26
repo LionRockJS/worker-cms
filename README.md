@@ -763,7 +763,15 @@ identity, scripts and assets, file prefixes, page-type access and
 capabilities. Another administrator must approve the proposal:
 
 - list proposals with `GET /admin/plugins-manage/proposals`;
-- approve with `POST …/proposals/<id>/approve`, or reject with `…/reject`.
+- approve with `POST …/proposals/<id>/approve`, or reject with `…/reject`. Send
+  the `X-CMS-Form-Token` header with the value from the list response.
+
+Every change under `/admin/plugins-manage`, `/admin/users`, `/admin/roles`,
+`/admin/settings`, `/admin/erasure` and `/admin/audit/classes` needs that token,
+so a form inside a plugin's page cannot approve the plugin, make someone an admin,
+erase data or lower a data class. The CMS adds it to its own forms. A
+script reads it once per session from a JSON list, such as the one above or
+`GET /admin/settings/publication-operations`.
 
 The proposer cannot approve their own proposal, and a proposal goes stale if
 the plugin's registration changes first. Revocations apply at once. Leave the
@@ -905,6 +913,8 @@ assets and loads each approved script on first use with its pinned integrity has
 Declared scripts require approval before rendering. Other types use the existing
 Liquid lookup. Handlebars uses the lazy host runtime.
 All three engines pass their plugin output through the plugin HTML sanitizer.
+Plugin templates do not receive the page's CSP `nonce` (it is empty). Only approved
+assets run, matched against the CMS's own list and pinned to the approved hash.
 
 ### Localized Liquid views
 
@@ -1361,7 +1371,8 @@ Plugins declare their chargeable actions in the manifest (`credits`); an admin
 sets prices under **Plugins → Credits**. `page_create` costs are charged
 automatically by the host every time a page of that type is created (both the
 `/__cms` write-back API and the built-in editor); `metered` costs are reported
-by the plugin via `POST /__cms/credits/charge`; `recurring` costs bill reported
+by the plugin via `POST /__cms/credits/charge`, which needs the signed
+`x-acting-user-token` of the user who pays; `recurring` costs bill reported
 usage monthly through the cron sweep (see
 [Recurring subscriptions](#recurring-subscriptions)). Charging is atomic and
 overdraft-proof — a balance can never go below zero — and every change is
@@ -1521,8 +1532,8 @@ for the table names and migration details.
 ### Feature profiles
 
 `cms.features.json` is the single switch per feature. Editing it and running
-`npm run build` regenerates two things: the code registries a feature is
-mounted through, and the schema its tables come from.
+`npm run build` regenerates the code registries, schema and view assets
+for the selected features.
 
 **Code.** `tools/build-features.mjs` writes `src/generated/` from
 the profile, discovering each slice by convention (`feature.ts` exports one
@@ -1556,6 +1567,7 @@ A feature may own code, tables, or both.
 | Feature | Owns |
 |---|---|
 | `plugins` | The plugin platform: registry, hooks, proxy, manage UI, `/__cms` API — plus `plugins`, `plugin_asset_approvals`, `plugin_file_prefix_approvals`, `plugin_page_type_approvals`, `plugin_state` (+4 indexes) |
+| `collaboration` | Live page editing and presence for native and plugin editors. Enabled by default. |
 | `credits` | Metered billing (credits and diamonds) and the credit summary screen — plus `credit_wallets`, `credit_ledger`, `shared_credits`, `shared_credit_ledger`, `credit_subscriptions` (+4 indexes) |
 | `publish` | Publish and withdraw pages, read live status, mirror tags, ingest public submissions, and retry source erasures. Owns the published D1 baseline and the private `submission_erasures` table. |
 | `search` | The advanced-search screen and bulk actions (code only; the query builder is core) |
@@ -1572,6 +1584,16 @@ After editing `cms.features.json`:
 ```bash
 npm run build
 ```
+
+#### Editing without collaboration
+
+Set `"collaboration": false` in `cms.features.json` and run `npm run build`.
+The Worker drops the sync and presence routes, Yjs and lib0. The view build
+omits the live editor scripts and presence bar. Ordinary page edits and saves
+remain available. Save outstanding shared edits before switching profiles.
+The existing `PAGE_SYNC` binding and SQLite migration stay in place with an
+inactive `PageSyncDO`. Switching back to `true` and rebuilding restores live
+editing without a migration.
 
 #### Internal DMS build
 
@@ -1658,6 +1680,16 @@ in-memory SQLite as part of `npm test`. Run `npm run check:feature-off` to
 regenerate and bundle each single-feature-off profile and the all-off profile
 in a temporary workspace and exercise requests against each Worker. The all-off
 Worker is also tested against the retained full schema.
+
+Run `npm run size` for a local Wrangler dry run of the current profile. CI
+prints the same [Worker size report](docs/worker-size-plan.md), including
+minified bytes by feature, gzip size and separate view asset totals.
+Use `npm run size -- --smoke` to also start the bundle in a local runtime.
+
+Wrangler bundles `src/index.ts` directly. Set `main = "src/index.ts"`,
+`minify = true` and `keep_names = false` in existing configs to match
+`wrangler.example.toml`. Keep the `npm run build` command for generated
+registries and view assets.
 
 `locales` and `locale_messages` are **core**, not a fragment: the admin chrome
 resolves the viewer's locale on every render, so the CMS cannot serve a page
@@ -1791,6 +1823,12 @@ for page types it owns — `keep` (allow-list) or `drop` (deny-list) of top-leve
 published database or any other target. The same projection is applied to the
 draft side wherever draft and live are compared, so projected types do not show
 as permanently "modified since publish".
+
+The CMS keeps its own copy of these rules, in `plugin_type_rules`, so they still
+apply while the plugin is unreachable or disabled. If a plugin is away and the CMS
+has never recorded its rules, publishing the page types it may write is refused
+until it answers. Deleting a plugin deletes its rules too: unpublish or delete its
+pages first if they hold private fields.
 
 **Submission mirrors are never published or unpublished.** A published row
 without a draft counterpart is ingested back into `DB.pages` as a submission

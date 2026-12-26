@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,6 +48,11 @@ try {
       run(`tools/${script}.mjs`);
     }
     execFileSync('npm', ['run', 'build:css'], { cwd: fixture, stdio: 'inherit' });
+    // Reuse the same output directory to catch stale bundles after a profile change.
+    run('tools/build-js.mjs');
+    for (const asset of ['editor-sync.js', 'yjs.js']) {
+      assert.equal(existsSync(path.join(fixture, 'dist/views/assets', asset)), features.collaboration === true, asset);
+    }
     if (label === 'all-with-retained-schema') {
       const fullProfile = Object.fromEntries(ids.map((id) => [id, true]));
       writeFileSync(path.join(fixture, 'migrations/0001_initial_schema.sql'), buildCms(fullProfile));
@@ -65,6 +70,9 @@ try {
     for (const input of Object.keys(worker.metafile.inputs)) {
       for (const id of disabled) {
         assert.ok(!input.startsWith(`src/features/${id}/`), `${label} bundles ${input}`);
+      }
+      if (disabled.has('collaboration')) {
+        assert.doesNotMatch(input, /node_modules\/(yjs|lib0)\//);
       }
       if (disabled.has('publish')) {
         assert.notEqual(input, 'src/features/plugins/routes/publish-api.ts');

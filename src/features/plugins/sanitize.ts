@@ -11,7 +11,8 @@ const stripPluginScripts = new HTMLRewriter()
       const removeAttrs: string[] = [];
       for (const [name, value] of element.attributes) {
         const normalized = name.toLowerCase();
-        if (normalized.startsWith('on')) {
+        // srcdoc is a whole document the rewriter never looks inside.
+        if (normalized.startsWith('on') || normalized === 'srcdoc') {
           removeAttrs.push(name);
           continue;
         }

@@ -12,7 +12,7 @@ import { runCmsAdminJob } from '../src/features/jobs/runner';
 import { ingestSubmissions } from '../src/features/publish/submission-ingest';
 import { applyBulkPageAction } from '../src/core/pages/bulk-action';
 import { sweepCreditSubscriptions } from '../src/features/credits/subscriptions';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import type { JWTPayload } from '../src/types';
 
 const user: JWTPayload = { sub: '8250', email: 'operator@example.invalid', name: 'Operator', role: 'admin', type: 'access', iat: 1, exp: 9999999999 };
@@ -120,7 +120,7 @@ it.each([
   ['POST', '/auth/callback'], ['POST', '/auth/refresh'], ['POST', '/auth/logout'], ['POST', '/admin/profile/locale'],
   ['POST', '/admin/pages/8251/unpublish'], ['POST', '/admin/plugins-manage/8252/disconnect'],
   ['POST', '/admin/plugins-manage/8252/assets/revoke'], ['POST', '/admin/plugins-manage/8252/files/revoke'],
-  ['POST', '/admin/plugins-manage/8252/page-types/revoke'], ['POST', '/admin/plugins-manage/8252/capabilities/taxonomy-create/revoke'], ['POST', '/admin/profile/identities/9/disconnect'],
+  ['POST', '/admin/plugins-manage/8252/page-types/revoke'], ['POST', '/admin/plugins-manage/8252/capabilities/taxonomy-create/revoke'], ['POST', '/admin/plugins-manage/8252/capabilities/revoke'], ['POST', '/admin/profile/identities/9/disconnect'],
   ['POST', '/admin/audit/outages/incident/reconcile'],
 ])('leaves %s %s to its existing authorization/containment guard', (method, path) => {
   expect(regulatedRequestWriteBlocked(configured(), new Request(`https://cms.example.com${path}`, { method }))).toBe(false);
@@ -145,7 +145,7 @@ it('preserves authenticated withdrawal and capability revocation', async () => {
   expect((await http('POST', '/admin/pages/8251/unpublish')).status).toBe(302);
   expect(await env.PUBLISHED_DB.prepare("SELECT uuid FROM pages WHERE uuid = 'contained-chart'").first()).toBeNull();
   const revoke = await worker.fetch(new Request('https://cms.example.com/admin/plugins-manage/8252/page-types/revoke', {
-    method: 'POST', headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'content-type': 'application/x-www-form-urlencoded' },
+    method: 'POST', headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin', 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ page_type: 'chart', access: 'write' }),
   }), configured(), createExecutionContext());
   expect(revoke.status).toBe(302);

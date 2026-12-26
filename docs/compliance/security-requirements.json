@@ -177,7 +177,7 @@
         { "file": "test/field-crypto.test.ts", "title": "binds a value to its page, field and language" },
         { "file": "test/field-crypto.test.ts", "title": "detects tampering" },
         { "file": "test/field-crypto-pages.test.ts", "title": "stores the value and its new version sealed" },
-        { "file": "test/field-crypto-pages.test.ts", "title": "seals what a plugin writes and gives it back in clear" },
+        { "file": "test/field-crypto-pages.test.ts", "title": "seals plugin writes and withholds originals even with page write approval" },
         { "file": "test/field-crypto-publish.test.ts", "title": "seals the mirror and replaces the plaintext the public Worker wrote" },
         { "file": "test/field-crypto-pages.test.ts", "title": "refuses a typed enc: value, and refuses to write without keys" },
         { "file": "test/field-crypto.test.ts", "title": "requires the keyring once a field is declared" }

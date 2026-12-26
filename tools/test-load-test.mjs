@@ -26,6 +26,11 @@ test('computes percentiles and budget breaches', () => {
   assert.deepEqual(slow.breaches, ['error rate 2.0% over 1.0%', 'p95 500 ms over 400 ms']);
 });
 
+test('counts each status and error, so a failed budget can be explained', () => {
+  const { stats } = evaluate([{ ok: true, outcome: '200', ms: 5 }, { ok: true, outcome: '200', ms: 6 }, { ok: false, outcome: '503', ms: 7 }, { ok: false, outcome: 'TimeoutError', ms: 8 }], null, 1);
+  assert.deepEqual(stats.outcomes, { 200: 2, 503: 1, TimeoutError: 1 });
+});
+
 test('refuses to run without an explicit target', () => {
   const result = spawnSync(process.execPath, ['tools/load-test.mjs'], { cwd: root, encoding: 'utf8' });
   assert.equal(result.status, 1);

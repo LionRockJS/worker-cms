@@ -1,4 +1,7 @@
+import { isMasked, maskLectContactFields } from '../../../core/render/privacy';
+import { isLabelledPath, maskedField, sensitiveSearchAccess } from './sensitive-search';
 import { pluginPageFilter } from '../acting-user';
+import { lookupPages } from './lookup';
 // Page read/write for /__cms: list, search, get, create, update, duplicate,
 // publish and delete.
 //
@@ -42,10 +45,11 @@ import {
 import { createPages } from './create';
 import { emitPluginHooks } from './hooks';
 import { chineseSearchPattern } from '../../../core/search/chinese';
-import { advancedSearchOperator, advancedSearchOrder, advancedSearchSort, performAdvancedSearch } from '../../../core/search/database/search';
+import { advancedSearchOperator, advancedSearchOrder, advancedSearchSort, advancedSearchSortPath, performAdvancedSearch } from '../../../core/search/database/search';
 import { blueprintToLect } from '../../../core/pages/lect/blueprint';
 import { mergeLects, safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
+import { resolveSensitiveFields } from '../../../core/compliance/field-crypto/sensitive-fields';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
 import { ensureUniqueDraftSlug } from '../../../core/pages/database/page-queries';
 import { slugify } from '../../../core/http/slugs';
@@ -53,7 +57,7 @@ import { pageTypeScopeAllows } from '../page-types';
 import { publication } from '../../services';
 import { deletePluginPages } from '../page-delete-evidence';
 import { duplicatePluginPages } from '../page-duplicate-evidence';
-import { notifyPageSaved } from '../../../core/durable-objects/page-sync-client';
+import { coreExtensions } from '../../../core/extensions';
 import { capturePluginPageMutationAuthority, readPluginPageUpdateSources, commitPluginPageUpdates, type PluginPageUpdate, type PluginPageUpdateDenial } from '../page-update-evidence';
 import { BlindSearch } from '../../../core/search/blind-index';
 
@@ -67,13 +71,11 @@ const TAXONOMY_TOKEN = /^[a-z][a-z0-9_-]{0,63}$/;
 const LECT_FIELD_KEY = /^[a-z][a-z0-9_]{0,63}$/;
 const NUMERIC_BOUND = /^-?\d+(\.\d+)?$/;
 
-/**
- * An equality filter on a sealed field compares exact blind-index tokens, since
- * the stored value is ciphertext. A sealed field without exact search matches
- * nothing. Null when the field is not sealed for this page type.
- */
-async function sealedFieldFilter(env: Env, pageType: string, field: string, values: string[], alias: string): Promise<{ sql: string; params: unknown[] } | null> {
-  const blind = await BlindSearch.forEnv(env, true);
+// An equality filter on a sealed field compares blind-index tokens, since the
+// stored value is ciphertext. For a caller who may not search it, it matches
+// nothing. Null when the field is not sealed for this page type.
+async function sealedFieldFilter(env: Env, pageType: string, field: string, values: string[], alias: string, allowed: boolean): Promise<{ sql: string; params: unknown[] } | null> {
+  const blind = await BlindSearch.forEnv(env, allowed);
   if (!pageType || !blind.declaringTypes([pageType], field).length) return null;
   return await blind.exactCondition(pageType, field, values, alias) ?? { sql: '0', params: [] };
 }
@@ -235,6 +237,9 @@ pagesApiRoutes.get('/pages', async (c) => {
   if (rangeKey && !LECT_FIELD_KEY.test(rangeKey)) {
     return c.json({ error: 'invalid_range_key' }, 400);
   }
+  const labels = await resolveSensitiveFields(c.env);
+  // A range halves the possible values with every call, so no one gets one.
+  if (rangeKey && isLabelledPath(labels, [pageType], rangeKey)) return maskedField(c, rangeKey);
 
   // Optional direct lookup: ids=1,2&slugs=a,b matches pages whose id OR slug is
   // listed — bulk import target resolution without one GET per row.
@@ -281,7 +286,11 @@ pagesApiRoutes.get('/pages', async (c) => {
     }
     params.push(...pointerValues);
   }
-  const sealedFilter = fieldKey ? await sealedFieldFilter(c.env, pageType, fieldKey, fieldValues, 'p.') : null;
+  const sensitive = await sensitiveSearchAccess(c, auth.pluginId, labels, {
+    fields: fieldKey ? [{ pageTypes: [pageType], path: fieldKey }] : [], textTypes: q ? [pageType] : [],
+  });
+  if (sensitive instanceof Response) return sensitive;
+  const sealedFilter = fieldKey ? await sealedFieldFilter(c.env, pageType, fieldKey, fieldValues, 'p.', sensitive) : null;
   if (sealedFilter) {
     where += ` AND ${sealedFilter.sql}`;
     params.push(...sealedFilter.params);
@@ -305,18 +314,24 @@ pagesApiRoutes.get('/pages', async (c) => {
   }
   if (q) {
     const { operator, pattern } = await chineseSearchPattern(q);
-    where += ` AND (name ${operator} ? OR slug ${operator} ? OR lect ${operator} ?)`;
-    params.push(pattern, pattern, pattern);
+    // Labelled fields are ciphertext in `lect`, so a permitted user's text is matched in the blind index too.
+    const labelled = sensitive ? await (await BlindSearch.forEnv(c.env, true)).condition([pageType], '', q, 'p') : null;
+    where += ` AND (name ${operator} ? OR slug ${operator} ? OR lect ${operator} ?${labelled ? ` OR ${labelled.sql}` : ''})`;
+    params.push(pattern, pattern, pattern, ...(labelled?.params ?? []));
   }
 
   // count=0 skips the COUNT(*) (a scan of the whole filtered set) — callers
   // paginating with offset only need the total once, on the first page.
   const skipCount = c.req.query('count') === '0';
 
-  // Opening a sealed lect needs the page's type as well as its UUID.
-  const select = fields ? [...new Set(['id', 'uuid', ...(fields.includes('lect') ? ['page_type'] : []), ...fields])].join(', ') : '*';
+  // Identity projections also need the lect to recognize contact records.
+  const select = fields ? [...new Set(['id', 'uuid', ...(fields.some(key => ['name', 'slug', 'lect'].includes(key)) ? ['page_type', 'lect'] : []), ...fields])].join(', ') : '*';
   const [rows, totalRow] = await Promise.all([
-    c.env.DB.prepare(`SELECT ${select} FROM pages p ${where} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`)
+    // Ids first: sorting whole rows would read every skipped page's lect, so each
+    // step further into a long list would cost more than the last.
+    c.env.DB.prepare(`SELECT ${select} FROM pages WHERE id IN (
+        SELECT id FROM pages p ${where} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?
+      ) ORDER BY updated_at DESC, id DESC`)
       .bind(...params, limit, offset)
       .all<Page>(),
     skipCount
@@ -334,7 +349,7 @@ pagesApiRoutes.get('/pages', async (c) => {
     : null;
   if (tagsMap) recordTagReads('tag.plugin-list', [...tagsMap.values()].flat(), apiActor(c, auth.pluginId));
   announceTypeRead(c, auth.pluginId, pageType, rows.results);
-  const listed = await openPluginPages(c.env, rows.results);
+  const listed = await openPluginPages(c, auth, rows.results);
   return c.json({
     pages: fields
       ? listed.map((row) => serializePartialPage(row, fields))
@@ -365,6 +380,7 @@ pagesApiRoutes.post('/pages/list-batch', async (c) => {
 
   const queries: PageListBatchQuery[] = [];
   const keys = new Set<string>();
+  const labels = await resolveSensitiveFields(c.env);
   let requestedPages = 0;
   for (const raw of rawQueries) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -422,6 +438,7 @@ pagesApiRoutes.post('/pages/list-batch', async (c) => {
       if (!LECT_FIELD_KEY.test(rangeKey) || from === null || to === null || (!from && !to)) {
         return c.json({ error: 'invalid_query' }, 400);
       }
+      if (isLabelledPath(labels, [pageType], rangeKey)) return maskedField(c, rangeKey);
       range = { key: rangeKey, from, to };
     }
     // Optional id lookup, as GET /pages ids=: still scoped to page_type.
@@ -444,8 +461,12 @@ pagesApiRoutes.post('/pages/list-batch', async (c) => {
   }
   if (!queries.length) return c.json({ pages_by_type: {} });
 
+  const sensitive = await sensitiveSearchAccess(c, auth.pluginId, labels, {
+    fields: queries.flatMap((query) => query.field ? [{ pageTypes: [query.pageType], path: query.field.key }] : []),
+  });
+  if (sensitive instanceof Response) return sensitive;
   const sealedFilters = await Promise.all(queries.map((query) => query.field
-    ? sealedFieldFilter(c.env, query.pageType, query.field.key, query.field.values, 'pages.') : null));
+    ? sealedFieldFilter(c.env, query.pageType, query.field.key, query.field.values, 'pages.', sensitive) : null));
   const results = await c.env.DB.batch<PageResourceRow>(queries.map((query, queryIndex) => {
     const sort = LIST_BATCH_SORTS[query.sort];
     // Field and range paths are inlined (keys validated by LECT_FIELD_KEY) so
@@ -514,7 +535,7 @@ pagesApiRoutes.post('/pages/list-batch', async (c) => {
       ? [{ id: row.resource_tag_id, taxonomy_slug: row.resource_tag_taxonomy_slug ?? query.groupBy!.tagTaxonomy }] : []), apiActor(c, auth.pluginId));
   });
   queries.forEach((query, index) => announceTypeRead(c, auth.pluginId, query.pageType, results[index].results));
-  const opened = await Promise.all(results.map((result) => openPluginPages(c.env, result.results)));
+  const opened = await Promise.all(results.map((result) => openPluginPages(c, auth, result.results)));
   return c.json({
     pages_by_type: Object.fromEntries(queries.map((query, index) => [
       query.key,
@@ -550,7 +571,7 @@ function pageResourceCollection(
         parent_tag: row.resource_tag_parent_tag ?? null,
         created_at: row.resource_tag_created_at ?? '',
         updated_at: row.resource_tag_updated_at ?? '',
-        lect: safeParseLect(row.resource_tag_lect),
+        lect: maskLectContactFields(safeParseLect(row.resource_tag_lect)).lect,
       });
     }
     const pageIds = groupedPageIds.get(tagId) ?? [];
@@ -608,14 +629,24 @@ pagesApiRoutes.post('/pages/search', async (c) => {
   const sort = advancedSearchSort(typeof body.sort === 'string' ? body.sort : undefined);
   const order = advancedSearchOrder(typeof body.order === 'string' ? body.order : undefined);
   const operator = advancedSearchOperator(typeof body.operator === 'string' ? body.operator : undefined);
+  const labels = await resolveSensitiveFields(c.env);
+  const searching = criteria.filter((criterion) => criterion.term);
+  // Only the signed-in user's own permission opens labelled fields to a search.
+  // A plugin may still ask for less with `sealed: false`.
+  const sealed = await sensitiveSearchAccess(c, auth.pluginId, labels, {
+    fields: searching.flatMap(({ path }) => path ? [{ pageTypes, path }] : []),
+    textTypes: searching.some(({ path }) => !path) ? pageTypes : [],
+    wanted: (body as { sealed?: unknown }).sealed !== false,
+  });
+  if (sealed instanceof Response) return sealed;
 
   const result = await performAdvancedSearch(c.env.DB, pageTypes, criteria, operator, {
     access: { sql: pluginPageFilter(c, 'p.uuid', 'read'), args: [] },
-    // Plugins read sealed fields in clear, so they may search them too.
-    blind: await BlindSearch.forEnv(c.env, true),
+    blind: await BlindSearch.forEnv(c.env, sealed),
     limit,
     page,
     sort,
+    sortPath: advancedSearchSortPath(body.sort, pageTypes, config, labels),
     order,
   });
 
@@ -627,7 +658,7 @@ pagesApiRoutes.post('/pages/search', async (c) => {
 
   if (tagsMap) recordTagReads('tag.plugin-search', [...tagsMap.values()].flat(), apiActor(c, auth.pluginId));
   return c.json({
-    pages: (await openPluginPages(c.env, result.results)).map((row) => ({
+    pages: (await openPluginPages(c, auth, result.results)).map((row) => ({
       ...serializePage(row),
       ...(tagsMap ? { tags: tagsMap.get(row.id) ?? [] } : {}),
     })),
@@ -636,8 +667,11 @@ pagesApiRoutes.post('/pages/search', async (c) => {
     offset: (result.pagination.currentPage - 1) * result.pagination.limit,
     pagination: result.pagination,
     page_types: pageTypes,
+    sealed,
   });
 });
+
+pagesApiRoutes.post('/pages/lookup', lookupPages);
 
 // Read a single page (scoped to the plugin's content types).
 pagesApiRoutes.get('/pages/:id', async (c) => {
@@ -660,7 +694,7 @@ pagesApiRoutes.get('/pages/:id', async (c) => {
   const liveRefusal = liveSourceRefusal(c, auth, liveMap);
   if (liveRefusal) return liveRefusal;
 
-  const [opened] = await openPluginPages(c.env, [page]);
+  const [opened] = await openPluginPages(c, auth, [page]);
   return c.json({
     page: {
       ...serializePage(opened),
@@ -782,7 +816,7 @@ pagesApiRoutes.patch('/pages/batch', async (c) => {
   emitPluginHooks(c, 'update', saved.map(page => ({ id: page.id, uuid: page.uuid, page_type: page.page_type, name: page.name, slug: page.slug })), auth.pluginId, { evidenceCommitted: true, actor: authority.actor });
   recordPageReads('page.update-result', saved, { actor: authority.actor });
   errors.sort((a,b) => a.index-b.index);
-  return c.json({ updated: (await openPluginPages(c.env, saved)).map(serializePage), errors, count: saved.length });
+  return c.json({ updated: (await openPluginPages(c, auth, saved)).map(serializePage), errors, count: saved.length });
 });
 
 // Update a page (PUT/PATCH are equivalent here — both partial-merge).
@@ -809,8 +843,8 @@ async function updatePage(c: AppContext): Promise<Response> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'invalid_body' }, 400);
   if (Object.hasOwn(body, 'if_lect')) {
     if (!body.if_lect || typeof body.if_lect !== 'object' || Array.isArray(body.if_lect)) return c.json({ error: 'invalid_if_lect' }, 400);
-    // The plugin's snapshot is what it read: sealed fields in clear, parsed.
-    const [current] = await openPluginPages(c.env, [page]);
+    // The plugin's snapshot is what it read: the masked projection.
+    const [current] = await openPluginPages(c, auth, [page]);
     if (stringifyLect(safeParseLect(current.lect)) !== stringifyLect(coerceLect(body.if_lect))) {
       await commitPluginPageUpdates(c, source, [], [{ page, reason: 'version_precondition' }]);
       return c.json({ error: 'version_conflict' }, 409);
@@ -825,18 +859,18 @@ async function updatePage(c: AppContext): Promise<Response> {
   if (parentId !== null && (!Number.isSafeInteger(parentId) || parentId <= 0)) return c.json({ error: 'invalid_page_id' }, 400);
   const config = await resolveCmsConfig(c.env);
   const pageType = page.page_type ?? 'default';
-  const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim() : page.name;
-  const slug = typeof body.slug === 'string' && body.slug.trim() ? await ensureUniqueDraftSlug(c.env.DB, slugify(body.slug), id) : page.slug;
+  const name = typeof body.name === 'string' && body.name.trim() && !isMasked(body.name) ? body.name.trim() : page.name;
+  const slug = typeof body.slug === 'string' && body.slug.trim() && !isMasked(body.slug) ? await ensureUniqueDraftSlug(c.env.DB, slugify(body.slug), id) : page.slug;
   const merged = 'lect' in body ? mergeLects(mergeLects(blueprintToLect(pageType, config.blueprint, config.defaultLanguage), safeParseLect(page.lect)), coerceLect(body.lect)) : safeParseLect(page.lect);
   const next: Page = { ...page, name, slug, lect: stringifyLect(withDraftMetadata(merged, 0)), weight: asFiniteNumber(body.weight) ?? page.weight,
     start: 'start' in body ? (typeof body.start === 'string' ? body.start : null) : page.start,
     end: 'end' in body ? (typeof body.end === 'string' ? body.end : null) : page.end,
     timezone: 'timezone' in body ? (typeof body.timezone === 'string' ? body.timezone : null) : page.timezone, page_id: parentId };
   const [saved] = await commitPluginPageUpdates(c, source, [{ before: page, next, tags, action: versionAction(body.version_action, 'update') }]);
-  await notifyPageSaved(c.env, id);
+  await coreExtensions().collaboration?.notify(c.env, id, 'saved');
   emitPluginHooks(c, 'update', [{ id, uuid: page.uuid, page_type: pageType, name, slug }], auth.pluginId, { evidenceCommitted: true, actor: authority.actor });
   recordPageReads('page.update-result', [saved], { actor: authority.actor });
-  return c.json({ page: serializePage((await openPluginPages(c.env, [saved]))[0]) });
+  return c.json({ page: serializePage((await openPluginPages(c, auth, [saved]))[0]) });
 }
 
 // Static deletion routes must precede the single-ID catch-all.

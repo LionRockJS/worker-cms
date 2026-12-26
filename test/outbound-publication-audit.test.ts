@@ -4,11 +4,13 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { publishPageToTargets, publishPagesToTargets, publishTagToTargets, publishTagsToTargets, unpublishPageFromTargets, removeTagFromTargets } from '../src/features/publish';
 import { auditPublishTransfer } from '../src/features/publish/audit';
 import { d1Adapter } from '../src/features/publish/d1';
+import { publishLectRules } from '../src/features/publish/projection';
 import { publishFlash } from '../src/features/publish';
 import { pluginPublishRoutes } from '../src/features/plugins/routes/publish-api';
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache, getPlugins } from '../src/features/plugins/registry';
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';
-import { signJWT } from './auth-fixtures';
+import { approveCapabilities } from './plugin-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { FORM_ONCE_FIELD, mintFormOnceToken } from '../src/core/http/form-once/token';
 import type { Env, Page, Variables } from '../src/types';
 
@@ -38,7 +40,7 @@ async function readExports() {
 }
 async function post(path: string, body = '{}', method = 'POST') {
   return worker.fetch(new Request(`http://localhost${path}`, { method, body,
-    headers: { Cookie: cookie, 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' }, redirect: 'manual' }));
+    headers: { ...await formAuth(cookie), 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' }, redirect: 'manual' }));
 }
 
 beforeEach(async () => {
@@ -59,11 +61,12 @@ beforeEach(async () => {
   // This fixture tests delivery/containment for an already approved destination.
   await env.DB.prepare('INSERT INTO plugin_identity_approvals(plugin_row_id,manifest_id) SELECT id,? FROM plugins WHERE url=?').bind(pluginId,pluginUrl).run();
   await approvePageTypeAccess(env.DB, pluginId, 'story', 'write', 'test');
+  await approveCapabilities(pluginId, pluginUrl, ['publish:receive:*', 'publish:contacts', 'publish:trigger']);
   __injectPluginFetcher(pluginUrl, { fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).pathname;
     if (path === '/__plugin/manifest') {
       manifestReads++;
-      return Response.json({ id: pluginId, name: 'Target', version: '1', publishTarget: true,
+      return Response.json({ id: pluginId, name: 'Target', version: '1', publishTarget: true, capabilities: ['publish:trigger'],
         readViews: ['story'], editViews: ['story'], newViews: ['story'], contentTypes: { readTypes: ['story'], writeTypes: ['story'] } });
     }
     const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE event_class = 'export'").first<{ n: number }>();
@@ -167,6 +170,8 @@ it('enforces containment for an already-built payload at the transfer audit boun
 
 it('rechecks containment after audit persistence before handing the snapshot to a target', async () => {
   const cfg = publishEnv('d1');
+  // Saved now, so that the audit is the first batch below.
+  await publishLectRules(cfg);
   cfg.DB = {
     prepare: sql => env.DB.prepare(sql),
     async batch<T>(statements: D1PreparedStatement[]) {

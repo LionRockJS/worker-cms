@@ -340,3 +340,41 @@ test('settings export advances after a download and retries a failed next part',
   listeners.change();
   assert.equal(file.hidden, true);
 });
+
+test('collaboration owns the presence bar and the only live editor client', () => {
+  for (const collaboration of [true, false]) {
+    const views = assembleViews({ collaboration });
+    assert.equal(views.has('assets/editor-sync.js'), collaboration);
+    assert.equal(views.get('sections/editor.liquid').toString().includes('id="presence-bar"'), collaboration);
+    assert.doesNotMatch(views.get('assets/editor.js').toString(), /\/api\/(presence|sync)\//);
+  }
+});
+
+test('sub-account controls follow manager permissions and escape member data', async () => {
+  assert.equal(assembleViews({}).has('sections/sub-accounts.liquid'), false);
+  const { liquid, section } = browserLiquid(assembleViews({ profiles: true }));
+  const render = data => liquid.parseAndRender(section('sub-accounts'), data);
+  const html = await render({
+    roles: ['viewer', 'a&b'], noticeText: '<script>', switchWarning: 'Other members',
+    members: [
+      { name: 'A & <B>', base: '/self', self: true, manager: true },
+      { name: 'Protected', base: null, manager: true },
+      { name: 'Member', base: '/other', self: false, role: 'viewer', clearDelay: true },
+      { name: 'Manager', base: '/manager', self: false, manager: true, disabled: true },
+    ],
+  });
+  assert.match(html, /A &amp; &lt;B&gt;/);
+  assert.match(html, /&lt;script&gt;/);
+  assert.match(html, /value="a&amp;b"/);
+  assert.match(html, /value="viewer" selected/);
+  assert.match(html, /Only this person/);
+  assert.doesNotMatch(html, /action="\/(self\/(disable|manager|role)|pin|manager\/role)"|name="exclusive"/);
+  for (const path of ['self/pin', 'other/disable', 'other/role', 'other/clear-delay', 'manager/enable', 'manager/manager']) {
+    assert.ok(html.includes('method="post" action="/' + path + '"'), path);
+  }
+  assert.match(html, /value="promote"/);
+  assert.match(html, /value="demote"/);
+  const sole = await render({ switchAction: '/individual', roles: [], members: [] });
+  assert.match(sole, /action="\/individual"[^]*name="exclusive"[^]*type="password" name="pin"/);
+  assert.doesNotMatch(sole, /action="\/admin\/sub-accounts\/members"/);
+});

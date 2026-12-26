@@ -23,6 +23,7 @@ const pathsOf = (router: { routes: Array<{ method: string; path: string }> }) =>
   router.routes.map((route) => `${route.method} ${route.path}`);
 
 const EXPECTED = [
+  'GET /protocol',
   'GET /limits',
   'GET /credits',
   'GET /credits/quote',
@@ -37,6 +38,7 @@ const EXPECTED = [
   'GET /pages',
   'POST /pages/list-batch',
   'POST /pages/search',
+  'POST /pages/lookup',
   'POST /pages/publish',
   'GET /pages/:id',
   'POST /pages',

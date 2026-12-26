@@ -91,6 +91,7 @@ export interface AdvancedSearchInput {
   pagesize?: unknown;
   sort?: unknown;
   order?: unknown;
+  sealed?: unknown;
 }
 
 export interface PageListBatchInput {

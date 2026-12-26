@@ -1,3 +1,4 @@
+import { MASK } from '../../core/render/privacy';
 import { recordOperationOutcome, recordOperationSent, type ExternalOperation } from '../../core/compliance/operations/external-operations';
 import { legacyPageFilter } from '../../core/auth/access/page-access';
 // ============================================================
@@ -90,7 +91,7 @@ export async function deliverHooks(
 
   const actor: AuditActor = initiatingActor ?? { userId: user?.sub ?? null, roles: user?.role ?? null, sessionSid: user?.sid ?? null, via: user ? null : 'system:background' };
   const userPayload = user
-    ? { id: user.sub, email: user.email, name: user.name, role: user.role }
+    ? { id: user.sub, email: MASK, name: MASK, role: user.role }
     : null;
   const tenantId = pluginTenantId(env);
 
@@ -126,7 +127,9 @@ export async function deliverHooks(
           + `${plugin.manifest.id}: their page type is outside its approved scope`);
       }
       if (!chunk.length) continue;
-      const body = JSON.stringify({ event, page: chunk[0], pages: chunk, user: userPayload });
+      // A hook may outlive a deleted page. Send stable references only.
+      const references = chunk.map(({ id, uuid, page_type }) => ({ id, uuid, page_type }));
+      const body = JSON.stringify({ event, page: references[0], pages: references, user: userPayload });
       const deliveryId = await auditHookDelivery(env, plugin, user, event, chunk, actor);
       // W4b R4: the hook's audit delivery id is its operation id. Hooks stay
       // best-effort for the caller; an uncertain one waits for an operator.

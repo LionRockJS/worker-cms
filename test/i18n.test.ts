@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import worker from '../src/index';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Env } from '../src/types';
 import { clearConfigCache, resolveCmsConfig } from '../src/core/content-types/content-config';
@@ -29,7 +29,7 @@ async function editLocale(path: string, fields: Record<string, string> = {}): Pr
   const response = await worker.fetch(new Request(`https://cms.example.com/admin/settings/${path}`, {
     method: 'POST',
     headers: {
-      Cookie: `access_token=${token}`,
+      ...await formAuth(`access_token=${token}`),
       'Sec-Fetch-Site': 'same-origin',
       'CF-Connecting-IP': `192.0.2.${++requestCount}`,
     },

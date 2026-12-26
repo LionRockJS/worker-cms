@@ -1,6 +1,7 @@
 import { HOST_SETTINGS_KEYS, prepareHostSettingsMutation } from '../../core/compliance/evidence/settings-mutation-evidence';
 import { Hono } from 'hono';
 import { requirePermission } from '../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../core/http/admin-form-token';
 import { coreExtensions } from '../../core/extensions';
 import { localeRegistry } from '../../core/i18n';
 import { featureInstalled } from '../../features';
@@ -40,16 +41,12 @@ import { loadAdminHomeSettings, normalizeAdminHomeSettings } from '../../core/se
 
 export const settingsRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
-settingsRoutes.use('/settings/system', requirePermission('menu:manage'));
-settingsRoutes.use('/settings/system/icon-sprite', requirePermission('menu:manage'));
-settingsRoutes.use('/settings/menu', requirePermission('menu:manage'));
+settingsRoutes.use('/settings/system', requirePermission('menu:manage'), requireAdminFormToken);
+settingsRoutes.use('/settings/system/icon-sprite', requirePermission('menu:manage'), requireAdminFormToken);
 // The credit summary is a read-only view any admin user may see; editing the
 // prices happens under /plugins-manage/* which stays gated by plugin:manage.
 // So no per-route permission here — editorGuard already limits it to signed-in
 // admin users, and the "Configure" links are hidden below for non-managers.
-
-
-settingsRoutes.get('/settings/menu', (c) => c.redirect('/admin/settings/system'));
 
 // Shared row comparator: group by plugin, then by human label, then key.
 settingsRoutes.get('/settings/system', async (c) => {
@@ -212,8 +209,6 @@ settingsRoutes.get('/settings/system', async (c) => {
       : c.req.query('error') === 'invalid-timezone' ? 'settings.timezone_invalid' : '',
   });
 });
-
-settingsRoutes.post('/settings/menu', async (c) => c.redirect('/admin/settings/system', 303));
 
 settingsRoutes.post('/settings/system/icon-sprite', async (c) => {
   const invalid = '/admin/settings/system?error=invalid-icon-sprite';

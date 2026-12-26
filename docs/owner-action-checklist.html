@@ -230,7 +230,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <ul>
 <li><p><strong>Colin:</strong> keep a dated monthly activity review in <code>docs/audit/reviews/</code>. The first is due by 1 January 2027.</p>
 </li>
-<li><p><strong>Engineering:</strong> set the retention and review values in production. Write the pruning code for operation records.</p>
+<li><p><strong>Engineering:</strong> set the retention and review values in production. The pruning code for operation records was written on 19 December and is not yet deployed.</p>
 </li>
 <li class="task done"><span class="box" aria-label="Done">✓</span><div><p><strong>Approve data use, retention, and individual-request handling.</strong> Record permitted purposes and retention periods, including retention for operation records. Write the procedure and timelines for individual access and amendment requests. Exercise deletion in staging and retain evidence covering copies and backup expiry. <em>(A.5.34, A.8.10, A.8.15 · HIPAA §§164.524, 164.526)</em></p>
 </div></li>
@@ -249,7 +249,7 @@ footer { margin-top: 56px; font-size: 14px; color: var(--muted); }
 <li><p><strong>Restore and provider exit:</strong></p>
 <ul>
 <li><strong>Engineering:</strong> automate the NAS copies, then run the R2 restore.</li>
-<li><strong>Engineering:</strong> move the split step into <code>tools/</code>.</li>
+<li><strong>Engineering:</strong> the split step is in <code>tools/split-export.mjs</code> (19 December). Use it in the next drill.</li>
 <li><strong>Engineering:</strong> plan eventuai&#39;s schema upgrade.</li>
 <li><strong>Colin:</strong> approve the W11 restore procedure, and the emergency read-only procedure once it is built.</li>
 <li><strong>Colin:</strong> give access for a cowise restore.</li>

@@ -9,7 +9,7 @@
 
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { features } from '../src/features';
 import { installedMenuItems, menuItemFeature, SIDEBAR_MENU_ITEMS } from '../src/core/settings/sidebar/catalog';
@@ -44,7 +44,7 @@ async function adminGet(path: string, init: RequestInit = {}): Promise<Response>
     headers: {
       'Sec-Fetch-Site': 'same-origin',
       'CF-Connecting-IP': `10.9.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`,
-      Cookie: `access_token=${token}`,
+      ...await formAuth(`access_token=${token}`),
     },
   }));
 }

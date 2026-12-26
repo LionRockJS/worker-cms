@@ -335,6 +335,8 @@ describe('plugin adapter', () => {
     const { plugin, calls } = makePublishPlugin();
     const adapter = pluginAdapter({
       id: plugin.manifest.id,
+      accepts: () => true,
+      hidesContacts: false,
       send: (path, body) => plugin.fetcher.fetch(`https://plugin.local/__plugin${path}`, {
         method: 'POST',
         headers: { 'x-plugin-secret': 's3cret' },
@@ -355,6 +357,8 @@ describe('plugin adapter', () => {
     const { plugin } = makePublishPlugin(500);
     const adapter = pluginAdapter({
       id: plugin.manifest.id,
+      accepts: () => true,
+      hidesContacts: false,
       send: (path, body) => plugin.fetcher.fetch(`https://plugin.local/__plugin${path}`, {
         method: 'POST',
         headers: { 'x-plugin-secret': 's3cret' },

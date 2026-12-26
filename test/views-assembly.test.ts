@@ -23,6 +23,7 @@ const FEATURE_VIEWS: Record<string, string[]> = {
   ],
   // Locales only: the member chooser renders server-side, outside the admin views.
   'profiles': [],
+  'collaboration': ['assets/editor-sync.js'],
   'trash': ['sections/trash.liquid', 'templates/trash.json', 'sections/holds.liquid', 'templates/holds.json', 'assets/editor-trash.js'],
   'users-roles': ['sections/users.liquid', 'sections/roles.liquid', 'sections/user-form.liquid', 'sections/role-form.liquid'],
   'i18n': ['sections/languages.liquid', 'sections/translations.liquid'],

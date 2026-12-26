@@ -1,3 +1,4 @@
+import { PAGE, TAG, LINK } from './page-evidence-columns';
 import { pluginPageFilter } from './acting-user';
 import type { AppContext } from '../../core/http/context';
 import type { Page } from '../../types';
@@ -20,14 +21,13 @@ import { slugify } from '../../core/http/slugs';
 import { pageTypeScopeAllows } from './page-types';
 import { asFiniteNumber, coerceLect, collectionWhere, hasSubmittedValue } from './api/serialize';
 import { forbiddenPageTypeBody } from './api/auth';
-import { actingUserId, generatedPageIds, existingSlugSet, allocateSlug } from './api/create';
+import { currentActingUser } from './acting-user';
+import { actingUserId, generatedPageIds } from './api/create';
+import { allocateSlug, existingSlugSet } from '../../core/pages/database/page-queries';
 import { emitPluginHooks } from './api/hooks';
 import { reservePageCreates, type FeatureReservation } from '../services';
 
 const BATCH=100,MAX_COPIES=1000;
-const PAGE=['id','uuid','created_at','updated_at','name','slug','weight','start','end','timezone','page_type','lect','page_id','creator','editors'];
-const LINK=['id','uuid','created_at','updated_at','page_id','tag_id','weight'];
-const TAG=['id','uuid','taxonomy_slug'];
 
 /** A single bounded read set includes the 1,001st look-ahead row. Guards
  * exclude this operation's own clone UUIDs, so inherited selectors cannot
@@ -109,7 +109,7 @@ async function duplicate(c:AppContext,auth:PluginAuth,authority:Authority,body:D
   let reservation:FeatureReservation|undefined,copied=0,acknowledgedCursor=cursor,chunkIndex=0;
   let inFlight=false;
   try{
-    reservation=await reservePageCreates(c.env,{pageTypes:[{pageType,count:plans.length}],payerUserId:actingUserId(c),contributorId:auth.pluginId,operationId});
+    reservation=await reservePageCreates(c.env,{pageTypes:[{pageType,count:plans.length}],payerUserId:actingUserId(c),payerProven:!!currentActingUser(c)?.verified,contributorId:auth.pluginId,operationId});
     if(!reservation.ok){await recordPluginCreateReservationRefusal(c,source,reservation.code);return c.json({error:reservation.code,...(reservation.details??{})},reservation.status);}
     while(copied<plans.length){
       const rows=observed.pages.slice(copied,copied+BATCH+1),chunk=plans.slice(copied,copied+BATCH);

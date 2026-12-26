@@ -34,6 +34,8 @@ export function pluginAdapter(plugin: PublishPluginTarget): PublishAdapter {
     id: `plugin:${plugin.id}`,
     contributorId: plugin.id,
     approvalKey: plugin.approvalKey,
+    accepts: (pageType) => plugin.accepts(pageType),
+    hidesContacts: plugin.hidesContacts,
 
     async publish(snapshot: PublishSnapshot, context?: PublishContext): Promise<void> {
       await post(plugin, 'page', snapshot, context);

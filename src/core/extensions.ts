@@ -66,6 +66,12 @@ export interface PageCreateCandidate {
   lect?: unknown;
 }
 
+/** An approved script, pinned to its content hash, that runs in the built-in editor. */
+export interface EditorScript {
+  src: string;
+  integrity: string;
+}
+
 /** Data a plugin-owned editor view is rendered from. */
 export interface EditViewContext {
   /** 'new' for the create form, 'edit' for an existing page. */
@@ -220,6 +226,10 @@ export interface PageEventPage {
 }
 
 export interface CoreExtensions {
+  collaboration?: {
+    assets: readonly string[];
+    notify(env: Env, pageId: number, action: 'saved' | 'access-changed'): Promise<void>;
+  };
   /**
    * Publish targets beyond the built-in d1/r2 adapters. The plugin platform
    * contributes one per plugin whose manifest declares `publishTarget`.
@@ -238,8 +248,9 @@ export interface CoreExtensions {
    * database layer, so a database page type still overrides a contributed one.
    */
   contentTypes?(env: Env): Promise<ContributedContentTypes[]>;
-  /** Per-page-type rules for what survives publication. */
-  lectRules?(env: Env): Promise<Record<string, PublishLectRule>>;
+  /** Per-page-type rules for what survives publication. Null: the type has a
+   *  contributor whose rule is not known right now, so it must not be published. */
+  lectRules?(env: Env): Promise<Record<string, PublishLectRule | null>>;
   /** Sealed-field declarations for contributed page types the contributor owns. */
   sensitiveFields?(env: Env): Promise<SensitiveFieldMap>;
   /** Announce a page lifecycle event. Must never throw or block the response. */
@@ -279,6 +290,8 @@ export interface CoreExtensions {
    * means core should render its own editor.
    */
   pageEditView?(c: AppContext, context: EditViewContext): Promise<Response | null>;
+  /** Approved scripts the owner of this page type adds to core's own editor. */
+  pageEditorScripts?(env: Env, pageType: string): Promise<EditorScript[]>;
   /** As pageEditView, for the read-only view. */
   pageReadView?(c: AppContext, context: ReadViewContext): Promise<Response | null>;
   /** Permissions declared outside the built-in set, for the role editor. */

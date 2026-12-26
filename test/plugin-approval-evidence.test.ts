@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext,waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach,afterEach,expect,it,vi } from 'vitest';
 import worker from '../src/index';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { clearConfigCache } from '../src/core/content-types/content-config';
 import { __injectPluginFetcher,__clearInjectedFetchers,clearManifestCache,getPlugins } from '../src/features/plugins/registry';
 import { computeIntegrity } from '../src/features/plugins/assets';
@@ -44,7 +44,7 @@ afterEach(async()=>{await env.DB.prepare(`DROP TRIGGER IF EXISTS ${fault}`).run(
 async function call(op:Operation,overrides:Partial<Env>={},fields:Record<string,string>={}){
  if(op==='identity'&&manifest.id==='sample-plugin')manifest.id='renamed-plugin';
  const ctx=createExecutionContext();counter++;
- const response=await worker.fetch(new Request(`https://cms.example.com/admin/plugins-manage/19010/${ops[op][0]}`,{method:'POST',headers:{Cookie:cookie,'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.102.${Math.floor(counter/250)}.${counter%250+1}`},body:new URLSearchParams({path:'/private-asset.js',prefix:'private-prefix/',page_type:'private-page-type',access:'write',...fields})}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);
+ const response=await worker.fetch(new Request(`https://cms.example.com/admin/plugins-manage/19010/${ops[op][0]}`,{method:'POST',headers:{...await formAuth(cookie),'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.102.${Math.floor(counter/250)}.${counter%250+1}`},body:new URLSearchParams({path:'/private-asset.js',prefix:'private-prefix/',page_type:'private-page-type',access:'write',...fields})}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);
  await waitOnExecutionContext(ctx);return response;
 }
 async function regulatedEnv():Promise<Partial<Env>>{

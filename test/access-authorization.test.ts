@@ -3,7 +3,7 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { beforeEach, afterEach, expect, it } from 'vitest';
 import worker from '../src/index';
 import { PERMISSIONS, type Env } from '../src/types';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { verifyJWT } from '../src/core/auth/sessions/jwt';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { captureAccessAuthorization } from '../src/core/auth/access/access-authorization';
@@ -45,7 +45,7 @@ async function call(path: string, body: Record<string, string> = {}, overrides: 
   counter++;
   const ctx = createExecutionContext();
   const response = await worker.fetch(new Request(`https://cms.example.com${path}`, { method: 'POST', body: new URLSearchParams(body),
-    headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Site': 'same-origin',
+    headers: { ...await formAuth(cookie), 'Content-Type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Site': 'same-origin',
       'CF-Ray': 'access-authority-test', 'CF-Connecting-IP': `10.87.${Math.floor(counter / 250)}.${counter % 250 + 1}` },
   }), { ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined, ...overrides }, ctx);
   await waitOnExecutionContext(ctx); return response;

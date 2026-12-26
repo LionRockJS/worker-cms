@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import worker from '../src/index';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { clearConfigCache } from '../src/core/content-types/content-config';
 import { __clearInjectedFetchers, __injectPluginFetcher, clearManifestCache } from '../src/features/plugins/registry';
 import type { Env } from '../src/types';
@@ -21,7 +21,7 @@ async function call(path: string, as: string, overrides: Partial<Env> = {}, form
   ip++;
   const response = await worker.fetch(new Request(`https://cms.example.com/admin/plugins-manage${path}`, {
     method: form ? 'POST' : path.endsWith('/approve') || path.endsWith('/reject') ? 'POST' : 'GET',
-    headers: { Cookie: await cookie(as), 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.7.0.${ip}`,
+    headers: { ...await formAuth(await cookie(as)), 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.7.0.${ip}`,
       ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
     body: form ? new URLSearchParams(form).toString() : undefined, redirect: 'manual',
   }), { ...env, ...overrides } as unknown as Env, ctx);
