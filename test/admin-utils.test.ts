@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import {
   dashboardPageHref,
@@ -18,6 +19,7 @@ import {
   advancedSearchOrder,
   advancedSearchSort,
   getPathValue,
+  performAdvancedSearch,
   sqliteJsonPath,
 } from '../src/core/search/database/search';
 import { parseAdvancedSearchCriteria } from '../src/features/search/query';
@@ -202,6 +204,29 @@ describe('Chinese script and regional search variants', () => {
     );
     expect(conditions).toEqual(['json_extract(p.lect, ?) GLOB ?']);
     expect(params).toEqual(['$.name', '*[苏蘇][玮瑋]*']);
+  });
+});
+
+describe('performAdvancedSearch', () => {
+  it('searches items inside items, whatever another page holds there', async () => {
+    const lects = [
+      { a: ['text', 3, null, { b: 'text' }, { b: [{ c: 'Miss' }, { c: 'Hit' }] }] },
+      { a: 'hit' }, { a: ['hit'] }, { a: { b: 1 } }, {},
+    ];
+    const type = `items-${crypto.randomUUID()}`;
+    for (const [index, lect] of lects.entries()) {
+      await env.DB.prepare('INSERT INTO pages (name, slug, page_type, lect) VALUES (?, ?, ?, ?)')
+        .bind('Page', `${type}-${index}`, type, JSON.stringify(lect)).run();
+    }
+    const search = async (path: string) => (await performAdvancedSearch(env.DB as unknown as D1DatabaseClient, [type],
+      [{ index: 0, term: 'hit', path, tags: [] }], 'AND', { limit: 9, page: 1, sort: 'id', order: 'ASC' })).results.map(page => page.slug);
+    try {
+      expect(await search('a[*].b[*].c')).toEqual([`${type}-0`]);
+      expect(await search('a[*].b')).toEqual([`${type}-0`]);
+      expect(await search('a[*].b[*].c[*].d')).toEqual([]);
+    } finally {
+      await env.DB.prepare('DELETE FROM pages WHERE page_type = ?').bind(type).run();
+    }
   });
 });
 

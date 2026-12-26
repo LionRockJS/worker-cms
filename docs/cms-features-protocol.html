@@ -656,7 +656,11 @@ bytes in hex, and <code>result</code> is the stored type or the error:</p>
       <i class="k">&quot;lect&quot;</i>: {
         <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;88&quot;</i> }, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>,
         <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Spring charity gala&quot;</i>, <i class="k">&quot;fr&quot;</i>: <i class="s">&quot;Bal de printemps&quot;</i> },
-        <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Ada Lovelace&quot;</i> } }, { <i class="k">&quot;_weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Grace Hopper&quot;</i> } }]
+        <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Ada Lovelace&quot;</i> } }, { <i class="k">&quot;_weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Grace Hopper&quot;</i> } }],
+        <i class="k">&quot;days&quot;</i>: [
+          { <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;talks&quot;</i>: [{ <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Opening&quot;</i> } }] },
+          { <i class="k">&quot;_weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;talks&quot;</i>: [{ <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Panel&quot;</i> } }, { <i class="k">&quot;_weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Closing remarks&quot;</i> } }] }
+        ]
       }
     },
     {
@@ -675,6 +679,7 @@ bytes in hex, and <code>result</code> is the stored type or the error:</p>
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;The order of the words counts&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;gala spring&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;title.en&quot;</i> }], <i class="k">&quot;result&quot;</i>: [] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A path without a language&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;printemps&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;title&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Any item&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;hopper&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;speakers[*].name.en&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
+    { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Any item of any item&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;closing&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;days[*].talks[*].title.en&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A pointer&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;88&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;_pointers.venue&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A number&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;120&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;seats&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;autumn-fair&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;All tags of one criterion&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;tags&quot;</i>: [<i class="s">4</i>, <i class="s">9</i>] }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
@@ -867,9 +872,8 @@ copying and deleting of an event in the <code>events</code> plugin.</li>
 <li>An import makes at most 25 changes per step. The user repeats it until none are left.</li>
 <li>It archives audit events in Cloudflare R2, up to 1000 per segment.</li>
 </ul>
-<p>It does not yet follow three points:</p>
+<p>It does not yet follow two points:</p>
 <ul>
-<li>A search path with more than one <code>[*]</code> finds nothing (<a href="#52-matching-a-term">5.2</a>).</li>
 <li>A term with a quotation mark or a backslash is found only with the full path of a field,
 language included (<a href="#52-matching-a-term">5.2</a>).</li>
 <li><code>/media/&lt;key&gt;</code> ignores <code>Range</code> and always sends the whole file (<a href="#44-serving">4.4</a>).</li>

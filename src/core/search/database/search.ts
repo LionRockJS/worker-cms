@@ -128,14 +128,10 @@ export function advancedSearchPathOptionsByPageType(config: CmsConfig = cmsConfi
   };
 }
 
-export function wildcardJsonPathParts(path: string): { beforePath: string; afterPath: string } | null {
-  const wildcardMatch = path.match(/(.+?)\[\*\](.+)/i);
-  if (!wildcardMatch) return null;
-
-  return {
-    beforePath: wildcardMatch[1].replace(/^\./, ''),
-    afterPath: wildcardMatch[2].replace(/^\./, ''),
-  };
+/** The paths around each `[*]`: `a[*].b[*].c` is a, b and c. Null without a wildcard between two paths. */
+export function wildcardJsonPathParts(path: string): string[] | null {
+  const parts = path.split('[*]').map((part) => part.replace(/^\./, ''));
+  return parts.length > 1 && parts.every(Boolean) ? parts : null;
 }
 
 export function sqliteJsonPath(path: string): string {
@@ -180,13 +176,17 @@ export async function advancedSearchCondition(
       const plainParams: unknown[] = [];
       const wildcardParts = wildcardJsonPathParts(criterion.path);
       if (wildcardParts) {
-        const beforePath = sqliteJsonPath(wildcardParts.beforePath);
-        const afterPath = sqliteJsonPath(wildcardParts.afterPath);
+        const [first, ...rest] = wildcardParts.map(sqliteJsonPath);
+        const paths = [first, ...rest.map((path) => path.slice(1))];
+        const last = rest.length - 1;
+        // One json_each per wildcard. Paths continue from an item's fullkey, as
+        // reading its value fails the whole search when that is plain text.
+        const items = rest.map((_, i) => `json_each(${pageAlias}.lect, ${i ? `item${i - 1}.fullkey || ` : ''}?) item${i}`);
         plain = `EXISTS (
-          SELECT 1 FROM json_each(json_extract(${pageAlias}.lect, ?))
-          WHERE json_extract(value, ?) ${operator} ?
+          SELECT 1 FROM ${items.join(', ')}
+          WHERE json_extract(${pageAlias}.lect, item${last}.fullkey || ?) ${operator} ?
         )`;
-        plainParams.push(beforePath, afterPath, pattern);
+        plainParams.push(...paths, pattern);
       } else {
         const path = sqliteJsonPath(criterion.path);
         plain = `json_extract(${pageAlias}.lect, ?) ${operator} ?`;

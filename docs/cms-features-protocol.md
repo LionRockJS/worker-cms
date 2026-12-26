@@ -660,7 +660,11 @@ Search (section 5). Each query runs over all pages. `result` lists the slugs in 
       "lect": {
         "_type": "event", "_pointers": { "venue": "88" }, "date": "2026-05-01",
         "title": { "en": "Spring charity gala", "fr": "Bal de printemps" },
-        "speakers": [{ "_weight": 0, "name": { "en": "Ada Lovelace" } }, { "_weight": 1, "name": { "en": "Grace Hopper" } }]
+        "speakers": [{ "_weight": 0, "name": { "en": "Ada Lovelace" } }, { "_weight": 1, "name": { "en": "Grace Hopper" } }],
+        "days": [
+          { "_weight": 0, "talks": [{ "_weight": 0, "title": { "en": "Opening" } }] },
+          { "_weight": 1, "talks": [{ "_weight": 0, "title": { "en": "Panel" } }, { "_weight": 1, "title": { "en": "Closing remarks" } }] }
+        ]
       }
     },
     {
@@ -679,6 +683,7 @@ Search (section 5). Each query runs over all pages. `result` lists the slugs in 
     { "case": "The order of the words counts", "operator": "AND", "criteria": [{ "term": "gala spring", "path": "title.en" }], "result": [] },
     { "case": "A path without a language", "operator": "AND", "criteria": [{ "term": "printemps", "path": "title" }], "result": ["spring-gala"] },
     { "case": "Any item", "operator": "AND", "criteria": [{ "term": "hopper", "path": "speakers[*].name.en" }], "result": ["spring-gala"] },
+    { "case": "Any item of any item", "operator": "AND", "criteria": [{ "term": "closing", "path": "days[*].talks[*].title.en" }], "result": ["spring-gala"] },
     { "case": "A pointer", "operator": "AND", "criteria": [{ "term": "88", "path": "_pointers.venue" }], "result": ["spring-gala"] },
     { "case": "A number", "operator": "AND", "criteria": [{ "term": "120", "path": "seats" }], "result": ["autumn-fair"] },
     { "case": "All tags of one criterion", "operator": "AND", "criteria": [{ "tags": [4, 9] }], "result": ["spring-gala"] },
@@ -903,9 +908,8 @@ Archive (10.2). Fields that are not listed are null. Each entry is one segment w
 - An import makes at most 25 changes per step. The user repeats it until none are left.
 - It archives audit events in Cloudflare R2, up to 1000 per segment.
 
-It does not yet follow three points:
+It does not yet follow two points:
 
-- A search path with more than one `[*]` finds nothing (5.2).
 - A term with a quotation mark or a backslash is found only with the full path of a field,
   language included (5.2).
 - `/media/<key>` ignores `Range` and always sends the whole file (4.4).
