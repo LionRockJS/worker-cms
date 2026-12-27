@@ -28,7 +28,7 @@
     <label class="block text-sm text-gray-700">
       <input name="trusted_ui" type="checkbox" value="1"{% if trustedUi %} checked{% endif %}>
       {{ "plugins.security.trusted_ui" | t }}
-      <span class="block text-xs text-gray-500 mt-1">{{ "plugins.security.trusted_ui_help" | t }}</span>
+      <span data-explanation class="block text-xs text-gray-500 mt-1">{{ "plugins.security.trusted_ui_help" | t }}</span>
     </label>
     <label class="block">
       <span class="block text-sm font-medium text-gray-700 mb-1">{{ "plugins.form.view_source" | t }}</span>
@@ -219,11 +219,22 @@
               <p data-explanation class="mt-1 text-xs text-gray-500">{{ "view_strings.sections_plugin_form.tenant_variables_description" | t }}</p>
               <form method="post" action="{{ tenantConfigAction }}" class="mt-3 space-y-3">
                 {% for variable in tenantVars %}
-                  <label class="block">
-                    <span class="block text-xs font-medium text-gray-600"><code>{{ variable.name }}</code></span>
-                    <textarea name="tenant_var_{{ variable.name }}" rows="3" autocomplete="off"
-                              class="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm text-gray-900">{{ variable.value }}</textarea>
-                  </label>
+                  <details data-tenant-var="{{ variable.name }}" class="group rounded-lg border border-gray-200 px-3 py-2">
+                    <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-gray-600 [&::-webkit-details-marker]:hidden">
+                      <span class="min-w-0 break-all"><code>{{ variable.name }}</code>
+                        <span data-var-set{% unless variable.isSet %} hidden{% endunless %}>· {{ "view_strings.sections_plugin_form.tenant_variable_set" | t }}</span>
+                        <span data-var-unset{% if variable.isSet %} hidden{% endif %}>· {{ "view_strings.sections_plugin_form.tenant_variable_not_set" | t }}</span>
+                      </span>
+                      <span class="shrink-0 font-semibold text-indigo-600 group-open:hidden">{{ "common.edit" | t }}</span>
+                      <span class="hidden shrink-0 font-semibold text-indigo-600 group-open:inline">{{ "common.cancel" | t }}</span>
+                    </summary>
+                    <textarea name="tenant_var_{{ variable.name }}" rows="3" autocomplete="off" aria-label="{{ variable.name }}"
+                              class="mt-2 block w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm text-gray-900"></textarea>
+                    <label data-var-clear class="mt-1 text-xs text-gray-600"{% unless variable.isSet %} hidden{% endunless %}>
+                      <input type="checkbox" name="tenant_clear_{{ variable.name }}" value="1">
+                      {{ "view_strings.sections_plugin_form.tenant_variable_clear" | t }}
+                    </label>
+                  </details>
                 {% endfor %}
                 <button type="submit"
                         title="{{ "view_strings.sections_plugin_form.save_tenant_variables" | t }}"
@@ -286,13 +297,23 @@
       });
     });
 
+    // A closed row must not submit a value or a Clear the admin can no longer see.
+    document.querySelectorAll('details[data-tenant-var]').forEach((row) => {
+      row.addEventListener('toggle', () => {
+        const input = row.querySelector('textarea');
+        if (row.open) return input.focus();
+        input.value = '';
+        row.querySelector('input[type="checkbox"]').checked = false;
+      });
+    });
+
     {% if tenantConfigPending %}
       (async () => {
         const loading = document.getElementById('tenant-config-loading');
         const unavailable = document.getElementById('tenant-config-unavailable');
         const editor = document.getElementById('tenant-config-editor');
         const form = editor.querySelector('form');
-        const fields = [...form.querySelectorAll('textarea')];
+        const fields = [...form.querySelectorAll('[data-tenant-var]')];
         // Workers KV and the plugin's isolate cache can both lag behind enrollment.
         for (const delay of [250, 750, 2000, 5000, 10000, 15000, 20000, 20000, 20000, 20000, 20000]) {
           await new Promise(resolve => window.setTimeout(resolve, delay));
@@ -301,9 +322,12 @@
             const response = await fetch(form.action, { headers: { Accept: 'application/json' }, redirect: 'error' });
             if (!response.ok) break;
             const config = await response.json();
-            if (config.available && fields.every(field => typeof config.values?.[field.name.slice('tenant_var_'.length)] === 'string')) {
+            if (config.available && Array.isArray(config.configured)) {
               for (const field of fields) {
-                field.value = config.values[field.name.slice('tenant_var_'.length)];
+                const isSet = config.configured.includes(field.dataset.tenantVar);
+                field.querySelector('[data-var-set]').hidden = !isSet;
+                field.querySelector('[data-var-unset]').hidden = isSet;
+                field.querySelector('[data-var-clear]').hidden = !isSet;
               }
               editor.hidden = false;
               loading.hidden = true;

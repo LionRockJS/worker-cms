@@ -142,6 +142,8 @@ describe('classified private file audit', () => {
     await api('PUT', `?key=${encodeURIComponent(key)}`, 'private chart');
     const read = await api('GET', `?key=${encodeURIComponent(key)}`);
     expect(read.status).toBe(200);
+    expect(read.headers.get('X-CMS-Classification')).toBe('PHI');
+    expect(read.headers.get('Content-Disposition')).toContain('PHI-patient.txt');
     expect(await read.text()).toBe('private chart');
     expect((await api('HEAD', `?key=${encodeURIComponent(key)}`)).status).toBe(200);
     const list = await api('GET', `?prefix=${encodeURIComponent(FILE_PREFIX)}&delimiter=/`);

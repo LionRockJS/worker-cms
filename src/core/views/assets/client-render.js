@@ -8,6 +8,8 @@
   const templateCache = new Map();
   const templateSource = new Map();
   const pluginOutputCache = new Map();
+  // Approved plugin scripts the sanitizer let through: exact src -> SRI hash.
+  const approvedPluginScripts = new Map();
   let translations = {};
   const missingTranslations = new Set();
   let activeViewBasePath = null;
@@ -205,7 +207,9 @@
     return Array.isArray(list) ? list : [];
   }
 
-  function renderGlobals(basePath) {
+  // Plugin templates are not approved, so they are never told the nonce: with
+  // it, a template could mark a script of its own as one the CMS added.
+  function renderGlobals(basePath, templatePath) {
     const revision = revisionForBasePath(basePath) || '';
     const viewRevisionQuery = revision ? '?r=' + encodeURIComponent(revision) : '';
     const cmsRevision = payload.viewRevision || '';
@@ -224,7 +228,7 @@
       : '';
     const assetRevisionQuery = firstPluginAssetQuery || viewRevisionQuery;
     return {
-      nonce: payload.nonce,
+      nonce: pluginId || (templatePath && isPluginTemplate(templatePath)) ? '' : payload.nonce,
       uiLocale: payload.layoutData && payload.layoutData.uiLocale || 'en',
       uiDirection: payload.layoutData && payload.layoutData.uiDirection || 'ltr',
       viewRevision: revision,
@@ -318,7 +322,7 @@
     const basePath = currentViewBasePath(normalized);
     const template = await loadTemplate(normalized);
     const { html: engine } = await getLiquidEngines();
-    const html = String(await engine.parseAndRender(template, { ...data, ...renderGlobals(basePath) }));
+    const html = String(await engine.parseAndRender(template, { ...data, ...renderGlobals(basePath, normalized) }));
     return isPluginTemplate(normalized) ? sanitizePluginHtml(html) : html;
   }
 
@@ -359,7 +363,7 @@
     if (!jsonTemplate.order || !jsonTemplate.order.length) return '';
 
     const basePath = currentViewBasePath(normalizePath(templatePath));
-    const renderData = await prepareRenderData(templatePath, { meta: {}, ...data, ...renderGlobals(basePath) });
+    const renderData = await prepareRenderData(templatePath, { meta: {}, ...data, ...renderGlobals(basePath, templatePath) });
     const renders = {};
 
     for (const key of jsonTemplate.order) {
@@ -704,18 +708,32 @@
     }
     const body = document.createElement('template');
     body.innerHTML = parsed.body.innerHTML;
-    // Replay only the nonce-checked scripts below, after the new body is live.
+    // Replay only the scripts checked below, after the new body is live.
     body.content.querySelectorAll('script').forEach((script) => {
       if (script.type !== 'application/json') script.remove();
     });
     window.WorkerCmsImages.scan(body.content);
+    // The Worker adds the strongest audited label after preparing the payload.
+    // Keep that trusted node when replacing the bootstrap body with the layout.
+    const label = document.querySelector('body > [data-cms-classification]');
+    if (label) body.content.prepend(label);
     document.body.replaceChildren(body.content);
     executeScripts(parsed);
   }
 
+  // Sanitized plugin HTML is part of this document, and parsing it again can
+  // turn text into elements. So a script runs only if the CMS added it: its own
+  // templates carry the nonce, and an approved plugin script is matched by src
+  // and pinned to the approved hash here, not by anything the HTML says.
   function executeScripts(parsed) {
     parsed.querySelectorAll('script').forEach((oldScript) => {
-      if (oldScript.getAttribute('nonce') !== payload.nonce) return;
+      const integrity = approvedPluginScripts.get(oldScript.getAttribute('src'));
+      if (!integrity) {
+        if (!payload.nonce || oldScript.getAttribute('nonce') !== payload.nonce) return;
+        // Markup inside an attribute means an unclosed plugin attribute
+        // swallowed a CMS script tag and took over its nonce.
+        if (Array.from(oldScript.attributes).some((attr) => (attr.name + attr.value).includes('<'))) return;
+      }
       const script = document.createElement('script');
       for (const attr of Array.from(oldScript.attributes)) {
         script.setAttribute(attr.name, attr.value);
@@ -725,7 +743,11 @@
       // could run after the code that needs it. async=false restores ordered
       // execution; `defer` copied above has no effect on injected scripts.
       if (script.hasAttribute('src')) script.async = false;
-      script.textContent = oldScript.textContent;
+      if (integrity) {
+        script.setAttribute('integrity', integrity);
+        script.setAttribute('nonce', payload.nonce);
+      }
+      script.textContent = integrity ? '' : oldScript.textContent;
       document.body.appendChild(script);
     });
   }
@@ -768,7 +790,7 @@
   }
 
   function sanitizePluginHtml(html) {
-    if (!html || !/<(?:script|link|\w+[\s\S]*?\son\w+\s*=|\w+[\s\S]*?\s(?:href|src|action|formaction|xlink:href)\s*=)/i.test(html)) {
+    if (!html || !/<(?:script|link|\w+[\s\S]*?\son\w+\s*=|\w+[\s\S]*?\s(?:href|src|srcdoc|action|formaction|xlink:href)\s*=)/i.test(html)) {
       return html;
     }
 
@@ -788,17 +810,18 @@
         return;
       }
       // Keep the tag, but never trust author-supplied attributes for the
-      // security-relevant ones: pin the CMS-verified integrity hash and the
-      // page's nonce (required for executeScripts() to run it), and drop any
-      // inline body (browsers ignore it next to src, but don't carry it along).
+      // security-relevant ones, and drop any inline body (browsers ignore it
+      // next to src, but don't carry it along). executeScripts() pins the
+      // approved hash and adds the nonce, which must not appear in plugin HTML.
       // No crossorigin attribute: the asset endpoint is same-origin and
       // requires the admin session cookie, which "crossorigin" would strip.
-      script.setAttribute('integrity', approval.integrity);
-      script.setAttribute('nonce', payload.nonce);
+      script.removeAttribute('nonce');
       // Use the plugin asset revision (plugin Worker deploy id when exposed,
       // otherwise the pinned integrity) so plugin deploys bust their own cache.
-      script.setAttribute('src', withRevision(src, approval.revision));
+      const approvedSrc = withRevision(src, approval.revision);
+      script.setAttribute('src', approvedSrc);
       script.textContent = '';
+      if (approval.integrity) approvedPluginScripts.set(approvedSrc, approval.integrity);
     });
     template.content.querySelectorAll('link[rel="stylesheet"]').forEach((link) => {
       const href = link.getAttribute('href');
@@ -813,7 +836,8 @@
     template.content.querySelectorAll('*').forEach((element) => {
       for (const attr of Array.from(element.attributes)) {
         const name = attr.name.toLowerCase();
-        if (name.startsWith('on') || (isUrlAttribute(name) && isJavascriptUrl(attr.value))) {
+        // srcdoc is a whole document of its own, which nothing here inspects.
+        if (name.startsWith('on') || name === 'srcdoc' || (isUrlAttribute(name) && isJavascriptUrl(attr.value))) {
           element.removeAttribute(attr.name);
         }
       }

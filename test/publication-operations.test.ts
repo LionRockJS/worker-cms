@@ -1,12 +1,12 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
 import type { Env, Page } from '../src/types';
-import { publishPageToTargets, publishTagToTargets, unpublishPageFromTargets } from '../src/features/publish';
+import { publishPagesToTargets, publishPageToTargets, publishTagToTargets, unpublishPageFromTargets } from '../src/features/publish';
 import { r2Adapter } from '../src/features/publish/r2';
 import { pluginAdapter } from '../src/features/publish/plugin-adapter';
 import { MAX_RECONCILE_ATTEMPTS, reconcileOperation, reconcileOperations } from '../src/features/publish/operations';
 import { operationRecord } from '../src/core/compliance/operations/external-operations';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 
 // W4b R5b/R5c: destination markers, lookups and reconciliation.
 const worker = (exports as unknown as { default: Fetcher }).default;
@@ -50,20 +50,50 @@ it('confirms an uncertain operation whose effect landed', async () => {
   expect(await env.DB.prepare('SELECT resolution FROM external_operations WHERE id = ?').bind(id).first()).toEqual({ resolution: 'confirmed' });
 });
 
-it('re-applies the current draft under the same operation id when the effect is missing', async () => {
+it('re-applies the page under the same operation id when the effect is missing', async () => {
   await publishPageToTargets(testEnv(), 5800, actor);
   const [id] = await operations();
   await uncertain(id);
   await env.PUBLISHED_DB!.prepare('DELETE FROM pages WHERE uuid = ?').bind(uuid).run();
-  await env.DB.prepare("UPDATE pages SET name = 'Edited since' WHERE id = 5800").run();
 
   expect(await reconcileOperation(testEnv(), (await operationRecord(env, id))!)).toBe('reapplied');
-  expect(await live()).toEqual({ name: 'Edited since', last_operation_id: id });
+  expect(await live()).toEqual({ name: 'First', last_operation_id: id });
   expect(await operationRecord(env, id)).toMatchObject({ state: 'resolved', attempts: 2 });
   expect(await operations()).toEqual([id]);
   // The re-apply is audited like any publication: a second intent under the same delivery id.
   expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'publish.delivery-intent' AND json_extract(detail, '$.delivery_id') = ?")
     .bind(id).first()).toEqual({ n: 2 });
+});
+
+it('does not publish a draft that was saved since, and still re-applies the others', async () => {
+  const other = 'operations-story-5810';
+  await env.DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (5810, ?, 'Other', 'other', 'story', '{}')").bind(other).run();
+  const pages = (await env.DB.prepare('SELECT * FROM pages WHERE id IN (5800, 5810)').all<Page>()).results;
+  await publishPagesToTargets(testEnv(), pages, actor);
+  const [id] = await operations();
+  await uncertain(id);
+  await env.PUBLISHED_DB!.prepare('DELETE FROM pages').run();
+  // 5800 was saved a minute after the publication, 5810 was not.
+  await env.DB.prepare("UPDATE external_operations SET created_at = datetime('now', '-1 minute') WHERE id = ?").bind(id).run();
+  await env.DB.prepare('DELETE FROM pages WHERE id = 5810').run();
+  await env.DB.prepare(`INSERT INTO pages (id, uuid, name, slug, page_type, lect, updated_at)
+    VALUES (5810, ?, 'Other', 'other', 'story', '{}', datetime('now', '-2 minutes'))`).bind(other).run();
+
+  expect(await reconcileOperation(testEnv(), (await operationRecord(env, id))!)).toBe('reapplied');
+  expect(await live()).toBeNull();
+  expect(await env.PUBLISHED_DB!.prepare('SELECT name FROM pages WHERE uuid = ?').bind(other).first()).toEqual({ name: 'Other' });
+});
+
+it('closes the operation when every missing page was saved since', async () => {
+  await publishPageToTargets(testEnv(), 5800, actor);
+  const [id] = await operations();
+  await uncertain(id);
+  await env.PUBLISHED_DB!.prepare('DELETE FROM pages').run();
+  await env.DB.prepare("UPDATE external_operations SET created_at = datetime('now', '-1 minute') WHERE id = ?").bind(id).run();
+
+  expect(await reconcileOperation(testEnv(), (await operationRecord(env, id))!)).toBe('superseded');
+  expect(await live()).toBeNull();
+  expect(await operationRecord(env, id)).toMatchObject({ state: 'resolved', attempts: 1 });
 });
 
 it('does not confirm a lost publish because an earlier one left the page live', async () => {
@@ -150,9 +180,9 @@ it('sends the operation id to plugin publish targets', async () => {
 it('lets an administrator list and resolve uncertain operations, with the reason audited', async () => {
   await env.DB.prepare("INSERT INTO users (id, oauth_id, name, email, role) VALUES (5802, 'test:5802', 'Operator', 'operator@example.com', 'admin')").run();
   const token = await signJWT({ sub: '5802', name: 'Operator', email: 'operator@example.com', role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET);
-  const call = (path: string, method = 'GET', body?: unknown) => worker.fetch(new Request(`http://localhost/admin/settings/publication-operations${path}`, {
+  const call = async (path: string, method = 'GET', body?: unknown) => worker.fetch(new Request(`http://localhost/admin/settings/publication-operations${path}`, {
     method, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual',
-    headers: { Cookie: `access_token=${token}`, 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' },
+    headers: { ...await formAuth(`access_token=${token}`), 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' },
   }));
   await publishPageToTargets(testEnv(), 5800, actor);
   const [id] = await operations();
@@ -173,9 +203,9 @@ it('lets an administrator list and resolve uncertain operations, with the reason
 it('lets an administrator close many uncertain operations at once, by filter or by id, under one audited reason', async () => {
   await env.DB.prepare("INSERT INTO users (id, oauth_id, name, email, role) VALUES (5803, 'test:5803', 'Operator', 'bulk@example.com', 'admin')").run();
   const token = await signJWT({ sub: '5803', name: 'Operator', email: 'bulk@example.com', role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET);
-  const bulk = (body: unknown) => worker.fetch(new Request('http://localhost/admin/settings/publication-operations/resolve-bulk', {
+  const bulk = async (body: unknown) => worker.fetch(new Request('http://localhost/admin/settings/publication-operations/resolve-bulk', {
     method: 'POST', body: JSON.stringify(body), redirect: 'manual',
-    headers: { Cookie: `access_token=${token}`, 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' },
+    headers: { ...await formAuth(`access_token=${token}`), 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' },
   }));
   const add = (id: string, kind: string, destination: string, state = 'uncertain', createdAt = '2026-12-01 10:00:00') => env.DB.prepare(
     `INSERT INTO external_operations (id, kind, destination, targets, actor, data_class, state, lease_until, created_at)

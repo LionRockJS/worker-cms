@@ -2,7 +2,7 @@ import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from '../src/features/plugins/registry';
 import { clearConfigCache } from '../src/core/content-types/content-config';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import {
   declaredLimits,
   limitsSettingKey,
@@ -93,7 +93,7 @@ async function authCookie(role = 'admin'): Promise<string> {
 
 async function adminFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
-  headers.set('Cookie', await authCookie());
+  for (const [name, value] of Object.entries(await formAuth(await authCookie()))) headers.set(name, value);
   headers.set('Sec-Fetch-Site', 'same-origin');
   ipCounter += 1;
   headers.set('CF-Connecting-IP', `10.9.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`);

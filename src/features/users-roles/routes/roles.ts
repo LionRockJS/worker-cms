@@ -13,6 +13,7 @@ import { auditUnavailable, flushReadAudit } from '../../../core/compliance/audit
 import { accessMutationClass, accessMutationUnavailable, roleRemovalAuditEvidence, unsafeAccessEvidence, authorizeAccessMutation } from '../mutation-audit';
 import { safeRoleAuditValue } from '../../../core/compliance/audit/role-mutation-sql';
 import { requirePermission } from '../../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../../core/http/admin-form-token';
 import { recordPolicyDenial } from '../../../core/compliance/audit/denials';
 import { renderPage } from '../../../core/render/chrome';
 import { clearRolePermissionsCache, splitRoles } from '../../../core/auth/access/roles';
@@ -27,8 +28,8 @@ import { assignableContributedPermissions, canManagePermissions, createRole, sna
 
 export const rolesRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
-rolesRoutes.use('/roles', requirePermission('roles:manage'));
-rolesRoutes.use('/roles/*', requirePermission('roles:manage'));
+rolesRoutes.use('/roles', requirePermission('roles:manage'), requireAdminFormToken);
+rolesRoutes.use('/roles/*', requirePermission('roles:manage'), requireAdminFormToken);
 
 /** Role editor checkboxes: the CMS's own permissions first, then one group per
  *  contributor (plugin), so unticking a whole group visibly blocks that plugin. */

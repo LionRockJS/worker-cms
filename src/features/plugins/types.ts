@@ -106,7 +106,12 @@ export interface PluginContentTypes {
 /** Page lifecycle events a plugin can subscribe to through manifest.hooks. */
 export type PluginHookEvent = 'create' | 'submission' | 'update' | 'publish' | 'unpublish' | 'delete';
 
+/** Version of the host/plugin protocol this CMS speaks (docs/plugin-protocol.md). */
+export const PROTOCOL_VERSION = 1;
+
 export interface PluginManifest {
+  /** Protocol version the plugin speaks. Omitted means 1. */
+  protocolVersion?: number;
   /** Host operations requested by this plugin. Each needs its own local grant. */
   capabilities?: string[];
   /** Top-level registration config keys which may travel between CMS installations. */
@@ -197,7 +202,13 @@ export interface PluginManifest {
    * client-render.js will let it survive sanitization. Path is relative to the
    * plugin's own origin, e.g. "/assets/js/kiosk.js". See utils/plugin-assets.ts.
    */
-  assets?: Array<{ path: string; label?: string }>;
+  assets?: Array<{
+    path: string;
+    label?: string;
+    /** Page types whose built-in editor also runs this approved `.js` file. Only
+     *  types in the plugin's own approved blueprint count. */
+    editorTypes?: string[];
+  }>;
   /**
    * Quota definitions this plugin exposes for admin configuration. The plugin
    * only *declares* which limits exist (key, counting scope, optional target
@@ -234,10 +245,9 @@ export interface PluginManifest {
   /** Candidate key prefixes; each needs host-admin approval before file API access. */
   filePrefixes?: string[];
   /**
-   * Environment variable names that the plugin may copy into a newly enrolled
-   * tenant record's `vars` object. The CMS forwards this validated declaration
-   * as `tenant_vars` during enrollment; the SDK copies matching non-empty
-   * plugin env values after the ticket is redeemed.
+   * Names of plugin settings a tenant may override. An administrator sets them
+   * on the plugin's Edit screen; the CMS sends new values to the plugin and can
+   * read back only which names are set.
    */
   tenantVars?: string[];
   /** Snake-case alias for manifests that expose tenant_vars. */

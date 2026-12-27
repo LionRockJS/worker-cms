@@ -13,19 +13,20 @@
 // the key (derived from JWT_SECRET), so a plugin cannot mint one for someone
 // else. A presented token that fails verification, or a header naming a
 // different user, rejects the request. Without a token the legacy header still
-// counts, recorded as unverified, until PLUGIN_ACTING_USER_STRICT is "true".
+// counts for attribution, recorded as unverified, until
+// PLUGIN_ACTING_USER_STRICT is "true". It never makes that user pay.
 //
 // A member of a family (`profiles`) login account is only ever named by a
 // token: a bare header naming one is refused. Such a call sees and writes only
-// the pages the member's own page access allows (pluginPageFilter), never
-// pages without a policy, and the pages it creates are private to the member.
+// the pages the member's own page access allows (pluginPageFilter), except
+// for shared Enterprise Form definitions managed by a verified site admin.
 
 import type { AppContext } from '../../core/http/context';
 import type { Env } from '../../types';
 import { timingSafeEqualStr } from '../../core/http/crypto';
 import { pluginTenantId } from './proxy';
 import { accountAllowsSessionSql, isFamilyMember } from '../../core/auth/accounts/login-account';
-import { legacyPageFilter, memberPageFilter, type PageUuidColumn } from '../../core/auth/access/page-access';
+import { legacyPageFilter, memberPageFilter } from '../../core/auth/access/page-access';
 
 export const ACTING_TOKEN_TTL_SECONDS = 15 * 60;
 const VERSION = 'v1';
@@ -34,6 +35,8 @@ const SID = /^\d{1,20}$/; // sessions.id, as JWTPayload.sid carries it
 export interface ActingUser {
   id: number;
   verified: boolean;
+  /** The token names a signed-in session, which was live when it was checked. */
+  session?: boolean;
   /** A member of a family login account (only ever set when verified). */
   member?: boolean;
 }
@@ -127,7 +130,7 @@ export async function resolveActingUser(c: AppContext, pluginId: string, tenantI
     if (id === null) return c.json({ error: 'invalid_acting_token' }, 401);
     const asserted = c.req.header('x-acting-user-id');
     if (asserted !== undefined && assertedUserId(c) !== id) return c.json({ error: 'acting_user_conflict' }, 400);
-    c.set('actingUser', { id, verified: true, member: await isFamilyMember(c.env, id) });
+    c.set('actingUser', { id, verified: true, session: token.split('.')[2] !== '-', member: await isFamilyMember(c.env, id) });
     return null;
   }
   const asserted = strict(c.env) ? null : assertedUserId(c);
@@ -136,14 +139,25 @@ export async function resolveActingUser(c: AppContext, pluginId: string, tenantI
   return null;
 }
 
-/**
- * The page filter for a plugin API call: a family member's own page access
- * (pages without a policy excluded), else the pages without a policy, as for
- * every service call.
- */
-export function pluginPageFilter(c: AppContext, uuid: PageUuidColumn, action: 'read' | 'write'): string {
+// Only the authenticated Enterprise Form plugin may use this exception.
+// Recheck the role inside the query so a demotion takes effect even for a live token.
+export function sharedDefinitionAdminSql(c: AppContext): string | null {
+  const actor = c.get('actingUser');
+  if (!actor?.verified || !actor.member || c.req.header('x-plugin-id')?.trim() !== 'enterprise-form') return null;
+  if (!Number.isSafeInteger(actor.id) || actor.id < 1) throw new Error('Invalid member id');
+  return `EXISTS (SELECT 1 FROM users u, json_each('[' || replace(json_quote(u.role), ',', '","') || ']') role
+    WHERE u.id = ${actor.id} AND u.disabled_at IS NULL AND lower(trim(role.value)) = 'admin')`;
+}
+
+export const SHARED_DEFINITION_TYPE = 'eform_definition';
+
+export function pluginPageFilter(c: AppContext, uuid: 'uuid' | 'p.uuid' | 'pages.uuid', action: 'read' | 'write'): string {
   const acting = c.get('actingUser');
-  return acting?.member ? memberPageFilter(acting.id, action, uuid) : legacyPageFilter(uuid);
+  if (!acting?.member) return legacyPageFilter(uuid);
+  const admin = sharedDefinitionAdminSql(c);
+  if (!admin) return memberPageFilter(acting.id, action, uuid);
+  const type = uuid.replace(/uuid$/, 'page_type');
+  return memberPageFilter(acting.id, action, uuid, `(${type} = '${SHARED_DEFINITION_TYPE}' AND ${admin})`);
 }
 
 /** The family member a plugin call acts for, if any. */

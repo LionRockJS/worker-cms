@@ -5,7 +5,7 @@
 // through every render function.
 // ============================================================
 
-import type { AuditActor, AuditRequest, DataClassMap, PendingRead, Permission } from '../../types';
+import type { AuditActor, AuditRequest, DataClass, DataClassMap, PendingRead, Permission } from '../../types';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 interface RequestContext {
@@ -15,6 +15,7 @@ interface RequestContext {
   rolePermissions?: Map<string, Set<Permission>>;
   /** Container classifications, resolved once per request. */
   dataClasses?: DataClassMap;
+  responseClass?: DataClass;
   /** Reads this request performed, drained and written once by the access-log
    *  middleware. Buffered rather than written at the call site so a list view
    *  costs one row instead of one per result. */

@@ -2,7 +2,7 @@ import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
 import { clearConfigCache } from '../src/core/content-types/content-config';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth, actingAs } from './auth-fixtures';
 import {
   adjustCredits,
   adjustSharedCredits,
@@ -94,9 +94,9 @@ function cmsApi(method: string, path: string, body?: unknown, headers: Record<st
   }));
 }
 
-/** Same call with the acting-user attribution header plugins echo back. */
-function cmsApiAs(userId: number, method: string, path: string, body?: unknown): Promise<Response> {
-  return cmsApi(method, path, body, { 'x-acting-user-id': String(userId) });
+/** Same call with the acting-user headers plugins echo back. */
+async function cmsApiAs(userId: number, method: string, path: string, body?: unknown): Promise<Response> {
+  return cmsApi(method, path, body, await actingAs(PLUGIN_ID, userId));
 }
 
 async function authCookie(role = 'admin'): Promise<string> {
@@ -115,7 +115,7 @@ async function authCookie(role = 'admin'): Promise<string> {
 
 async function adminFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
-  headers.set('Cookie', await authCookie());
+  for (const [name, value] of Object.entries(await formAuth(await authCookie()))) headers.set(name, value);
   headers.set('Sec-Fetch-Site', 'same-origin');
   ipCounter += 1;
   headers.set('CF-Connecting-IP', `10.8.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`);
@@ -999,7 +999,7 @@ describe('shared credit administration', () => {
         method: 'POST',
         redirect: 'manual',
         headers: {
-          Cookie: await authCookie('supporter'),
+          ...await formAuth(await authCookie('supporter')),
           'Sec-Fetch-Site': 'same-origin',
           'CF-Connecting-IP': '10.9.0.1',
           'content-type': 'application/x-www-form-urlencoded',
@@ -1016,7 +1016,7 @@ describe('shared credit administration', () => {
         method: 'POST',
         redirect: 'manual',
         headers: {
-          Cookie: await authCookie('supporter,editor'),
+          ...await formAuth(await authCookie('supporter,editor')),
           'Sec-Fetch-Site': 'same-origin',
           'CF-Connecting-IP': '10.9.0.2',
           'content-type': 'application/x-www-form-urlencoded',

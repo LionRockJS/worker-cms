@@ -55,10 +55,27 @@ export function withSecurityHeaders(response: Response, cspNonce = '', opts: Csp
   return secured;
 }
 
-export function withSensitiveCacheHeaders(response: Response, request: Request): Response {
+export function withRouteHeaders(response: Response, request: Request): Response {
   const secured = new Response(response.body, response);
   const pathname = new URL(request.url).pathname;
-  if ((pathname.startsWith('/admin') || pathname.startsWith('/auth') || pathname.startsWith('/__cms')) && !secured.headers.has('Cache-Control')) {
+  const ui = /^\/(admin|auth|login)(?:\/|$)/.test(pathname);
+  const privateApi = /^\/__cms(?:\/|$)/.test(pathname);
+  if (!ui && !privateApi) return secured;
+
+  const headers = secured.headers;
+  if (!headers.has('Cross-Origin-Resource-Policy')) {
+    headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+  }
+  if (ui && /^text\/html(?:;|$)/i.test(headers.get('Content-Type') ?? '')) {
+    // Keep OAuth popups working and observe embed violations before blocking plugin content.
+    if (!headers.has('Cross-Origin-Opener-Policy')) {
+      headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    }
+    if (!headers.has('Cross-Origin-Embedder-Policy') && !headers.has('Cross-Origin-Embedder-Policy-Report-Only')) {
+      headers.set('Cross-Origin-Embedder-Policy-Report-Only', 'require-corp');
+    }
+  }
+  if (!headers.has('Cache-Control')) {
     secured.headers.set('Cache-Control', 'no-store');
     secured.headers.set('Pragma', 'no-cache');
   }

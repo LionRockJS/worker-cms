@@ -9,8 +9,8 @@ import type { PluginManifest } from '../src/features/plugins/types';
 
 // A plugin names the user it acts for. The bare x-acting-user-id header is the
 // plugin's assertion; a host-signed x-acting-user-token proves the user. The
-// rules under test: a valid token decides the payer, a contradicting header or
-// an invalid token rejects the call, and strict mode ignores the bare header.
+// rules under test: only a valid token makes a user pay, a contradicting header
+// or an invalid token rejects the call, and strict mode ignores the bare header.
 
 const worker = (exports as unknown as { default: Fetcher }).default;
 const testEnv = env as unknown as Record<string, unknown>;
@@ -24,8 +24,12 @@ const MANIFEST = {
   id: PLUGIN_ID,
   name: 'Messaging Suite',
   version: '1.0.0',
-  contentTypes: { blueprint: { broadcast: ['name:text/title'] } },
-  credits: [{ key: 'send_edm', label: 'Send EDM', charge: 'metered', unit: 'recipient', default: 2 }],
+  contentTypes: { blueprint: { broadcast: ['name:text/title'], memo: ['name:text/title'] } },
+  credits: [
+    { key: 'send_edm', label: 'Send EDM', charge: 'metered', unit: 'recipient', default: 2 },
+    { key: 'create_broadcast', label: 'Broadcast', charge: 'page_create', page_type: 'broadcast', default: 7 },
+    { key: 'storage', label: 'Storage', charge: 'recurring', unit: 'record', per: 10, default: 5 },
+  ],
 } as unknown as PluginManifest;
 
 const tenantId = () => pluginTenantId(env);
@@ -80,6 +84,7 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM plugins').run();
   await env.DB.prepare('DELETE FROM credit_ledger').run();
   await env.DB.prepare('DELETE FROM plugin_charge_receipts').run();
+  await env.DB.prepare('DELETE FROM credit_subscriptions').run();
   savedSecret = testEnv.PLUGIN_SECRET;
   savedStrict = testEnv.PLUGIN_ACTING_USER_STRICT;
   testEnv.PLUGIN_SECRET = PLUGIN_SECRET;
@@ -154,10 +159,66 @@ describe('payer on /__cms', () => {
     expect((await getCreditBalances(env, PAYER_ID)).credit).toBe(100);
   });
 
-  it('still accepts the bare header outside strict mode', async () => {
+  it('charges no one on the bare header alone, also outside strict mode', async () => {
     const res = await charge({ 'x-acting-user-id': String(PAYER_ID) });
-    expect(res.status).toBe(200);
-    expect((await getCreditBalances(env, PAYER_ID)).credit).toBe(90);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: 'acting_token_required' });
+    expect((await getCreditBalances(env, PAYER_ID)).credit).toBe(100);
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM credit_ledger').first()).toEqual({ n: 0 });
+  });
+
+  it('creates and copies priced pages only for a proven user', async () => {
+    const post = async (path: string, body: unknown, headers: Record<string, string> = {}) => {
+      const res = await worker.fetch(new Request(`http://localhost/__cms${path}`, { method: 'POST',
+        headers: { 'x-plugin-secret': PLUGIN_SECRET, 'x-plugin-id': PLUGIN_ID, 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }));
+      return { status: res.status, body: await res.json() as Record<string, any> };
+    };
+    const count = async (type: string) => (await env.DB.prepare('SELECT COUNT(*) AS n FROM pages WHERE page_type = ?').bind(type).first<{ n: number }>())!.n;
+    const bare = { 'x-acting-user-id': String(PAYER_ID) }, proven = { 'x-acting-user-token': await tokenFor(PAYER_ID) };
+    const priced = { page_type: 'broadcast', name: 'Priced' };
+    const before = await count('broadcast');
+
+    expect(await post('/pages', priced, bare)).toMatchObject({ status: 401, body: { error: 'acting_token_required' } });
+    expect(await post('/pages/batch', { pages: [priced, priced] }, bare)).toMatchObject({ status: 401, body: { error: 'acting_token_required' } });
+    expect(await count('broadcast')).toBe(before);
+    const made = await post('/pages', priced, proven);
+    expect(made.status).toBe(201);
+    expect((await getCreditBalances(env, PAYER_ID)).credit).toBe(93);
+
+    const copy = { source_page_type: 'broadcast', source_page_id: made.body.page.id, target_page_id: made.body.page.id };
+    await env.DB.prepare('UPDATE pages SET page_id = id WHERE id = ?').bind(made.body.page.id).run();
+    expect(await post('/pages/duplicate', copy, bare)).toMatchObject({ status: 401, body: { error: 'acting_token_required' } });
+    expect((await getCreditBalances(env, PAYER_ID)).credit).toBe(93);
+    expect(await post('/pages/duplicate', copy, proven)).toMatchObject({ body: { count: 1 } });
+    expect((await getCreditBalances(env, PAYER_ID)).credit).toBe(86);
+
+    // Free page types, and public flows that name no one, work as before.
+    expect((await post('/pages', { page_type: 'memo', name: 'Free' }, bare)).status).toBe(201);
+    expect((await post('/pages', priced)).status).toBe(201);
+    expect((await getCreditBalances(env, PAYER_ID)).credit).toBe(86);
+  });
+
+  it('starts monthly billing only for a proven user, and lets a scheduled report update it', async () => {
+    const usage = async (quantity: number, headers: Record<string, string> = {}) => {
+      const res = await worker.fetch(new Request('http://localhost/__cms/credits/usage', { method: 'POST',
+        headers: { 'x-plugin-secret': PLUGIN_SECRET, 'x-plugin-id': PLUGIN_ID, 'content-type': 'application/json', ...headers },
+        body: JSON.stringify({ key: 'storage', quantity, user_id: PAYER_ID }) }));
+      return { status: res.status, body: await res.json() };
+    };
+    const row = () => env.DB.prepare('SELECT quantity, status FROM credit_subscriptions WHERE user_id = ?').bind(PAYER_ID).first();
+    const refused = { status: 401, body: { error: 'acting_token_required' } };
+
+    expect(await usage(10)).toEqual(refused);
+    expect(await usage(10, { 'x-acting-user-id': String(PAYER_ID) })).toEqual(refused);
+    expect(await row()).toBeNull();
+    expect((await usage(10, { 'x-acting-user-token': await tokenFor(PAYER_ID) })).status).toBe(200);
+    expect((await usage(20)).status).toBe(200);
+    expect(await row()).toEqual({ quantity: 20, status: 'active' });
+    // A canceled one is over: billing again is a new decision.
+    await env.DB.prepare("UPDATE credit_subscriptions SET status = 'canceled' WHERE user_id = ?").bind(PAYER_ID).run();
+    expect(await usage(30)).toEqual(refused);
+    expect(await row()).toEqual({ quantity: 20, status: 'canceled' });
+    expect((await usage(0)).status).toBe(200);
   });
 
   it('ignores the bare header in strict mode', async () => {

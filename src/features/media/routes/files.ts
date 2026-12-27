@@ -7,17 +7,20 @@ import { requestPageFilter, type PageAccessFilter } from '../../../core/auth/acc
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
 import { requirePermission } from '../../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../../core/http/admin-form-token';
 import { renderPage } from '../../../core/render/chrome';
 import { logAudit } from '../../../core/compliance/audit/writers';
 import { recordRead, recordPageReads } from '../../../core/compliance/audit/access-log';
 import { mediaObjectResponse } from '../security';
+import { classFor, strongestClass } from '../../../core/compliance/classification/model';
+import { resolveDataClasses } from '../../../core/compliance/classification/resolve';
 import { mediaClassifier } from '../regulated';
 import { contentListPage, type ContentListMediaItem } from '../template';
 
 export const mediaFilesRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
-mediaFilesRoutes.use('/settings/content', requirePermission('menu:manage'));
-mediaFilesRoutes.use('/settings/content/*', requirePermission('menu:manage'));
+mediaFilesRoutes.use('/settings/content', requirePermission('menu:manage'), requireAdminFormToken);
+mediaFilesRoutes.use('/settings/content/*', requirePermission('menu:manage'), requireAdminFormToken);
 
 const MEDIA_LIST_PAGE_SIZE = 50;
 
@@ -99,15 +102,24 @@ mediaFilesRoutes.get('/settings/content', async (c) => {
   }
 
   const cursor = c.req.query('cursor') || undefined;
-  const listed = await c.env.MEDIA_BUCKET.list({ limit: MEDIA_LIST_PAGE_SIZE, cursor });
+  const listed = await c.env.MEDIA_BUCKET.list({ limit: MEDIA_LIST_PAGE_SIZE, cursor, include: ['customMetadata'] });
   const keys = listed.objects.map((object) => object.key);
-  for (const key of keys) recordRead({ action: 'media.list', kind: 'media_prefix', key, targetType: 'media', ids: [key], count: 1 });
+  const policy = await resolveDataClasses(c.env);
+  const labels = new Map<string, string>();
+  for (const { key, customMetadata } of listed.objects) {
+    const stored = customMetadata?.cmsClassification;
+    const minimumClass = stored === 'pii' || stored === 'phi' ? stored : undefined;
+    const value = strongestClass([classFor(policy, 'media_prefix', key), minimumClass]);
+    if (value !== 'none') labels.set(key, value.toUpperCase());
+    recordRead({ action: 'media.list', kind: 'media_prefix', key, targetType: 'media', ids: [key], count: 1, minimumClass });
+  }
   const linkedPages = await linkedPagesForMedia(c.env.DB, keys, await requestPageFilter(c, 'read', 'p.uuid'));
   // A withheld object 404s on /media/..., so the browser must point at the
   // authenticated route instead or every regulated row looks broken.
   const classify = await mediaClassifier(c.env);
   const media: ContentListMediaItem[] = listed.objects.map((object) => ({
     key: object.key,
+    classification: labels.get(object.key),
     mediaHref: classify(object.key) === 'public'
       ? mediaHref(object.key)
       : regulatedMediaHref(object.key),

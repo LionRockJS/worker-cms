@@ -17,6 +17,7 @@ import {
   type ContributedPermission,
   type ImportExportHrefs,
   type ApiCallerIdentity,
+  type EditorScript,
   type EditViewContext,
   type PageCreateCandidate,
   type ReadViewContext,
@@ -26,17 +27,19 @@ import { flattenMessages } from '../../core/i18n';
 import type { AppContext } from '../../core/http/context';
 import type { Env, JWTPayload } from '../../types';
 import { allPluginPermissions, getPlugins, pluginAutoPublishesPageType, pluginById, pluginNav, PLUGIN_ORIGIN, PLUGIN_PREFIX } from './registry';
-import { pluginTenantId, pluginUserHeader, pluginUserPermissions, setPluginAuthHeaders } from './proxy';
+import { approvedUserEmail, pluginTenantId, pluginUserHeader, pluginUserPermissions, setPluginAuthHeaders } from './proxy';
 import { deliverHooks } from './hooks';
 import { checkCreateLimits, createCandidate, effectiveLimitsForPlugin, limitViolationMessage } from './limits';
 import { importExportHrefs } from './import-export';
-import { pluginEditView, pluginNewView, pluginReadView } from './edit-view';
+import { pluginEditorScripts, pluginEditView, pluginNewView, pluginReadView } from './edit-view';
 import { viewsFor } from './views';
 import { listPlugins } from './store';
+import { approvedCapabilities, PUBLISH_CONTACTS, receives } from './capabilities';
 import { authenticatePlugin } from './api/auth';
 import { snapshotPluginCredential } from './evidence-common';
 import { recordContributorReads } from '../../core/compliance/audit/access-log';
-import { parseSensitiveFields, type SensitiveFieldMap } from '../../core/compliance/field-crypto/sensitive-fields';
+import type { SensitiveFieldMap } from '../../core/compliance/field-crypto/sensitive-fields';
+import { typeRules } from './type-rules';
 
 registerCoreExtensions({
   async pluginPublishTargets(env: Env): Promise<PublishPluginTarget[]> {
@@ -52,9 +55,12 @@ registerCoreExtensions({
       const recipient = JSON.stringify([registration.uuid, plugin.binding]);
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(recipient));
       const suffix = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+      const approved = await approvedCapabilities(env, id);
       targets.push({
         id,
         approvalKey: `plugin:${id}:${suffix}`,
+        accepts: (pageType) => receives(approved, pageType),
+        hidesContacts: !approved.has(PUBLISH_CONTACTS),
         async send(path, body, operationId) {
           const current = await pluginById(env, id);
           if (!current?.secret || !current.manifest.publishTarget ||
@@ -93,35 +99,16 @@ registerCoreExtensions({
   },
 
   /**
-   * A rule is honored only when the declaring plugin also owns the type's
-   * blueprint, so a plugin cannot thin out pages it does not own. First
-   * declaration wins on (unexpected) overlap.
+   * Both are honored only for types whose blueprint the declaring plugin owns,
+   * so a plugin cannot thin out or label pages it does not own. They come from
+   * the host's record, which outlives an unreachable plugin: see type-rules.ts.
    */
-  async lectRules(env: Env): Promise<Record<string, PublishLectRule>> {
-    const rules: Record<string, PublishLectRule> = {};
-    for (const plugin of await getPlugins(env)) {
-      const declared = plugin.manifest.contentTypes?.publishLect ?? {};
-      const owned = plugin.manifest.contentTypes?.blueprint ?? {};
-      for (const [pageType, rule] of Object.entries(declared)) {
-        if (!Object.hasOwn(owned, pageType)) continue;
-        if (!Object.hasOwn(rules, pageType)) rules[pageType] = rule;
-      }
-    }
-    return rules;
+  async lectRules(env: Env): Promise<Record<string, PublishLectRule | null>> {
+    return (await typeRules(env)).publishLect;
   },
 
-  /** Same ownership rule as lectRules: only types the plugin's blueprint owns. */
   async sensitiveFields(env: Env): Promise<SensitiveFieldMap> {
-    const declarations: SensitiveFieldMap = {};
-    for (const plugin of await getPlugins(env)) {
-      const owned = plugin.manifest.contentTypes?.blueprint ?? {};
-      const declared = parseSensitiveFields(plugin.manifest.contentTypes?.sensitiveFields);
-      for (const [pageType, declaration] of Object.entries(declared)) {
-        if (!Object.hasOwn(owned, pageType)) continue;
-        if (!Object.hasOwn(declarations, pageType)) declarations[pageType] = declaration;
-      }
-    }
-    return declarations;
+    return (await typeRules(env)).sensitiveFields;
   },
 
   async notifyPageEvent(env, user: JWTPayload | undefined, event, pages, actor): Promise<void> {
@@ -148,7 +135,7 @@ registerCoreExtensions({
         AND i.manifest_id = ?)`, [registration.id, registration.uuid, plugin.binding, plugin.apiSecret, job.pluginId])]);
     const headers = new Headers();
     headers.set('x-cms-user', pluginUserHeader(job.user, permissions, effectivePermissions(roleMap, job.user.role).has('pii:reveal'),
-      await pluginActingToken(env, job.pluginId, job.user, { background: true })));
+      await pluginActingToken(env, job.pluginId, job.user, { background: true }), await approvedUserEmail(env, plugin, job.user)));
     setPluginAuthHeaders(headers, plugin.secret, pluginTenantId(env));
     headers.set('x-cms-background-job', '1');
     if (job.contentType) headers.set('content-type', job.contentType);
@@ -226,6 +213,10 @@ registerCoreExtensions({
     return context.mode === 'new'
       ? pluginNewView(c, context.pageType, context)
       : pluginEditView(c, context.pageType, context);
+  },
+
+  async pageEditorScripts(env: Env, pageType: string): Promise<EditorScript[]> {
+    return pluginEditorScripts(env, pageType);
   },
 
   async pageReadView(c: AppContext, context: ReadViewContext): Promise<Response | null> {

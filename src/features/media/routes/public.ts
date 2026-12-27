@@ -94,7 +94,7 @@ mediaPublicRoutes.get('/media/*', async (c) => {
   if (refusal) return refusal;
   if (!await isPublicMedia(c.env, key)) return c.notFound();
   announceMediaRead(key);
-  return await mediaObjectResponse(c.env.MEDIA_BUCKET, key) ?? c.notFound();
+  return await mediaObjectResponse(c.env.MEDIA_BUCKET, key, c.req.raw) ?? c.notFound();
 });
 
 /**

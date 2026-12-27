@@ -1,3 +1,4 @@
+import { coreExtensions } from '../extensions';
 import { adminCssIntegrity } from '../../generated/admin-css-integrity';
 import { builtinRoleTranslationKey } from '../auth/access/roles';
 import { currentCspNonce } from '../http/request-context';
@@ -21,11 +22,6 @@ export const CORE_CLIENT_ASSETS: readonly string[] = [
   '/assets/page-ref.js',
   '/assets/richtext-md.js',
   '/assets/editor.js',
-];
-
-const EDITOR_SYNC_CLIENT_ASSETS: readonly string[] = [
-  '/assets/yjs.js',
-  '/assets/editor-sync.js',
 ];
 
 /**
@@ -58,8 +54,9 @@ export async function layout(views: Fetcher, opts: LayoutOptions): Promise<strin
   // belong exclusively to the rendered editor document: loading Yjs in both
   // phases creates two module copies and breaks Yjs constructor identity.
   const installedAssets = opts.clientAssets ?? CORE_CLIENT_ASSETS;
-  const documentAssets = opts.editorSync
-    ? [...installedAssets, ...EDITOR_SYNC_CLIENT_ASSETS.filter((asset) => !installedAssets.includes(asset))]
+  const syncAssets = opts.editorSync && coreExtensions().collaboration?.assets;
+  const documentAssets = syncAssets
+    ? [...installedAssets, ...syncAssets.filter((asset) => !installedAssets.includes(asset))]
     : [...installedAssets];
   const layoutData = {
     ...opts,

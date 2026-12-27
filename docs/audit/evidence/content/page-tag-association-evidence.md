@@ -1,5 +1,7 @@
 # Durable host API page-tag association evidence
 
+> The original validation included the now-retired `DELETE /admin/api/page/remove/page_tag/:id` alias. Use `DELETE /admin/api/page_tag/:id` for removal.
+
 Local W4b continuation after `0583366`, 2 November 2026. `src/core/compliance/evidence/pages/tag-associations.ts` owns guarded transactions for the always-on host API. It imports no optional feature implementation and requires no new schema.
 
 ## Covered API contracts

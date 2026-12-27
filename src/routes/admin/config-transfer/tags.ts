@@ -1,3 +1,5 @@
+import { userCan } from '../../../core/auth/access/permissions';
+import { maskLectContactFields } from '../../../core/render/privacy';
 import type { Tag } from '../../../types';
 import { exportTree } from '../../../core/config-transfer/export/readers';
 import { ConfigTransferItemError, planChange, skipItem } from '../../../core/config-transfer/import-plan';
@@ -61,10 +63,13 @@ export const tagsSection: ConfigTransferSection = {
   labelKey: 'settings.transfer.sections.tags',
   order: 25,
   permission: 'tag:write',
-  exportRecords(c, after) {
-    return exportTree<Tag & { parentSlug: string | null }>(c, 'tags', after, row => {
+  async *exportRecords(c, after) {
+    const reveal = await userCan(c, 'pii:reveal');
+    yield* exportTree<Tag & { parentSlug: string | null }>(c, 'tags', after, row => {
       recordTagReads('config.export-read', [row]);
-      return { key: String(row.id), label: row.slug, item: tagTransferItem(row, row.parentSlug) };
+      const item = tagTransferItem(row, row.parentSlug);
+      if (!reveal) item.lect = maskLectContactFields(item.lect).lect;
+      return { key: String(row.id), label: row.slug, item };
     });
   },
   async plan(c, items) {

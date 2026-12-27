@@ -104,7 +104,7 @@ export function blockCost(units: number, per: number, price: number): number {
 
 export type UsageReportResult =
   | { ok: true; subscription: CreditSubscriptionRow | null }
-  | { ok: false; error: 'unknown_user' };
+  | { ok: false; error: 'unknown_user' | 'acting_token_required' };
 
 /**
  * Upserts the subscription row for a plugin-reported usage snapshot. The
@@ -115,11 +115,12 @@ export type UsageReportResult =
  * arrears one month out) or updates it — quantity is replaced, the peak only
  * ratchets up. A canceled row is reactivated as if newly created. Reporting
  * zero never creates a row; on an existing one it lets the sweep settle and
- * cancel at the boundary.
+ * cancel at the boundary. Creating or reactivating a row commits the user to
+ * monthly charges, so it needs `proven`: a host-signed token named the user.
  */
 export async function reportSubscriptionUsage(
   c: AppContext, caller: ApiCallerIdentity,
-  input: { userId: number; credit: EffectiveCredit; quantity: number; now?: Date },
+  input: { userId: number; proven: boolean; credit: EffectiveCredit; quantity: number; now?: Date },
 ): Promise<UsageReportResult> {
   assertRegulatedWritesAllowed(c.env);
   try {
@@ -132,7 +133,7 @@ export async function reportSubscriptionUsage(
 
 async function writeSubscriptionUsage(
   c: AppContext, caller: ApiCallerIdentity,
-  input: { userId: number; credit: EffectiveCredit; quantity: number; now?: Date },
+  input: { userId: number; proven: boolean; credit: EffectiveCredit; quantity: number; now?: Date },
 ): Promise<UsageReportResult> {
   const { env } = c;
   const db = env.DB;
@@ -152,7 +153,9 @@ async function writeSubscriptionUsage(
   const lookup = 'user_id = ? AND plugin_id = ? AND credit_key = ?';
   const select = () => db.prepare(`SELECT * FROM credit_subscriptions WHERE ${lookup}`).bind(...key);
   const before = await select().first<CreditSubscriptionRow>();
-  if (quantity === 0 && (!before || before.status === 'canceled')) return { ok: true, subscription: null };
+  const reset = !before || before.status === 'canceled';
+  if (quantity === 0 && reset) return { ok: true, subscription: null };
+  if (reset && !input.proven) return { ok: false, error: 'acting_token_required' };
   if (quantity > 0 && !await db.prepare('SELECT id FROM users WHERE id = ?').bind(input.userId).first()) {
     return { ok: false, error: 'unknown_user' };
   }
@@ -162,7 +165,6 @@ async function writeSubscriptionUsage(
     ids: [String(before.id)], count: 1, minimumClass: dataClass === 'none' ? undefined : dataClass,
   }], authority.actor, { exact: true });
 
-  const reset = !before || before.status === 'canceled';
   const next = {
     quantity,
     peak_quantity: reset ? quantity : quantity === 0 ? before.peak_quantity : Math.max(before.peak_quantity, quantity),

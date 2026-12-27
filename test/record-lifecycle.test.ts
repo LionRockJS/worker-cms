@@ -36,7 +36,7 @@ async function request(path: string, form?: Record<string, string>, overrides: P
 const flash = (response: Response) => decodeURIComponent(new URL(response.headers.get('Location') ?? '', 'https://x').searchParams.get('flash') ?? '');
 
 async function seedSubmission(uuid = SUBMISSION) {
-  await env.PUBLISHED_DB.prepare(`INSERT INTO pages (uuid, created_at, name, slug, page_type, lect) VALUES (?, '2026-11-04 09:00:00', 'Guest', ?, 'rsvp', ?)`)
+  await env.PUBLISHED_DB.prepare(`INSERT INTO pages (id, uuid, created_at, name, slug, page_type, lect) VALUES (-4242, ?, '2026-11-04 09:00:00', 'Guest', ?, 'rsvp', ?)`)
     .bind(uuid, `guest-${uuid.slice(0, 8)}`, JSON.stringify({ email: 'guest@example.invalid' })).run();
 }
 const draftId = async (uuid: string, table = 'pages') =>
@@ -116,6 +116,23 @@ describe('submission lifecycle', () => {
     const trashId = await trashPage('plain-page');
     await request(`/trash/${trashId}/delete`, {});
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM submission_erasures').first<{ n: number }>())?.n).toBe(0);
+  });
+
+  it('withdraws a published copy that is still there when its page is purged, and repeats until it succeeds', async () => {
+    const trashId = await trashPage('left-behind');
+    // The withdrawal at deletion failed: the copy is still public.
+    await env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (4243, 'left-behind', 'Page', 'left', 'article', '{}')").run();
+    const down = { prepare: () => { throw new Error('D1 unavailable'); }, batch: () => Promise.reject(new Error('D1 unavailable')) } as Record<string, unknown>;
+    down.withSession = () => down;
+    const purge = await request(`/trash/${trashId}/delete`, {}, { PUBLISHED_DB: down as unknown as D1Database });
+    expect(flash(purge)).toBe('Page permanently deleted');
+    expect(await env.DB.prepare("SELECT erased_at FROM submission_erasures WHERE uuid = 'left-behind'").first()).toEqual({ erased_at: null });
+
+    // It is a leftover copy, not a submission.
+    await ingestSubmissions(env);
+    expect(await draftId('left-behind')).toBeUndefined();
+    expect(await eraseSubmissionSources(env)).toBe(1);
+    expect(await env.PUBLISHED_DB.prepare("SELECT 1 FROM pages WHERE uuid = 'left-behind'").first()).toBeNull();
   });
 });
 

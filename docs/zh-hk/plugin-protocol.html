@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<!-- Generated from zh-hk/plugin-protocol.md by tools/build-plugin-protocol.mjs. Edit the Markdown, then rebuild. -->
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMS 插件協定</title>
+<link rel="alternate" hreflang="en" href="../plugin-protocol.html">
+<link rel="alternate" hreflang="zh-HK" href="plugin-protocol.html">
+<meta name="claude:search" content="內容管理系統與其插件之間 HTTP 協定的技術規格：manifest、身分驗證、登記、主機 API、hook、發佈及後台介面。供開發者建立相容的 CMS 或插件。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@400;500&family=Geist+Mono:wght@400;500;700&display=swap">
+<style>
+/* Colours, fonts and panel styles are those of 0xcms.com (theme.css there). */
+:root{color-scheme:dark;--bg:#0e0e0e;--ink:#ecefe6;--text:#c8cbc3;--muted:#9a9f93;--line:rgb(236 239 230/.09);--line2:rgb(236 239 230/.2);--panel:rgb(236 239 230/.018);--orange:#ff7b00;--blue:#3da1ff;
+--sans:"Barlow",ui-sans-serif,system-ui,sans-serif;--head:"Barlow Condensed","Arial Narrow",ui-sans-serif,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--gut:max(20px,2.5vw)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:88px;scrollbar-color:#2a2a29 var(--bg);background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+::selection{background:var(--orange);color:var(--bg)}
+a{color:var(--orange);text-decoration:underline;text-decoration-color:rgb(255 123 0/.4);text-underline-offset:3px}a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+strong,em{color:var(--ink)}strong{font-weight:600}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+h1,h2{font-family:var(--head);font-weight:400;letter-spacing:-.04em;color:var(--ink);text-wrap:balance;margin:0}
+h1{font-size:clamp(60px,9vw,104px);line-height:1}h1 span{display:block;color:var(--muted)}
+h2{font-size:clamp(42px,5vw,60px);line-height:1.05;margin-top:104px}
+h3{font:500 27px/1.2 var(--head);letter-spacing:-.01em;color:var(--ink);margin:56px 0 0}
+h2 a,h3 a{color:inherit;text-decoration:none}h2 a:hover,h3 a:hover{color:var(--orange)}
+.n{color:var(--muted)}h3 code{font-size:.72em;font-weight:500}
+code,pre{font-family:var(--mono)}code{font-size:.85em;color:var(--ink);overflow-wrap:anywhere}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:28px;min-height:68px;padding:0 var(--gut);background:rgb(14 14 14/.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);font:14px var(--mono)}
+.bar a{color:var(--muted);text-decoration:none;flex:none;padding:12px 0}.bar a:hover,.bar [aria-current]{color:var(--orange)}
+.bar .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;color:var(--ink)}.logo i{display:grid;place-items:center;width:36px;height:36px;border-radius:6px;border:1px solid rgb(154 159 147/.4);background:rgb(255 123 0/.12);color:var(--orange);font:700 13px var(--mono)}.logo span span{color:var(--muted)}
+.bar div{display:flex;gap:30px;overflow-x:auto}
+header{position:relative;isolation:isolate;padding:clamp(48px,7vw,96px) var(--gut) 0}
+header>*{max-width:1216px;margin-inline:auto}
+header::before{content:"";position:absolute;inset:0;z-index:-2;background:radial-gradient(rgb(236 239 230/.1) 1px,transparent 1px) 0 0/22px 22px;mask-image:radial-gradient(ellipse 80% 70% at 50% 0,#000 40%,transparent)}
+#net{position:absolute;inset:0;width:100%;height:100%;max-width:none;z-index:-1;pointer-events:none}
+.intro .pill{display:inline-flex;align-items:center;gap:9px;margin:0 0 26px;padding:6px 16px;border:1px solid var(--line);border-radius:99px;background:var(--bg);color:var(--blue);font:13px/1.4 var(--mono)}.pill::before{content:"";width:8px;height:8px;border-radius:9px;background:var(--blue)}
+.intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 64px;align-items:end}
+.intro p{margin:0;font-size:18px;color:var(--text)}.intro .meta{margin-top:18px;font:13px/1.8 var(--mono);color:var(--muted)}.meta code{font-size:1em;color:var(--ink)}
+.arch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,1fr);align-items:center;margin-top:clamp(36px,5vw,64px);padding:clamp(20px,3vw,40px);border:1px solid var(--line);border-radius:10px;background:rgb(18 18 18/.9)}
+.arch>div{align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:24px;border:1px solid;border-radius:8px;text-align:center;font:14px/1.7 var(--mono);color:var(--text)}
+.arch b{font:400 clamp(40px,5vw,60px)/1 var(--head);letter-spacing:-.03em}
+.host{border-color:rgb(61 161 255/.5)!important;background:rgb(61 161 255/.07)}.host b{color:var(--blue)}
+.plug{border-color:rgb(255 123 0/.5)!important;background:rgb(255 123 0/.08)}.plug b{color:var(--orange)}
+.arch ul{list-style:none;margin:0;padding:0 14px}
+.arch li{--c:var(--blue);position:relative;padding:9px 12px 13px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font:13px/1.6 var(--mono);color:var(--muted)}.arch li code{font-size:1em}
+.arch .from{--c:var(--orange)}
+.arch li::before,.seq [class*="-"]>span:last-child::before{content:"";position:absolute;left:0;right:8px;bottom:4px;height:2px;background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 11px);background-size:200% 100%}
+.arch li::after,.seq [class*="-"]>span:last-child::after{content:"";position:absolute;right:0;bottom:0;border:5px solid transparent;border-left:8px solid var(--c);border-right:0}
+.arch .from::before,.seq .p-h>span:last-child::before{left:8px;right:0}
+.arch .from::after,.seq .p-h>span:last-child::after{right:auto;left:0;border:5px solid transparent;border-right:8px solid var(--c);border-left:0}
+.page{display:grid;grid-template-columns:262px minmax(0,1fr);gap:64px;max-width:calc(1216px + 2*var(--gut));margin:auto;padding:0 var(--gut) 120px}
+nav{position:sticky;top:68px;align-self:start;max-height:calc(100vh - 68px);overflow-y:auto;scrollbar-width:thin;margin-top:72px;padding:28px 4px 24px 1px;font-size:15px;line-height:1.35}
+nav ul{list-style:none;margin:0;padding:0}nav a{display:block;padding:5px 0 5px 16px;text-decoration:none;color:var(--muted);border-left:1px solid var(--line2)}
+nav a:hover{color:var(--ink)}nav [aria-current]{color:var(--orange);border-color:var(--orange)}nav .n{color:inherit}
+nav ul ul{display:none;font-size:14px}nav ul ul a{padding-left:32px}nav .open>ul{display:block}nav code{font-size:.88em;color:inherit}
+main>h2:first-child{margin-top:96px}
+main>p,main>ul,main>ol{max-width:72ch}main li{margin:7px 0}main ul,main ol{padding-left:20px}main li::marker{color:var(--muted)}
+.scroll{overflow-x:auto;margin:24px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5}
+th,td{text-align:left;vertical-align:top;padding:12px 18px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}
+th{font:500 13px/1.5 var(--mono);color:var(--muted);border-color:var(--line2)}.pair td:first-child{width:34%}td:first-child code{overflow-wrap:break-word}
+.code{position:relative;margin:24px 0;border:1px solid var(--line);border-radius:10px;background:#121212;overflow:hidden}
+pre{margin:0;padding:22px 24px;overflow-x:auto;font-size:15px;line-height:1.75;color:var(--muted)}pre code{overflow-wrap:normal;color:inherit;font-size:13.5px}
+pre i{font-style:normal}.k{color:var(--orange)}.s{color:var(--blue)}
+.code button{position:absolute;top:0;right:0;min-height:44px;padding:0 18px;border:0;background:#121212;color:var(--muted);font:13px var(--mono);cursor:pointer}.code button:hover{color:var(--orange)}
+main .check{list-style:none;margin-left:-20px;padding-left:32px;position:relative}
+.check::before{content:"";position:absolute;left:0;top:5px;width:16px;height:16px;border:1px solid var(--muted);border-radius:4px}
+.seq{margin:24px 0;padding:18px 18px 22px;border:1px solid var(--line);border-radius:10px;background:#121212;font-size:15px;line-height:1.45}
+.heads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.heads b{justify-self:center;width:min(150px,92%);padding:9px 4px;border:1px solid var(--line2);border-radius:8px;font:500 15px var(--mono);color:var(--text)}.heads b:nth-child(2){border-color:rgb(61 161 255/.5);background:rgb(61 161 255/.07);color:var(--blue)}.heads b:nth-child(3){border-color:rgb(255 123 0/.5);background:rgb(255 123 0/.08);color:var(--orange)}
+main .seq ol{list-style:none;margin:0;padding:10px 0 0;background:linear-gradient(var(--line2),var(--line2)) calc(100%/6) 0/1px 100% no-repeat,linear-gradient(var(--line2),var(--line2)) 50% 0/1px 100% no-repeat,linear-gradient(var(--line2),var(--line2)) calc(500%/6) 0/1px 100% no-repeat}
+main .seq li{margin:0;padding:8px 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));text-align:center}
+.seq li>span:last-child{--c:var(--blue);background:#121212;padding:5px 8px;position:relative}.seq code{display:block}
+.seq .h>span:last-child{grid-column:3/5}.seq .p>span:last-child{grid-column:5/7}.seq .a-h>span:last-child{grid-column:2/4;--c:var(--muted)}
+.seq .h-p>span:last-child,.seq .p-h>span:last-child{grid-column:4/6}.seq .p-h>span:last-child{--c:var(--orange)}
+.seq [class*="-"]>span:last-child{padding-bottom:16px;margin-inline:2px}
+@media(max-width:940px){
+.page{display:block}
+nav{position:static;max-height:none;margin:36px calc(var(--gut)*-1) 0;padding:0;overflow-x:auto;border-block:1px solid var(--line);font:13px var(--mono)}
+nav>ul{display:flex;gap:26px;padding:0 var(--gut);width:max-content}nav a{padding:15px 0;border:0;white-space:nowrap}nav .open>ul{display:none}nav [aria-current]{color:var(--muted)}main>h2:first-child{margin-top:56px}}
+@media(max-width:760px){.intro{grid-template-columns:minmax(0,1fr)}
+.arch{grid-template-columns:44px minmax(0,1fr) 44px;padding:12px}.arch>div{padding:0;align-items:center}.arch>div span{display:none}.arch b{writing-mode:vertical-rl;font-size:32px;letter-spacing:0}.host b{transform:rotate(180deg)}.arch ul{padding:0 6px}.arch li{padding-inline:8px;font-size:12px}}
+@media(max-width:600px){.bar div{gap:20px;font-size:13px}.stack,.stack tbody{display:block}.stack thead{display:none}.stack tr{display:block;padding:12px 16px;border-bottom:1px solid var(--line)}.stack tr:last-child{border:0}
+.stack td{display:flow-root;border:0;padding:3px 0 3px 7.2em}.stack td::before{content:attr(data-l);float:left;width:6.9em;margin-left:-7.2em;color:var(--muted)}
+.stack td:empty{display:none}.pair td:first-child{width:42%}th,td{padding-inline:14px}h2{margin-top:80px}
+.seq{padding-inline:6px}.seq,.seq code{font-size:13px}.seq li>span:last-child{padding-inline:2px}}
+@media print{:root{color-scheme:light;--bg:#fff;--ink:#000;--text:#111;--muted:#555;--line:#ddd;--line2:#999;--orange:#a84f00;--blue:#0b5fa8}.bar,nav,.code button,#net,header::before{display:none}.page{display:block}.arch,.code,.seq,.code button,.seq li>span:last-child{background:#fff}h2,h3{break-after:avoid}tr,.seq{break-inside:avoid}pre{white-space:pre-wrap}}
+:root{--sans:"Barlow","PingFang HK","Microsoft JhengHei","Noto Sans HK",system-ui,sans-serif;--head:"Barlow Condensed","PingFang HK","Microsoft JhengHei","Noto Sans HK",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,"PingFang HK","Microsoft JhengHei","Noto Sans HK",monospace}
+h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
+</style>
+</head>
+<body>
+<div class="bar"><a class="logo" href="https://0xcms.com/"><i>0x</i><span>0x<span>CMS</span></span></a>
+<div><a href="https://0xcms.com/zh-hk/index.html">總覽</a><a href="https://0xcms.com/zh-hk/features.html">功能</a><a href="https://0xcms.com/zh-hk/cms-update.html">更新</a><a href="https://0xcms.com/code-layers.html">程式碼分層</a><a href="https://0xcms.com/folder-structure.html">資料夾結構</a><a href="https://0xcms.com/compliance-status.html">合規狀況</a><a href="https://0xcms.com/zh-hk/cms-core-protocol.html">核心協定</a><a href="https://0xcms.com/zh-hk/cms-publish-protocol.html">發佈協定</a><a href="https://0xcms.com/zh-hk/cms-features-protocol.html">功能協定</a><a href="https://0xcms.com/zh-hk/plugin-protocol.html" aria-current="page">插件協定</a></div><a href="https://0xcms.com/plugin-protocol.html" hreflang="en" lang="en">English</a></div>
+<header id="top">
+<canvas id="net" aria-hidden="true"></canvas>
+<div class="intro">
+<div><p class="pill">版本 1（草案）</p><h1>CMS 插件<span>協定</span></h1></div>
+<div><p>本文件規定內容管理系統（稱為「主機」）與獨立部署的擴充程式（稱為「插件」）如何經 HTTPS 互相發現、驗證身分及呼叫。本文件的寫法，讓開發者毋須閱讀參考實作，也能建立任何一方：可執行現有插件的新 CMS，或可在任何符合規定的 CMS 上執行的新插件。雙方共用的內容模型載於配套文件 <a href="cms-core-protocol.html">CMS 核心協定</a>。媒體、搜尋、點數及其他選用功能載於 <a href="cms-features-protocol.html">CMS 功能協定</a>。</p>
+<p class="meta">待發表草案<br>參考主機：Worker CMS。參考插件 SDK：<code>@lionrockjs/worker-cms-plugin</code><br>如與<a href="../plugin-protocol.html">英文版</a>有歧異，以英文版為準</p></div></div>
+<figure class="arch" id="diagram" aria-label="主機與插件之間的呼叫">
+<div class="host"><b>主機</b><span>即 CMS。擁有內容、使用者及批准。</span></div>
+<ul>
+<li class="to"><code>GET /__plugin/manifest</code> <span>公開</span></li>
+<li class="to"><code>POST /__plugin/hooks/*</code> <span>需要密鑰</span></li>
+<li class="to"><code>POST /__plugin/publish/*</code> <span>需要密鑰</span></li>
+<li class="to"><code>ANY /__plugin/admin/*</code> <span>需要密鑰</span></li>
+<li class="from"><code>ANY /__cms/*</code> <span>需要密鑰</span></li>
+</ul>
+<div class="plug"><b>插件</b><span>擴充主機功能的獨立 HTTPS 服務。</span></div>
+</figure>
+</header>
+<div class="page">
+<nav aria-label="目錄"><ul>
+<li><a href="#1-慣例"><span class="n">1.</span> 慣例</a></li>
+<li><a href="#2-架構"><span class="n">2.</span> 架構</a></li>
+<li><a href="#3-符合性"><span class="n">3.</span> 符合性</a></li>
+<li><a href="#4-傳輸與身分驗證"><span class="n">4.</span> 傳輸與身分驗證</a><ul><li><a href="#41-網址"><span class="n">4.1</span> 網址</a></li><li><a href="#42-配對密鑰"><span class="n">4.2</span> 配對密鑰</a></li><li><a href="#43-主機對插件的請求"><span class="n">4.3</span> 主機對插件的請求</a></li><li><a href="#44-x-cms-user-物件"><span class="n">4.4</span> <code>x-cms-user</code> 物件</a></li><li><a href="#45-插件對主機的請求"><span class="n">4.5</span> 插件對主機的請求</a></li><li><a href="#46-代使用者行事"><span class="n">4.6</span> 代使用者行事</a></li></ul></li>
+<li><a href="#5-manifest"><span class="n">5.</span> Manifest</a><ul><li><a href="#51-身分欄位"><span class="n">5.1</span> 身分欄位</a></li><li><a href="#52-行為欄位"><span class="n">5.2</span> 行為欄位</a></li><li><a href="#53-信任級別"><span class="n">5.3</span> 信任級別</a></li><li><a href="#54-導覽"><span class="n">5.4</span> 導覽</a></li><li><a href="#55-權限"><span class="n">5.5</span> 權限</a></li><li><a href="#56-資源"><span class="n">5.6</span> 資源</a></li><li><a href="#57-內容類型"><span class="n">5.7</span> 內容類型</a></li><li><a href="#58-租戶變數"><span class="n">5.8</span> 租戶變數</a></li><li><a href="#59-檔案前綴"><span class="n">5.9</span> 檔案前綴</a></li><li><a href="#510-驗證"><span class="n">5.10</span> 驗證</a></li></ul></li>
+<li><a href="#6-註冊身分與批准"><span class="n">6.</span> 註冊、身分與批准</a><ul><li><a href="#61-註冊"><span class="n">6.1</span> 註冊</a></li><li><a href="#62-身分"><span class="n">6.2</span> 身分</a></li><li><a href="#63-批准"><span class="n">6.3</span> 批准</a></li></ul></li>
+<li><a href="#7-租戶登記"><span class="n">7.</span> 租戶登記</a><ul><li><a href="#71-次序"><span class="n">7.1</span> 次序</a></li><li><a href="#72-post-__plugintenantsenroll"><span class="n">7.2</span> <code>POST /__plugin/tenants/enroll</code></a></li><li><a href="#73-post-__cmstenantclaim"><span class="n">7.3</span> <code>POST /__cms/tenant/claim</code></a></li><li><a href="#74-輪換撤銷及設定"><span class="n">7.4</span> 輪換、撤銷及設定</a></li></ul></li>
+<li><a href="#8-內容模型"><span class="n">8.</span> 內容模型</a><ul><li><a href="#81-頁面"><span class="n">8.1</span> 頁面</a></li><li><a href="#82-lect"><span class="n">8.2</span> Lect</a></li><li><a href="#83-blueprint-條目"><span class="n">8.3</span> Blueprint 條目</a></li><li><a href="#84-合併規則"><span class="n">8.4</span> 合併規則</a></li><li><a href="#85-已遮蔽的值"><span class="n">8.5</span> 已遮蔽的值</a></li><li><a href="#86-搜尋已標示的欄位"><span class="n">8.6</span> 搜尋已標示的欄位</a></li><li><a href="#87-查找電郵地址"><span class="n">8.7</span> 查找電郵地址</a></li><li><a href="#88-看到真實的聯絡資料"><span class="n">8.8</span> 看到真實的聯絡資料</a></li><li><a href="#89-得知誰已登入"><span class="n">8.9</span> 得知誰已登入</a></li></ul></li>
+<li><a href="#9-主機-api核心"><span class="n">9.</span> 主機 API：核心</a><ul><li><a href="#91-get-pages"><span class="n">9.1</span> <code>GET /pages</code></a></li><li><a href="#92-post-pageslist-batch"><span class="n">9.2</span> <code>POST /pages/list-batch</code></a></li><li><a href="#93-post-pagessearch"><span class="n">9.3</span> <code>POST /pages/search</code></a></li><li><a href="#94-get-pagesid"><span class="n">9.4</span> <code>GET /pages/:id</code></a></li><li><a href="#95-post-pages"><span class="n">9.5</span> <code>POST /pages</code></a></li><li><a href="#96-post-pagesbatch"><span class="n">9.6</span> <code>POST /pages/batch</code></a></li><li><a href="#97-更新"><span class="n">9.7</span> 更新</a></li><li><a href="#98-post-pagesduplicate"><span class="n">9.8</span> <code>POST /pages/duplicate</code></a></li><li><a href="#99-刪除"><span class="n">9.9</span> 刪除</a></li><li><a href="#910-get-content-meta"><span class="n">9.10</span> <code>GET /content-meta</code></a></li><li><a href="#911-標籤與分類"><span class="n">9.11</span> 標籤與分類</a></li></ul></li>
+<li><a href="#10-主機-api選用模組"><span class="n">10.</span> 主機 API：選用模組</a><ul><li><a href="#101-發佈"><span class="n">10.1</span> 發佈</a></li><li><a href="#102-狀態"><span class="n">10.2</span> 狀態</a></li><li><a href="#103-序號"><span class="n">10.3</span> 序號</a></li><li><a href="#104-檔案"><span class="n">10.4</span> 檔案</a></li><li><a href="#105-限額"><span class="n">10.5</span> 限額</a></li><li><a href="#106-點數"><span class="n">10.6</span> 點數</a></li><li><a href="#107-審計與保留"><span class="n">10.7</span> 審計與保留</a></li></ul></li>
+<li><a href="#11-生命週期-hook"><span class="n">11.</span> 生命週期 hook</a></li>
+<li><a href="#12-發佈目標"><span class="n">12.</span> 發佈目標</a><ul><li><a href="#121-目標接收甚麼"><span class="n">12.1</span> 目標接收甚麼</a></li></ul></li>
+<li><a href="#13-後台介面"><span class="n">13.</span> 後台介面</a><ul><li><a href="#131-路由"><span class="n">13.1</span> 路由</a></li><li><a href="#132-回應模式"><span class="n">13.2</span> 回應模式</a></li><li><a href="#133-消毒"><span class="n">13.3</span> 消毒</a></li><li><a href="#134-範本"><span class="n">13.4</span> 範本</a></li><li><a href="#135-表單"><span class="n">13.5</span> 表單</a></li><li><a href="#136-欄位類型"><span class="n">13.6</span> 欄位類型</a></li><li><a href="#137-主機頁面與動作"><span class="n">13.7</span> 主機頁面與動作</a></li><li><a href="#138-共用資源與範本"><span class="n">13.8</span> 共用資源與範本</a></li><li><a href="#139-在線狀態與即時編輯"><span class="n">13.9</span> 在線狀態與即時編輯</a></li></ul></li>
+<li><a href="#14-編輯建立及閱讀檢視"><span class="n">14.</span> 編輯、建立及閱讀檢視</a></li>
+<li><a href="#15-錯誤限制及重試"><span class="n">15.</span> 錯誤、限制及重試</a><ul><li><a href="#151-錯誤格式"><span class="n">15.1</span> 錯誤格式</a></li><li><a href="#152-最低限額"><span class="n">15.2</span> 最低限額</a></li><li><a href="#153-重試"><span class="n">15.3</span> 重試</a></li></ul></li>
+<li><a href="#16-版本與擴充"><span class="n">16.</span> 版本與擴充</a><ul><li><a href="#161-插件說明其版本"><span class="n">16.1</span> 插件說明其版本</a></li><li><a href="#162-主機說明其版本"><span class="n">16.2</span> 主機說明其版本</a></li></ul></li>
+<li><a href="#17-安全考慮"><span class="n">17.</span> 安全考慮</a></li>
+<li><a href="#附錄-a最小插件"><span class="n">附錄 A：</span>最小插件</a></li>
+<li><a href="#附錄-b實作檢查清單"><span class="n">附錄 B：</span>實作檢查清單</a></li>
+<li><a href="#附錄-c參考主機說明"><span class="n">附錄 C：</span>參考主機說明</a></li>
+</ul></nav>
+<main>
+<h2 id="1-慣例"><a href="#1-慣例"><span class="n">1.</span> 慣例</a></h2>
+<p>本文件以粗體標示規範用語：<strong>必須</strong>（MUST）、<strong>不得</strong>（MUST NOT）、<strong>必需</strong>（REQUIRED）、<strong>應</strong>（SHOULD）、<strong>不應</strong>（SHOULD NOT）、<strong>建議</strong>（RECOMMENDED）、<strong>可</strong>（MAY）及<strong>選用</strong>（OPTIONAL）。只有以粗體出現時，這些用語才按 RFC 2119 及 RFC 8174 對相應英文大寫用語的定義解釋。</p>
+<ul>
+<li>JSON 主體採用 UTF-8，並以 <code>content-type: application/json</code> 傳送。</li>
+<li>正規表達式採用 ECMAScript 語法。</li>
+<li>標頭名稱不分大小寫，本文以小寫表示。</li>
+<li><code>KiB</code> 及 <code>MiB</code> 是 1024 的次方。</li>
+<li>結構中欄位名稱後的 <code>?</code> 表示該欄位為選用。</li>
+<li>回應中的時間戳是不透明的文字，在同一主機內按時間先後排序。使用者<strong>不應</strong>假設某一種確切格式。</li>
+</ul>
+<div class="scroll"><table class="pair"><thead><tr><th>用語</th><th>意思</th></tr></thead>
+<tbody><tr><td data-l="用語">主機（host）</td><td data-l="意思">即 CMS。擁有內容、使用者、權限及批准。</td></tr>
+<tr><td data-l="用語">插件（plugin）</td><td data-l="意思">擴充主機功能的獨立 HTTPS 服務。</td></tr>
+<tr><td data-l="用語">租戶（tenant）</td><td data-l="意思">為多個主機服務的插件眼中的其中一個主機。</td></tr>
+<tr><td data-l="用語">租戶 id</td><td data-l="意思">主機的正規 origin，例如 <code>https://cms.example.com</code>。</td></tr>
+<tr><td data-l="用語">配對密鑰（pairwise secret）</td><td data-l="意思">只屬於某一對（主機、插件）的共用密鑰。</td></tr>
+<tr><td data-l="用語">頁面（page）</td><td data-l="意思">內容的單位。每個頁面都有「頁面類型」。</td></tr>
+<tr><td data-l="用語">Lect</td><td data-l="意思">頁面的結構化內容，是一個 JSON 物件，見 <a href="#82-lect">8.2</a>。</td></tr>
+<tr><td data-l="用語">Blueprint</td><td data-l="意思">頁面類型的欄位宣告。</td></tr>
+<tr><td data-l="用語">自有類型（owned type）</td><td data-l="意思">在插件自己的 blueprint 中宣告的頁面類型。</td></tr>
+<tr><td data-l="用語">委託類型（delegated type）</td><td data-l="意思">屬於他方，而插件要求讀取或寫入的頁面類型。</td></tr>
+<tr><td data-l="用語">管理員（admin）</td><td data-l="意思">可在主機上管理插件的人。</td></tr></tbody></table></div>
+<h2 id="2-架構"><a href="#2-架構"><span class="n">2.</span> 架構</a></h2>
+<p><a href="#diagram">本頁頂部的圖</a>顯示每種呼叫，以及哪些需要密鑰。</p>
+<ul>
+<li>主機在保留的路徑前綴 <code>/__plugin</code> 之下呼叫插件。</li>
+<li>插件在保留的路徑前綴 <code>/__cms</code> 之下呼叫主機。</li>
+<li>插件的靜態資源由插件的 <code>/assets/</code> 提供。</li>
+<li>瀏覽器只與主機溝通。主機代理插件的頁面，因此插件永遠不會收到主機的 cookie。</li>
+</ul>
+<p>插件的 manifest 是對存取權的<strong>請求</strong>。批准甚麼由主機的管理員決定。宣告某項目永遠不等於獲得批准。</p>
+<h2 id="3-符合性"><a href="#3-符合性"><span class="n">3.</span> 符合性</a></h2>
+<p>一個實作符合 <strong>Core</strong>，以及任意一組選用模組。</p>
+<div class="scroll"><table class="stack"><thead><tr><th>模組</th><th>主機提供</th><th>插件提供</th><th>章節</th></tr></thead>
+<tbody><tr><td data-l="模組"><strong>Core</strong></td><td data-l="主機提供">註冊、批准、身分驗證、頁面及標籤 API</td><td data-l="插件提供">Manifest、密鑰檢查</td><td data-l="章節"><a href="#4-傳輸與身分驗證">4</a>, <a href="#5-manifest">5</a>, <a href="#6-註冊身分與批准">6</a>, <a href="#8-內容模型">8</a>, <a href="#9-主機-api核心">9</a>, <a href="#15-錯誤限制及重試">15</a></td></tr>
+<tr><td data-l="模組">Enrollment</td><td data-l="主機提供">發出票據及領取端點</td><td data-l="插件提供">登記及撤銷端點</td><td data-l="章節"><a href="#7-租戶登記">7</a></td></tr>
+<tr><td data-l="模組">Hooks</td><td data-l="主機提供">事件傳送</td><td data-l="插件提供">Hook 端點</td><td data-l="章節"><a href="#11-生命週期-hook">11</a></td></tr>
+<tr><td data-l="模組">Publishing</td><td data-l="主機提供">向各目標發佈、發佈 API</td><td data-l="插件提供">發佈端點</td><td data-l="章節"><a href="#12-發佈目標">12</a>, <a href="#101-發佈">10.1</a></td></tr>
+<tr><td data-l="模組">Admin UI</td><td data-l="主機提供">後台代理、導覽、消毒、共用頁面及資源</td><td data-l="插件提供">後台路由及範本</td><td data-l="章節"><a href="#13-後台介面">13</a></td></tr>
+<tr><td data-l="模組">Editor views</td><td data-l="主機提供">委託的編輯、建立及閱讀檢視</td><td data-l="插件提供">檢視端點</td><td data-l="章節"><a href="#14-編輯建立及閱讀檢視">14</a></td></tr>
+<tr><td data-l="模組">State</td><td data-l="主機提供">鍵值 API</td><td data-l="插件提供">無</td><td data-l="章節"><a href="#102-狀態">10.2</a></td></tr>
+<tr><td data-l="模組">Sequences</td><td data-l="主機提供">計數器 API</td><td data-l="插件提供">無</td><td data-l="章節"><a href="#103-序號">10.3</a></td></tr>
+<tr><td data-l="模組">Files</td><td data-l="主機提供">檔案 API</td><td data-l="插件提供">無</td><td data-l="章節"><a href="#104-檔案">10.4</a></td></tr>
+<tr><td data-l="模組">Limits</td><td data-l="主機提供">配額執行及 API</td><td data-l="插件提供">無</td><td data-l="章節"><a href="#105-限額">10.5</a></td></tr>
+<tr><td data-l="模組">Credits</td><td data-l="主機提供">定價、收費及 API</td><td data-l="插件提供">無</td><td data-l="章節"><a href="#106-點數">10.6</a></td></tr>
+<tr><td data-l="模組">Audit and holds</td><td data-l="主機提供">審計及保留 API</td><td data-l="插件提供">無</td><td data-l="章節"><a href="#107-審計與保留">10.7</a></td></tr></tbody></table></div>
+<p>規則：</p>
+<ul>
+<li>沒有某個選用模組的主機，<strong>必須</strong>以 <code>404</code> 回應該模組的路由。它仍<strong>必須</strong>接受宣告了該模組欄位的 manifest，並忽略這些欄位。</li>
+<li>插件<strong>必須</strong>把選用模組集合路由的 <code>404</code> 視為「不支援」，並降級運作，或清楚回報缺少的模組。</li>
+<li>插件<strong>必須</strong>只宣告它已實作的功能。</li>
+<li>主機在 <code>GET /__cms/protocol</code> 說明它有哪些模組，見 <a href="#162-主機說明其版本">16.2</a>。</li>
+</ul>
+<h2 id="4-傳輸與身分驗證"><a href="#4-傳輸與身分驗證"><span class="n">4.</span> 傳輸與身分驗證</a></h2>
+<h3 id="41-網址"><a href="#41-網址"><span class="n">4.1</span> 網址</a></h3>
+<ul>
+<li>所有呼叫<strong>必須</strong>使用 HTTPS。主機<strong>可</strong>容許以 <code>http://localhost</code> 作開發之用。</li>
+<li>插件的基本網址由管理員註冊。主機<strong>必須</strong>拒絕解析至 loopback、私有、link-local 或其他內部位址的網址，除非其營運者已明確容許該網址。它<strong>應</strong>在註冊時檢查，並在每次呼叫時再次檢查。</li>
+<li>主機呼叫插件時<strong>不得</strong>跟隨重新導向，插件呼叫主機時亦<strong>不得</strong>跟隨重新導向。兩者都帶有配對密鑰，重新導向會把它交給另一個 origin。</li>
+<li>主機<strong>應</strong>為插件呼叫設定逾時。<strong>建議</strong>為 15 秒。</li>
+<li>插件<strong>必須</strong>以主機的正規 origin 呼叫主機。對任何其他 origin 上的請求，主機<strong>可</strong>回應 <code>308</code>（GET、HEAD）或 <code>404</code>（所有其他方法）。</li>
+</ul>
+<h3 id="42-配對密鑰"><a href="#42-配對密鑰"><span class="n">4.2</span> 配對密鑰</a></h3>
+<p>每一對（主機、插件）都有自己的密鑰。它在 <code>x-plugin-secret</code> 標頭中為兩個方向驗證身分。</p>
+<ul>
+<li>密鑰<strong>必須</strong>至少有 32 個字元，並來自密碼學安全的來源。</li>
+<li>雙方<strong>必須</strong>以固定時間比較密鑰，並且<strong>必須</strong>在解析任何其他受信任標頭或執行任何工作之前進行。</li>
+<li>任何一方都不可把它寫入日誌、放入網址或在回應中送出，唯一例外是登記時的領取步驟（第 <a href="#7-租戶登記">7</a> 節）。</li>
+<li>密鑰<strong>不得</strong>再用於簽署公開連結或 token。這些用途應使用另一條金鑰。</li>
+</ul>
+<h3 id="43-主機對插件的請求"><a href="#43-主機對插件的請求"><span class="n">4.3</span> 主機對插件的請求</a></h3>
+<div class="scroll"><table class="stack"><thead><tr><th>標頭</th><th>傳送於</th><th>值</th></tr></thead>
+<tbody><tr><td data-l="標頭"><code>x-plugin-secret</code></td><td data-l="傳送於">每次經驗證的呼叫</td><td data-l="值">配對密鑰</td></tr>
+<tr><td data-l="標頭"><code>x-cms-tenant</code></td><td data-l="傳送於">每次經驗證的呼叫</td><td data-l="值">租戶 id。只有主機沒有設定正規 origin 時才會略去</td></tr>
+<tr><td data-l="標頭"><code>x-cms-user</code></td><td data-l="傳送於">後台及檢視呼叫</td><td data-l="值">JSON，見 <a href="#44-x-cms-user-物件">4.4</a></td></tr>
+<tr><td data-l="標頭"><code>x-cms-ui-locale</code></td><td data-l="傳送於">後台呼叫</td><td data-l="值">後台介面的語系代碼</td></tr>
+<tr><td data-l="標頭"><code>x-cms-operation-id</code></td><td data-l="傳送於">Hook、發佈呼叫及重新送出的工作</td><td data-l="值">冪等鍵。同一操作重試時保持相同的 id</td></tr>
+<tr><td data-l="標頭"><code>x-cms-background-job</code></td><td data-l="傳送於">重新送出的後台工作</td><td data-l="值">沒有人在等待回應時為 <code>1</code></td></tr></tbody></table></div>
+<p>插件<strong>必須</strong>從<strong>同一份</strong>已儲存的記錄得出租戶及密鑰：先查找 <code>x-cms-tenant</code>，再把所給的密鑰與該記錄的密鑰比較。它<strong>必須</strong>從該記錄取得主機的網址，<strong>不得</strong>接受請求輸入中的主機網址。</p>
+<p>如沒有 <code>x-cms-tenant</code>，插件只有在恰好設定了一個租戶時才<strong>可</strong>接受該呼叫。</p>
+<p>檢查失敗<strong>必須</strong>回應 <code>403</code>。沒有設定任何租戶的插件<strong>應</strong>回應 <code>500</code>。</p>
+<p>以下插件路由是公開的，<strong>不得</strong>要求密鑰：</p>
+<ul>
+<li><code>GET /__plugin/manifest</code></li>
+<li><code>GET /__plugin/views/*</code></li>
+<li><code>GET /assets/*</code></li>
+<li><code>POST /__plugin/tenants/enroll</code>（以其票據驗證）</li>
+</ul>
+<p>所有其他 <code>/__plugin/*</code> 路由<strong>必須</strong>要求密鑰。</p>
+<h3 id="44-x-cms-user-物件"><a href="#44-x-cms-user-物件"><span class="n">4.4</span> <code>x-cms-user</code> 物件</a></h3>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;id&quot;</i>: <i class="s">42</i>,
+  <i class="k">&quot;email&quot;</i>: <i class="s">&quot;***&quot;</i>,
+  <i class="k">&quot;name&quot;</i>: <i class="s">&quot;***&quot;</i>,
+  <i class="k">&quot;role&quot;</i>: <i class="s">&quot;editor,moderator&quot;</i>,
+  <i class="k">&quot;permissions&quot;</i>: [<i class="s">&quot;events:edit&quot;</i>],
+  <i class="k">&quot;pii_reveal&quot;</i>: <i class="s">false</i>,
+  <i class="k">&quot;acting_token&quot;</i>: <i class="s">&quot;opaque-string&quot;</i>
+}</code></pre></div>
+<div class="scroll"><table class="pair"><thead><tr><th>欄位</th><th>意思</th></tr></thead>
+<tbody><tr><td data-l="欄位"><code>id</code></td><td data-l="意思">固定不變的使用者 id，為數字或文字。以它識別身分</td></tr>
+<tr><td data-l="欄位"><code>email</code>、<code>name</code></td><td data-l="意思">顯示用的值。主機<strong>可</strong>把它們遮蔽為 <code>***</code>，因此插件<strong>不得</strong>依賴它們。需要電郵地址的插件要另行請求，見 <a href="#89-得知誰已登入">8.9</a></td></tr>
+<tr><td data-l="欄位"><code>role</code></td><td data-l="意思">以逗號分隔的角色名稱。每個主機都有 <code>admin</code>、<code>editor</code>、<code>moderator</code> 及 <code>viewer</code>，見核心協定<a href="cms-core-protocol.html#112-角色">第 11.2 節</a></td></tr>
+<tr><td data-l="欄位"><code>permissions</code></td><td data-l="意思">只包括<strong>此插件</strong>所宣告而該使用者擁有的權限</td></tr>
+<tr><td data-l="欄位"><code>pii_reveal</code></td><td data-l="意思">使用者可否在主機上看到受保護的欄位。它本身不給予插件任何權利，見 <a href="#88-看到真實的聯絡資料">8.8</a></td></tr>
+<tr><td data-l="欄位"><code>acting_token</code></td><td data-l="意思"><strong>選用</strong>。證明此使用者的請求，見 <a href="#46-代使用者行事">4.6</a></td></tr></tbody></table></div>
+<p>插件<strong>必須</strong>在檢查密鑰之後才信任此標頭，並<strong>必須</strong>根據 <code>permissions</code> 執行自己的權限檢查。主機授權的是進入插件，而非插件內的每個動作。</p>
+<h3 id="45-插件對主機的請求"><a href="#45-插件對主機的請求"><span class="n">4.5</span> 插件對主機的請求</a></h3>
+<div class="scroll"><table class="stack"><thead><tr><th>標頭</th><th>是否必要</th><th>值</th></tr></thead>
+<tbody><tr><td data-l="標頭"><code>x-plugin-id</code></td><td data-l="是否必要">是</td><td data-l="值">Manifest 的 <code>id</code></td></tr>
+<tr><td data-l="標頭"><code>x-plugin-secret</code></td><td data-l="是否必要">是</td><td data-l="值">配對密鑰</td></tr>
+<tr><td data-l="標頭"><code>x-acting-user-token</code></td><td data-l="是否必要">否</td><td data-l="值">正在處理的請求中的 <code>acting_token</code></td></tr>
+<tr><td data-l="標頭"><code>x-acting-user-id</code></td><td data-l="是否必要">否</td><td data-l="值">使用者 id。未經核實的聲稱，見 <a href="#46-代使用者行事">4.6</a></td></tr>
+<tr><td data-l="標頭"><code>x-mask-style</code></td><td data-l="是否必要">否</td><td data-l="值"><code>partial</code> 要求以部分遮蔽取代 <code>***</code>，見 <a href="#85-已遮蔽的值">8.5</a></td></tr></tbody></table></div>
+<p>身分驗證失敗：</p>
+<div class="scroll"><table class="stack"><thead><tr><th>狀態碼</th><th><code>error</code></th><th>原因</th></tr></thead>
+<tbody><tr><td data-l="狀態碼">400</td><td data-l="error"><code>missing_plugin_id</code></td><td data-l="原因">沒有 <code>x-plugin-id</code></td></tr>
+<tr><td data-l="狀態碼">403</td><td data-l="error"><code>unknown_plugin</code></td><td data-l="原因">未註冊、已停用或無法使用</td></tr>
+<tr><td data-l="狀態碼">403</td><td data-l="error"><code>forbidden</code></td><td data-l="原因">密鑰錯誤</td></tr>
+<tr><td data-l="狀態碼">503</td><td data-l="error"><code>plugin_api_unavailable</code></td><td data-l="原因">主機沒有此插件的密鑰</td></tr></tbody></table></div>
+<p>主機 API 的路由<strong>不得</strong>使用 cookie。</p>
+<h3 id="46-代使用者行事"><a href="#46-代使用者行事"><span class="n">4.6</span> 代使用者行事</a></h3>
+<p>當插件因已登入使用者的要求而呼叫主機時，<strong>應</strong>把該使用者的 <code>acting_token</code> 以 <code>x-acting-user-token</code> 送回。主機因此可以有憑據地把變更歸於某人、決定搜尋可配對甚麼（<a href="#86-搜尋已標示的欄位">8.6</a>），以及向該使用者收費（<a href="#106-點數">10.6</a>）。</p>
+<ul>
+<li>該 token 是不透明的。插件<strong>不得</strong>解析、儲存或把它寫入日誌。</li>
+<li>主機<strong>必須</strong>把 token 與租戶、插件、使用者及短暫的有效期綁定。<strong>建議</strong>為 15 分鐘。它<strong>應</strong>把 token 與工作階段綁定，並再次檢查使用者是否仍然啟用。</li>
+<li>單獨的 <code>x-acting-user-id</code> 只是插件自己的聲稱。主機<strong>必須</strong>把它記錄為未經核實，並<strong>可</strong>拒絕它。主機<strong>不得</strong>憑此聲稱向任何人收費。</li>
+<li>插件交給自己的佇列或背景工作、但在 token 有效期內完成的工作，可以附上該 token。<strong>不得</strong>把它儲存留待日後使用。</li>
+<li>排程及公開流程沒有行事使用者。插件<strong>不得</strong>虛構一個。</li>
+</ul>
+<div class="scroll"><table class="stack"><thead><tr><th>狀態碼</th><th><code>error</code></th><th>原因</th></tr></thead>
+<tbody><tr><td data-l="狀態碼">401</td><td data-l="error"><code>invalid_acting_token</code></td><td data-l="原因">已過期、格式錯誤，或與其他對象綁定</td></tr>
+<tr><td data-l="狀態碼">400</td><td data-l="error"><code>acting_user_conflict</code></td><td data-l="原因">Token 與 <code>x-acting-user-id</code> 不一致</td></tr>
+<tr><td data-l="狀態碼">401</td><td data-l="error"><code>acting_token_required</code></td><td data-l="原因">主機需要此使用者的證明</td></tr></tbody></table></div>
+<h2 id="5-manifest"><a href="#5-manifest"><span class="n">5.</span> Manifest</a></h2>
+<p><code>GET /__plugin/manifest</code> 回傳一個 JSON 物件。它<strong>必須</strong>公開，<strong>必須</strong>不含任何密鑰，並且<strong>必須</strong>不超過 256 KiB。主機<strong>應</strong>短暫快取它（<strong>建議</strong>為 60 秒）。</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;id&quot;</i>: <i class="s">&quot;events&quot;</i>,
+  <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Events&quot;</i>,
+  <i class="k">&quot;version&quot;</i>: <i class="s">&quot;1.4.0&quot;</i>,
+  <i class="k">&quot;protocolVersion&quot;</i>: <i class="s">1</i>,
+  <i class="k">&quot;trustLevel&quot;</i>: <i class="s">&quot;trusted-ui&quot;</i>,
+  <i class="k">&quot;autoTenant&quot;</i>: <i class="s">true</i>,
+  <i class="k">&quot;hooks&quot;</i>: [<i class="s">&quot;publish&quot;</i>, <i class="s">&quot;delete&quot;</i>],
+  <i class="k">&quot;nav&quot;</i>: [{ <i class="k">&quot;label&quot;</i>: <i class="s">&quot;Events&quot;</i>, <i class="k">&quot;href&quot;</i>: <i class="s">&quot;list&quot;</i>, <i class="k">&quot;permissions&quot;</i>: [<i class="s">&quot;events:view&quot;</i>] }],
+  <i class="k">&quot;permissions&quot;</i>: [
+    { <i class="k">&quot;value&quot;</i>: <i class="s">&quot;events:view&quot;</i>, <i class="k">&quot;label&quot;</i>: <i class="s">&quot;View events&quot;</i> },
+    { <i class="k">&quot;value&quot;</i>: <i class="s">&quot;events:edit&quot;</i>, <i class="k">&quot;label&quot;</i>: <i class="s">&quot;Edit events&quot;</i> }
+  ],
+  <i class="k">&quot;contentTypes&quot;</i>: {
+    <i class="k">&quot;blueprint&quot;</i>: {
+      <i class="k">&quot;event&quot;</i>: [<i class="s">&quot;name&quot;</i>, <i class="s">&quot;@date&quot;</i>, <i class="s">&quot;*venue&quot;</i>, { <i class="k">&quot;speakers&quot;</i>: [<i class="s">&quot;@email&quot;</i>, <i class="s">&quot;name&quot;</i>] }]
+    },
+    <i class="k">&quot;readTypes&quot;</i>: [<i class="s">&quot;contact&quot;</i>]
+  }
+}</code></pre></div>
+<p>主機<strong>必須</strong>忽略它不認識的欄位。</p>
+<h3 id="51-身分欄位"><a href="#51-身分欄位"><span class="n">5.1</span> 身分欄位</a></h3>
+<div class="scroll"><table class="stack"><thead><tr><th>欄位</th><th>類型</th><th>規則</th></tr></thead>
+<tbody><tr><td data-l="欄位"><code>id</code></td><td data-l="類型">string</td><td data-l="規則"><strong>必需</strong>。<code>^[a-z][a-z0-9-]{0,63}$</code>。永久不變</td></tr>
+<tr><td data-l="欄位"><code>name</code></td><td data-l="類型">string</td><td data-l="規則"><strong>必需</strong>。1 至 200 個字元</td></tr>
+<tr><td data-l="欄位"><code>version</code></td><td data-l="類型">string</td><td data-l="規則"><strong>必需</strong>。1 至 100 個字元。<strong>建議</strong>採用 SemVer</td></tr>
+<tr><td data-l="欄位"><code>protocolVersion</code></td><td data-l="類型">integer</td><td data-l="規則"><strong>選用</strong>，但<strong>建議</strong>提供。插件所用的協定版本，預設為 1，見 <a href="#161-插件說明其版本">16.1</a></td></tr>
+<tr><td data-l="欄位"><code>workerVersion</code></td><td data-l="類型">string 或 <code>{ id, tag?, timestamp? }</code></td><td data-l="規則"><strong>選用</strong>的部署修訂版本，用以更新已快取的檢視及資源。沒有時採用 <code>version</code></td></tr></tbody></table></div>
+<h3 id="52-行為欄位"><a href="#52-行為欄位"><span class="n">5.2</span> 行為欄位</a></h3>
+<p>全部為<strong>選用</strong>。</p>
+<div class="scroll"><table class="stack"><thead><tr><th>欄位</th><th>類型</th><th>意思</th></tr></thead>
+<tbody><tr><td data-l="欄位"><code>trustLevel</code></td><td data-l="類型">string</td><td data-l="意思"><code>server-only</code>、<code>sandboxed-ui</code> 或 <code>trusted-ui</code>，見 <a href="#53-信任級別">5.3</a></td></tr>
+<tr><td data-l="欄位"><code>capabilities</code></td><td data-l="類型">string[]</td><td data-l="意思">需要另行批准的額外能力。已定義的有：<code>taxonomy:create</code>、<code>publish:trigger</code>、<code>identity:email</code>（<a href="#89-得知誰已登入">8.9</a>），以及後接頁面類型的 <code>lookup:</code>（<a href="#87-查找電郵地址">8.7</a>）或 <code>reveal:</code>（<a href="#88-看到真實的聯絡資料">8.8</a>）。<code>reveal:*</code> 要求任何類型</td></tr>
+<tr><td data-l="欄位"><code>hooks</code></td><td data-l="類型">string[]</td><td data-l="意思"><code>create</code>、<code>submission</code>、<code>update</code>、<code>publish</code>、<code>unpublish</code>、<code>delete</code> 中的任何一個</td></tr>
+<tr><td data-l="欄位"><code>publishTarget</code></td><td data-l="類型">boolean</td><td data-l="意思">接收發佈內容，見第 <a href="#12-發佈目標">12</a> 節</td></tr>
+<tr><td data-l="欄位"><code>autoPublishTypes</code></td><td data-l="類型">string[]</td><td data-l="意思">一旦已發佈，主機便在儲存時重新發佈的自有類型</td></tr>
+<tr><td data-l="欄位"><code>autoTenant</code></td><td data-l="類型">boolean</td><td data-l="意思">支援登記，見第 <a href="#7-租戶登記">7</a> 節</td></tr>
+<tr><td data-l="欄位"><code>tenantVars</code></td><td data-l="類型">string[]</td><td data-l="意思">管理員可按租戶設定的插件設定名稱，見 <a href="#58-租戶變數">5.8</a></td></tr>
+<tr><td data-l="欄位"><code>nav</code></td><td data-l="類型">object[]</td><td data-l="意思">後台導覽，見 <a href="#54-導覽">5.4</a></td></tr>
+<tr><td data-l="欄位"><code>permissions</code></td><td data-l="類型">object[]</td><td data-l="意思">插件權限，見 <a href="#55-權限">5.5</a></td></tr>
+<tr><td data-l="欄位"><code>assets</code></td><td data-l="類型">object[]</td><td data-l="意思">瀏覽器的指令碼及樣式，見 <a href="#56-資源">5.6</a></td></tr>
+<tr><td data-l="欄位"><code>fieldTypes</code></td><td data-l="類型"><code>{ type }[]</code></td><td data-l="意思">編輯器的欄位顯示方式，見 <a href="#136-欄位類型">13.6</a></td></tr>
+<tr><td data-l="欄位"><code>editViews</code>、<code>newViews</code>、<code>readViews</code></td><td data-l="類型">string[]</td><td data-l="意思">由插件顯示其檢視的頁面類型，見第 <a href="#14-編輯建立及閱讀檢視">14</a> 節</td></tr>
+<tr><td data-l="欄位"><code>i18n</code></td><td data-l="類型">boolean</td><td data-l="意思">插件連同其檢視提供 <code>locales/&lt;code&gt;.json</code></td></tr>
+<tr><td data-l="欄位"><code>contentTypes</code></td><td data-l="類型">object</td><td data-l="意思">內容宣告，見 <a href="#57-內容類型">5.7</a></td></tr>
+<tr><td data-l="欄位"><code>filePrefixes</code></td><td data-l="類型">string[]</td><td data-l="意思">檔案儲存範圍，見 <a href="#59-檔案前綴">5.9</a></td></tr>
+<tr><td data-l="欄位"><code>limits</code></td><td data-l="類型">object[]</td><td data-l="意思">配額，見 <a href="#105-限額">10.5</a></td></tr>
+<tr><td data-l="欄位"><code>credits</code></td><td data-l="類型">object[]</td><td data-l="意思">價格，見 <a href="#106-點數">10.6</a></td></tr>
+<tr><td data-l="欄位"><code>portableConfigFields</code></td><td data-l="類型">string[]</td><td data-l="意思">可安全放入設定匯出檔的插件設定欄位名稱</td></tr></tbody></table></div>
+<p>採用 snake_case 的 <code>trust_level</code>、<code>auto_tenant</code>、<code>tenant_vars</code> 及 <code>worker_version_id</code> 是舊有別名。主機<strong>應</strong>接受它們。新插件<strong>不應</strong>使用它們。</p>
+<h3 id="53-信任級別"><a href="#53-信任級別"><span class="n">5.3</span> 信任級別</a></h3>
+<div class="scroll"><table class="stack"><thead><tr><th>級別</th><th>意思</th><th><strong>不得</strong>宣告</th></tr></thead>
+<tbody><tr><td data-l="級別"><code>server-only</code></td><td data-l="意思">完全沒有介面</td><td data-l="不得宣告"><code>nav</code>、<code>assets</code>、<code>editViews</code>、<code>newViews</code>、<code>readViews</code></td></tr>
+<tr><td data-l="級別"><code>sandboxed-ui</code></td><td data-l="意思">頁面在隔離的、origin 不透明的框架內執行。頂層請求只限 <code>GET</code> 及 <code>HEAD</code></td><td data-l="不得宣告"><code>editViews</code>、<code>newViews</code>、<code>readViews</code></td></tr>
+<tr><td data-l="級別"><code>trusted-ui</code></td><td data-l="意思">頁面在後台介面之內顯示</td><td data-l="不得宣告">無</td></tr></tbody></table></div>
+<p><code>trusted-ui</code> <strong>必須</strong>經管理員明確授予。在授予之前，主機<strong>必須</strong>把插件當作 <code>sandboxed-ui</code>，並忽略 <code>fieldTypes</code>、<code>editViews</code>、<code>newViews</code> 及 <code>readViews</code>。沒有 <code>trustLevel</code> 的是舊式 manifest，會當作請求 <code>trusted-ui</code>。</p>
+<h3 id="54-導覽"><a href="#54-導覽"><span class="n">5.4</span> 導覽</a></h3>
+<div class="code"><pre tabindex="0"><code class="ts">{ label: string, href: string, roles?: string[], permissions?: string[], group?: <i class="s">&quot;settings&quot;</i> }</code></pre></div>
+<p><code>href</code> 相對於插件的後台根路徑。<code>&quot;list&quot;</code> 會開啟 <code>/admin/plugins/&lt;id&gt;/list</code>。如有指明角色或權限，則只向擁有其中之一的使用者顯示該項目。隱藏項目並不是存取控制；插件仍<strong>必須</strong>在路由上檢查權限。</p>
+<h3 id="55-權限"><a href="#55-權限"><span class="n">5.5</span> 權限</a></h3>
+<div class="code"><pre tabindex="0"><code class="ts">{ value: string, label: string }</code></pre></div>
+<p><code>value</code> <strong>必須</strong>為 <code>&lt;id&gt;:&lt;suffix&gt;</code>，其中 <code>&lt;id&gt;</code> 是插件的 id，而 <code>&lt;suffix&gt;</code> 符合 <code>^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$</code>。主機<strong>必須</strong>捨棄不屬於該插件命名空間的條目，並<strong>必須</strong>至少接受首 32 個條目。管理員在主機上把這些權限分配給角色。</p>
+<h3 id="56-資源"><a href="#56-資源"><span class="n">5.6</span> 資源</a></h3>
+<div class="code"><pre tabindex="0"><code class="ts">{ path: string, label?: string, editorTypes?: string[] }</code></pre></div>
+<p><code>path</code> 位於插件的 origin，例如 <code>/assets/editor.js</code>。<code>editorTypes</code> 要求在主機原生編輯器中，為這些頁面類型載入該資源。</p>
+<p>資源在管理員批准之前<strong>不得</strong>在瀏覽器中執行。批准時，主機記錄其位元組的 SHA-384 雜湊值。如其後位元組有所不同，主機<strong>必須</strong>拒絕提供該資源（<code>409</code>），直至再次獲批准。</p>
+<h3 id="57-內容類型"><a href="#57-內容類型"><span class="n">5.7</span> 內容類型</a></h3>
+<div class="scroll"><table class="stack"><thead><tr><th>欄位</th><th>類型</th><th>意思</th></tr></thead>
+<tbody><tr><td data-l="欄位"><code>blueprint</code></td><td data-l="類型"><code>{ [type]: Entry[] }</code></td><td data-l="意思">此插件擁有的頁面類型，見 <a href="#83-blueprint-條目">8.3</a></td></tr>
+<tr><td data-l="欄位"><code>blocks</code></td><td data-l="類型"><code>{ [name]: Entry[] }</code></td><td data-l="意思">區塊類型</td></tr>
+<tr><td data-l="欄位"><code>blockLists</code></td><td data-l="類型"><code>{ [type]: string[] }</code></td><td data-l="意思">某頁面類型可用的區塊</td></tr>
+<tr><td data-l="欄位"><code>taxonomies</code></td><td data-l="類型"><code>{ [slug]: name }</code></td><td data-l="意思">標籤組別</td></tr>
+<tr><td data-l="欄位"><code>taxonomyLists</code></td><td data-l="類型"><code>{ [type]: string[] }</code></td><td data-l="意思">某頁面類型可用的分類</td></tr>
+<tr><td data-l="欄位"><code>readTypes</code></td><td data-l="類型">string[]</td><td data-l="意思">要讀取的委託類型。<code>&quot;*&quot;</code> 要求全部</td></tr>
+<tr><td data-l="欄位"><code>writeTypes</code></td><td data-l="類型">string[]</td><td data-l="意思">要讀取及寫入的委託類型。<code>&quot;*&quot;</code> 要求全部</td></tr>
+<tr><td data-l="欄位"><code>publishLect</code></td><td data-l="類型"><code>{ [type]: { keep?: string[], drop?: string[] } }</code></td><td data-l="意思">要發佈或扣起的欄位</td></tr>
+<tr><td data-l="欄位"><code>sensitiveFields</code></td><td data-l="類型">object</td><td data-l="意思">儲存時要保護的欄位，見下文</td></tr></tbody></table></div>
+<p>頁面類型的 slug <strong>必須</strong>符合 <code>^[a-z][a-z0-9_-]{0,63}$</code>，並且<strong>不得</strong>為 <code>__proto__</code>、<code>prototype</code> 或 <code>constructor</code>。<code>&quot;*&quot;</code> 只是一個範圍。它<strong>不得</strong>在請求中用作頁面類型。</p>
+<p><code>publishLect</code> 只適用於自有類型。如兩份清單都有，以 <code>keep</code> 為準。使用 <code>keep</code> 時，<code>_type</code> 及 <code>_pointers</code> 亦會保留。其他鍵則不會，因此要發佈區塊的類型<strong>必須</strong>列出 <code>_blocks</code>。</p>
+<p><code>sensitiveFields</code> 宣告自有類型中的個人或健康資料：</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;guest&quot;</i>: {
+    <i class="k">&quot;publish&quot;</i>: <i class="s">&quot;strip&quot;</i>,
+    <i class="k">&quot;fields&quot;</i>: {
+      <i class="k">&quot;email&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;pii&quot;</i>, <i class="k">&quot;search&quot;</i>: <i class="s">&quot;exact&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;email&quot;</i> },
+      <i class="k">&quot;visits[*].note&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;phi&quot;</i> }
+    }
+  }
+}</code></pre></div>
+<div class="scroll"><table class="pair"><thead><tr><th>鍵</th><th>值</th></tr></thead>
+<tbody><tr><td data-l="鍵"><code>publish</code></td><td data-l="值"><code>strip</code>（預設）或 <code>ciphertext</code></td></tr>
+<tr><td data-l="鍵"><code>fields</code></td><td data-l="值">1 至 64 個 lect 路徑，最多四段，其中 <code>[*]</code> 表示可重複欄位</td></tr>
+<tr><td data-l="鍵"><code>class</code></td><td data-l="值"><code>pii</code> 或 <code>phi</code></td></tr>
+<tr><td data-l="鍵"><code>search</code></td><td data-l="值"><code>none</code>（預設）、<code>exact</code>、<code>ngram</code> 或 <code>exact+ngram</code>。<code>phi</code> 只容許 <code>none</code> 及 <code>exact</code></td></tr>
+<tr><td data-l="鍵"><code>kind</code></td><td data-l="值"><code>text</code>、<code>name</code>、<code>email</code>、<code>phone</code> 或 <code>id</code></td></tr></tbody></table></div>
+<p>支援儲存保護的主機<strong>必須</strong>加密這些欄位，<strong>必須</strong>在 API 讀取時遮蔽它們，並且<strong>必須</strong>永不發佈 <code>phi</code>。不支援的主機<strong>必須</strong>拒絕該 manifest 或警告管理員。它<strong>不得</strong>不作聲地忽略該宣告。</p>
+<p>只有在插件有回應時才能取得 manifest，而插件可隨時更改它。兩種情況都不可令資料外洩，因此主機<strong>必須</strong>為每個自有類型保存自己的一份 <code>publishLect</code> 及 <code>sensitiveFields</code> 副本：</p>
+<ul>
+<li>當插件無法連接或已停用，或不再宣告該類型時，主機<strong>必須</strong>採用該副本。</li>
+<li>如主機沒有某個插件可寫入類型的副本，亦無法判斷該插件是否擁有它，則<strong>必須</strong>拒絕發佈該類型的頁面。</li>
+<li>新增或收緊的標示即時生效。</li>
+<li>移除或放寬的標示，在管理員批准之前<strong>不得</strong>生效（<a href="#63-批准">6.3</a>）。放寬是指由 <code>phi</code> 改為 <code>pii</code>，或由 <code>strip</code> 改為 <code>ciphertext</code>。</li>
+</ul>
+<p><code>publishLect</code> 的變更毋須批准即可生效。</p>
+<h3 id="58-租戶變數"><a href="#58-租戶變數"><span class="n">5.8</span> 租戶變數</a></h3>
+<p><code>tenantVars</code> 列出最多 64 個不重複的名稱，須符合 <code>^[A-Z][A-Z0-9_]{0,127}$</code>。管理員可經 <a href="#74-輪換撤銷及設定">7.4</a> 的路由為每個名稱設定值。沒有值的設定採用插件自己的值。</p>
+<p>插件<strong>不得</strong>把自己的值複製到租戶的記錄，亦不可把任何值送回主機。這些值往往是憑證，而進行登記的人將能讀取它們。</p>
+<p>以下名稱為保留名稱：<code>CMS_URL</code>、<code>PLUGIN_SECRET</code>、<code>SIGN_KEY</code>、<code>PUBLIC_BASE_URL</code>、<code>CMS_TENANT_ID</code>、<code>CMS_TENANT_REF</code>、<code>CMS_TENANT_LEGACY</code>、<code>TENANTS</code>。</p>
+<h3 id="59-檔案前綴"><a href="#59-檔案前綴"><span class="n">5.9</span> 檔案前綴</a></h3>
+<p>最多 32 個不重複的文字，每個最長 1024 位元組，並以 <code>/</code> 結尾。每一段<strong>必須</strong>符合 <code>^[A-Za-z0-9][A-Za-z0-9._-]*$</code>。</p>
+<h3 id="510-驗證"><a href="#510-驗證"><span class="n">5.10</span> 驗證</a></h3>
+<p>身分欄位、協定版本、信任級別、blueprint 鍵、敏感欄位、租戶變數或檔案前綴無效，或所宣告的集合屬錯誤的 JSON 類型，都會令整份 manifest 無效。主機<strong>不得</strong>執行 manifest 無效的插件。<code>permissions</code>、<code>limits</code> 及 <code>credits</code> 內格式錯誤的條目會逐一捨棄。</p>
+<h2 id="6-註冊身分與批准"><a href="#6-註冊身分與批准"><span class="n">6.</span> 註冊、身分與批准</a></h2>
+<h3 id="61-註冊"><a href="#61-註冊"><span class="n">6.1</span> 註冊</a></h3>
+<p>管理員以基本網址註冊插件。主機取得 manifest，向管理員顯示它所請求的內容，建立配對密鑰，並儲存該註冊。新註冊<strong>應</strong>以停用狀態開始。</p>
+<h3 id="62-身分"><a href="#62-身分"><span class="n">6.2</span> 身分</a></h3>
+<p>Manifest 的 <code>id</code> 只是提供該網址的一方的聲稱。主機<strong>必須</strong>：</p>
+<ol>
+<li>在首次解析時把該 <code>id</code> 與註冊綁定。</li>
+<li>只容許每個 <code>id</code> 屬於一個註冊。</li>
+<li>如插件其後提供不同的 <code>id</code>，便把它下線，直至管理員重新批准。重新批准<strong>必須</strong>撤銷先前身分的批准。</li>
+</ol>
+<h3 id="63-批准"><a href="#63-批准"><span class="n">6.3</span> 批准</a></h3>
+<p>以下每一項都是管理員的獨立決定。主機<strong>不得</strong>由其中一項推斷另一項。</p>
+<div class="scroll"><table class="pair"><thead><tr><th>請求</th><th>給予</th></tr></thead>
+<tbody><tr><td data-l="請求"><code>blueprint</code> 中的自有類型</td><td data-l="給予">定義、讀取及寫入該類型</td></tr>
+<tr><td data-l="請求"><code>readTypes</code> 條目</td><td data-l="給予">讀取該類型</td></tr>
+<tr><td data-l="請求"><code>writeTypes</code> 條目</td><td data-l="給予">讀取及寫入該類型</td></tr>
+<tr><td data-l="請求"><code>assets</code> 條目</td><td data-l="給予">向瀏覽器提供完全相同的該等位元組</td></tr>
+<tr><td data-l="請求"><code>filePrefixes</code> 條目</td><td data-l="給予">獨家使用該前綴及其下的一切</td></tr>
+<tr><td data-l="請求"><code>capabilities</code> 條目</td><td data-l="給予">該項能力</td></tr>
+<tr><td data-l="請求"><code>publishTarget</code>，就一個或所有頁面類型</td><td data-l="給予">接收該類型的已發佈頁面，見 <a href="#121-目標接收甚麼">12.1</a></td></tr>
+<tr><td data-l="請求"><code>publishTarget</code>，就聯絡資料</td><td data-l="給予">接收未遮蔽的電郵地址及電話號碼，見 <a href="#121-目標接收甚麼">12.1</a></td></tr>
+<tr><td data-l="請求"><code>trusted-ui</code></td><td data-l="給予">在後台介面之內顯示</td></tr>
+<tr><td data-l="請求">放寬或缺少的 <code>sensitiveFields</code> 標示，就一個類型</td><td data-l="給予">減少對該等欄位的保護，見 <a href="#57-內容類型">5.7</a></td></tr></tbody></table></div>
+<ul>
+<li>有效的寫入範圍，是已批准的自有類型加上已批准的 <code>writeTypes</code>。有效的讀取範圍再加上已批准的 <code>readTypes</code>。</li>
+<li>批准或宣告任何一項被移除時，存取<strong>必須</strong>停止。</li>
+<li>插件<strong>不得</strong>重新定義屬於主機或另一插件的類型。</li>
+<li>兩個插件<strong>不得</strong>持有相同或互相包含的檔案前綴。</li>
+<li>取消註冊插件時，<strong>必須</strong>移除其批准及已儲存的狀態。這包括按 <a href="#57-內容類型">5.7</a> 保存的規則，因此主機不再限制其頁面類型發佈的內容。</li>
+<li>對放寬標示的批准，<strong>必須</strong>只涵蓋管理員所看到的宣告。如 manifest 其後有所改變，主機<strong>必須</strong>拒絕該批准。</li>
+<li>插件<strong>不得</strong>能夠自行提交決定。它的頁面與主機共用 origin，因此其 HTML 中的表單會帶著管理員的工作階段到達，並通過同源檢查。主機<strong>必須</strong>要求證明請求來自它自己的批准頁面，例如與工作階段綁定的 token，並且<strong>不得</strong>把該 token 放在任何顯示插件 HTML 的頁面上。這適用於所有註冊、批准或設定插件的路由。</li>
+</ul>
+<p>超出已批准範圍的請求<strong>必須</strong>回應 <code>403</code>：</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;error&quot;</i>: <i class="s">&quot;forbidden_page_type&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;contact&quot;</i>, <i class="k">&quot;message&quot;</i>: <i class="s">&quot;...&quot;</i> }</code></pre></div>
+<p>插件<strong>應</strong>向管理員顯示 <code>message</code>，因為解決方法是給予批准，而非更改插件的設定。</p>
+<h2 id="7-租戶登記"><a href="#7-租戶登記"><span class="n">7.</span> 租戶登記</a></h2>
+<p><em>模組：Enrollment。</em> 插件<strong>可</strong>以一次部署為多個主機服務。登記程序把配對密鑰交給插件，毋須由營運者抄寫。沒有此模組的主機及插件則以人手設定。</p>
+<h3 id="71-次序"><a href="#71-次序"><span class="n">7.1</span> 次序</a></h3>
+<figure class="seq" aria-label="登記次序">
+<div class="heads" aria-hidden="true"><b>管理員</b><b>主機</b><b>插件</b></div>
+<ol>
+<li class="a-h"><span class="sr">管理員至主機: </span><span>連接</span></li>
+<li class="h"><span class="sr">主機: </span><span>建立票據，只儲存其雜湊值</span></li>
+<li class="h-p"><span class="sr">主機至插件: </span><span><code>POST /__plugin<wbr>/tenants<wbr>/enroll</code> <code>{ tenant, plugin_id, ticket }</code></span></li>
+<li class="p"><span class="sr">插件: </span><span>驗證租戶的 origin</span></li>
+<li class="p-h"><span class="sr">插件至主機: </span><span><code>POST /__cms<wbr>/tenant<wbr>/claim</code> <code>{ ticket, plugin_id }</code></span></li>
+<li class="h"><span class="sr">主機: </span><span>使用票據</span></li>
+<li class="h-p"><span class="sr">主機至插件: </span><span><code>{ tenant, cms_url, secret }</code></span></li>
+<li class="p"><span class="sr">插件: </span><span>核實後儲存</span></li>
+<li class="p-h"><span class="sr">插件至主機: </span><span><code>200 { ok: true, ... }</code></span></li>
+</ol>
+</figure><p>插件會自行聯絡所聲稱的 origin，因此謊報自己是哪個主機的呼叫者不會得到任何好處。</p>
+<h3 id="72-post-__plugintenantsenroll"><a href="#72-post-__plugintenantsenroll"><span class="n">7.2</span> <code>POST /__plugin/tenants/enroll</code></a></h3>
+<p>不帶任何密鑰。</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;tenant&quot;</i>: <i class="s">&quot;https://cms.example.com&quot;</i>,
+  <i class="k">&quot;plugin_id&quot;</i>: <i class="s">&quot;events&quot;</i>,
+  <i class="k">&quot;ticket&quot;</i>: <i class="s">&quot;64 lower-case hex characters&quot;</i>
+}</code></pre></div>
+<p>票據<strong>必須</strong>有 256 位元的熵、只可使用一次、在五分鐘內到期、只以雜湊值形式儲存，並與插件 id 及已註冊的網址綁定。</p>
+<p>插件<strong>必須</strong>驗證 <code>tenant</code> 是公開的 HTTPS origin，並且<strong>必須</strong>只在其營運者已列出該 origin 時才登記新租戶。如沒有清單，則只有它已持有的租戶可再次登記。它<strong>應</strong>限制請求頻率。它<strong>必須</strong>忽略不認識的成員：較早的草案會傳送 <code>tenant_vars</code>。成功時它回應：</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;ok&quot;</i>: <i class="s">true</i>, <i class="k">&quot;tenant&quot;</i>: <i class="s">&quot;https://cms.example.com&quot;</i>, <i class="k">&quot;ref&quot;</i>: <i class="s">&quot;3f2a91c04be7d815&quot;</i>, <i class="k">&quot;rotated&quot;</i>: <i class="s">false</i> }</code></pre></div>
+<p><code>ref</code> 是租戶 id 的 SHA-256 的首 16 個十六進制字元。它可在插件的公開網址中識別租戶，而不透露其 origin。它不是密鑰，亦不授予任何權利。</p>
+<div class="scroll"><table class="pair"><thead><tr><th>狀態碼</th><th><code>error</code></th></tr></thead>
+<tbody><tr><td data-l="狀態碼">400</td><td data-l="error"><code>bad_request</code></td></tr>
+<tr><td data-l="狀態碼">403</td><td data-l="error"><code>enrollment_rejected</code></td></tr>
+<tr><td data-l="狀態碼">405</td><td data-l="error"><code>method_not_allowed</code></td></tr>
+<tr><td data-l="狀態碼">409</td><td data-l="error"><code>rotation_not_allowed</code>、<code>new_tenants_not_allowed</code>、<code>tenant_limit_reached</code></td></tr>
+<tr><td data-l="狀態碼">429</td><td data-l="error"><code>rate_limited</code></td></tr>
+<tr><td data-l="狀態碼">501</td><td data-l="error"><code>enrollment_unavailable</code></td></tr></tbody></table></div>
+<p>本節的插件錯誤採用 <code>{ &quot;ok&quot;: false, &quot;error&quot;: &quot;...&quot; }</code> 的形式。</p>
+<h3 id="73-post-__cmstenantclaim"><a href="#73-post-__cmstenantclaim"><span class="n">7.3</span> <code>POST /__cms/tenant/claim</code></a></h3>
+<p>傳送時附有 <code>x-plugin-id</code>，但不帶密鑰。主體最大為 4 KiB。</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;ticket&quot;</i>: <i class="s">&quot;...&quot;</i>, <i class="k">&quot;plugin_id&quot;</i>: <i class="s">&quot;events&quot;</i> }</code></pre></div>
+<p>回應為 <code>200</code>，並附有 <code>cache-control: no-store</code>：</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;tenant&quot;</i>: <i class="s">&quot;https://cms.example.com&quot;</i>,
+  <i class="k">&quot;cms_url&quot;</i>: <i class="s">&quot;https://cms.example.com&quot;</i>,
+  <i class="k">&quot;plugin_id&quot;</i>: <i class="s">&quot;events&quot;</i>,
+  <i class="k">&quot;secret&quot;</i>: <i class="s">&quot;...&quot;</i>
+}</code></pre></div>
+<div class="scroll"><table class="pair"><thead><tr><th>狀態碼</th><th><code>error</code></th></tr></thead>
+<tbody><tr><td data-l="狀態碼">400</td><td data-l="error"><code>bad_request</code></td></tr>
+<tr><td data-l="狀態碼">403</td><td data-l="error"><code>unknown_plugin</code>、<code>invalid_ticket</code></td></tr>
+<tr><td data-l="狀態碼">503</td><td data-l="error"><code>enrollment_unavailable</code>、<code>audit_unavailable</code></td></tr></tbody></table></div>
+<p>主機<strong>必須</strong>以不可分割的方式使用票據，令兩個同時進行的領取不會同時成功。插件在儲存結果之前，<strong>必須</strong>檢查 <code>tenant</code> 及 <code>plugin_id</code> 與其請求相符、<code>cms_url</code> 位於該租戶的 origin，以及 <code>secret</code> 至少有 32 個字元。</p>
+<h3 id="74-輪換撤銷及設定"><a href="#74-輪換撤銷及設定"><span class="n">7.4</span> 輪換、撤銷及設定</a></h3>
+<p>再次登記會輪換密鑰。插件<strong>必須</strong>保留該租戶的簽署金鑰、公開網址及變數。如插件快取租戶記錄，則在快取期間，舊憑證可能失效，亦可能仍然有效。</p>
+<p><code>POST /__plugin/tenants/revoke</code> 需經驗證。它刪除租戶記錄並回應 <code>{ &quot;ok&quot;: true, &quot;tenant&quot;: &quot;...&quot; }</code>；如租戶固定寫在插件自己的設定中，則回應 <code>409 legacy_tenant</code>。</p>
+<p><code>GET</code> 及 <code>PUT /__plugin/tenants/config</code> 為<strong>選用</strong>，並需經驗證。它們讓管理員管理該租戶的變數。變數只可寫入：插件<strong>不得</strong>回傳任何值，主機亦<strong>不得</strong>顯示任何值。</p>
+<ul>
+<li><code>GET</code> 回應 <code>{ &quot;ok&quot;: true, &quot;tenant&quot;: &quot;...&quot;, &quot;vars&quot;: { &quot;NAME&quot;: &quot;&quot; }, &quot;configured&quot;: [&quot;NAME&quot;] }</code>。<code>configured</code> 列出此租戶已有值的名稱。<code>vars</code> 內的每個值均為空白。</li>
+<li><code>PUT</code> 接收 <code>{ &quot;vars&quot;: { &quot;NAME&quot;: &quot;value&quot; }, &quot;clear&quot;: [&quot;OTHER&quot;] }</code>。它設定 <code>vars</code> 中有值的名稱，並移除 <code>clear</code> 中的名稱。空白或 <code>null</code> 值不作任何改變，因此儲存表單時毋須重新輸入密鑰。</li>
+<li>錯誤：400 <code>invalid_vars</code>、<code>invalid_variable</code>、<code>invalid_value</code>；404 <code>tenant_not_found</code>；409 或 501 <code>tenant_config_unavailable</code>；413 <code>value_too_large</code>。</li>
+</ul>
+<h2 id="8-內容模型"><a href="#8-內容模型"><span class="n">8.</span> 內容模型</a></h2>
+<p>第 <a href="#81-頁面">8.1</a> 至 <a href="#84-合併規則">8.4</a> 節由 <a href="cms-core-protocol.html">CMS 核心協定</a>版本 1 定義。主機<strong>必須</strong>遵從該文件。插件<strong>必須</strong>遵從該文件對頁面、lect、blueprint 及合併的規定。本節其餘部分關於兩者之間的呼叫。</p>
+<h3 id="81-頁面"><a href="#81-頁面"><span class="n">8.1</span> 頁面</a></h3>
+<p>本文件中的 <code>Page</code> 即核心協定<a href="cms-core-protocol.html#4-頁面">第 4 節</a>的物件。該節亦涵蓋 slug、發佈時段及上層頁面。</p>
+<h3 id="82-lect"><a href="#82-lect"><span class="n">8.2</span> Lect</a></h3>
+<p>頁面的 <code>lect</code> 由核心協定<a href="cms-core-protocol.html#5-lect">第 5 節</a>定義：屬性、多語欄位、指標、可重複欄位及區塊。</p>
+<p>插件可能在得知主機使用哪些語言之前便寫入內容。這時它<strong>應</strong>使用每個主機都支援的語言代碼 <code>mis</code>。<code>GET /content-meta</code>（<a href="#910-get-content-meta">9.10</a>）會列出各語言。</p>
+<h3 id="83-blueprint-條目"><a href="#83-blueprint-條目"><span class="n">8.3</span> Blueprint 條目</a></h3>
+<p>Blueprint 的條目，以及主機如何據此為新頁面填入初始內容，由核心協定<a href="cms-core-protocol.html#6-blueprint">第 6 節</a>定義。</p>
+<p>新頁面的每個可重複欄位都以一個空項目開始。插件<strong>必須</strong>忽略沒有實際值的項目，並且<strong>不得</strong>以陣列的長度作為有資料的證據。</p>
+<h3 id="84-合併規則"><a href="#84-合併規則"><span class="n">8.4</span> 合併規則</a></h3>
+<p>主機按核心協定<a href="cms-core-protocol.html#7-合併">第 7 節</a>把部分 lect 合併到已儲存的 lect。要加入或移除陣列中的項目，插件<strong>必須</strong>傳送完整的陣列。</p>
+<h3 id="85-已遮蔽的值"><a href="#85-已遮蔽的值"><span class="n">8.5</span> 已遮蔽的值</a></h3>
+<p>主機<strong>可</strong>在 API 回應中遮蔽個人資料。預設的遮蔽是 <code>***</code>，沒有插件會誤以為它是值。管理員可讓插件看到某頁面類型的真實值，見 <a href="#88-看到真實的聯絡資料">8.8</a>。頁面被遮蔽時，<code>name</code> 及 <code>slug</code> 亦可能被遮蔽。</p>
+<p>向人顯示記錄的插件，可傳送 <code>x-mask-style: partial</code> 以便分辨各記錄。不支援部分遮蔽的主機會忽略該標頭，並傳送 <code>***</code>。支援的主機<strong>必須</strong>使用以下格式：</p>
+<div class="scroll"><table class="pair"><thead><tr><th>值</th><th>部分遮蔽</th></tr></thead>
+<tbody><tr><td data-l="值">電郵地址</td><td data-l="部分遮蔽"><code>@</code> 之前的部分，以及網域的第一段，各自作為一個單元遮蔽。網域其餘部分保留</td></tr>
+<tr><td data-l="值">姓名</td><td data-l="部分遮蔽">每個字詞作為一個單元遮蔽。字詞之間的空格及 <code>·</code> 保留</td></tr>
+<tr><td data-l="值">電話號碼</td><td data-l="部分遮蔽">先移除空格，然後把整個號碼作為一個單元遮蔽</td></tr>
+<tr><td data-l="值">頁面的 <code>slug</code></td><td data-l="部分遮蔽"><code>***</code></td></tr>
+<tr><td data-l="值">受保護欄位，見 <a href="#57-內容類型">5.7</a></td><td data-l="部分遮蔽"><code>***</code></td></tr>
+<tr><td data-l="值">任何其他已遮蔽的值</td><td data-l="部分遮蔽"><code>***</code></td></tr></tbody></table></div>
+<p>單元按其長度及內容遮蔽：</p>
+<div class="scroll"><table class="stack"><thead><tr><th>單元</th><th>遮蔽方式</th><th>例子</th></tr></thead>
+<tbody><tr><td data-l="單元">1 至 4 個字元</td><td data-l="遮蔽方式">第一個字元，然後 <code>***</code></td><td data-l="例子"><code>jane</code> 變為 <code>j***</code></td></tr>
+<tr><td data-l="單元">5 個或以上，並有 <code>A</code> 至 <code>Z</code> 的字母（不論大小寫）</td><td data-l="遮蔽方式">首兩個字元、<code>***</code>、最後一個字元</td><td data-l="例子"><code>alice</code> 變為 <code>al***e</code></td></tr>
+<tr><td data-l="單元">5 個或以上，並沒有字母</td><td data-l="遮蔽方式">第一個字元、<code>***</code>、最後一個字元</td><td data-l="例子"><code>55550123</code> 變為 <code>5***3</code></td></tr></tbody></table></div>
+<p>因此 <code>jane@example.com</code> 變為 <code>j***@ex***e.com</code>，而 <code>Jane Example</code> 變為 <code>J*** Ex***e</code>。載有多個地址的欄位並不是一個地址，因此變為 <code>***</code>。</p>
+<ul>
+<li>原封不動送回的遮蔽值，不論採用哪種方式，都<strong>必須</strong>讓已儲存的值保持原狀，令「讀取、修改、寫回」是安全的。</li>
+<li><code>if_lect</code> 快照以傳送它的請求所用的方式比較。插件<strong>必須</strong>在讀取及寫入時傳送相同的 <code>x-mask-style</code>。</li>
+<li>插件<strong>不得</strong>把已遮蔽的值當作資料，例如當作電郵地址或查找用的鍵。部分遮蔽的值可能看似真實的地址。</li>
+<li>部分遮蔽仍會透露值的一部分，而常見的網域很容易猜到。插件<strong>應</strong>只在有人需要分辨記錄之處才要求使用。</li>
+</ul>
+<h3 id="86-搜尋已標示的欄位"><a href="#86-搜尋已標示的欄位"><span class="n">8.6</span> 搜尋已標示的欄位</a></h3>
+<p>搜尋回傳哪些頁面，會透露這些頁面的某些資料。如插件可以搜尋一個顯示為 <code>***</code> 的值，便可逐個字元推算出該值。因此對已遮蔽的值作篩選或搜尋，本身就是一種披露。</p>
+<p>「已標示欄位」是指在 <code>sensitiveFields</code>（<a href="#57-內容類型">5.7</a>）中，由擁有該類型的插件或由主機自己的設定，為該頁面類型宣告的欄位。以標示為準，而非欄位的名稱：名為 <code>email</code> 但沒有標示的欄位不受涵蓋，名為 <code>badge</code> 而有標示的則受涵蓋。<code>GET /content-meta</code> 以 <code>sensitive_fields</code> 列出每個類型的已標示欄位。</p>
+<p>支援 <code>sensitiveFields</code> 的主機<strong>必須</strong>採用以下規則：</p>
+<div class="scroll"><table class="pair"><thead><tr><th>請求</th><th>是否容許</th></tr></thead>
+<tbody><tr><td data-l="請求">對已標示欄位使用 <code>range_key</code></td><td data-l="是否容許">永不</td></tr>
+<tr><td data-l="請求">對已標示欄位使用 <code>field_key</code>，或在搜尋中使用 <code>path</code></td><td data-l="是否容許">只限獲准使用者</td></tr>
+<tr><td data-l="請求">自由文字，或已標示欄位的上層路徑</td><td data-l="是否容許">容許，但除非有獲准使用者，否則會略去已標示欄位</td></tr>
+<tr><td data-l="請求">對已標示欄位使用 <code>sort</code></td><td data-l="是否容許">忽略，與未知的值一樣</td></tr></tbody></table></div>
+<p>「獲准使用者」是指主機已從 <code>x-acting-user-token</code> 確認、其工作階段仍然有效，而且本身角色容許看到個人資料的使用者。主機<strong>不得</strong>以 <code>x-acting-user-id</code>、插件的陳述或背景工作的 token 代替。擁有該頁面類型亦非例外。</p>
+<ul>
+<li>被拒絕的請求回應 <code>403 { &quot;error&quot;: &quot;masked_field&quot;, &quot;field&quot;: &quot;email&quot; }</code>。跨越多個類型的搜尋，只要其中任何一個類型標示了該欄位，便會被拒絕。</li>
+<li>結果的遮蔽方式與任何其他讀取相同（<a href="#85-已遮蔽的值">8.5</a>, <a href="#88-看到真實的聯絡資料">8.8</a>）。</li>
+<li>主機<strong>應</strong>限制一個使用者可經一個插件進行多少次這類搜尋，超出時回應 <code>429 sensitive_search_limited</code>。它<strong>應</strong>記錄每次搜尋，但不記錄搜尋文字。</li>
+</ul>
+<p>主機<strong>可</strong>遮蔽已標示欄位以外的內容（<a href="#85-已遮蔽的值">8.5</a>）。這些其他值仍可搜尋，因此對該類型有讀取權的插件<strong>可以推算出</strong>它們。擁有頁面類型的插件<strong>應</strong>標示其中每個個人資料欄位。</p>
+<h3 id="87-查找電郵地址"><a href="#87-查找電郵地址"><span class="n">8.7</span> 查找電郵地址</a></h3>
+<p>此路由為<strong>選用</strong>。沒有此路由的主機回應 <code>404</code>。</p>
+<p>插件有時需要憑所得的地址認出某人，例如在沒有使用者登入的公開表單上。<code>POST /pages/lookup</code> 只回答這個問題，別無其他。它不是搜尋：第 <a href="#86-搜尋已標示的欄位">8.6</a> 節照舊適用於所有清單及搜尋。</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;contact&quot;</i>, <i class="k">&quot;fields&quot;</i>: [<i class="s">&quot;email[*].email&quot;</i>], <i class="k">&quot;value&quot;</i>: <i class="s">&quot;jane@example.com&quot;</i> }</code></pre></div>
+<p>它回應最多 100 個載有該地址的頁面的 id，或空清單：</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;ids&quot;</i>: [<i class="s">42</i>] }</code></pre></div>
+<ul>
+<li>插件需要該類型的讀取範圍，<strong>以及</strong>已批准的能力 <code>lookup:contact</code>（以頁面類型命名）。主機<strong>不得</strong>由讀取或寫入權推斷出這項能力。</li>
+<li>已獲批准的插件，不論由誰使用都會得到回應：沒有使用者，或使用者不可看到該欄位，均是如此。這是刻意與第 <a href="#86-搜尋已標示的欄位">8.6</a> 節不同的。</li>
+<li>主機<strong>必須</strong>配對整個地址，不分大小寫。它<strong>不得</strong>接受地址的一部分、模式、範圍或多個值。</li>
+<li>主機亦<strong>必須</strong>配對在欄位標示之前已儲存的地址，否則在能夠做到之前須拒絕查找。</li>
+<li><code>fields</code> 列出 1 至 8 個已標示欄位，類別為 <code>pii</code>、種類為 <code>email</code>，並容許完全相符的搜尋。主機<strong>必須</strong>拒絕任何其他欄位。電話號碼及身分證明號碼很短，足以逐一嘗試。</li>
+<li>主機<strong>必須</strong>只回傳 id，由小至大排列，而不說明哪個欄位相符。以 id 讀取的頁面仍然遮蔽。多個頁面可能載有同一地址，而最小的 id 不一定是最舊的頁面。使用哪個頁面由插件選擇。</li>
+<li>主機<strong>必須</strong>限制一個插件可進行多少次查找。它<strong>應</strong>給予每個經 <code>x-acting-user-token</code> 確認的使用者獨立的額度，使公開頁面的流量不會用盡他們的額度。它<strong>必須</strong>記錄每次查找，但不記錄地址。</li>
+</ul>
+<p>該回應仍會透露一些資料：獲批准的插件可檢查某地址是否有記錄，並可在限額內猜測地址。主機<strong>應</strong>在管理員批准之處說明這一點。插件<strong>不得</strong>向身分不明的訪客顯示結果。</p>
+<p>錯誤表示「不知道」，而非「沒有此人」。插件<strong>不得</strong>因查找失敗而建立記錄。</p>
+<p>錯誤：400 <code>invalid_body</code>、<code>page_type_required</code>、<code>invalid_fields</code>、<code>invalid_value</code>；403 <code>forbidden_page_type</code>、<code>forbidden_capability</code>；429 <code>lookup_limited</code>。</p>
+<h3 id="88-看到真實的聯絡資料"><a href="#88-看到真實的聯絡資料"><span class="n">8.8</span> 看到真實的聯絡資料</a></h3>
+<p>有些插件無法以已遮蔽的值運作。向賓客發送電郵的插件需要他們的地址。這類插件在 <code>capabilities</code> 中請求 <code>reveal:</code> 並後接頁面類型，例如 <code>reveal:guest</code>。</p>
+<ul>
+<li>插件需要該類型的讀取範圍，<strong>以及</strong>已批准的能力。主機<strong>不得</strong>由讀取或寫入權，或由擁有該類型，推斷出這項能力。</li>
+<li>適用於任何頁面類型的插件，例如匯出工具，<strong>可</strong>請求 <code>reveal:*</code>。主機隨後提供每個頁面類型以供批准。它<strong>不得</strong>提供或接受對 <code>reveal:*</code> 本身的批准，因此每個類型仍是獨立的決定。</li>
+<li><code>reveal:*</code> 是在版本 1 首次發表之後加入的。不認識它的主機不會提供任何選項，而有關值會保持遮蔽。</li>
+<li>對已批准的類型，主機在每個頁面回應中，按儲存的原樣傳送姓名、電郵地址、電話號碼及類別為 <code>pii</code> 的已標示欄位。類別為 <code>phi</code> 的欄位<strong>必須</strong>保持遮蔽。</li>
+<li>如請求指明行事使用者，主機亦<strong>必須</strong>檢查該使用者。只有在 <code>x-acting-user-token</code> 證明了該使用者，而該使用者擁有 <code>pii:reveal</code> 時，才傳送真實值。單獨的 <code>x-acting-user-id</code> 不是證明，因此有關值保持遮蔽。</li>
+<li>沒有指明使用者的請求，是背景工作或公開頁面。這時只由批准決定。</li>
+<li>在沒有使用者的情況下傳送真實值的插件，例如按排程傳送，<strong>必須</strong>確保傳送甚麼及送往何處是由擁有 <code>pii:reveal</code> 的人選定。否則不可看到該等值的使用者便可令它們送到自己手上。</li>
+<li>插件為已登入使用者作出的每次呼叫，都<strong>必須</strong>傳送行事使用者的 token。主機無法察覺插件略去了它，因此批准即是決定把資料託付給該插件。主機<strong>應</strong>在管理員批准之處說明這一點。</li>
+<li>插件隨時可能被拒絕：批准可以撤銷，而另一位使用者可能沒有該權限。它仍<strong>必須</strong>按 <a href="#85-已遮蔽的值">8.5</a> 所述處理已遮蔽的值，並且<strong>不得</strong>把兩個已遮蔽的記錄當作同一人。</li>
+<li><code>x-mask-style: partial</code> 仍會遮蔽有關值。插件可在不需要真實值之處使用它。</li>
+<li>主機<strong>必須</strong>記錄每次披露，載明插件、使用者（如有）及頁面，但不記錄有關值。</li>
+</ul>
+<h3 id="89-得知誰已登入"><a href="#89-得知誰已登入"><span class="n">8.9</span> 得知誰已登入</a></h3>
+<p><code>x-cms-user</code> 中的 <code>id</code> 識別使用者，插件<strong>應</strong>以它作自己的記錄。有些插件必須把使用者與某人輸入的電郵地址配對，例如規則中指明的批准人。這類插件在 <code>capabilities</code> 中請求 <code>identity:email</code>。</p>
+<ul>
+<li>沒有批准時，主機以 <code>***</code> 作為 <code>email</code>。獲批准後，它在 <code>x-cms-user</code> 標頭中傳送已登入使用者自己的地址。<code>name</code> 可保持遮蔽。</li>
+<li>主機<strong>不得</strong>傳送由多個使用者共用的地址，因為它無法說明是哪一位登入了。這時它傳送 <code>***</code>。</li>
+<li>該批准只涵蓋已登入的使用者。它不給予對其他使用者地址或頁面內地址的存取權。</li>
+<li>插件<strong>必須</strong>把已遮蔽的電郵地址或姓名當作不屬於任何人。它<strong>不得</strong>把 <code>***</code> 與 <code>***</code> 比較，亦<strong>不得</strong>把它儲存為擁有人、批准人或收件人。</li>
+<li>如某規則取決於某人是誰，而任何一方已被遮蔽，插件<strong>必須</strong>拒絕該動作。例如「任何人不可批准自己的申請」這條規則。</li>
+<li>沒有 <code>pii:reveal</code> 的已登入使用者，在頁面中讀取自己的地址時會得到 <code>***</code>。知道該地址的插件，如該欄位沒有標示（<a href="#57-內容類型">5.7</a>），可以在 <code>GET /pages</code> 使用 <code>field_key</code> 及 <code>field_values</code>，查詢哪些頁面載有它。</li>
+</ul>
+<h2 id="9-主機-api核心"><a href="#9-主機-api核心"><span class="n">9.</span> 主機 API：核心</a></h2>
+<p>所有路徑都在 <code>/__cms</code> 之下，並需要 <a href="#45-插件對主機的請求">4.5</a> 的標頭。讀取需要該頁面類型的讀取範圍，寫入則需要寫入範圍。</p>
+<div class="scroll"><table class="pair"><thead><tr><th>方法及路徑</th><th>用途</th></tr></thead>
+<tbody><tr><td data-l="方法及路徑"><code>GET /protocol</code></td><td data-l="用途">版本及模組，見 <a href="#162-主機說明其版本">16.2</a></td></tr>
+<tr><td data-l="方法及路徑"><code>GET /pages</code></td><td data-l="用途">列出一個類型的頁面</td></tr>
+<tr><td data-l="方法及路徑"><code>POST /pages/list-batch</code></td><td data-l="用途">以一次呼叫取得多份清單</td></tr>
+<tr><td data-l="方法及路徑"><code>POST /pages/search</code></td><td data-l="用途">跨類型搜尋</td></tr>
+<tr><td data-l="方法及路徑"><code>POST /pages/lookup</code></td><td data-l="用途"><strong>選用</strong>。以完全相符的電郵地址尋找頁面，見 <a href="#87-查找電郵地址">8.7</a></td></tr>
+<tr><td data-l="方法及路徑"><code>GET /pages/:id</code></td><td data-l="用途">讀取一個頁面</td></tr>
+<tr><td data-l="方法及路徑"><code>POST /pages</code></td><td data-l="用途">建立</td></tr>
+<tr><td data-l="方法及路徑"><code>POST /pages/batch</code></td><td data-l="用途">建立多個</td></tr>
+<tr><td data-l="方法及路徑"><code>PUT</code> 或 <code>PATCH /pages/:id</code></td><td data-l="用途">部分更新</td></tr>
+<tr><td data-l="方法及路徑"><code>PATCH /pages/batch</code></td><td data-l="用途">更新多個</td></tr>
+<tr><td data-l="方法及路徑"><code>POST /pages/duplicate</code></td><td data-l="用途">複製下層或相連的頁面</td></tr>
+<tr><td data-l="方法及路徑"><code>DELETE /pages/:id</code></td><td data-l="用途">移到回收筒</td></tr>
+<tr><td data-l="方法及路徑"><code>DELETE /pages/batch</code></td><td data-l="用途">把多個移到回收筒</td></tr>
+<tr><td data-l="方法及路徑"><code>DELETE /pages/children</code></td><td data-l="用途">把下層或相連的頁面移到回收筒</td></tr>
+<tr><td data-l="方法及路徑"><code>GET /content-meta</code></td><td data-l="用途">類型、語言、分類、路徑</td></tr>
+<tr><td data-l="方法及路徑"><code>POST /tags/ensure</code></td><td data-l="用途">尋找或建立標籤</td></tr>
+<tr><td data-l="方法及路徑"><code>POST /taxonomies/ensure</code></td><td data-l="用途">尋找或建立分類</td></tr></tbody></table></div>
+<h3 id="91-get-pages"><a href="#91-get-pages"><span class="n">9.1</span> <code>GET /pages</code></a></h3>
+<div class="scroll"><table class="pair"><thead><tr><th>參數</th><th>意思</th></tr></thead>
+<tbody><tr><td data-l="參數"><code>page_type</code></td><td data-l="意思"><strong>必需</strong></td></tr>
+<tr><td data-l="參數"><code>limit</code></td><td data-l="意思">1 至 500，預設 50</td></tr>
+<tr><td data-l="參數"><code>offset</code></td><td data-l="意思">預設 0</td></tr>
+<tr><td data-l="參數"><code>q</code></td><td data-l="意思">自由文字</td></tr>
+<tr><td data-l="參數"><code>page_id</code></td><td data-l="意思">上層頁面</td></tr>
+<tr><td data-l="參數"><code>fields</code></td><td data-l="意思">要回傳的頁面欄，以逗號分隔</td></tr>
+<tr><td data-l="參數"><code>ids</code>、<code>slugs</code></td><td data-l="意思">各最多 500 個，符合任何一個即可</td></tr>
+<tr><td data-l="參數"><code>pointer_key</code> 連同 <code>pointer_value</code> 或 <code>pointer_values</code></td><td data-l="意思">其指標等於最多 500 個值之一的頁面</td></tr>
+<tr><td data-l="參數"><code>field_key</code> 連同 <code>field_value</code> 或 <code>field_values</code></td><td data-l="意思">其頂層屬性等於最多 50 個值之一的頁面</td></tr>
+<tr><td data-l="參數"><code>range_key</code> 連同 <code>range_from</code>、<code>range_to</code></td><td data-l="意思">包含上下限。上下限為數字時以數字比較</td></tr>
+<tr><td data-l="參數"><code>include_tags=1</code></td><td data-l="意思">加入標籤物件</td></tr>
+<tr><td data-l="參數"><code>include_live_status=1</code></td><td data-l="意思">加入 <code>isPublished</code></td></tr>
+<tr><td data-l="參數"><code>count=0</code></td><td data-l="意思">略過計數。此時 <code>total</code> 為 <code>-1</code></td></tr></tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;pages&quot;</i>: [], <i class="k">&quot;total&quot;</i>: <i class="s">0</i>, <i class="k">&quot;limit&quot;</i>: <i class="s">50</i>, <i class="k">&quot;offset&quot;</i>: <i class="s">0</i> }</code></pre></div>
+<p>結果按 <code>updated_at</code> 然後 <code>id</code> 排序，兩者均為由大至小。使用 <code>include_tags</code> 時，<code>tags</code> 是由 <code>{ id, name, taxonomy, taxonomy_slug }</code> 組成的清單。對已標示欄位作相等篩選，需要獲准使用者；沒有獲准使用者時，<code>q</code> 會略去已標示欄位（<a href="#86-搜尋已標示的欄位">8.6</a>）。</p>
+<p><code>pointer_value</code> 及 <code>field_value</code> 以文字比較，因此只配對以文字儲存的值。數字範圍只配對以數字儲存的值。要作篩選的屬性，請以該篩選所需的形式儲存。</p>
+<p>錯誤（400）：<code>page_type_required</code>、<code>invalid_fields</code>、<code>invalid_ids</code>、<code>too_many_lookup_values</code>、<code>pointer_key_and_value_required_together</code>、<code>invalid_pointer_key</code>、<code>too_many_pointer_values</code>、<code>field_key_and_value_required_together</code>、<code>invalid_field_key</code>、<code>too_many_field_values</code>、<code>range_key_and_bound_required_together</code>、<code>invalid_range_key</code>。來自 <a href="#86-搜尋已標示的欄位">8.6</a>：403 <code>masked_field</code>、429 <code>sensitive_search_limited</code>。使用 <code>include_live_status</code> 時：403 <code>forbidden_live_source</code>、503 <code>live_source_unavailable</code>。</p>
+<h3 id="92-post-pageslist-batch"><a href="#92-post-pageslist-batch"><span class="n">9.2</span> <code>POST /pages/list-batch</code></a></h3>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;queries&quot;</i>: [
+    {
+      <i class="k">&quot;key&quot;</i>: <i class="s">&quot;sessions&quot;</i>,
+      <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;session&quot;</i>,
+      <i class="k">&quot;limit&quot;</i>: <i class="s">100</i>,
+      <i class="k">&quot;sort&quot;</i>: <i class="s">&quot;weight&quot;</i>,
+      <i class="k">&quot;order&quot;</i>: <i class="s">&quot;asc&quot;</i>,
+      <i class="k">&quot;group_by&quot;</i>: { <i class="k">&quot;tag_taxonomy&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;include_untagged&quot;</i>: <i class="s">true</i> }
+    }
+  ]
+}</code></pre></div>
+<ul>
+<li>最多 20 項查詢，其 limit 合計<strong>必須</strong>不超過 500。</li>
+<li><code>sort</code> 為 <code>weight</code>、<code>name</code>、<code>created_at</code>、<code>updated_at</code> 或 <code>published_at</code>。</li>
+<li>每項查詢<strong>可</strong>使用 <code>field_*</code>、<code>range_*</code> 及 <code>ids</code> 篩選。</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;pages_by_type&quot;</i>: {
+    <i class="k">&quot;sessions&quot;</i>: { <i class="k">&quot;pages&quot;</i>: [], <i class="k">&quot;groups&quot;</i>: [{ <i class="k">&quot;tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;pages&quot;</i>: [] }] }
+  }
+}</code></pre></div>
+<p>錯誤：400 <code>invalid_query</code>、<code>duplicate_key</code>；403 <code>masked_field</code> 及 429 <code>sensitive_search_limited</code>（<a href="#86-搜尋已標示的欄位">8.6</a>）；413 <code>batch_too_large</code>，並附 <code>max</code>。</p>
+<h3 id="93-post-pagessearch"><a href="#93-post-pagessearch"><span class="n">9.3</span> <code>POST /pages/search</code></a></h3>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;page_types&quot;</i>: [<i class="s">&quot;event&quot;</i>],
+  <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;gala&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;title&quot;</i> }, { <i class="k">&quot;tags&quot;</i>: [<i class="s">4</i>, <i class="s">9</i>] }],
+  <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>,
+  <i class="k">&quot;limit&quot;</i>: <i class="s">20</i>,
+  <i class="k">&quot;page&quot;</i>: <i class="s">1</i>,
+  <i class="k">&quot;sort&quot;</i>: <i class="s">&quot;updated_at&quot;</i>,
+  <i class="k">&quot;order&quot;</i>: <i class="s">&quot;desc&quot;</i>,
+  <i class="k">&quot;include_tags&quot;</i>: <i class="s">false</i>
+}</code></pre></div>
+<ul>
+<li><code>page_types</code> 或 <code>page_type</code> 指明類型。如沒有提供或為 <code>&quot;all&quot;</code>，搜尋涵蓋呼叫者讀取範圍內的所有類型。</li>
+<li>沒有 <code>path</code> 的 <code>term</code> 會配對頁面名稱及內容。<code>path</code> 是來自 <code>path_specs</code>（<a href="#910-get-content-meta">9.10</a>）的 lect 路徑，其中 <code>[*]</code> 配對任何項目。</li>
+<li>同一條件中的 <code>tags</code> <strong>必須</strong>全部存在於頁面。</li>
+<li><code>operator</code> 為 <code>AND</code>（預設）、<code>OR</code> 或 <code>NOT</code>。</li>
+<li>空的 <code>criteria</code> 清單會配對所選類型的每個頁面。</li>
+<li><code>limit</code> 為 1 至 500，預設 20。<code>page</code> 由 1 開始。</li>
+<li><code>sort</code> 為 <code>id</code>、<code>name</code>、<code>slug</code>、<code>weight</code>、<code>created_at</code>、<code>updated_at</code>，或未加密的 blueprint 路徑。未知的值會改用 <code>updated_at</code>。</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;pages&quot;</i>: [], <i class="k">&quot;total&quot;</i>: <i class="s">0</i>, <i class="k">&quot;limit&quot;</i>: <i class="s">20</i>, <i class="k">&quot;offset&quot;</i>: <i class="s">0</i>,
+  <i class="k">&quot;pagination&quot;</i>: { <i class="k">&quot;total&quot;</i>: <i class="s">0</i>, <i class="k">&quot;totalPages&quot;</i>: <i class="s">1</i>, <i class="k">&quot;currentPage&quot;</i>: <i class="s">1</i>, <i class="k">&quot;limit&quot;</i>: <i class="s">20</i> },
+  <i class="k">&quot;page_types&quot;</i>: [<i class="s">&quot;event&quot;</i>],
+  <i class="k">&quot;sealed&quot;</i>: <i class="s">false</i>
+}</code></pre></div>
+<p>回應中的 <code>sealed</code> 說明是否已搜尋已標示欄位，這需要獲准使用者（<a href="#86-搜尋已標示的欄位">8.6</a>）。呼叫者<strong>不得</strong>能夠藉提出要求而啟用它。呼叫者<strong>可</strong>傳送 <code>&quot;sealed&quot;: false</code> 以略去這些欄位。</p>
+<p>錯誤：400 <code>invalid_body</code>、<code>invalid_criteria</code>、<code>page_type_required</code>；403 <code>masked_field</code> 及 429 <code>sensitive_search_limited</code>（<a href="#86-搜尋已標示的欄位">8.6</a>）。</p>
+<h3 id="94-get-pagesid"><a href="#94-get-pagesid"><span class="n">9.4</span> <code>GET /pages/:id</code></a></h3>
+<p>回應 <code>{ &quot;page&quot;: Page }</code>。此處的 <code>tags</code> 是標籤 <strong>id</strong> 的清單。接受 <code>include_live_status=1</code>。錯誤：400 <code>invalid_id</code>、404 <code>not_found</code>。</p>
+<h3 id="95-post-pages"><a href="#95-post-pages"><span class="n">9.5</span> <code>POST /pages</code></a></h3>
+<div class="code"><pre tabindex="0"><code class="ts">{
+  page_type: string,
+  id?: number, name?: string, slug?: string, lect?: object,
+  weight?: number, start?: string, end?: string, timezone?: string,
+  page_id?: number, tags?: number[]
+}</code></pre></div>
+<p>回應 <code>201 { &quot;page&quot;: Page }</code>。<code>weight</code> 預設為 5，<code>name</code> 預設為 <code>Untitled &lt;type&gt;</code>。插件<strong>可</strong>自行選定 <code>id</code>，讓相關頁面在建立之前便可互相引用。</p>
+<div class="scroll"><table class="pair"><thead><tr><th>狀態碼</th><th><code>error</code></th></tr></thead>
+<tbody><tr><td data-l="狀態碼">400</td><td data-l="error"><code>invalid_body</code>、<code>page_type_required</code>、<code>invalid_id</code>、<code>invalid_tags</code>、<code>invalid_page_id</code>、<code>parent_not_found</code>、<code>unknown_acting_user</code></td></tr>
+<tr><td data-l="狀態碼">401</td><td data-l="error"><code>acting_token_required</code>（該頁面須付費，見 <a href="#106-點數">10.6</a>）</td></tr>
+<tr><td data-l="狀態碼">402</td><td data-l="error"><code>insufficient_credits</code></td></tr>
+<tr><td data-l="狀態碼">403</td><td data-l="error"><code>forbidden_page_type</code></td></tr>
+<tr><td data-l="狀態碼">409</td><td data-l="error"><code>id_conflict</code>、<code>limit_exceeded</code></td></tr></tbody></table></div>
+<p><code>insufficient_credits</code> 包含 <a href="#106-點數">10.6</a> 所述的 <code>credit</code> 物件。<code>limit_exceeded</code> 包含 <code>violation</code> 物件：<code>{ pluginId, key, label, pageType, scope, limit, current, attempted }</code>。</p>
+<h3 id="96-post-pagesbatch"><a href="#96-post-pagesbatch"><span class="n">9.6</span> <code>POST /pages/batch</code></a></h3>
+<p><code>{ &quot;pages&quot;: [...] }</code>，最多 100 個條目，形式與 <a href="#95-post-pages">9.5</a> 相同。</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;created&quot;</i>: [], <i class="k">&quot;errors&quot;</i>: [{ <i class="k">&quot;index&quot;</i>: <i class="s">3</i>, <i class="k">&quot;error&quot;</i>: <i class="s">&quot;parent_not_found&quot;</i> }], <i class="k">&quot;count&quot;</i>: <i class="s">0</i> }</code></pre></div>
+<p>配額及點數檢查適用於整批：要麼全部符合，要麼一個也不建立。其他問題按項目回報，因此 <code>200</code> 回應可能載有錯誤。呼叫者<strong>必須</strong>查看 <code>errors</code>。條目<strong>可</strong>以同一批中另一條目所要求的 <code>id</code> 作為其 <code>page_id</code>。</p>
+<h3 id="97-更新"><a href="#97-更新"><span class="n">9.7</span> 更新</a></h3>
+<p><code>PUT</code> 及 <code>PATCH /pages/:id</code> 是相同的部分更新。主體接受 <a href="#95-post-pages">9.5</a> 中除 <code>id</code> 及 <code>page_type</code> 以外的任何欄位，另加：</p>
+<div class="scroll"><table class="pair"><thead><tr><th>欄位</th><th>意思</th></tr></thead>
+<tbody><tr><td data-l="欄位"><code>lect</code></td><td data-l="意思">按 <a href="#84-合併規則">8.4</a> 的規則合併</td></tr>
+<tr><td data-l="欄位"><code>tags</code></td><td data-l="意思">取代頁面的標籤</td></tr>
+<tr><td data-l="欄位"><code>if_lect</code></td><td data-l="意思">呼叫者最近收到的 <code>lect</code> 原樣，包括遮蔽及鍵的次序。如與目前的不同，則不寫入任何內容，主機回應 <code>409 version_conflict</code></td></tr>
+<tr><td data-l="欄位"><code>version_action</code></td><td data-l="意思">此版本的標籤文字，最多 120 個字元</td></tr></tbody></table></div>
+<p>回應 <code>{ &quot;page&quot;: Page }</code>。在保存歷史的主機上，每次更新都<strong>必須</strong>建立新版本。只要變更取決於先前讀到的內容，便<strong>建議</strong>使用 <code>if_lect</code>。在 <code>start</code>、<code>end</code>、<code>timezone</code> 及 <code>page_id</code> 中，null 會清除該值。</p>
+<p>錯誤：<a href="#95-post-pages">9.5</a> 中適用的錯誤，另加 400 <code>invalid_if_lect</code>、404 <code>not_found</code> 及 409 <code>version_conflict</code>。</p>
+<p><code>PATCH /pages/batch</code> 接收 <code>{ &quot;pages&quot;: [{ id, lect, version_action? }] }</code>，最多 100 個條目，並回應 <code>{ updated, errors, count }</code>。項目錯誤：<code>invalid_item</code>、<code>invalid_id</code>、<code>duplicate_id</code>、<code>invalid_lect</code>、<code>not_found</code>、<code>forbidden_page_type</code>。</p>
+<h3 id="98-post-pagesduplicate"><a href="#98-post-pagesduplicate"><span class="n">9.8</span> <code>POST /pages/duplicate</code></a></h3>
+<p>複製某一類型中具有相同上層頁面或相同指標的所有頁面。</p>
+<div class="code"><pre tabindex="0"><code class="ts">{
+  source_page_type: string,
+  source_page_id?: number,            <i class="c">// 只可使用一種選擇條件</i>
+  source_pointer_key?: string, source_pointer_value?: string,
+  target_page_id?: number,
+  lect?: object,                      <i class="c">// 合併到每個副本</i>
+  drop_lect?: string[],               <i class="c">// 先移除的頂層鍵</i>
+  cursor?: number
+}</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;count&quot;</i>: <i class="s">1000</i>, <i class="k">&quot;next_cursor&quot;</i>: <i class="s">5120</i>, <i class="k">&quot;done&quot;</i>: <i class="s">false</i> }</code></pre></div>
+<p>一次呼叫最多複製 1000 個頁面。把 <code>cursor</code> 設為 <code>next_cursor</code> 並重複呼叫，直至 <code>done</code> 為 true。標籤不會複製。錯誤（400）：<code>source_page_type_required</code>、<code>selector_required</code>、<code>ambiguous_selector</code>、<code>pointer_key_and_value_required_together</code>、<code>invalid_page_id</code>、<code>invalid_cursor</code>。副本的收費與新頁面相同，並有相同的 <code>401</code> 及 <code>402</code> 回應（<a href="#95-post-pages">9.5</a>）。</p>
+<h3 id="99-刪除"><a href="#99-刪除"><span class="n">9.9</span> 刪除</a></h3>
+<p>刪除會把頁面移到回收筒，管理員可從那裏還原。</p>
+<ul>
+<li><code>DELETE /pages/:id</code> 回應 <code>{ &quot;ok&quot;: true, &quot;id&quot;: 1201 }</code>。它亦會撤回已發佈副本。</li>
+<li><code>DELETE /pages/batch</code> 接收 <code>{ &quot;ids&quot;: [...] }</code>，最多 100 個，並回應 <code>{ &quot;ok&quot;: true, &quot;trashed&quot;: 2 }</code>。</li>
+<li><code>DELETE /pages/children</code> 接收 <code>page_type</code>，連同 <code>parent_page_id</code>，或連同 <code>pointer_key</code> 及 <code>pointer_value</code>（兩者均為文字）。它回應 <code>{ &quot;trashed&quot;: 1000, &quot;done&quot;: false }</code>，每次呼叫最多處理 1000 個頁面。重複相同的請求，直至 <code>done</code>。它不會撤回已發佈副本。選擇條件的錯誤與 <a href="#98-post-pagesduplicate">9.8</a> 相同。</li>
+</ul>
+<h3 id="910-get-content-meta"><a href="#910-get-content-meta"><span class="n">9.10</span> <code>GET /content-meta</code></a></h3>
+<p><code>types</code> 及 <code>tags</code> 為<strong>選用</strong>，是以逗號分隔的頁面類型及分類 slug 清單，用以縮窄回應。</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;page_types&quot;</i>: [<i class="s">&quot;event&quot;</i>],
+  <i class="k">&quot;languages&quot;</i>: [<i class="s">&quot;en&quot;</i>, <i class="s">&quot;fr&quot;</i>],
+  <i class="k">&quot;default_language&quot;</i>: <i class="s">&quot;en&quot;</i>,
+  <i class="k">&quot;taxonomies&quot;</i>: [{ <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Track&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;track&quot;</i> }],
+  <i class="k">&quot;path_specs&quot;</i>: {
+    <i class="k">&quot;event&quot;</i>: [
+      { <i class="k">&quot;path&quot;</i>: <i class="s">&quot;date&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;scalar&quot;</i> },
+      { <i class="k">&quot;path&quot;</i>: <i class="s">&quot;title&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;localized&quot;</i> },
+      { <i class="k">&quot;path&quot;</i>: <i class="s">&quot;_pointers.venue&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;pointer&quot;</i> },
+      { <i class="k">&quot;path&quot;</i>: <i class="s">&quot;speakers[*].name&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;localized&quot;</i> }
+    ]
+  },
+  <i class="k">&quot;sensitive_fields&quot;</i>: { <i class="k">&quot;event&quot;</i>: [<i class="s">&quot;speakers[*].email&quot;</i>] },
+  <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i> }]
+}</code></pre></div>
+<p><code>page_types</code> 永遠列出呼叫者的整個讀取範圍。在 <code>types</code> 中指明該範圍以外的類型，會得到 <code>403 forbidden_page_type</code>。<code>sensitive_fields</code> 只列出有已標示欄位的類型，而 <code>tags</code> 只在要求時出現。</p>
+<h3 id="911-標籤與分類"><a href="#911-標籤與分類"><span class="n">9.11</span> 標籤與分類</a></h3>
+<p><code>POST /tags/ensure</code> 接收 <code>{ &quot;tags&quot;: [{ &quot;taxonomy&quot;: &quot;track&quot;, &quot;name&quot;: &quot;Design&quot; }] }</code>，最多 200 個條目。<code>taxonomy</code> 是 slug。它回應 <code>{ &quot;tags&quot;: [{ taxonomy, name, id }], &quot;errors&quot;: [] }</code>，項目錯誤為 <code>name_required</code> 及 <code>unknown_taxonomy</code>。它需要至少一個類型的寫入範圍。</p>
+<p><code>POST /taxonomies/ensure</code> 接收 <code>{ &quot;names&quot;: [&quot;Track&quot;] }</code>，最多 100 個名稱，每個最長 200 個字元（<code>400 invalid_taxonomy_name</code>）。它回應 <code>{ &quot;taxonomies&quot;: [{ name, slug }] }</code>。它需要已批准的能力 <code>taxonomy:create</code>；否則主機回應 <code>403 { &quot;error&quot;: &quot;forbidden_capability&quot;, &quot;capability&quot;: &quot;taxonomy:create&quot; }</code>。</p>
+<h2 id="10-主機-api選用模組"><a href="#10-主機-api選用模組"><span class="n">10.</span> 主機 API：選用模組</a></h2>
+<h3 id="101-發佈"><a href="#101-發佈"><span class="n">10.1</span> 發佈</a></h3>
+<p><code>POST /pages/publish</code> 會把草稿公開，因此除每個頁面的寫入範圍外，亦需要已批准的能力 <code>publish:trigger</code>。沒有時，主機回應 <code>403 { &quot;error&quot;: &quot;forbidden_capability&quot;, &quot;capability&quot;: &quot;publish:trigger&quot; }</code>。它接收 <code>{ &quot;ids&quot;: [...] }</code>，最多 100 個：</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;published&quot;</i>: [<i class="s">1201</i>],
+  <i class="k">&quot;errors&quot;</i>: [{ <i class="k">&quot;index&quot;</i>: <i class="s">1</i>, <i class="k">&quot;id&quot;</i>: <i class="s">1202</i>, <i class="k">&quot;error&quot;</i>: <i class="s">&quot;publish_failed&quot;</i>, <i class="k">&quot;failed_targets&quot;</i>: [<i class="s">&quot;plugin:search&quot;</i>] }],
+  <i class="k">&quot;count&quot;</i>: <i class="s">1</i>
+}</code></pre></div>
+<p>項目錯誤：<code>invalid_id</code>、<code>duplicate_id</code>、<code>not_found</code>、<code>forbidden_page_type</code>、<code>no_publish_targets</code>、<code>publish_failed</code>、<code>submission_publish_refused</code>、<code>regulated_publish_refused</code>、<code>publish_rules_unavailable</code>。最後一項表示擁有該類型的插件不在線，而其規則不明（<a href="#57-內容類型">5.7</a>），因此稍後可能成功。<code>failed_targets</code> 列出沒有確認的目的地。其他目的地可能已成功。</p>
+<p><code>POST /ingest/submissions</code> 要求主機匯入公開網站直接寫入發佈庫的記錄。它需要 <code>submission</code> hook，否則主機回應 <code>403 submission_hook_required</code>。它回應 <code>{ &quot;ok&quot;: true, &quot;scanned&quot;: 40, &quot;created&quot;: 8, &quot;more&quot;: true }</code>。每次呼叫只做有限的工作。當 <code>more</code> 為 true 時請重複呼叫。</p>
+<h3 id="102-狀態"><a href="#102-狀態"><span class="n">10.2</span> 狀態</a></h3>
+<p>小型 JSON 記錄，描述此插件與此主機的關係，例如已連接的帳戶。</p>
+<div class="scroll"><table class="pair"><thead><tr><th>請求</th><th>回應</th></tr></thead>
+<tbody><tr><td data-l="請求"><code>GET /state?prefix=</code></td><td data-l="回應"><code>{ &quot;state&quot;: [{ key, value, updated_at }] }</code></td></tr>
+<tr><td data-l="請求"><code>GET /state/:key</code></td><td data-l="回應"><code>{ key, value, updated_at }</code> 或 <code>404</code></td></tr>
+<tr><td data-l="請求"><code>PUT /state/:key</code> 連同 <code>{ &quot;value&quot;: ... }</code></td><td data-l="回應"><code>{ &quot;ok&quot;: true, &quot;key&quot;: &quot;...&quot; }</code></td></tr>
+<tr><td data-l="請求"><code>DELETE /state/:key</code></td><td data-l="回應"><code>{ &quot;ok&quot;: true, &quot;key&quot;: &quot;...&quot; }</code></td></tr></tbody></table></div>
+<p>鍵須符合 <code>^[a-z0-9._-]{1,64}$</code>。主機<strong>必須</strong>支援至少 64 KiB 的值，以及每個插件至少 100 個鍵。錯誤：400 <code>invalid_key</code>、<code>invalid_prefix</code>、<code>missing_value</code>、<code>unserializable_value</code>；409 <code>too_many_keys</code>，並附 <code>max_keys</code>；413 <code>value_too_large</code>，並附 <code>max_bytes</code>。</p>
+<p>狀態<strong>並非</strong>密鑰庫。插件<strong>必須</strong>只把 <code>404</code> 視為不存在。任何其他失敗都表示狀態不明。</p>
+<h3 id="103-序號"><a href="#103-序號"><span class="n">10.3</span> 序號</a></h3>
+<p>用於編號的原子計數器。</p>
+<p>鍵的格式與狀態的鍵相同。</p>
+<ul>
+<li><code>GET /sequences/:key</code> 回應 <code>{ &quot;key&quot;: &quot;invoice&quot;, &quot;value&quot;: 0 }</code>。未使用過的序號讀作 0。</li>
+<li><code>POST /sequences/:key/next</code> 把數值加一，並回應新的值。</li>
+</ul>
+<p>同時進行的呼叫<strong>必須</strong>得到不同的值。容許有空缺，因為呼叫者取得號碼後可能失敗。序號<strong>應</strong>在插件移除後仍然保留。主機<strong>可</strong>限制數目，超出時回應 <code>409 too_many_sequences</code>。</p>
+<h3 id="104-檔案"><a href="#104-檔案"><span class="n">10.4</span> 檔案</a></h3>
+<p>檔案存放在主機的儲存空間，位於已批准的前綴之下。</p>
+<div class="scroll"><table class="pair"><thead><tr><th>請求</th><th>回應</th></tr></thead>
+<tbody><tr><td data-l="請求"><code>GET /files?prefix=&amp;delimiter=/&amp;limit=&amp;cursor=</code></td><td data-l="回應">清單</td></tr>
+<tr><td data-l="請求"><code>GET /files?key=</code></td><td data-l="回應">位元組</td></tr>
+<tr><td data-l="請求"><code>HEAD /files?key=</code></td><td data-l="回應">中繼資料標頭</td></tr>
+<tr><td data-l="請求"><code>PUT /files?key=</code> 連同原始主體</td><td data-l="回應"><code>{ &quot;ok&quot;: true, &quot;key&quot;: &quot;...&quot;, &quot;size&quot;: 1024 }</code></td></tr></tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;objects&quot;</i>: [{
+    <i class="k">&quot;key&quot;</i>: <i class="s">&quot;reports/a.csv&quot;</i>, <i class="k">&quot;size&quot;</i>: <i class="s">1024</i>, <i class="k">&quot;etag&quot;</i>: <i class="s">&quot;...&quot;</i>, <i class="k">&quot;http_etag&quot;</i>: <i class="s">&quot;\&quot;...\&quot;&quot;</i>,
+    <i class="k">&quot;uploaded&quot;</i>: <i class="s">&quot;2026-04-01T09:00:00.000Z&quot;</i>, <i class="k">&quot;content_type&quot;</i>: <i class="s">&quot;text/csv&quot;</i>
+  }],
+  <i class="k">&quot;delimited_prefixes&quot;</i>: [],
+  <i class="k">&quot;truncated&quot;</i>: <i class="s">false</i>
+}</code></pre></div>
+<p><code>limit</code> 為 1 至 1000。當 <code>truncated</code> 為 true 時，傳送 <code>cursor</code> 以繼續。此版本沒有定義刪除。</p>
+<div class="scroll"><table class="pair"><thead><tr><th>狀態碼</th><th><code>error</code></th></tr></thead>
+<tbody><tr><td data-l="狀態碼">400</td><td data-l="error"><code>invalid_key</code>、<code>invalid_prefix</code>、<code>invalid_delimiter</code>、<code>invalid_limit</code>、<code>conflicting_query</code></td></tr>
+<tr><td data-l="狀態碼">403</td><td data-l="error"><code>file_storage_not_enabled</code>（未宣告）、<code>file_storage_not_approved</code></td></tr>
+<tr><td data-l="狀態碼">409</td><td data-l="error"><code>file_upload_policy_changed</code></td></tr>
+<tr><td data-l="狀態碼">413</td><td data-l="error"><code>file_too_large</code>，並附 <code>max_bytes</code></td></tr>
+<tr><td data-l="狀態碼">422</td><td data-l="error"><code>file_scan_rejected</code></td></tr>
+<tr><td data-l="狀態碼">501</td><td data-l="error"><code>file_storage_unavailable</code></td></tr>
+<tr><td data-l="狀態碼">503</td><td data-l="error"><code>file_scan_unavailable</code>、<code>file_upload_unconfirmed</code>，後者並附 <code>operation_id</code></td></tr></tbody></table></div>
+<p>收到 <code>file_upload_unconfirmed</code> 後，插件<strong>應</strong>先以 <code>HEAD</code> 檢查，才再次上載。</p>
+<h3 id="105-限額"><a href="#105-限額"><span class="n">10.5</span> 限額</a></h3>
+<p>插件宣告配額。主機讓管理員設定它們，並在建立頁面的每種途徑上執行，包括主機自己的編輯器。</p>
+<div class="code"><pre tabindex="0"><code class="ts">{
+  key: string,                 <i class="c">// ^[a-z0-9_]{1,64}$</i>
+  label?: string, description?: string,
+  page_type?: string,          <i class="c">// 除 per_second 外均為必需</i>
+  scope: <i class="s">&quot;total&quot;</i> | <i class="s">&quot;per_parent&quot;</i> | <i class="s">&quot;per_pointer&quot;</i> | <i class="s">&quot;per_second&quot;</i>,
+  pointer_key?: string,        <i class="c">// per_pointer 必需</i>
+  <i class="k">default</i>?: number
+}</code></pre></div>
+<p>最多接受 20 項。<code>per_second</code> 只供插件為自己的工作調節速度作參考。主機會回報它，但不會執行。</p>
+<p><code>GET /limits?page_id=&amp;pointer_value=</code> 回應：</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;limits&quot;</i>: [{
+    <i class="k">&quot;key&quot;</i>: <i class="s">&quot;guests_per_event&quot;</i>, <i class="k">&quot;label&quot;</i>: <i class="s">&quot;Guests per event&quot;</i>, <i class="k">&quot;description&quot;</i>: <i class="s">&quot;&quot;</i>,
+    <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;scope&quot;</i>: <i class="s">&quot;per_parent&quot;</i>, <i class="k">&quot;pointer_key&quot;</i>: <i class="s">null</i>,
+    <i class="k">&quot;value&quot;</i>: <i class="s">500</i>, <i class="k">&quot;configured&quot;</i>: <i class="s">true</i>, <i class="k">&quot;usage&quot;</i>: <i class="s">120</i>
+  }]
+}</code></pre></div>
+<p>沒有限制時 <code>value</code> 為 null。如請求沒有指明計數所需的上層頁面或指標，<code>usage</code> 為 null。</p>
+<h3 id="106-點數"><a href="#106-點數"><span class="n">10.6</span> 點數</a></h3>
+<p>插件動作的價格，由主機管理的結餘支付。由哪個錢包支付，以及經常性費用何時到期，載於功能協定<a href="cms-features-protocol.html#7-點數">第 7 節</a>。</p>
+<div class="code"><pre tabindex="0"><code class="ts">{
+  key: string,                 <i class="c">// ^[a-z0-9_]{1,64}$</i>
+  label?: string, description?: string, unit?: string,
+  charge: <i class="s">&quot;page_create&quot;</i> | <i class="s">&quot;metered&quot;</i> | <i class="s">&quot;recurring&quot;</i>,
+  currency?: string,           <i class="c">// 預設為 &quot;credit&quot;</i>
+  page_type?: string,          <i class="c">// page_create 必需</i>
+  <i class="k">default</i>?: number,
+  per?: number, period?: <i class="s">&quot;month&quot;</i>, billing?: <i class="s">&quot;advance&quot;</i> | <i class="s">&quot;arrears&quot;</i>,   <i class="c">// 經常性費用</i>
+  plugin_only?: boolean        <i class="c">// 只由插件自己的錢包支付</i>
+}</code></pre></div>
+<p>最多接受 40 項。貨幣不明的條目<strong>必須</strong>捨棄，永不以另一種貨幣收費。主機自行收取 <code>page_create</code>。插件收取 <code>metered</code> 費用，並就 <code>recurring</code> 費用回報用量。</p>
+<p>使用者只有在 <code>x-acting-user-token</code> 證明其身分時才付費（<a href="#46-代使用者行事">4.6</a>）。如請求只以 <code>x-acting-user-id</code> 指明使用者，主機<strong>不得</strong>為此從任何錢包扣取點數：</p>
+<ul>
+<li><code>POST /credits/charge</code> 回應 <code>401 acting_token_required</code>。</li>
+<li>建立或複製須付費的頁面，會得到相同回應，並且不會建立任何內容。沒有價格的頁面類型不受影響。</li>
+<li><code>POST /credits/usage</code> 如會開始或重新開始一項訂閱，亦得到相同回應。沒有 token 的排程回報，只能更新使用者已有的訂閱。</li>
+</ul>
+<p>完全沒有行事使用者而建立的頁面，例如來自公開表單，不會收費。</p>
+<p><strong><code>GET /credits</code></strong> 回應 <code>{ balance, shared_balance, balances, shared_balances, plugin_balances, credits: [...] }</code>。複數形式的欄位以貨幣為鍵。每項點數有 <code>key</code>、<code>label</code>、<code>description</code>、<code>charge</code>、<code>currency</code>、<code>page_type</code>、<code>unit</code>、<code>value</code>、<code>configured</code>、<code>plugin_only</code>，經常性費用另有 <code>per</code> 及 <code>billing</code>。</p>
+<p><strong><code>GET /credits/quote?key=&amp;quantity=</code></strong> 回應 <code>{ key, currency, unit_cost, quantity, total, balance, shared_balance, plugin_balance, plugin_only, affordable }</code>。</p>
+<p><strong><code>POST /credits/charge</code></strong> 接收 <code>{ key, quantity, charge_id?, entity_type?, entity_id?, note? }</code>，並需要經證明的行事使用者。它回應 <code>{ ok, charged, currency, balance, source? }</code>。</p>
+<ul>
+<li><code>quantity</code> 為 1 至 1,000,000。</li>
+<li><code>charge_id</code> 須符合 <code>^[A-Za-z0-9._:-]{1,128}$</code>，並令收費具冪等性。插件<strong>應</strong>每次都傳送。重用於另一項收費，會得到 <code>409 charge_id_conflict</code>。</li>
+<li>收費<strong>必須</strong>由一個錢包全數支付，否則完全不支付。</li>
+</ul>
+<p>不足時回應 <code>402</code>：</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;error&quot;</i>: <i class="s">&quot;insufficient_credits&quot;</i>,
+  <i class="k">&quot;credit&quot;</i>: {
+    <i class="k">&quot;currency&quot;</i>: <i class="s">&quot;credit&quot;</i>, <i class="k">&quot;required&quot;</i>: <i class="s">50</i>, <i class="k">&quot;balance&quot;</i>: <i class="s">10</i>,
+    <i class="k">&quot;shared_balance&quot;</i>: <i class="s">0</i>, <i class="k">&quot;plugin_balance&quot;</i>: <i class="s">0</i>
+  }
+}</code></pre></div>
+<p>錯誤（400）：<code>key_required</code>、<code>invalid_quantity</code>、<code>invalid_charge_id</code>、<code>acting_user_required</code>、<code>unknown_acting_user</code>、<code>unknown_credit_key</code>、<code>not_metered</code>。錯誤（401）：<code>acting_token_required</code>。</p>
+<p><strong><code>POST /credits/plugin-grant</code></strong> 調整插件自己的錢包。它接收 <code>{ amount, currency?, grant_id, note? }</code>，其中 <code>amount</code> 是非零整數，而 <code>grant_id</code> 須符合 <code>^[A-Za-z0-9._:-]{1,100}$</code>。它回應 <code>{ ok, duplicate, currency, amount, plugin_balance }</code> 或 <code>409 grant_conflict</code>。如負數金額超出結餘，則回應 <code>402 { &quot;error&quot;: &quot;insufficient_credits&quot;, &quot;balance&quot;: 10, &quot;required&quot;: 50 }</code>。錯誤（400）：<code>invalid_amount</code>、<code>invalid_grant_id</code>、<code>unknown_currency</code>。</p>
+<p><strong><code>POST /credits/usage</code></strong> 接收 <code>{ key, quantity, user_id? }</code>，數量為經常性費用目前的總數，而非增減量。沒有 <code>user_id</code> 時適用於行事使用者，而經證明的行事使用者不可為他人回報。它回應 <code>{ ok, currency, subscription }</code>。錯誤（400）：<code>key_required</code>、<code>invalid_quantity</code>、<code>unknown_credit_key</code>、<code>not_recurring</code>、<code>user_required</code>、<code>unknown_user</code>、<code>acting_user_conflict</code>。錯誤（401）：<code>acting_token_required</code>。</p>
+<p><strong><code>GET /credits/subscriptions?user_id=</code></strong> 回應 <code>{ subscriptions: [{ key, user_id, quantity, peak_quantity, status, next_charge_at, last_charged_at }] }</code> 或 <code>400 invalid_user_id</code>。</p>
+<h3 id="107-審計與保留"><a href="#107-審計與保留"><span class="n">10.7</span> 審計與保留</a></h3>
+<p><strong><code>POST /audit/events</code></strong> 記錄插件經自己的介面顯示或匯出了內容。</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;events&quot;</i>: [{
+    <i class="k">&quot;action&quot;</i>: <i class="s">&quot;report.viewed&quot;</i>, <i class="k">&quot;page_id&quot;</i>: <i class="s">1201</i>,
+    <i class="k">&quot;event_class&quot;</i>: <i class="s">&quot;read&quot;</i>, <i class="k">&quot;detail&quot;</i>: { <i class="k">&quot;rows&quot;</i>: <i class="s">40</i> }
+  }]
+}</code></pre></div>
+<ul>
+<li>1 至 100 個事件。<code>action</code> 須符合 <code>^[a-z][a-z0-9_.-]{0,63}$</code>。<code>event_class</code> 為 <code>read</code>（預設）或 <code>export</code>。</li>
+<li><code>detail</code> 不可巢狀：最多 20 個符合 <code>^[a-z][a-z0-9_]{0,39}$</code> 的鍵，文字最長 200 個字元，JSON 合計 2000 個字元。它<strong>不得</strong>載有電郵地址或其他個人資料。</li>
+<li>驗證錯誤為 <code>400 { error, index }</code>：<code>invalid_event</code>、<code>invalid_action</code>、<code>invalid_page_id</code>、<code>invalid_event_class</code>、<code>invalid_detail</code>、<code>detail_contains_email</code>。</li>
+</ul>
+<p>回應為 <code>{ recorded, errors }</code>。項目錯誤包括 <code>not_found</code> 及 <code>forbidden_page_type</code>。</p>
+<p><strong><code>GET /audit/events?page_id=&amp;limit=&amp;before=</code></strong> 回應 <code>{ events: [...], next }</code>，由新至舊排列，每次最多 200 個。每個事件有 <code>seq</code>、<code>event_id</code>、<code>occurred_at</code>、<code>action</code>、<code>event_class</code>、<code>outcome</code>、<code>actor_user_id</code>、<code>actor_name</code>、<code>actor_email</code> 及 <code>detail</code>。兩個用於顯示使用者的欄位<strong>可</strong>一直為 null。</p>
+<p><strong><code>POST /holds</code></strong> 令頁面在某日期之前不會被永久刪除。</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;holds&quot;</i>: [{ <i class="k">&quot;page_id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;keep_until&quot;</i>: <i class="s">&quot;2033-12-31&quot;</i>, <i class="k">&quot;reason&quot;</i>: <i class="s">&quot;Tax record&quot;</i> }] }</code></pre></div>
+<p>最多 100 個不同的頁面，<code>reason</code> 為 1 至 500 個字元。回應為 <code>{ holds: [{ page_id, status, keep_until? }] }</code>，其中 <code>status</code> 為 <code>placed</code>、<code>extended</code>、<code>unchanged</code>、<code>held_by_other</code>、<code>not_found</code> 或 <code>forbidden_page_type</code>。插件可以延長保留，但<strong>不得</strong>能夠縮短保留。</p>
+<h2 id="11-生命週期-hook"><a href="#11-生命週期-hook"><span class="n">11.</span> 生命週期 hook</a></h2>
+<p><em>模組：Hooks。</em> 對每個已訂閱的事件，主機傳送 <code>POST /__plugin/hooks/&lt;event&gt;</code>：</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;event&quot;</i>: <i class="s">&quot;update&quot;</i>,
+  <i class="k">&quot;page&quot;</i>: { <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;...&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i> },
+  <i class="k">&quot;pages&quot;</i>: [{ <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;...&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i> }],
+  <i class="k">&quot;user&quot;</i>: { <i class="k">&quot;id&quot;</i>: <i class="s">42</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;***&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;***&quot;</i>, <i class="k">&quot;role&quot;</i>: <i class="s">&quot;editor&quot;</i> }
+}</code></pre></div>
+<div class="scroll"><table class="pair"><thead><tr><th>事件</th><th>時間</th></tr></thead>
+<tbody><tr><td data-l="事件"><code>create</code></td><td data-l="時間">已建立頁面</td></tr>
+<tr><td data-l="事件"><code>submission</code></td><td data-l="時間">已匯入來自公開網站的記錄</td></tr>
+<tr><td data-l="事件"><code>update</code></td><td data-l="時間">已儲存頁面</td></tr>
+<tr><td data-l="事件"><code>publish</code>、<code>unpublish</code></td><td data-l="時間">發佈狀態已改變</td></tr>
+<tr><td data-l="事件"><code>delete</code></td><td data-l="時間">頁面已移到回收筒</td></tr></tbody></table></div>
+<ul>
+<li><code>pages</code> 載有最多 100 個條目。<code>page</code> 永遠是當中的第一個。如有 <code>pages</code>，插件<strong>必須</strong>處理它。</li>
+<li>背景工作的 <code>user</code> 為 null。</li>
+<li>Hook 是通知。傳送是非同步的，會盡力而為，但不保證次序。失敗<strong>不得</strong>撤銷有關變更。</li>
+<li>通知不載有內容。需要該頁面的插件以 <code>GET /pages/:id</code> 讀取，這會套用其已批准的範圍。</li>
+<li>如插件的已批准範圍不涵蓋受存取限制頁面的類型，主機<strong>必須</strong>不向它提供該等頁面。</li>
+<li>插件<strong>必須</strong>按 <code>x-cms-operation-id</code> 保持冪等，<strong>應</strong>盡快回應任何 <code>2xx</code>，並<strong>應</strong>把較慢的工作放入佇列。</li>
+<li>在 hook 中寫入主機可能觸發另一個 hook。插件<strong>必須</strong>防止循環。</li>
+</ul>
+<h2 id="12-發佈目標"><a href="#12-發佈目標"><span class="n">12.</span> 發佈目標</a></h2>
+<p><em>模組：Publishing。</em> 有 <code>publishTarget: true</code> 的插件，經管理員批准後可接收已發佈的內容（<a href="#121-目標接收甚麼">12.1</a>）。主機會<strong>等候</strong>這些呼叫完成。非 2xx 的回應會向編輯者回報為失敗的目標。快照載有甚麼，以及頁面何時發佈或撤回，載於 <a href="cms-publish-protocol.html">CMS 發佈協定</a>。</p>
+<div class="scroll"><table class="stack"><thead><tr><th>請求</th><th>主體</th><th>是否必要</th></tr></thead>
+<tbody><tr><td data-l="請求"><code>POST /__plugin/publish/page</code></td><td data-l="主體">快照</td><td data-l="是否必要">是</td></tr>
+<tr><td data-l="請求"><code>POST /__plugin/publish/remove</code></td><td data-l="主體"><code>{ &quot;uuid&quot;: &quot;...&quot; }</code></td><td data-l="是否必要">是</td></tr>
+<tr><td data-l="請求"><code>POST /__plugin/publish/tags</code></td><td data-l="主體"><code>{ &quot;tags&quot;: Tag[] }</code></td><td data-l="是否必要">否，<code>404</code> 會被忽略</td></tr>
+<tr><td data-l="請求"><code>POST /__plugin/publish/remove-tag</code></td><td data-l="主體"><code>{ &quot;tagId&quot;: 4 }</code></td><td data-l="是否必要">否，<code>404</code> 會被忽略</td></tr></tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;page&quot;</i>: { <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;...&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;date\&quot;:\&quot;2026-05-01\&quot;}&quot;</i> },
+  <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;link-uuid&quot;</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i> }],
+  <i class="k">&quot;tagCatalogue&quot;</i>: [{
+    <i class="k">&quot;id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;tag-uuid&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">0</i>,
+    <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;parent_tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">null</i>
+  }],
+  <i class="k">&quot;publishedAt&quot;</i>: <i class="s">&quot;2026-04-02T10:30:00.000Z&quot;</i>
+}</code></pre></div>
+<ul>
+<li><strong>此處的 <code>page.lect</code> 是以 JSON 編碼的文字或 null</strong>，與主機 API 不同，後者是物件。標籤中的 <code>lect</code> 亦然。</li>
+<li><code>tags</code> 是頁面的「連結」。其 <code>uuid</code> 識別該連結。<code>tagCatalogue</code> 則載有「標籤」本身。</li>
+<li><code>page</code> <strong>可</strong>載有主機的其他欄，例如 <code>creator</code> 及 <code>editors</code>。插件<strong>不得</strong>重新發佈它不認識的欄。</li>
+<li>主機在傳送前<strong>必須</strong>套用 <code>publishLect</code> 及 <code>sensitiveFields</code>，即使無法連接宣告它們的插件亦然（<a href="#57-內容類型">5.7</a>）。</li>
+<li>操作<strong>必須</strong>具冪等性。相同的 <code>x-cms-operation-id</code> 表示同一操作。<code>publish/page</code> 按 <code>uuid</code> 新增或更新，而移除未知的 <code>uuid</code> 亦視為成功。</li>
+<li>另行儲存標籤的目標<strong>應</strong>實作 <code>publish/tags</code>。否則改名後的標籤會一直過時，直至其頁面再次發佈。</li>
+</ul>
+<h3 id="121-目標接收甚麼"><a href="#121-目標接收甚麼"><span class="n">12.1</span> 目標接收甚麼</a></h3>
+<p><code>publishTarget</code> 是一項請求。它沒有說明插件想要哪些頁面，因此由管理員決定，並與任何讀取權分開：</p>
+<ul>
+<li><strong>頁面類型</strong>：除非管理員已為此目標批准某頁面的類型或所有類型，否則主機<strong>不得</strong>傳送該頁面。對沒有任何已批准類型的目標，主機<strong>不得</strong>傳送標籤目錄。</li>
+<li><strong>聯絡資料</strong>：主機<strong>必須</strong>以 <code>***</code> 遮蔽 <code>lect</code> 內的電郵地址及電話號碼，包括頁面及標籤，除非管理員已為此目標批准。頁面本身的 <code>name</code> 及 <code>slug</code> 按原樣傳送。</li>
+<li><strong>移除</strong>：<code>publish/remove</code> 及 <code>publish/remove-tag</code> <strong>必須</strong>一律傳送，即使目標沒有任何批准，令下架頁面在任何地方都有效。</li>
+</ul>
+<p>沒有任何目標可接收的頁面，會回報為 <code>no_publish_targets</code>，而非已發佈。</p>
+<h2 id="13-後台介面"><a href="#13-後台介面"><span class="n">13.</span> 後台介面</a></h2>
+<p><em>模組：Admin UI。</em></p>
+<h3 id="131-路由"><a href="#131-路由"><span class="n">13.1</span> 路由</a></h3>
+<p>主機把 <code>/admin/plugins/&lt;id&gt;/&lt;rest&gt;?&lt;query&gt;</code> 對應至 <code>/__plugin/admin/&lt;rest&gt;?&lt;query&gt;</code>，方法及主體不變。</p>
+<ul>
+<li>在主機代理任何內容之前，使用者<strong>必須</strong>已登入並獲准使用此插件。</li>
+<li>主機<strong>必須</strong>只轉送以下請求標頭：<code>accept</code>、<code>accept-language</code>、<code>content-type</code>、<code>content-length</code>、<code>user-agent</code> 及 <code>x-requested-with</code>，另加 <a href="#43-主機對插件的請求">4.3</a> 的標頭。它<strong>不得</strong>轉送 cookie 或授權標頭。</li>
+<li>主機<strong>必須</strong>移除插件回應中的 <code>set-cookie</code>，套用自己的內容安全政策，並傳送 <code>cache-control: no-store</code>。</li>
+<li>主機檢查內容類型時<strong>必須</strong>不分大小寫，並只傳送它所檢查的類型。載有多個類型的回應以第一個為準。</li>
+</ul>
+<div class="scroll"><table class="pair"><thead><tr><th>插件傳送</th><th>主機的處理</th></tr></thead>
+<tbody><tr><td data-l="插件傳送"><code>text/html</code></td><td data-l="主機的處理">消毒（<a href="#133-消毒">13.3</a>）並以 UTF-8 傳送</td></tr>
+<tr><td data-l="插件傳送">JSON、PDF、純文字、CSV、Office 檔案、壓縮檔、PNG、JPEG、GIF、WebP、音訊、影片</td><td data-l="主機的處理">直接傳遞</td></tr>
+<tr><td data-l="插件傳送">JavaScript</td><td data-l="主機的處理">以 <code>text/plain</code> 傳送。指令碼只可來自已批准的資源（<a href="#56-資源">5.6</a>）</td></tr>
+<tr><td data-l="插件傳送">SVG、XHTML、XML、未知類型或沒有類型</td><td data-l="主機的處理">連同阻擋指令碼的政策傳送，例如 <code>default-src &#39;none&#39;; sandbox</code>。它仍可用作圖片或下載檔案</td></tr></tbody></table></div>
+<ul>
+<li>插件的重新導向<strong>應</strong>為 <code>/admin/plugins/&lt;id&gt;/</code> 之下的路徑。</li>
+</ul>
+<h3 id="132-回應模式"><a href="#132-回應模式"><span class="n">13.2</span> 回應模式</a></h3>
+<div class="scroll"><table class="stack"><thead><tr><th>模式</th><th>插件傳送</th><th>主機的處理</th></tr></thead>
+<tbody><tr><td data-l="模式">文件</td><td data-l="插件傳送">HTML</td><td data-l="主機的處理">消毒並回傳</td></tr>
+<tr><td data-l="模式">片段</td><td data-l="插件傳送">HTML 及 <code>x-cms-chrome: 1</code></td><td data-l="主機的處理">消毒並放入後台版面</td></tr>
+<tr><td data-l="模式">用戶端檢視</td><td data-l="插件傳送">JSON、<code>x-cms-client-view: 1</code> 及 <code>x-cms-view-path</code></td><td data-l="主機的處理">在瀏覽器中以插件的範本顯示該 JSON</td></tr></tbody></table></div>
+<div class="scroll"><table class="pair"><thead><tr><th>回應標頭</th><th>意思</th></tr></thead>
+<tbody><tr><td data-l="回應標頭"><code>x-cms-title</code></td><td data-l="意思">頁面標題，為經百分號編碼的 UTF-8</td></tr>
+<tr><td data-l="回應標頭"><code>x-cms-view-path</code></td><td data-l="意思">以 <code>/templates/</code> 或 <code>/sections/</code> 開頭，以 <code>.json</code> 或 <code>.liquid</code> 結尾，不含 <code>..</code></td></tr>
+<tr><td data-l="回應標頭"><code>x-cms-frame</code></td><td data-l="意思"><code>1</code> 容許同一 origin 以框架嵌入</td></tr>
+<tr><td data-l="回應標頭"><code>x-cms-permissions</code></td><td data-l="意思"><code>camera</code> 要求在此頁面使用鏡頭</td></tr>
+<tr><td data-l="回應標頭"><code>x-cms-editor-page-id</code></td><td data-l="意思">加入主機對該頁面的協作編輯。插件<strong>必須</strong>擁有其類型</td></tr></tbody></table></div>
+<h3 id="133-消毒"><a href="#133-消毒"><span class="n">13.3</span> 消毒</a></h3>
+<p>主機<strong>必須</strong>從插件 HTML 中移除：並非指向已批准資源的 <code>&lt;script&gt;</code> 元素、內嵌指令碼的內容、<code>on*</code> 及 <code>srcdoc</code> 屬性，以及 <code>javascript:</code>、<code>vbscript:</code> 及非圖片的 <code>data:</code> 網址。對已批准的指令碼及樣式表，它<strong>必須</strong>自行設定完整性雜湊值。</p>
+<p>單是移除指令碼並不足夠。HTML 經解析、清理、寫出再解析後，可能把無害的文字變成新的 script 元素。因此：</p>
+<ul>
+<li>以 CSP nonce 容許指令碼的主機，<strong>不得</strong>把 nonce 交給插件範本、其資料或任何其他插件 HTML。</li>
+<li>當主機把 HTML 加入頁面然後執行其指令碼時，<strong>必須</strong>按自己的已批准資源清單作決定，並在它所建立的元素上設定 nonce 及完整性雜湊值。它<strong>不得</strong>信任在 HTML 中找到的屬性。</li>
+<li>如主機自己的指令碼，其標籤被插件未閉合的屬性所侵佔，主機亦<strong>必須</strong>拒絕它，如同瀏覽器對 nonce 的處理。</li>
+</ul>
+<p>插件<strong>不得</strong>依賴內嵌指令碼、內嵌事件處理程式或內嵌樣式。主機的政策可以阻擋這三者。請把行為及樣式放在已批准的資源中。</p>
+<h3 id="134-範本"><a href="#134-範本"><span class="n">13.4</span> 範本</a></h3>
+<p>使用用戶端檢視的插件，<strong>必須</strong>在<strong>兩個</strong>路徑提供其範本：</p>
+<div class="scroll"><table class="pair"><thead><tr><th>路徑</th><th>由誰請求</th></tr></thead>
+<tbody><tr><td data-l="路徑"><code>/__plugin/admin/views/&lt;path&gt;</code></td><td data-l="由誰請求">瀏覽器，經後台代理。需經驗證</td></tr>
+<tr><td data-l="路徑"><code>/__plugin/views/&lt;path&gt;</code></td><td data-l="由誰請求">主機。公開</td></tr></tbody></table></div>
+<p>JSON 範本按次序列出各 section：</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;sections&quot;</i>: {
+    <i class="k">&quot;main&quot;</i>: { <i class="k">&quot;type&quot;</i>: <i class="s">&quot;event-list&quot;</i>, <i class="k">&quot;settings&quot;</i>: { <i class="k">&quot;heading&quot;</i>: <i class="s">&quot;{{ title }}&quot;</i> } }
+  },
+  <i class="k">&quot;order&quot;</i>: [<i class="s">&quot;main&quot;</i>]
+}</code></pre></div>
+<p>每個 <code>type</code> 指明 <code>/sections/&lt;type&gt;.liquid</code>。範本採用 Liquid 語言：</p>
+<ul>
+<li>輸出<strong>必須</strong>預設作 HTML 轉義。<code>| raw</code> 可免除轉義。明確使用 <code>| escape</code> 會轉義兩次。</li>
+<li>回應的 JSON 就是範本的資料。在 section 內亦可使用 <code>section.id</code>、<code>section.settings</code> 及 <code>section.blocks</code>。</li>
+<li>主機提供過濾器 <code>t</code>（翻譯某個鍵）、<code>l10n_number</code> 及 <code>l10n_date</code>，以及變數 <code>uiLocale</code> 及 <code>uiDirection</code>。它不提供其 CSP nonce（<a href="#133-消毒">13.3</a>）。如有 <code>nonce</code> 變數，其值為空。</li>
+<li>使用 <code>i18n: true</code> 時，翻譯來自 <code>/locales/&lt;code&gt;.json</code>。鍵<strong>應</strong>以插件 id 作前綴。</li>
+</ul>
+<p>範本不含資料並會被快取，因此<strong>不得</strong>載有任何機密內容。</p>
+<p>範本不像資源般需要批准，因此主機<strong>必須</strong>確保它們只能作為資料讀取。經後台代理時，它<strong>必須</strong>只提供 <code>.json</code> 及 <code>.liquid</code> 檔案，只限 <code>trusted-ui</code> 插件，以 <code>application/json</code> 或 <code>text/plain</code> 傳送，並且不傳遞插件的回應標頭。</p>
+<h3 id="135-表單"><a href="#135-表單"><span class="n">13.5</span> 表單</a></h3>
+<p>主機<strong>可</strong>在表單加入隱藏的 <code>_cms_once</code> 欄位，以防止重複提交。以相同 token 再次提交時，對指令碼請求回應 <code>409</code>，或作重新導向。插件<strong>必須</strong>忽略不認識的表單欄位。在 <code>5xx</code> 之後<strong>應</strong>釋放該 token，讓使用者可以再試。此欄位亦出現在插件頁面上，因此<strong>不得</strong>算作批准所需的證明（<a href="#63-批准">6.3</a>）。</p>
+<h3 id="136-欄位類型"><a href="#136-欄位類型"><span class="n">13.6</span> 欄位類型</a></h3>
+<p><code>fieldTypes: [{ &quot;type&quot;: &quot;map&quot; }]</code> 為 <code>&quot;location:map&quot;</code> 之類的 blueprint 條目提供編輯器控制項。插件在 <code>/__plugin/views/snippets/pagefield/map/basic.liquid</code> 提供它。名稱<strong>應</strong>以插件 id 作前綴，以免衝突。</p>
+<h3 id="137-主機頁面與動作"><a href="#137-主機頁面與動作"><span class="n">13.7</span> 主機頁面與動作</a></h3>
+<p>插件頁面會連結到主機自己的畫面，並提交至其動作。這些路徑屬於 <em>Admin UI</em> 模組。它們可在 <code>trusted-ui</code> 頁面使用，因為瀏覽器會在那裏傳送使用者的工作階段。<code>sandboxed-ui</code> 頁面的 origin 不透明，<strong>不得</strong>依賴它們。</p>
+<p><strong>畫面</strong>（<code>GET</code>）</p>
+<div class="scroll"><table class="stack"><thead><tr><th>路徑</th><th>顯示</th><th>查詢</th></tr></thead>
+<tbody><tr><td data-l="路徑"><code>/admin</code></td><td data-l="顯示">後台首頁</td><td data-l="查詢">無</td></tr>
+<tr><td data-l="路徑"><code>/admin/pages/list</code></td><td data-l="顯示">所有頁面</td><td data-l="查詢">無</td></tr>
+<tr><td data-l="路徑"><code>/admin/pages/list/&lt;type&gt;</code></td><td data-l="顯示">某一類型的頁面</td><td data-l="查詢">無</td></tr>
+<tr><td data-l="路徑"><code>/admin/pages/new</code></td><td data-l="顯示">建立表單</td><td data-l="查詢"><code>page_type</code>、<code>return_to</code></td></tr>
+<tr><td data-l="路徑"><code>/admin/pages/&lt;id&gt;/edit</code></td><td data-l="顯示">編輯器。只可讀取的使用者會以相同查詢轉到閱讀檢視</td><td data-l="查詢"><code>return_to</code>、<code>language</code>、<code>native</code></td></tr>
+<tr><td data-l="路徑"><code>/admin/pages/&lt;id&gt;/read</code></td><td data-l="顯示">閱讀檢視</td><td data-l="查詢"><code>return_to</code>、<code>language</code>、<code>native</code></td></tr>
+<tr><td data-l="路徑"><code>/admin/advanced-search</code></td><td data-l="顯示">搜尋所有類型</td><td data-l="查詢">見下文</td></tr>
+<tr><td data-l="路徑"><code>/admin/advanced-search/&lt;type&gt;</code></td><td data-l="顯示">在某一類型內搜尋</td><td data-l="查詢">見下文</td></tr></tbody></table></div>
+<ul>
+<li>在插件已取代主機檢視之處，<code>native=1</code> 要求顯示主機自己的檢視（第 <a href="#14-編輯建立及閱讀檢視">14</a> 節）。主機<strong>應</strong>接受 <code>editor=cms</code> 作為其舊寫法。</li>
+<li>搜尋採用編號的條件：<code>search1</code> 是文字，<code>path1</code> 是 <a href="#910-get-content-meta">9.10</a> 所述的欄位路徑（空白表示所有欄位），<code>tags1</code> 是以逗號分隔的標籤 id 清單。然後是 <code>search2</code>，如此類推。<code>operator</code> 為 <code>AND</code>、<code>OR</code> 或 <code>NOT</code>。<code>pagesize</code> 為 1 至 100，<code>page</code> 由 1 開始，<code>order</code> 為 <code>ASC</code> 或 <code>DESC</code>，而 <code>sort</code> 為 <code>id</code>、<code>name</code>、<code>slug</code>、<code>weight</code>、<code>created_at</code> 或 <code>updated_at</code>。未知的值會改用主機的預設值。</li>
+</ul>
+<p><strong>動作</strong>（<code>POST</code>）</p>
+<div class="scroll"><table class="stack"><thead><tr><th>路徑</th><th>輸入</th><th>成功時</th></tr></thead>
+<tbody><tr><td data-l="路徑"><code>/admin/pages/&lt;id&gt;/publish</code></td><td data-l="輸入">查詢中的 <code>return_to</code></td><td data-l="成功時">重新導向至 <code>return_to</code></td></tr>
+<tr><td data-l="路徑"><code>/admin/pages/&lt;id&gt;/unpublish</code></td><td data-l="輸入">查詢中的 <code>return_to</code></td><td data-l="成功時">重新導向至 <code>return_to</code></td></tr>
+<tr><td data-l="路徑"><code>/admin/pages/&lt;id&gt;/delete</code></td><td data-l="輸入">無</td><td data-l="成功時">把頁面移到回收筒，撤回其已發佈副本，並重新導向至主機頁面</td></tr>
+<tr><td data-l="路徑"><code>/admin/pages/batch-weight</code></td><td data-l="輸入">JSON <code>{ &quot;updates&quot;: [{ &quot;id&quot;: 1201, &quot;weight&quot;: 5 }] }</code></td><td data-l="成功時"><code>{ &quot;success&quot;: true }</code></td></tr></tbody></table></div>
+<ul>
+<li><code>batch-weight</code> 設定草稿的排序。主機<strong>必須</strong>在一次呼叫中接受至少 1000 項更新；如 id 重複或某值不是數字，則回應 <code>400</code>。它要麼套用全部，要麼一項也不套用。</li>
+<li>主機<strong>必須</strong>在每個動作檢查使用者本身的權限，沒有權限時回應 <code>403</code> 或 <code>404</code>。<code>x-cms-user</code> 只列出該插件的權限，因此插件無法預先得知使用者可否發佈。</li>
+<li>主機<strong>必須</strong>拒絕並非來自自己 origin 的動作。一般表單或同源的 <code>fetch</code> 便已足夠。</li>
+<li>這些動作以已登入使用者的身分進行，而非以插件的身分。插件自行進行的工作應使用主機 API（第 <a href="#9-主機-api核心">9</a> 節）。</li>
+<li>沒有發佈或搜尋功能的主機，以 <code>404</code> 回應該等路徑。</li>
+</ul>
+<p><strong><code>return_to</code></strong> 是主機上以 <code>/admin</code> 開頭、經百分號編碼的路徑，例如 <code>/admin/plugins/events/list</code>。主機<strong>必須</strong>忽略任何其他值，並改用其後台首頁。編輯器在每次儲存之間保留它，用作返回連結。</p>
+<p><strong>通知</strong>：主機可在返回的網址上加入自己的參數，例如 <code>flash</code>。除非主機能證明是自己寫的，否則<strong>不得</strong>把查詢中的文字當作自己的訊息顯示。因此插件不能以此方式設定主機訊息。</p>
+<p><strong>內容類型</strong>：讓管理員定義類型的主機，<strong>應</strong>提供 <code>/admin/page_types</code> 及 <code>/admin/block_types</code> 表單。<code>GET</code> 列出各類型。<code>POST</code> 以表單欄位 <code>name</code>、<code>slug</code>、<code>blueprint</code>（JSON，見 <a href="#83-blueprint-條目">8.3</a>）及 <code>weight</code> 建立類型；頁面類型另有 <code>block_lists</code> 及 <code>taxonomy_lists</code>（兩者均可重複）。成功時為重新導向。被拒絕的表單會以 <code>200</code> 傳回，因此指令碼<strong>必須</strong>檢查 <code>response.redirected</code>。該清單是供人閱讀的頁面。需要得知自己類型的插件應讀取 <code>GET /content-meta</code>（<a href="#910-get-content-meta">9.10</a>）。</p>
+<h3 id="138-共用資源與範本"><a href="#138-共用資源與範本"><span class="n">13.8</span> 共用資源與範本</a></h3>
+<p><strong>圖示</strong>：主機在 <code>/assets/icons.svg</code> 提供 SVG sprite：</p>
+<div class="code"><pre tabindex="0"><code class="html">&lt;svg fill=<i class="s">&quot;none&quot;</i> stroke=<i class="s">&quot;currentColor&quot;</i> viewBox=<i class="s">&quot;0 0 24 24&quot;</i> aria-hidden=<i class="s">&quot;true&quot;</i>&gt;
+  &lt;use href=<i class="s">&quot;{{ iconHrefPrefix }}#trash&quot;</i>&gt;&lt;/use&gt;
+&lt;/svg&gt;</code></pre></div>
+<p>用戶端檢視從 <code>iconHrefPrefix</code> 取得 sprite 的網址；如主機使用快取鍵，亦會附上。主機<strong>必須</strong>至少定義以下符號，並按 24 乘 24 的 view box 繪製：<code>arrow-left</code>、<code>calendar</code>、<code>check-circle</code>、<code>chevron-down</code>、<code>chevron-right</code>、<code>cloud-upload</code>、<code>code</code>、<code>coins</code>、<code>document</code>、<code>download</code>、<code>duplicate</code>、<code>eye</code>、<code>eye-off</code>、<code>folder</code>、<code>list</code>、<code>mail-check</code>、<code>menu</code>、<code>pencil-square</code>、<code>plus</code>、<code>search</code>、<code>settings</code>、<code>tag</code>、<code>trash</code>、<code>trash-can</code>、<code>upload</code>、<code>user</code>、<code>user-group</code> 及 <code>users</code>。缺少的符號不會顯示任何內容，因此插件<strong>不得</strong>以圖示作為控制項的唯一標籤。</p>
+<p><strong>範本</strong>：用戶端檢視可按名稱顯示兩種主機範本。主機<strong>必須</strong>在向插件請求之前，先自行解析這些名稱。插件毋須提供或重新導向它們。</p>
+<div class="scroll"><table class="pair"><thead><tr><th>名稱</th><th>資料</th></tr></thead>
+<tbody><tr><td data-l="名稱"><code>color-tag-picker</code>，亦為 <code>snippets/color-tag-picker</code></td><td data-l="資料"><code>value</code>、<code>label</code>、<code>action</code>、<code>returnTo</code></td></tr>
+<tr><td data-l="名稱"><code>snippets/pagefield/&lt;type&gt;/basic</code></td><td data-l="資料"><code>field</code>，連同 <code>id</code>、<code>inputName</code>、<code>label</code>、<code>value</code>、<code>placeholder</code> 及 <code>required</code></td></tr></tbody></table></div>
+<ul>
+<li><code>color-tag-picker</code> 顯示一個色點。有 <code>action</code> 時，它是一個選單，會把 <code>color</code>（以及如有提供的 <code>return_to</code>）提交至該網址。顏色為 <code>red</code>、<code>orange</code>、<code>yellow</code>、<code>green</code>、<code>blue</code>、<code>purple</code>、<code>gray</code>，空白則表示沒有顏色。</li>
+<li><code>snippets/pagefield/&lt;type&gt;/basic</code> 是主機編輯器的控制項。<code>inputName</code> 是第 <a href="#14-編輯建立及閱讀檢視">14</a> 節所述的欄位名稱。主機<strong>必須</strong>提供 <code>picture</code>，並<strong>應</strong>提供其編輯器支援的其他類型。插件經 <a href="#136-欄位類型">13.6</a> 加入的類型，其名稱形式相同。</li>
+</ul>
+<p><strong>翻譯</strong>：<code>GET /admin/i18n/catalog/&lt;locale&gt;</code> 回應一個扁平的 JSON 物件，載有訊息鍵及文字，包括各插件的文字。用戶端檢視經 <code>t</code> 使用它。指令碼<strong>可</strong>取得它。未知的語系會得到主機的預設語系。</p>
+<p><strong>媒體</strong>：lect 內的媒體值可以是主機上的路徑，例如 <code>/media/2026/cover.jpg</code>。有媒體儲存的主機，<strong>必須</strong>在該處提供公開媒體，毋須登入。在另一網站上顯示它的插件，<strong>必須</strong>在前面加上主機的 origin。上載及提供檔案的規則載於功能協定<a href="cms-features-protocol.html#4-媒體">第 4 節</a>。</p>
+<p><strong>Liquid</strong>：在採用後台版面的頁面上，以瀏覽器顯示 Liquid 的主機<strong>應</strong>以 <code>window.liquidjs</code> 提供 LiquidJS。需要某個版本的插件，<strong>必須</strong>以已批准的資源自行提供。</p>
+<p><strong>樣式</strong>：採用後台版面的頁面亦會有主機的樣式表。此版本沒有定義任何 class 名稱，因此依賴主機 class 的插件，在另一主機上可能沒有樣式。可移植的插件會提供自己的已批准樣式表。</p>
+<h3 id="139-在線狀態與即時編輯"><a href="#139-在線狀態與即時編輯"><span class="n">13.9</span> 在線狀態與即時編輯</a></h3>
+<p><strong>選用</strong>。主機<strong>可</strong>顯示還有誰開啟了某頁面，以及他們在哪個欄位。這些路徑需要使用者對該頁面的權利。沒有它們，插件亦<strong>必須</strong>能夠運作，並且<strong>必須</strong>把任何錯誤視為「沒有其他人在此」。</p>
+<div class="scroll"><table class="stack"><thead><tr><th>請求</th><th>主體</th><th>回應</th></tr></thead>
+<tbody><tr><td data-l="請求"><code>GET /admin/api/presence/&lt;id&gt;</code></td><td data-l="主體">無</td><td data-l="回應">由 <code>{ user_id, user_name, user_avatar, last_seen, last_active }</code> 組成的陣列</td></tr>
+<tr><td data-l="請求"><code>POST /admin/api/presence/&lt;id&gt;</code></td><td data-l="主體"><code>{ &quot;lastActive&quot;: &quot;2026-04-01T09:00:00.000Z&quot; }</code></td><td data-l="回應"><code>{ &quot;ok&quot;: true }</code></td></tr>
+<tr><td data-l="請求"><code>DELETE /admin/api/presence/&lt;id&gt;</code></td><td data-l="主體">無</td><td data-l="回應"><code>{ &quot;ok&quot;: true }</code></td></tr></tbody></table></div>
+<p>用戶端在頁面開啟期間約每 30 秒提交一次，離開時刪除自己的條目。主機從工作階段得知使用者，永不從主體得知，並會移除沒有續期的條目。</p>
+<p><code>GET /admin/api/sync/&lt;id&gt;</code> 開啟 WebSocket。主機<strong>必須</strong>檢查其 <code>Origin</code>。訊息為 JSON，<code>path</code> 是表單欄位的名稱，而接收方<strong>必須</strong>忽略不認識的類型：</p>
+<div class="scroll"><table class="stack"><thead><tr><th>方向</th><th>訊息</th><th>意思</th></tr></thead>
+<tbody><tr><td data-l="方向">雙向</td><td data-l="訊息"><code>{ &quot;type&quot;: &quot;focus&quot;, &quot;path&quot; }</code></td><td data-l="意思">使用者進入了某欄位</td></tr>
+<tr><td data-l="方向">雙向</td><td data-l="訊息"><code>{ &quot;type&quot;: &quot;blur&quot;, &quot;path&quot; }</code></td><td data-l="意思">使用者離開了它。如來自主機，沒有 <code>path</code> 的 <code>clearAll: true</code> 表示該使用者的所有欄位</td></tr>
+<tr><td data-l="方向">雙向</td><td data-l="訊息"><code>{ &quot;type&quot;: &quot;op&quot;, &quot;path&quot;, &quot;value&quot;, &quot;hlc&quot;, &quot;opId&quot; }</code></td><td data-l="意思">未儲存的值。以最大的 <code>hlc</code> 為準</td></tr>
+<tr><td data-l="方向">往主機</td><td data-l="訊息"><code>{ &quot;type&quot;: &quot;sync&quot; }</code></td><td data-l="意思">要求快照</td></tr>
+<tr><td data-l="方向">來自主機</td><td data-l="訊息"><code>{ &quot;type&quot;: &quot;snapshot&quot;, &quot;ops&quot;: [] }</code></td><td data-l="意思">所有未儲存的值，每個的形式如 <code>op</code></td></tr>
+<tr><td data-l="方向">來自主機</td><td data-l="訊息"><code>{ &quot;type&quot;: &quot;reset&quot;, &quot;entries&quot;: [] }</code></td><td data-l="意思">有人未儲存便離開。每個條目有 <code>path</code>，連同 <code>value</code> 及 <code>hlc</code>，或以 <code>baseline: true</code> 表示已儲存的值</td></tr>
+<tr><td data-l="方向">來自主機</td><td data-l="訊息"><code>{ &quot;type&quot;: &quot;saved&quot; }</code></td><td data-l="意思">頁面已儲存。目前的值成為新的基準</td></tr></tbody></table></div>
+<p>主機在轉送的訊息加入 <code>userId</code>，並在 <code>focus</code> 及 <code>op</code> 加入 <code>userName</code>。<code>hlc</code> 是按時間排序的文字：<code>&lt;milliseconds&gt;.&lt;counter&gt;.&lt;user id&gt;</code>。主機<strong>可</strong>另以其他訊息類型合併長文字。</p>
+<p>傳送 <code>x-cms-editor-page-id</code>（<a href="#132-回應模式">13.2</a>）的頁面不會自行開啟 socket。這由主機的用戶端負責，並按 <code>name</code> 配對輸入欄。以另一名稱提交的輸入欄，在 <code>data-cms-sync-path</code> 說明其欄位。</p>
+<h2 id="14-編輯建立及閱讀檢視"><a href="#14-編輯建立及閱讀檢視"><span class="n">14.</span> 編輯、建立及閱讀檢視</a></h2>
+<p><em>模組：Editor views。</em> 插件可就其已批准的頁面類型取代主機的編輯器。這些呼叫需要已授予的 <code>trusted-ui</code>。</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Manifest 欄位</th><th>請求</th></tr></thead>
+<tbody><tr><td data-l="Manifest 欄位"><code>editViews</code></td><td data-l="請求"><code>POST /__plugin/edit</code>，連同 <code>mode: &quot;edit&quot;</code>。沒有 <code>newViews</code> 時亦處理建立</td></tr>
+<tr><td data-l="Manifest 欄位"><code>newViews</code></td><td data-l="請求"><code>POST /__plugin/edit</code>，連同 <code>mode: &quot;new&quot;</code></td></tr>
+<tr><td data-l="Manifest 欄位"><code>readViews</code></td><td data-l="請求"><code>POST /__plugin/read</code></td></tr></tbody></table></div>
+<p><code>/__plugin/edit</code> 的請求主體：</p>
+<div class="code"><pre tabindex="0"><code class="ts">{
+  mode: <i class="s">&quot;new&quot;</i> | <i class="s">&quot;edit&quot;</i>,
+  action: string,                 <i class="c">// 表單必須提交至此</i>
+  backHref: string,
+  language: string, uiLocale: string, uiDirection: <i class="s">&quot;ltr&quot;</i> | <i class="s">&quot;rtl&quot;</i>,
+  pageType: string,
+  page: {
+    id: number | <i class="s">&quot;&quot;</i>, name: string, slug: string, pageType: string,
+    weight: number, start: string | <i class="s">null</i>, end: string | <i class="s">null</i>,
+    timezone: string | <i class="s">null</i>, editors: string | <i class="s">null</i>,
+    lect: string                  <i class="c">// 以 JSON 編碼</i>
+  },
+  versions: { id: number, created_at: string, action: string }[],
+  flash?: string, errors?: string[]
+}</code></pre></div>
+<p><code>/__plugin/read</code> 收到相同的內容，但以 <code>editHref</code> 取代 <code>mode</code> 及 <code>action</code>。</p>
+<p>回應是 <a href="#132-回應模式">13.2</a> 所述的片段或用戶端檢視。插件以 <code>404</code> 表示不處理。不論是不處理、錯誤或無法使用的回應，主機都<strong>必須</strong>改用自己的檢視，令編輯者永不會被拒諸門外。</p>
+<p>表單提交至主機上的 <code>action</code>。由主機儲存它。插件不會自行寫入該頁面。</p>
+<p><strong>頁面欄位</strong>：<code>name</code>、<code>slug</code>、<code>weight</code>、<code>start</code>、<code>end</code>、<code>timezone</code>、<code>page_type</code>、<code>page_id</code>、<code>editors</code>、<code>tag_ids</code>（可重複）、<code>language</code>、<code>return_to</code>。<code>action</code> 選擇操作，一般儲存時為空白，或為 <code>publish</code>。</p>
+<p><strong>內容欄位</strong>：</p>
+<div class="scroll"><table class="pair"><thead><tr><th>欄位名稱</th><th>寫入至</th></tr></thead>
+<tbody><tr><td data-l="欄位名稱"><code>@date</code></td><td data-l="寫入至">屬性 <code>date</code></td></tr>
+<tr><td data-l="欄位名稱"><code>*venue</code></td><td data-l="寫入至">指標 <code>venue</code></td></tr>
+<tr><td data-l="欄位名稱"><code>.title|en</code></td><td data-l="寫入至"><code>title.en</code></td></tr>
+<tr><td data-l="欄位名稱"><code>.speakers[0]@email</code></td><td data-l="寫入至">可重複欄位項目的屬性</td></tr>
+<tr><td data-l="欄位名稱"><code>.speakers[0].name|en</code></td><td data-l="寫入至">可重複欄位項目的多語欄位</td></tr>
+<tr><td data-l="欄位名稱"><code>.speakers[0]*company</code></td><td data-l="寫入至">可重複欄位項目的指標</td></tr>
+<tr><td data-l="欄位名稱"><code>.days[0].slots[1]@time</code></td><td data-l="寫入至">巢狀的可重複欄位</td></tr>
+<tr><td data-l="欄位名稱"><code>#0.body|en</code></td><td data-l="寫入至">區塊 0 的欄位</td></tr></tbody></table></div>
+<p>在表單中，可重複欄位最多巢狀兩層。沒有語言後綴時，值會寫入表單的 <code>language</code>。名稱中的雙底線表示巢狀，如 <a href="#83-blueprint-條目">8.3</a> 所述。主機按 <a href="#84-合併規則">8.4</a> 的規則把提交的內容合併到已儲存的 lect。因此顯示可重複欄位的表單，<strong>必須</strong>提交其所有項目。</p>
+<h2 id="15-錯誤限制及重試"><a href="#15-錯誤限制及重試"><span class="n">15.</span> 錯誤、限制及重試</a></h2>
+<h3 id="151-錯誤格式"><a href="#151-錯誤格式"><span class="n">15.1</span> 錯誤格式</a></h3>
+<p>來自 <code>/__cms</code> 的每個錯誤都是 JSON，並有固定的、可供機器讀取的代碼：</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;error&quot;</i>: <i class="s">&quot;code&quot;</i>, <i class="k">&quot;message&quot;</i>: <i class="s">&quot;Optional text for people&quot;</i> }</code></pre></div>
+<p>用戶端<strong>必須</strong>根據狀態碼及 <code>error</code> 分支處理，永不根據 <code>message</code>。它們<strong>必須</strong>按狀態碼處理未知的代碼。</p>
+<div class="scroll"><table class="stack"><thead><tr><th>狀態碼</th><th><code>error</code></th><th>意思</th></tr></thead>
+<tbody><tr><td data-l="狀態碼">400</td><td data-l="error"><code>invalid_body</code></td><td data-l="意思">並非預期的 JSON 形式</td></tr>
+<tr><td data-l="狀態碼">404</td><td data-l="error"><code>not_found</code></td><td data-l="意思">沒有這項記錄，或模組不受支援</td></tr>
+<tr><td data-l="狀態碼">413</td><td data-l="error"><code>body_too_large</code>，並附 <code>max_bytes</code></td><td data-l="意思">請求過大</td></tr>
+<tr><td data-l="狀態碼">413</td><td data-l="error"><code>batch_too_large</code>，並附 <code>max</code></td><td data-l="意思">項目過多</td></tr>
+<tr><td data-l="狀態碼">503</td><td data-l="error"><code>service_mutation_unavailable</code>、<code>audit_unavailable</code></td><td data-l="意思">主機無法完成或記錄該工作</td></tr>
+<tr><td data-l="狀態碼">503</td><td data-l="error"><code>regulated_writes_unavailable</code></td><td data-l="意思">主機的政策已暫停寫入</td></tr></tbody></table></div>
+<h3 id="152-最低限額"><a href="#152-最低限額"><span class="n">15.2</span> 最低限額</a></h3>
+<p>符合規定的主機<strong>必須</strong>接受至少以下的大小。它<strong>可</strong>接受更多，但可移植的插件<strong>不得</strong>超出這些限額。</p>
+<div class="scroll"><table class="pair"><thead><tr><th>項目</th><th>限額</th></tr></thead>
+<tbody><tr><td data-l="項目">Manifest</td><td data-l="限額">256 KiB</td></tr>
+<tr><td data-l="項目">頁面清單</td><td data-l="限額">每次呼叫 500 個</td></tr>
+<tr><td data-l="項目">批量建立、更新、刪除、發佈</td><td data-l="限額">100 個項目</td></tr>
+<tr><td data-l="項目">批量清單</td><td data-l="限額">20 項查詢及 500 個頁面</td></tr>
+<tr><td data-l="項目">複製、刪除下層頁面</td><td data-l="限額">每次呼叫 1000 個頁面，可繼續</td></tr>
+<tr><td data-l="項目">每個頁面的標籤</td><td data-l="限額">5000</td></tr>
+<tr><td data-l="項目">每次 ensure 呼叫的標籤</td><td data-l="限額">200</td></tr>
+<tr><td data-l="項目">請求主體</td><td data-l="限額">25 MiB，另有說明者除外</td></tr></tbody></table></div>
+<h3 id="153-重試"><a href="#153-重試"><span class="n">15.3</span> 重試</a></h3>
+<ul>
+<li>除 <code>429</code> 外，<strong>不得</strong>原封不動地重試得到 <code>4xx</code> 回應的請求。</li>
+<li>寫入時如遇 <code>5xx</code> 或逾時，結果是<strong>不明</strong>的。寫入可能已經生效。插件在重複不具冪等性的寫入之前，<strong>必須</strong>先檢查。</li>
+<li>可安全重複的有：讀取、<code>tags/ensure</code>、<code>taxonomies/ensure</code>、<code>PUT /state/:key</code>、<code>DELETE</code>、附有 <code>charge_id</code> 的收費，以及附有 <code>if_lect</code> 的更新。</li>
+<li>不可盲目重複的有：沒有 <code>id</code> 的 <code>POST /pages</code>、<code>POST /pages/duplicate</code> 及 <code>POST /sequences/:key/next</code>。</li>
+</ul>
+<h2 id="16-版本與擴充"><a href="#16-版本與擴充"><span class="n">16.</span> 版本與擴充</a></h2>
+<p>這是協定版本 1。其演變規則如下：</p>
+<ul>
+<li>同一版本內<strong>可</strong>加入新的選用欄位、標頭、錯誤代碼、路由及模組。接收方<strong>必須</strong>忽略不認識的欄位及標頭。</li>
+<li>移除此處任何內容或改變其意思，均需要新版本。</li>
+<li>私有的 manifest 欄位<strong>應</strong>以 <code>x-</code> 後接供應商名稱開頭，例如 <code>x-acme-theme</code>。私有路由<strong>應</strong>位於 <code>/__cms/x/&lt;vendor&gt;/</code> 或 <code>/__plugin/x/&lt;vendor&gt;/</code> 之下。</li>
+</ul>
+<h3 id="161-插件說明其版本"><a href="#161-插件說明其版本"><span class="n">16.1</span> 插件說明其版本</a></h3>
+<p>Manifest 欄位 <code>protocolVersion</code> 是正整數，指明插件所用的協定版本。沒有此欄位即表示 1。</p>
+<ul>
+<li>主機<strong>不得</strong>執行其版本不受支援的插件。它<strong>應</strong>告知管理員或營運者原因。</li>
+<li>主機執行插件時，<strong>必須</strong>使用該插件所宣告的版本，即使主機亦支援較新的版本。</li>
+<li>並非正整數的值會令 manifest 無效。</li>
+</ul>
+<h3 id="162-主機說明其版本"><a href="#162-主機說明其版本"><span class="n">16.2</span> 主機說明其版本</a></h3>
+<p><code>GET /__cms/protocol</code> 需要 <a href="#45-插件對主機的請求">4.5</a> 的標頭，並回應：</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;version&quot;</i>: <i class="s">1</i>, <i class="k">&quot;modules&quot;</i>: [<i class="s">&quot;core&quot;</i>, <i class="s">&quot;hooks&quot;</i>, <i class="s">&quot;state&quot;</i>] }</code></pre></div>
+<p><code>version</code> 是主機支援的最高版本。<code>modules</code> 列出此部署目前可提供的模組。此版本定義的名稱有：</p>
+<p><code>core</code>、<code>enrollment</code>、<code>hooks</code>、<code>publishing</code>、<code>admin-ui</code>、<code>editor-views</code>、<code>state</code>、<code>sequences</code>、<code>files</code>、<code>limits</code>、<code>credits</code>、<code>audit-holds</code>。</p>
+<ul>
+<li>主機<strong>必須</strong>只列出已實作的模組，並且<strong>必須</strong>一律列出 <code>core</code>。</li>
+<li>已列出的模組仍可能需要批准。例如 <code>files</code> 並沒有說明此插件可使用哪些前綴。</li>
+<li>插件<strong>必須</strong>忽略不認識的名稱。</li>
+<li>早於此路由的主機回應 <code>404</code>。此時插件<strong>必須</strong>假設為版本 1，並把各模組視為不明，而非不存在。</li>
+</ul>
+<h2 id="17-安全考慮"><a href="#17-安全考慮"><span class="n">17.</span> 安全考慮</a></h2>
+<p><strong>對主機而言</strong></p>
+<ul>
+<li><em>伺服器端請求偽造</em>：插件網址是管理員的輸入。每次呼叫都應採用 <a href="#41-網址">4.1</a>，並在可行時於 DNS 解析後再檢查。</li>
+<li><em>最小權限</em>：每次請求都要檢查已宣告<strong>及</strong>已批准的範圍。</li>
+<li><em>冒用身分</em>：沒有 <a href="#62-身分">6.2</a> 的綁定，插件便可藉提供另一插件的 id 而取得其批准。</li>
+<li><em>程式碼改變</em>：如不固定雜湊值，批准資源一次便等於批准該插件日後在該處提供的一切。</li>
+<li><em>不受信任的標記</em>：把所有插件 HTML、範本輸出及標頭視為不受信任，即使來自受信任的插件亦然。要預期已清理的 HTML 再次解析時會改變，並且永不讓插件 HTML 看到 CSP nonce（<a href="#133-消毒">13.3</a>）。</li>
+<li><em>存於插件的規則</em>：甚麼須保持私隱，不可取決於插件是否在線或是否誠實。保存其規則的副本，沒有副本便拒絕發佈，並在放寬標示前詢問管理員（<a href="#57-內容類型">5.7</a>）。</li>
+<li><em>資料最小化</em>：預設遮蔽個人資料，並在 hook 中傳送識別碼而非內容。已標示欄位亦不應納入搜尋（<a href="#86-搜尋已標示的欄位">8.6</a>），而發佈目標只應收到已為它批准的內容（<a href="#121-目標接收甚麼">12.1</a>）。</li>
+<li><em>已批准資源以外的指令碼</em>：在主機的 origin 上回傳插件位元組的每一條其他路由，都是執行未經批准指令碼的途徑。對所有這些路由採用 <a href="#131-路由">13.1</a> 及 <a href="#134-範本">13.4</a>。</li>
+<li><em>偽造的管理員動作</em>：插件頁面毋須指令碼便可冒充管理員行事：一個經偽裝的按鈕就能把表單提交至主機路由。批准須要求 <a href="#63-批准">6.3</a> 的證明，任何其他給予存取權的路由亦然，例如使用者、角色及設定：新的管理員可以批准該插件。對刪除資料或降低其保護的路由，亦應如此。JSON 主體不是證明，因為主機的指令碼可能把 JSON 提交至它在頁面中找到的網址。已批准的指令碼可以讀取任何後台頁面，因此這不能限制它。</li>
+<li><em>憑聲稱收費</em>：插件可在 <code>x-acting-user-id</code> 指明任何使用者。只向經 token 證明的使用者收費（<a href="#106-點數">10.6</a>）。</li>
+</ul>
+<p><strong>對插件而言</strong></p>
+<ul>
+<li>先檢查密鑰，才做任何其他事，包括在解析 <code>x-cms-user</code> 之前。</li>
+<li>把各租戶分開。每個快取、佇列及已儲存的記錄都以租戶 id 劃分。</li>
+<li>永不以輸入決定主機網址，並且永不帶著配對密鑰跟隨重新導向。</li>
+<li>永不回傳已儲存的設定或憑證，即使是對設定它的主機亦然。</li>
+<li>在每個後台動作檢查權限。導覽項目是否可見並不是存取控制。</li>
+<li>公開端點需要自己的簽署，並以配對密鑰以外的金鑰製作。</li>
+<li>把憑證存放在插件平台的密鑰庫，而非主機狀態或頁面內容。</li>
+</ul>
+<p>擁有 <code>trusted-ui</code>、已批准資源或 <code>writeTypes: [&quot;*&quot;]</code> 的插件可造成很大損害。主機<strong>應</strong>在批准之時清楚說明這一點。</p>
+<h2 id="附錄-a最小插件"><a href="#附錄-a最小插件"><span class="n">附錄 A：</span>最小插件</a></h2>
+<p>一個完整的 server-only 插件，採用標準網絡 API。它經主機 API 讀取及更新每個新活動，為其加上標記。</p>
+<div class="code"><pre tabindex="0"><code class="js"><i class="k">const</i> MANIFEST = {
+  id: <i class="s">'labeler'</i>,
+  name: <i class="s">'Labeler'</i>,
+  version: <i class="s">'1.0.0'</i>,
+  protocolVersion: <i class="s">1</i>,
+  trustLevel: <i class="s">'server-only'</i>,
+  hooks: [<i class="s">'create'</i>],
+  contentTypes: { writeTypes: [<i class="s">'event'</i>] },
+};
+
+<i class="k">function</i> sameSecret(a, b) {
+  <i class="k">const</i> x = <i class="k">new</i> TextEncoder().encode(a);
+  <i class="k">const</i> y = <i class="k">new</i> TextEncoder().encode(b);
+  <i class="k">let</i> diff = x.length ^ y.length;
+  <i class="k">for</i> (<i class="k">let</i> i = <i class="s">0</i>; i &lt; y.length; i += <i class="s">1</i>) diff |= (x[i] ?? <i class="s">0</i>) ^ y[i];
+  <i class="k">return</i> diff === <i class="s">0</i>;
+}
+
+<i class="k">export</i> <i class="k">default</i> {
+  <i class="k">async</i> fetch(request, env) {
+    <i class="k">const</i> { pathname } = <i class="k">new</i> URL(request.url);
+    <i class="k">if</i> (pathname === <i class="s">'/__plugin/manifest'</i>) <i class="k">return</i> Response.json(MANIFEST);
+    <i class="k">if</i> (pathname !== <i class="s">'/__plugin/hooks/create'</i> || request.method !== <i class="s">'POST'</i>) {
+      <i class="k">return</i> <i class="k">new</i> Response(<i class="s">'not found'</i>, { status: <i class="s">404</i> });
+    }
+
+    <i class="k">if</i> (!env.PLUGIN_SECRET) <i class="k">return</i> <i class="k">new</i> Response(<i class="s">'not configured'</i>, { status: <i class="s">500</i> });
+    <i class="k">if</i> (!sameSecret(request.headers.get(<i class="s">'x-plugin-secret'</i>) ?? <i class="s">''</i>, env.PLUGIN_SECRET)) {
+      <i class="k">return</i> <i class="k">new</i> Response(<i class="s">'forbidden'</i>, { status: <i class="s">403</i> });
+    }
+
+    <i class="k">const</i> headers = {
+      <i class="k">'content-type'</i>: <i class="s">'application/json'</i>,
+      <i class="k">'x-plugin-id'</i>: MANIFEST.id,
+      <i class="k">'x-plugin-secret'</i>: env.PLUGIN_SECRET,
+    };
+    <i class="k">const</i> { pages } = <i class="k">await</i> request.json();
+    <i class="k">for</i> (<i class="k">const</i> { id, page_type: type } <i class="k">of</i> pages) {
+      <i class="k">if</i> (type !== <i class="s">'event'</i>) <i class="k">continue</i>;
+      <i class="k">const</i> response = <i class="k">await</i> fetch(<i class="s">`${env.CMS_URL}/__cms/pages/${id}`</i>, {
+        method: <i class="s">'PATCH'</i>,
+        headers,
+        redirect: <i class="s">'manual'</i>,
+        body: JSON.stringify({ lect: { label: <i class="s">'new'</i> }, version_action: <i class="s">'labeled'</i> }),
+      });
+      <i class="k">if</i> (!response.ok) <i class="k">return</i> <i class="k">new</i> Response(<i class="s">'update failed'</i>, { status: <i class="s">502</i> });
+    }
+    <i class="k">return</i> <i class="k">new</i> Response(<i class="s">null</i>, { status: <i class="s">204</i> });
+  },
+};</code></pre></div>
+<p>執行方法：部署它，在主機上註冊其網址，把所產生的密鑰儲存為 <code>PLUGIN_SECRET</code>，把主機的正規 origin 儲存為 <code>CMS_URL</code>，批准對 <code>event</code> 的寫入權，然後啟用它。它只訂閱 <code>create</code>，因此它自己的更新不會再次觸發它。</p>
+<h2 id="附錄-b實作檢查清單"><a href="#附錄-b實作檢查清單"><span class="n">附錄 B：</span>實作檢查清單</a></h2>
+<p><strong>核心主機</strong></p>
+<ul>
+<li class="check">在大小限制內取得並驗證 manifest（<a href="#5-manifest">5</a>, <a href="#510-驗證">5.10</a>）</li>
+<li class="check">拒絕內部的插件網址，並且不跟隨重新導向（<a href="#41-網址">4.1</a>）</li>
+<li class="check">為每個插件建立一個密鑰，並以固定時間比較（<a href="#42-配對密鑰">4.2</a>）</li>
+<li class="check">綁定 manifest 的 id，並把 id 有變的插件下線（<a href="#62-身分">6.2</a>）</li>
+<li class="check">儲存批准，並在每次請求時檢查（<a href="#63-批准">6.3</a>）</li>
+<li class="check">只接受附有插件頁面永不會收到的證明的批准（<a href="#63-批准">6.3</a>）</li>
+<li class="check">如有點數功能，只向經 acting token 證明的使用者收費（<a href="#106-點數">10.6</a>）</li>
+<li class="check">拒絕需要不受支援版本的插件，並提供 <code>/protocol</code>（<a href="#16-版本與擴充">16</a>）</li>
+<li class="check">以所述的錯誤代碼實作第 <a href="#9-主機-api核心">9</a> 節的所有路由</li>
+<li class="check">遵從核心協定，包括其測試向量（<a href="#8-內容模型">8</a>）</li>
+<li class="check">寫回遮蔽值時保留已儲存的值（<a href="#85-已遮蔽的值">8.5</a>）</li>
+<li class="check">拒絕會洩露已標示欄位的篩選及搜尋（<a href="#86-搜尋已標示的欄位">8.6</a>）</li>
+<li class="check">如提供電郵查找，必定有其獨立的批准、限額及日誌（<a href="#87-查找電郵地址">8.7</a>）</li>
+<li class="check">只在按類型批准後，並只向可看到的使用者，顯示真實的聯絡資料（<a href="#88-看到真實的聯絡資料">8.8</a>）</li>
+<li class="check">只在獲批准後把使用者的電郵地址傳送給插件，並永不傳送多人共用的地址（<a href="#89-得知誰已登入">8.9</a>）</li>
+<li class="check">不執行任何未經批准的插件指令碼，不論其類型或路徑（<a href="#131-路由">13.1</a>, <a href="#134-範本">13.4</a>）</li>
+<li class="check">不讓插件範本及 HTML 得到其 CSP nonce（<a href="#133-消毒">13.3</a>）</li>
+<li class="check">如有後台介面，提供插件頁面所用的主機頁面、動作、圖示及共用範本（<a href="#137-主機頁面與動作">13.7</a>, <a href="#138-共用資源與範本">13.8</a>）</li>
+<li class="check">忽略其後台以外的 <code>return_to</code>，以及並非自己所寫的查詢文字（<a href="#137-主機頁面與動作">13.7</a>）</li>
+<li class="check">按自己保存的插件規則副本發佈，並拒絕沒有副本的類型（<a href="#57-內容類型">5.7</a>）</li>
+<li class="check">只在管理員批准後才放寬或移除私隱標示（<a href="#57-內容類型">5.7</a>）</li>
+<li class="check">只向發佈目標傳送已批准的頁面類型，並遮蔽聯絡資料（<a href="#121-目標接收甚麼">12.1</a>）</li>
+<li class="check">對沒有的模組回應 <code>404</code>（<a href="#3-符合性">3</a>）</li>
+</ul>
+<p><strong>核心插件</strong></p>
+<ul>
+<li class="check">提供有效的公開 manifest，不含密鑰，並有 <code>protocolVersion</code>（<a href="#5-manifest">5</a>, <a href="#161-插件說明其版本">16.1</a>）</li>
+<li class="check">拒絕沒有有效密鑰的所有其他 <code>/__plugin</code> 路由請求（<a href="#43-主機對插件的請求">4.3</a>）</li>
+<li class="check">從同一份記錄得出租戶、密鑰及主機網址（<a href="#43-主機對插件的請求">4.3</a>）</li>
+<li class="check">只登記已列出的 origin，並且永不回傳設定（<a href="#72-post-__plugintenantsenroll">7.2</a>, <a href="#74-輪換撤銷及設定">7.4</a>）</li>
+<li class="check">不跟隨來自主機的重新導向（<a href="#41-網址">4.1</a>）</li>
+<li class="check">為已登入使用者服務時送回 <code>acting_token</code>（<a href="#46-代使用者行事">4.6</a>）</li>
+<li class="check">清楚處理 <code>forbidden_page_type</code> 及缺少的模組（<a href="#3-符合性">3</a>, <a href="#63-批准">6.3</a>）</li>
+<li class="check">查看 <code>200</code> 批量回應中每個項目的 <code>errors</code>（<a href="#96-post-pagesbatch">9.6</a>）</li>
+<li class="check">忽略初始填入的空項目（<a href="#83-blueprint-條目">8.3</a>）</li>
+<li class="check">把寫入逾時視為結果不明（<a href="#153-重試">15.3</a>）</li>
+<li class="check">只使用此處所列的主機路徑及共用範本（<a href="#137-主機頁面與動作">13.7</a>, <a href="#138-共用資源與範本">13.8</a>），並且沒有在線狀態時仍可運作（<a href="#139-在線狀態與即時編輯">13.9</a>）</li>
+<li class="check">把已遮蔽的姓名或電郵地址視為不屬於任何人，並拒絕取決於它的決定（<a href="#89-得知誰已登入">8.9</a>）</li>
+</ul>
+<h2 id="附錄-c參考主機說明"><a href="#附錄-c參考主機說明"><span class="n">附錄 C：</span>參考主機說明</a></h2>
+<p><em>僅供參考。</em> 以下描述 Worker CMS，並非要求。</p>
+<ul>
+<li>它在 Cloudflare Workers 上執行，並使用 D1。協定並不需要這兩者。</li>
+<li>其實作指南為 <code>plugin-api.md</code>。插件從何處載入範本，載於 <code>plugin-view-loading.md</code>。</li>
+<li>它在任何情況下都遮蔽 <code>x-cms-user</code> 中的 <code>name</code>；<code>email</code> 亦會遮蔽，除非已批准 <code>identity:email</code>（<a href="#89-得知誰已登入">8.9</a>）。使用子帳戶的人共用一個地址，因此他們的地址保持遮蔽。</li>
+<li>它只支援協定版本 1。需要較新版本的插件會保持無法使用，原因會寫入主機的日誌。</li>
+<li>它把 manifest 快取約 60 秒，插件呼叫在 15 秒後逾時。</li>
+<li>它把插件規則的副本（<a href="#57-內容類型">5.7</a>）保存在 <code>plugin_type_rules</code>。第一份副本取自當時所提供的 manifest。放寬標示的批准位於 Admin → Plugins → Page types。</li>
+<li>它支援貨幣 <code>credit</code> 及 <code>diamond</code>。</li>
+<li>其批准證明（<a href="#63-批准">6.3</a>）是表單欄位 <code>_cms_form</code> 或標頭 <code>X-CMS-Form-Token</code>。<code>/admin/plugins-manage</code>、<code>/admin/users</code>、<code>/admin/roles</code>、<code>/admin/settings</code>、<code>/admin/erasure</code> 及 <code>/admin/audit/classes</code> 之下的所有變更都需要它。指令碼從 <code>GET /admin/plugins-manage/proposals</code> 的該回應標頭讀取它。它在整個工作階段內有效。</li>
+<li>獲准使用者（<a href="#86-搜尋已標示的欄位">8.6</a>）擁有 <code>pii:reveal</code> 權限。每個使用者每小時可經一個插件對已標示欄位進行 600 次搜尋。</li>
+<li>它容許每個插件每小時進行 300 次電郵查找（<a href="#87-查找電郵地址">8.7</a>），而該插件的每個已登入使用者另有 300 次。</li>
+<li>它按欄位名稱遮蔽電郵地址、電話號碼及其旁邊的姓名，並按標示遮蔽已標示欄位。只有已標示欄位不納入搜尋。表單設定不會按名稱遮蔽：即以 <code>label_</code> 開頭者，例如 <code>label_email</code>，以及開關 <code>require_email</code>。</li>
+<li>發佈批准位於 Plugins 之下，在該插件的頁面類型畫面。</li>
+<li>在遮蔽聯絡資料之處，它亦遮蔽儲存在旁邊的姓名，例如 <code>first_name</code>。</li>
+<li><code>batch-weight</code>（<a href="#137-主機頁面與動作">13.7</a>）接受 5000 項更新。刪除動作一律返回後台首頁。它為通知簽署，只供該通知所屬的使用者觀看。</li>
+<li>其樣式表以 Tailwind 建立，只包含其自身畫面所用的 class。</li>
+<li>在線狀態條目（<a href="#139-在線狀態與即時編輯">13.9</a>）如 10 分鐘沒有續期便會終止。長文字以 Yjs 經 <code>text-sync</code> 及 <code>text-update</code> 訊息合併。</li>
+<li>它亦接受列於 <code>assets</code>、位於 <code>/assets/sections/</code> 之下的已編譯 section 範本。可移植的插件應提供 Liquid section。</li>
+</ul>
+</main>
+</div>
+<script>{
+const links=new Map([...document.querySelectorAll('nav a')].map(a=>[a.hash.slice(1),a]));
+const heads=[...document.querySelectorAll('main h2,main h3')];
+let current;
+const mark=()=>{
+  let now=heads[0];
+  for(const h of heads){if(h.getBoundingClientRect().top>150)break;now=h;}
+  if(now===current)return;
+  current=now;
+  document.querySelectorAll('nav [aria-current]').forEach(a=>a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav .open').forEach(li=>li.classList.remove('open'));
+  const a=links.get(now.id),li=a.closest('nav>ul>li');
+  a.setAttribute('aria-current','true');li.classList.add('open');
+  const nav=a.closest('nav');
+  if(nav.scrollHeight>nav.clientHeight+1&&getComputedStyle(nav).position==='sticky')nav.scrollTop=a.offsetTop-nav.clientHeight/2;
+};
+addEventListener('scroll',mark,{passive:true});mark();
+for(const box of document.querySelectorAll('.code')){
+  const b=document.createElement('button');b.type='button';b.textContent='複製';
+  b.onclick=async()=>{
+    try{await navigator.clipboard.writeText(box.querySelector('code').textContent);b.textContent='已複製'}
+    catch{b.textContent='複製失敗'}
+    setTimeout(()=>{b.textContent='複製'},1500);
+  };
+  box.append(b);
+}
+// The drifting network behind 0xcms.com, here only behind the page header.
+const net=document.getElementById('net'),pen=net.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)');
+let dots=[],w=0,h=0,shown=true,frame=0;
+const draw=()=>{
+  pen.clearRect(0,0,w,h);pen.lineWidth=1;
+  for(const d of dots){d.x=(d.x+d.u+w)%w;d.y=(d.y+d.v+h)%h}
+  dots.forEach((d,i)=>{
+    for(const e of dots.slice(i+1)){const far=Math.hypot(d.x-e.x,d.y-e.y);if(far<130){pen.strokeStyle='rgb(236 239 230/'+(1-far/130)*.16+')';pen.beginPath();pen.moveTo(d.x,d.y);pen.lineTo(e.x,e.y);pen.stroke()}}
+    pen.fillStyle=i%7?'rgb(236 239 230/.45)':'rgb(255 123 0/.8)';pen.fillRect(d.x-1.5,d.y-1.5,3,3);
+  });
+  frame=shown&&!still.matches?requestAnimationFrame(draw):0;
+};
+const size=()=>{
+  const k=Math.min(devicePixelRatio||1,2);w=net.clientWidth;h=net.clientHeight;if(!w||!h)return;
+  net.width=w*k;net.height=h*k;pen.setTransform(k,0,0,k,0,0);
+  dots=Array.from({length:Math.min(80,Math.round(w*h/13000))},()=>({x:Math.random()*w,y:Math.random()*h,u:(Math.random()-.5)*.25,v:(Math.random()-.5)*.25}));
+  cancelAnimationFrame(frame);draw();
+};
+const resized=new ResizeObserver(size);resized.observe(net);
+const seen=new IntersectionObserver(([e])=>{shown=e.isIntersecting;cancelAnimationFrame(frame);if(shown&&w)draw()});seen.observe(net);
+}</script>
+</body>
+</html>

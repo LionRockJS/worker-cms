@@ -16,7 +16,7 @@
           </label>
         {% endfor %}
       </div>
-      <span class="block text-xs text-gray-500 mt-1">{{ "view_strings.sections_user_form.a_user_with_no_roles_selected_becomes_a_viewer_no_admin_access" | t }}</span>
+      <span data-explanation class="block text-xs text-gray-500 mt-1">{{ "view_strings.sections_user_form.a_user_with_no_roles_selected_becomes_a_viewer_no_admin_access" | t }}</span>
     </fieldset>
     <div class="flex min-w-0 flex-wrap items-center gap-3">
       <button type="submit"
@@ -132,7 +132,7 @@
         <input type="checkbox" name="ip_unrestricted" value="1"{% if ipUnrestricted %} checked{% endif %} class="rounded border-gray-300 text-indigo-600">
         {{ "ip_access.unrestricted" | t }}
       </label>
-      <p class="text-xs text-gray-500">{{ "ip_access.exemption" | t }}</p>
+      <p data-explanation class="text-xs text-gray-500">{{ "ip_access.exemption" | t }}</p>
       <button type="submit"
               title="{{ "ip_access.save" | t }}"
               aria-label="{{ "ip_access.save" | t }}"

@@ -35,9 +35,11 @@ secret.
 
 `x-cms-user` is JSON: `{ id, email, name, role, permissions, pii_reveal }`.
 `permissions` lists only the permissions this plugin declares that the user
-holds. `pii_reveal` is whether the user holds the CMS's `pii:reveal`. The
-`/__cms` API returns sensitive fields in clear, so when `pii_reveal` is false
-the plugin must show them masked (`***`), as the CMS's own views do.
+holds. `pii_reveal` is whether the user holds the CMS's `pii:reveal`. This
+flag cannot grant the plugin cleartext access. The host masks header names
+and emails, recognized page contact fields and declared sealed fields as
+`***`. Use the user ID for identity and page IDs or UUIDs for hook events.
+An unchanged mask on update preserves the existing protected field.
 
 Hooks are fire-and-forget notifications; **publish calls are awaited** and a
 non-2xx response is reported in the CMS editor as a failed publish target.

@@ -7,7 +7,7 @@ import { recordRead } from '../../../core/compliance/audit/access-log';
 
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { coreExtensions } from '../../../core/extensions';
-import type { EditViewContext, ReadViewContext } from '../../../core/extensions';
+import type { EditorScript, EditViewContext, ReadViewContext } from '../../../core/extensions';
 import { stringifyLect } from '../../../core/pages/lect/storage';
 import type { Lect } from '../../../core/pages/lect/model';
 import type { Page, PageVersion } from '../../../types';
@@ -95,6 +95,12 @@ export async function maybePluginEditView(
 ): Promise<Response | null> {
   if (preferNativeEditor(c)) return null;
   return coreExtensions().pageEditView?.(c, { ...context, versions: viewVersions(context.versions) }) ?? null;
+}
+
+/** Scripts the page type's owner adds to the built-in editor; none behind the native-editor escape hatch. */
+export async function pageEditorScripts(c: AppContext, pageType: string): Promise<EditorScript[]> {
+  if (preferNativeEditor(c)) return [];
+  return await coreExtensions().pageEditorScripts?.(c.env, pageType) ?? [];
 }
 
 /**

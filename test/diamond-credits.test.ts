@@ -2,7 +2,7 @@ import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
 import { clearConfigCache } from '../src/core/content-types/content-config';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth, actingAs } from './auth-fixtures';
 import {
   adjustSharedCredits,
   chargeCredits,
@@ -70,13 +70,13 @@ async function registerPlugin(): Promise<void> {
   } as unknown as Fetcher);
 }
 
-function cmsApiAs(userId: number, method: string, path: string, body?: unknown): Promise<Response> {
+async function cmsApiAs(userId: number, method: string, path: string, body?: unknown): Promise<Response> {
   return worker.fetch(new Request(`http://localhost${path}`, {
     method,
     headers: {
       'x-plugin-secret': PLUGIN_SECRET,
       'x-plugin-id': PLUGIN_ID,
-      'x-acting-user-id': String(userId),
+      ...await actingAs(PLUGIN_ID, userId),
       ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -95,7 +95,7 @@ async function adminFetch(path: string, init: RequestInit = {}): Promise<Respons
     iat: now,
   } as JWTPayload, env.JWT_SECRET);
   const headers = new Headers(init.headers);
-  headers.set('Cookie', `access_token=${token}`);
+  for (const [name, value] of Object.entries(await formAuth(`access_token=${token}`))) headers.set(name, value);
   headers.set('Sec-Fetch-Site', 'same-origin');
   ipCounter += 1;
   headers.set('CF-Connecting-IP', `10.9.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`);

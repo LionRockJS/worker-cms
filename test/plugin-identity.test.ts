@@ -19,7 +19,7 @@ import { approveAsset, listApprovals } from '../src/features/plugins/assets';
 import { getIdentityForRow } from '../src/features/plugins/identity';
 import { getPluginState, putPluginState } from '../src/features/plugins/state';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import type { Env } from '../src/types';
 
 const worker = (exports as unknown as { default: Fetcher }).default;
@@ -160,7 +160,7 @@ describe('pinned plugin identity', () => {
     const response = await worker.fetch(new Request(`http://localhost/admin/plugins-manage/${plugin.id}/identity`, {
       method: 'POST',
       redirect: 'manual',
-      headers: { Cookie: await cookieFor('admin'), 'Sec-Fetch-Site': 'same-origin' },
+      headers: { ...await formAuth(await cookieFor('admin')), 'Sec-Fetch-Site': 'same-origin' },
     }));
     expect(response.status).toBe(302);
 
@@ -209,7 +209,7 @@ describe('pinned plugin identity', () => {
     const response = await worker.fetch(new Request(`http://localhost/admin/plugins-manage/${plugin.id}/delete`, {
       method: 'POST',
       redirect: 'manual',
-      headers: { Cookie: await cookieFor('admin'), 'Sec-Fetch-Site': 'same-origin' },
+      headers: { ...await formAuth(await cookieFor('admin')), 'Sec-Fetch-Site': 'same-origin' },
     }));
     expect(response.status).toBe(302);
     expect(await listApprovals(env.DB, 'events')).toEqual([]);
@@ -320,7 +320,7 @@ describe('plugin permission namespace', () => {
       method: 'POST',
       redirect: 'manual',
       headers: {
-        Cookie: await cookieFor('admin'),
+        ...await formAuth(await cookieFor('admin')),
         'Sec-Fetch-Site': 'same-origin',
         'content-type': 'application/x-www-form-urlencoded',
       },

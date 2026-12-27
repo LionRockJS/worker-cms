@@ -25,4 +25,42 @@ describe('plugin document CSP', () => {
     expect(csp).toContain("img-src 'self' data: https:");
     expect(csp).not.toContain('http://localhost:*');
   });
+
+  const serve = (type: string | null, body = '<script src="evil.js"></script>') => {
+    const upstream = new Response(new TextEncoder().encode(body));
+    if (type !== null) upstream.headers.set('content-type', type);
+    return pluginDocumentResponse(upstream, 'https://cms.example.com/admin/plugins/x/file');
+  };
+  const sandboxed = (response: Response) => /default-src 'none'.*; sandbox$/.test(response.headers.get('Content-Security-Policy') ?? '');
+
+  it.each(['image/svg+xml', 'application/xhtml+xml', 'application/xml', 'text/xml', 'application/vnd.x+xml', 'text/css', 'multipart/x-mixed-replace', 'nonsense', null])(
+    'cannot run anything in a plugin document typed %s', (type) => {
+      expect(sandboxed(serve(type))).toBe(true);
+    });
+
+  it.each(['text/html', 'Text/HTML; charset=iso-2022-jp', 'text/html, application/xhtml+xml'])('sanitizes %s as UTF-8 HTML', async (type) => {
+    const response = serve(type);
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(await response.text()).not.toContain('<script');
+  });
+
+  it('never keeps a second type a browser could prefer', () => {
+    expect(serve('text/plain; x=1, application/xhtml+xml').headers.get('content-type')).toBe('text/plain');
+  });
+
+  it.each(['text/javascript', 'application/javascript; charset=utf-8', 'Application/ECMAScript'])('does not serve %s as a script', (type) => {
+    expect(serve(type).headers.get('content-type')).toBe('text/plain; charset=utf-8');
+  });
+
+  it.each(['application/pdf', 'image/png', 'text/csv; charset=utf-8', 'application/json',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])('leaves %s usable', (type) => {
+    const response = serve(type);
+    expect(response.headers.get('content-type')).toBe(type);
+    expect(sandboxed(response)).toBe(false);
+  });
+
+  it('removes an embedded srcdoc document', async () => {
+    const html = await serve('text/html', '<iframe srcdoc="&lt;script src=/admin/x.js&gt;&lt;/script&gt;" title="t"></iframe>').text();
+    expect(html).toBe('<iframe title="t"></iframe>');
+  });
 });

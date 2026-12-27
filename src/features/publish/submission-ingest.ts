@@ -9,6 +9,7 @@ import { fingerprint, guard, json, resultGuard, snapshot, snapshotRows, snapshot
 import { beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import type { MutationGroup, PlannedWrite } from '../../core/compliance/evidence/audited-mutation/contracts';
 import { NEXT_SNAPSHOT_ID_SQL } from '../../core/db/snapshot-id';
+import { freeDraftSlugs } from '../../core/pages/database/page-queries';
 import { readD1PageSource } from './d1';
 import { liveSourceReads } from './read-audit';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
@@ -18,9 +19,11 @@ import { publishedPageKeys, publishProjector } from './projection';
 // ============================================================
 // Generic submission ingest — published DB → draft pages.
 //
-// Any page that exists in the published D1 but has no draft row with the same
-// uuid is a submission, regardless of its page type or which public Worker
-// created it. This module mirrors those rows into draft so they are versioned,
+// Public Workers write submissions into the published D1 with a negative id;
+// the CMS publishes only positive ones. Any negative row without a draft of the
+// same uuid is a new submission, regardless of its page type or which public
+// Worker created it. A positive row without a draft is a published copy left
+// behind, never a submission. This module mirrors those rows into draft so they are versioned,
 // auditable, and visible to plugins; creating the draft copy fires the
 // dedicated `submission` lifecycle hook.
 //
@@ -119,7 +122,7 @@ export async function ingestSubmissions(
   const cursorRows = await snapshot<{ value: string; created_at: string }>(context, 'settings', CURSOR_FIELDS, 'key=?', cursorArgs);
   const cursor = parseCursor(cursorRows[0]?.value ?? null);
   const source = await readD1PageSource<LiveSubmissionRow>(env.PUBLISHED_DB, 'submission',
-    'p.created_at > ? OR (p.created_at = ? AND p.uuid > ?)', [cursor.created_at, cursor.created_at, cursor.uuid, SCAN_LIMIT],
+    'p.id < 0 AND (p.created_at > ? OR (p.created_at = ? AND p.uuid > ?))', [cursor.created_at, cursor.created_at, cursor.uuid, SCAN_LIMIT],
     'ORDER BY p.created_at ASC, p.uuid ASC LIMIT ?');
   const sourceRows = source.rows;
   let nextCursor: Cursor | undefined;
@@ -166,6 +169,9 @@ export async function ingestSubmissions(
       plans.push({ ...row, page_id: row.page_id !== null && parentIds.has(row.page_id) ? row.page_id : null, versionUuid: crypto.randomUUID() });
     }
   }
+  // The visitor's site cannot know which slugs the drafts have.
+  const slugs = plans.length ? await freeDraftSlugs(db, plans) : new Map<string, string>();
+  for (const plan of plans) plan.slug = slugs.get(plan.uuid) ?? plan.slug;
   // The draft mirror stores declared fields sealed.
   const fields = await LectFieldCrypto.forEnv(env);
   const sourceLects = new Map(plans.map(plan => [plan.uuid, plan.lect]));
@@ -218,6 +224,7 @@ export async function ingestSubmissions(
     ...stateChecks(),
     guard(context, 'settings', CURSOR_FIELDS, cursorRows, 'key=?', cursorArgs),
     guard(context, 'pages', IDENTITY_FIELDS, drafts, UUID_SET, uuidArgs),
+    abortIf(env, 'EXISTS (SELECT 1 FROM pages WHERE slug IN (SELECT value FROM json_each(?)))', [json([...slugs.values()])]),
     guard(context, 'page_sensitivity_floors', ['uuid', 'level'], floors, UUID_SET, floorArgs),
   ];
   const leadingWrites: PlannedWrite[] = [];

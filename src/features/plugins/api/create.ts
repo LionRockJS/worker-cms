@@ -14,6 +14,7 @@ import { mergeLects, stringifyLect } from '../../../core/pages/lect/storage';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
 import { slugify } from '../../../core/http/slugs';
+import { allocateSlug, existingSlugSet } from '../../../core/pages/database/page-queries';
 import { pageTypeScopeAllows } from '../page-types';
 import { reservePageCreates, type FeatureReservation } from '../../services';
 import type { PluginPageMutationAuthority } from '../page-update-evidence';
@@ -48,12 +49,13 @@ export interface CreateItemError {
 
 export type BatchCreateResult =
   | { ok: true; created: ApiPage[]; errors: CreateItemError[] }
-  | { ok: false; status: 400 | 402 | 409; body: Record<string, unknown> };
+  | { ok: false; status: 400 | 401 | 402 | 409; body: Record<string, unknown> };
 
 /**
  * The payer/attribution user for this plugin request: the user a host-signed
  * x-acting-user-token names, or the legacy asserted x-acting-user-id unless
- * PLUGIN_ACTING_USER_STRICT is on. Public flows without either stay uncharged.
+ * PLUGIN_ACTING_USER_STRICT is on. Public flows without either stay uncharged,
+ * and an asserted user is never charged: see payerProven.
  */
 export function actingUserId(c: AppContext): number | null {
   return currentActingUser(c)?.id ?? null;
@@ -268,7 +270,7 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   let reservation: FeatureReservation | undefined;
   let saved: Page[];
   try {
-    reservation = await reservePageCreates(c.env, { pageTypes: [...typeCounts].map(([pageType,count]) => ({ pageType,count })), payerUserId: actingUserId(c), contributorId: auth.pluginId, operationId: source.operationId });
+    reservation = await reservePageCreates(c.env, { pageTypes: [...typeCounts].map(([pageType,count]) => ({ pageType,count })), payerUserId: actingUserId(c), payerProven: !!currentActingUser(c)?.verified, contributorId: auth.pluginId, operationId: source.operationId });
     if (!reservation.ok) {
       await recordPluginCreateReservationRefusal(c, source, reservation.code);
       return { ok: false, status: reservation.status, body: { error: reservation.code, ...(reservation.details ?? {}) } };
@@ -287,37 +289,7 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
     throw error instanceof PluginPageCreateUnavailableError ? error : new PluginPageCreateUnavailableError(known);
   }
   emitPluginHooks(c, 'create', saved.map(page => ({ id: page.id, uuid: page.uuid, page_type: page.page_type, name: page.name, slug: page.slug })), auth.pluginId, { evidenceCommitted: true, actor: authority.actor });
-  return { ok: true, created: (await openPluginPages(c.env, saved)).map(serializePage), errors };
-}
-
-export async function existingSlugSet(db: D1DatabaseClient, baseSlugs: string[]): Promise<Set<string>> {
-  const bases = [...new Set(baseSlugs)];
-  const out = new Set<string>();
-  for (let index = 0; index < bases.length; index += 25) {
-    const chunk = bases.slice(index, index + 25);
-    // D1 caps LIKE/GLOB patterns at 50 bytes, which is shorter than a valid
-    // generated slug (for example a shipment EDM subject). Use an indexed
-    // lexical range for the `<base>-*` suffixes instead. Slugs contain only
-    // [a-z0-9-], so `.` is the exclusive upper bound immediately after `-`.
-    const where = chunk.map(() => '(slug = ? OR (slug >= ? AND slug < ?))').join(' OR ');
-    const params = chunk.flatMap((base) => [base, `${base}-`, `${base}.`]);
-    const rows = await db.prepare(`SELECT slug FROM pages WHERE ${where}`)
-      .bind(...params)
-      .all<{ slug: string }>();
-    for (const row of rows.results) out.add(row.slug);
-  }
-  return out;
-}
-
-export function allocateSlug(baseSlug: string, used: Set<string>): string {
-  let candidate = baseSlug;
-  let suffix = 2;
-  while (used.has(candidate)) {
-    candidate = `${baseSlug}-${suffix}`;
-    suffix += 1;
-  }
-  used.add(candidate);
-  return candidate;
+  return { ok: true, created: (await openPluginPages(c, auth, saved)).map(serializePage), errors };
 }
 
 export function cmsId(used: Set<number>): number {

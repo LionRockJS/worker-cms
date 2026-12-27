@@ -11,7 +11,7 @@ import { linkOAuthIdentity, updateOAuthProfile } from '../src/core/auth/accounts
 import { updateOwnProfileName, disconnectOwnIdentity } from '../src/core/auth/accounts/self-profile';
 import { createAuthSession, rotateAuthSession, issueAuthTokens, type IssuedAuthTokens } from '../src/core/auth/sessions/sessions';
 import { hashToken, verifyJWT } from '../src/core/auth/sessions/jwt';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 
 const user = { id: 9971, email: 'private@example.invalid', name: 'Private Name', role: 'admin' };
 const identity = { provider: 'github', providerUserId: 'private-subject', oauthId: 'github:private-subject', email: 'new@example.invalid', name: 'New Private', avatarUrl: 'private-avatar' };
@@ -92,7 +92,7 @@ for (const action of Object.keys(actions) as Array<keyof typeof actions>) {
 
 async function api(path: string, body: Record<string,string>, DB=env.DB) {
   count++; const ctx=createExecutionContext();
-  const response=await worker.fetch(new Request(`https://cms.example.com${path}`,{method:'POST',headers:{Cookie:cookie,'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.91.${Math.floor(count/250)}.${count%250+1}`},body:new URLSearchParams(body)}),{...env,DB,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined},ctx);
+  const response=await worker.fetch(new Request(`https://cms.example.com${path}`,{method:'POST',headers:{...await formAuth(cookie),'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.91.${Math.floor(count/250)}.${count%250+1}`},body:new URLSearchParams(body)}),{...env,DB,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined},ctx);
   await waitOnExecutionContext(ctx); return response;
 }
 for (const [path,body] of [

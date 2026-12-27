@@ -20,8 +20,8 @@ function isViewerSafeAdminRoute(path: string): boolean {
     // Sub-account management is a separate grant. The handlers verify the
     // manager and PIN. Site-wide enrolment still needs users:manage.
     || (profilesAvailable() && (
-      /^\/admin\/(?:sub-accounts|family)(?:\/(?:pin|verify|individual|recovery-codes|members))?$/.test(path)
-      || path.startsWith('/admin/sub-accounts/members/') || path.startsWith('/admin/family/members/')
+      /^\/admin\/sub-accounts(?:\/(?:pin|verify|individual|recovery-codes|members))?$/.test(path)
+      || path.startsWith('/admin/sub-accounts/members/')
     ))
     // Every admin page loads its UI translations before rendering, including
     // the viewer landing page and profile. This grants no locale-edit access.
@@ -37,7 +37,7 @@ function isPageAccessRoute(path: string): boolean {
     || /^\/admin\/pages\/\d+(?:\/(?:read|edit|access))?$/.test(path)
     || /^\/admin\/api\/(?:sync|presence)\/\d+$/.test(path)
     || /^\/admin\/api\/(?:parent-pages|pages\/[^/]+)$/.test(path)
-    || /^\/admin\/api\/(?:page\/\d+\/tag|page\/remove\/page_tag|page_tag)\/\d+$/.test(path);
+    || /^\/admin\/api\/(?:page\/\d+\/tag|page_tag)\/\d+$/.test(path);
 }
 
 export const editorGuard = createMiddleware<{

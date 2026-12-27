@@ -1,6 +1,7 @@
 import { layout } from './layout';
 import type { ApprovedPluginAssets, BaseTemplateProps, NavFlags } from './layout-types';
 import type { RenderedView } from './client-view';
+import type { EditorScript } from '../extensions';
 
 /**
  * Wraps a rendered page body in the standard admin layout, forwarding the
@@ -10,7 +11,7 @@ import type { RenderedView } from './client-view';
 export async function adminLayout(
   views: Fetcher,
   base: BaseTemplateProps,
-  opts: { title: string; body: RenderedView; approvedPluginAssets?: ApprovedPluginAssets; editorSync?: boolean },
+  opts: { title: string; body: RenderedView; approvedPluginAssets?: ApprovedPluginAssets; editorSync?: boolean; editorScripts?: EditorScript[] },
 ): Promise<string> {
   return layout(views, {
     ...navFlags(base),
@@ -29,6 +30,7 @@ export async function adminLayout(
     pluginSettingsNav: base.pluginSettingsNav,
     viewRevision: base.viewRevision,
     cmsOnce: base.cmsOnce,
+    adminFormToken: base.adminFormToken,
     uiLocale: base.uiLocale,
     uiDirection: base.uiDirection,
     uiLocaleOptions: base.uiLocaleOptions,
@@ -39,6 +41,7 @@ export async function adminLayout(
     clientAssets: base.clientAssets,
     approvedPluginAssets: opts.approvedPluginAssets,
     editorSync: opts.editorSync ?? false,
+    editorScripts: opts.editorScripts ?? [],
   });
 }
 

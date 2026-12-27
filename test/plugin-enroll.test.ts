@@ -6,7 +6,7 @@ import { clearConfigCache } from '../src/core/content-types/content-config';
 import { cmsTenantRoutes } from '../src/features/plugins/api/tenant';
 import { claimEnrollmentTicket, enrollPluginTenant, revokePluginTenant } from '../src/features/plugins/enroll';
 import { getSetting } from '../src/core/settings/database/store';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import type { Env } from '../src/types';
 
 const CMS_ORIGIN = 'https://cms.example.com';
@@ -127,13 +127,9 @@ describe('plugin tenant enrollment', () => {
     expect(JSON.stringify(plugin.enrollCalls[0])).not.toContain(resolved.apiSecret);
   });
 
-  it('forwards manifest-declared tenant vars with the enrollment request', async () => {
+  it('never names plugin settings on the enrollment wire', async () => {
     const plugin = makePlugin({
-      manifest: {
-        ...MANIFEST,
-        tenantVars: ['GITHUB_APP_ID', 'GITHUB_APP_SECRET'],
-        tenant_vars: ['GITHUB_APP_SECRET', 'GITHUB_APP_SLUG'],
-      },
+      manifest: { ...MANIFEST, tenantVars: ['GITHUB_APP_ID', 'GITHUB_APP_SECRET'] },
       cms: cmsApp({ DB: env.DB, CANONICAL_ORIGIN: CMS_ORIGIN } as unknown as Env),
     });
     const { testEnv, url } = await register(plugin);
@@ -141,11 +137,7 @@ describe('plugin tenant enrollment', () => {
     const result = await enrollPluginTenant(testEnv, await resolvedPlugin(testEnv, url), ACTOR);
 
     expect(result.ok).toBe(true);
-    expect(plugin.enrollCalls[0]?.tenant_vars).toEqual([
-      'GITHUB_APP_ID',
-      'GITHUB_APP_SECRET',
-      'GITHUB_APP_SLUG',
-    ]);
+    expect(Object.keys(plugin.enrollCalls[0] ?? {}).sort()).toEqual(['plugin_id', 'tenant', 'ticket']);
   });
 
   it('leaves no redeemable ticket behind after the handshake', async () => {
@@ -196,7 +188,7 @@ describe('plugin tenant enrollment', () => {
       {
         method: 'POST',
         headers: {
-          Cookie: `access_token=${token}`,
+          ...await formAuth(`access_token=${token}`),
           'Sec-Fetch-Site': 'same-origin',
         },
         redirect: 'manual',

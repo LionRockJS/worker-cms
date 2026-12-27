@@ -5,6 +5,16 @@ import { __injectPluginFetcher as inject } from '../src/features/plugins/registr
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';
 export * from '../src/features/plugins/registry';
 
+/** Grants host capabilities as an administrator would; the grant needs the plugin's identity pin. */
+export async function approveCapabilities(pluginId: string, url: string, capabilities: string[]): Promise<void> {
+  await env.DB.prepare('INSERT OR IGNORE INTO plugin_identity_approvals (plugin_row_id, manifest_id) SELECT id, ? FROM plugins WHERE url = ?')
+    .bind(pluginId, url).run();
+  for (const capability of capabilities) {
+    await env.DB.prepare("INSERT OR IGNORE INTO plugin_capability_approvals (plugin_id, capability, approved_by) VALUES (?, ?, 'fixture-operator')")
+      .bind(pluginId, capability).run();
+  }
+}
+
 export function __injectPluginFetcher(url: string, fetcher: Fetcher | null): void {
   if (!fetcher) return inject(url, null);
   inject(url, { fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -23,6 +33,8 @@ export function __injectPluginFetcher(url: string, fetcher: Fetcher | null): voi
         for (const type of manifest.readViews ?? []) {
           await approvePageTypeAccess(env.DB, manifest.id, type, 'read', 'fixture-operator');
         }
+        if (manifest.publishTarget) await approveCapabilities(manifest.id, url, ['publish:receive:*', 'publish:contacts']);
+        if (manifest.capabilities?.includes('publish:trigger')) await approveCapabilities(manifest.id, url, ['publish:trigger']);
         await env.DB.prepare("UPDATE plugins SET config = json_set(COALESCE(config, '{}'), '$.cmsTrustedUi', json('true')) WHERE url = ?")
           .bind(url).run();
       }

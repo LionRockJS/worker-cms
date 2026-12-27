@@ -12,7 +12,7 @@ import { LectFieldCrypto } from '../src/core/compliance/field-crypto/lect-fields
 import { resolveSensitiveFields } from '../src/core/compliance/field-crypto/sensitive-fields';
 import { reindexPages } from '../src/core/search/blind-index';
 import type { Env } from '../src/types';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 
 const root = () => base64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
 const cfg = {
@@ -45,7 +45,7 @@ async function request(path: string, role = 'admin', body?: Record<string, strin
   const ctx = createExecutionContext();
   const response = await worker.fetch(new Request(`https://cms.example.com${path}`, {
     method: body ? 'POST' : 'GET', redirect: 'manual', body: body ? form : undefined,
-    headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.97.${Math.floor(count / 250)}.${count % 250 + 1}` },
+    headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.97.${Math.floor(count / 250)}.${count % 250 + 1}` },
   }), cfg, ctx);
   await waitOnExecutionContext(ctx);
   return response;

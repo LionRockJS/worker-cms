@@ -188,7 +188,7 @@ export async function applyBulkPageAction(
     outcome.failures.forEach((target) => failedTargets.add(target));
     succeeded.push(...outcome.published);
     updated += outcome.published.length;
-    refused += outcome.refused.length;
+    refused += pages.length - outcome.published.length;
   } else {
     const mirrors = await publishing.submissionMirrorIds(env.DB, pages.map((page) => page.id));
     const outcome = await publishing.unpublishPagesFromTargets(
@@ -228,7 +228,7 @@ export function bulkActionFlash(
   const base = count === 0 ? 'No pages updated' : `${count} ${pageLabel} ${past}`;
   const notes: string[] = [];
   if (refused) {
-    notes.push(`${refused} ${refused === 1 ? 'page was' : 'pages were'} skipped (submission mirrors or regulated data)`);
+    notes.push(`${refused} ${refused === 1 ? 'page was' : 'pages were'} skipped (submission mirrors, regulated data, no publish target, or a plugin that could not be reached)`);
   }
   if (failedTargets.length) notes.push(`target failures: ${failedTargets.join(', ')}`);
   return notes.length ? `${base}; ${notes.join('; ')}` : base;

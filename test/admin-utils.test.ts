@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import {
   dashboardPageHref,
@@ -18,6 +19,7 @@ import {
   advancedSearchOrder,
   advancedSearchSort,
   getPathValue,
+  performAdvancedSearch,
   sqliteJsonPath,
 } from '../src/core/search/database/search';
 import { parseAdvancedSearchCriteria } from '../src/features/search/query';
@@ -174,16 +176,9 @@ describe('Chinese script and regional search variants', () => {
     expect(await chineseSearchPattern('中文')).toEqual({ operator: 'LIKE', pattern: '%中文%' });
   });
 
-  it('uses one bound pattern per field even when a term has many variants', async () => {
-    const term = '裏綫'.repeat(20);
-    const { pattern } = await chineseSearchPattern(term);
-    const { conditions, params } = await advancedSearchCondition(
-      { index: 1, term, path: '', tags: [] },
-      'p',
-    );
-    expect(conditions).toEqual(['(p.name GLOB ? OR p.lect GLOB ?)']);
-    expect(pattern).toBe(`*${'[裏裡里][綫線线]'.repeat(20)}*`);
-    expect(params).toEqual([pattern, pattern]);
+  it('binds few values even when a term has many variants', async () => {
+    const { params } = await advancedSearchCondition({ index: 1, term: '裏綫'.repeat(20), path: '', tags: [] }, 'p');
+    expect(params).toHaveLength(6);
   });
 
   it('matches the name or content for a non-Chinese term', async () => {
@@ -202,6 +197,64 @@ describe('Chinese script and regional search variants', () => {
     );
     expect(conditions).toEqual(['json_extract(p.lect, ?) GLOB ?']);
     expect(params).toEqual(['$.name', '*[苏蘇][玮瑋]*']);
+  });
+});
+
+describe('performAdvancedSearch', () => {
+  it('finds terms that are too long for a database pattern', async () => {
+    const type = `long-${crypto.randomUUID()}`;
+    const title = 'The Annual Charity Dinner of the Harbour Society, 2026 開幕典禮暨頒獎晚會 說 "發財" 頭髮';
+    for (const [slug, name, lect] of [
+      ['match', 'Dinner', { title: { en: title }, days: [{ talks: [{ title }] }] }],
+      ['other', title.slice(0, 40), { title: { en: title.replace('晚會', '早會').replace('Society', 'Club') }, empty: null }],
+      ['empty', 'x', {}],
+    ] as const) {
+      await env.DB.prepare('INSERT INTO pages (name, slug, page_type, lect) VALUES (?, ?, ?, ?)')
+        .bind(name, `${type}-${slug}`, type, JSON.stringify(lect)).run();
+    }
+    const search = async (term: string, path: string) => (await performAdvancedSearch(env.DB as unknown as D1DatabaseClient, [type],
+      [{ index: 0, term, path, tags: [] }], 'AND', { limit: 9, page: 1, sort: 'id', order: 'ASC' })).results.map(page => page.slug.slice(type.length + 1));
+    try {
+      for (const path of ['', 'title', 'title.en', 'days[*].talks[*].title']) {
+        for (const term of [
+          title,
+          'the annual CHARITY dinner of the harbour society, 2026',
+          'annual harbour society 開幕典禮暨頒獎晚會',
+          '开幕典礼暨颁奖晚会',
+          '開幕典禮暨頒獎晚會 說 "發財" 頭髮',
+          '开幕典礼暨颁奖晚会 说 "发财"',
+        ]) expect(await search(term, path), `${term} in ${path}`).toEqual(['match']);
+        for (const term of [
+          'the annual charity dinner of the harbour society, 2027',
+          '頒獎晚會 開幕典禮暨 harbour society annual charity',
+          '開幕典禮暨頒獎晚宴 說 發財',
+        ]) expect(await search(term, path), `${term} in ${path}`).toEqual([]);
+      }
+      expect((await search('Annual Dinner 開幕', 'title')).sort()).toEqual(['match', 'other']);
+    } finally {
+      await env.DB.prepare('DELETE FROM pages WHERE page_type = ?').bind(type).run();
+    }
+  });
+
+  it('searches items inside items, whatever another page holds there', async () => {
+    const lects = [
+      { a: ['text', 3, null, { b: 'text' }, { b: [{ c: 'Miss' }, { c: 'Hit' }] }] },
+      { a: 'hit' }, { a: ['hit'] }, { a: { b: 1 } }, {},
+    ];
+    const type = `items-${crypto.randomUUID()}`;
+    for (const [index, lect] of lects.entries()) {
+      await env.DB.prepare('INSERT INTO pages (name, slug, page_type, lect) VALUES (?, ?, ?, ?)')
+        .bind('Page', `${type}-${index}`, type, JSON.stringify(lect)).run();
+    }
+    const search = async (path: string) => (await performAdvancedSearch(env.DB as unknown as D1DatabaseClient, [type],
+      [{ index: 0, term: 'hit', path, tags: [] }], 'AND', { limit: 9, page: 1, sort: 'id', order: 'ASC' })).results.map(page => page.slug);
+    try {
+      expect(await search('a[*].b[*].c')).toEqual([`${type}-0`]);
+      expect(await search('a[*].b')).toEqual([`${type}-0`]);
+      expect(await search('a[*].b[*].c[*].d')).toEqual([]);
+    } finally {
+      await env.DB.prepare('DELETE FROM pages WHERE page_type = ?').bind(type).run();
+    }
   });
 });
 

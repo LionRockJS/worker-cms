@@ -17,6 +17,7 @@ import { notice } from '../../../core/http/notice';
 import type { Env, Variables } from '../../../types';
 import { mutateCreditAdministration,CreditAdministrationUnavailableError } from '../admin-mutation';
 import { requirePermission } from '../../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../../core/http/admin-form-token';
 import {
   PROFILE_DONATE_PATH,
   PROFILE_TRANSFER_PATH,
@@ -103,7 +104,7 @@ creditPanelRoutes.post(PROFILE_DONATE_PATH, async (c) => {
 // Top up or draw down the shared pool itself. Gated on users:manage: the pool
 // covers spends users can't afford themselves; users holding 'credits:share'
 // can move pool credits to a user from the user's edit screen.
-creditPanelRoutes.post(SHARED_POOL_ADJUST_PATH, requirePermission('users:manage'), async (c) => {
+creditPanelRoutes.post(SHARED_POOL_ADJUST_PATH, requirePermission('users:manage'), requireAdminFormToken, async (c) => {
   const back = '/admin/users';
   const { amount, note, currency } = creditForm(await c.req.formData());
   const money = currencyLabel(currency);
@@ -127,7 +128,7 @@ creditPanelRoutes.post(SHARED_POOL_ADJUST_PATH, requirePermission('users:manage'
 // 'credits:share' may move pool credits to a user). The credits:share
 // permission alone is enough: the role that distributes pool credits need not
 // manage users.
-creditPanelRoutes.post('/users/:id/credits/shared', requirePermission('credits:share'), async (c) => {
+creditPanelRoutes.post('/users/:id/credits/shared', requirePermission('credits:share'), requireAdminFormToken, async (c) => {
   const id = Number(c.req.param('id'));
   if (!Number.isSafeInteger(id) || id <= 0) return c.notFound();
   const back = `/admin/users/${id}/edit`;
@@ -150,7 +151,7 @@ creditPanelRoutes.post('/users/:id/credits/shared', requirePermission('credits:s
 
 // Grant or deduct credits with a mandatory note. Deductions use the same
 // overdraft guard as spends — a balance can never be adjusted below zero.
-creditPanelRoutes.post('/users/:id/credits', requirePermission('users:manage'), async (c) => {
+creditPanelRoutes.post('/users/:id/credits', requirePermission('users:manage'), requireAdminFormToken, async (c) => {
   const id = Number(c.req.param('id'));
   if (!Number.isSafeInteger(id) || id <= 0) return c.notFound();
 

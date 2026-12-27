@@ -3,7 +3,7 @@ import { createExecutionContext } from 'cloudflare:test';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import worker from '../src/index';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 
 let cookie: string;
 let requestNumber = 0;
@@ -32,12 +32,12 @@ afterEach(async () => {
   clearRolePermissionsCache();
 });
 
-function change(dataClass: 'pii' | 'phi', note = 'synthetic note must not enter audit', monitor = false): Promise<Response> {
+async function change(dataClass: 'pii' | 'phi', note = 'synthetic note must not enter audit', monitor = false): Promise<Response> {
   requestNumber += 1;
   const body = new URLSearchParams({ container_kind: 'page_type', container_key: 'w4b-chart', class: dataClass, note });
   return worker.fetch(new Request('https://cms.example.com/admin/audit/classes', {
     method: 'POST', redirect: 'manual',
-    headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/x-www-form-urlencoded',
+    headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/x-www-form-urlencoded',
       'CF-Connecting-IP': `10.81.0.${requestNumber}`, 'CF-Ray': `w4b-${requestNumber}`, 'User-Agent': 'W4b synthetic test' },
     body,
   }), { ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined, CANONICAL_ORIGIN: 'https://cms.example.com',

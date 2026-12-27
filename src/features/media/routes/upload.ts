@@ -88,7 +88,7 @@ mediaUploadRoutes.post('/upload', async (c) => {
       if (regulatedWritesBlocked(c.env)) throw new Error('Media upload contained');
       await c.env.MEDIA_BUCKET.put(key, file.stream(), {
         httpMetadata: { contentType: validation.contentType },
-        customMetadata: { cmsUploadId: uploadId, ...(dataClass === 'phi' ? { cmsPrivate: '1' } : {}) },
+        customMetadata: { cmsUploadId: uploadId, ...(dataClass ? { cmsClassification: dataClass } : {}), ...(dataClass === 'phi' ? { cmsPrivate: '1' } : {}) },
       });
       await c.env.DB.batch([
         c.env.DB.prepare('INSERT INTO media_files (key, url, filename, content_type, size) VALUES (?, ?, ?, ?, ?)')

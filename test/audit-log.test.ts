@@ -193,11 +193,25 @@ describe('the audit log reader', () => {
     expect(filteredBody).not.toContain('probe.mutation');
   });
 
+  it('narrows the list to actions that start with a long filter', async () => {
+    const start = `plugin.${'a'.repeat(50)}_`;
+    await seedEvent(`${start}one`, 'mutation');
+    await seedEvent(`plugin.${'a'.repeat(50)}xtwo`, 'mutation');
+
+    const response = await fetchWorker(`/admin/audit?action=${start}`, {
+      headers: { Cookie: await cookieFor('1', 'admin') },
+    });
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).toContain(`${start}one`);
+    expect(body).not.toContain('xtwo');
+  });
+
   it('ignores a filter value it does not recognise instead of trusting it', async () => {
     await seedEvent('probe.auth', 'auth');
 
     // A bad class falls back to "no filter"; a wildcard in the action filter is
-    // stripped rather than escaped, so it cannot widen the LIKE.
+    // stripped, so it cannot narrow or widen the list.
     const response = await fetchWorker('/admin/audit?class=../../etc&action=%25', {
       headers: { Cookie: await cookieFor('1', 'admin') },
     });

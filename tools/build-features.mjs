@@ -8,6 +8,7 @@
 //   src/generated/manifests.ts   the CmsFeature list (read by the chrome)
 //   src/generated/routers.ts     the routers (read by the route tables)
 //   src/generated/services.ts    runtime service adapters
+//   src/generated/page-sync.ts   active or inactive PageSyncDO export
 //
 // They live outside src/features because they are build output, not a feature:
 // a directory there is a slice that cms.features.json can switch off.
@@ -193,10 +194,15 @@ function assertProfile(ids) {
 function main() {
   const ids = enabledFeatures();
   assertProfile(ids);
+  // Keep the deployed SQLite class name even when the live editor is off.
+  const pageSync = ids.includes('collaboration')
+    ? '../features/collaboration/page-sync'
+    : '../core/durable-objects/page-sync-disabled';
   const outputs = [
     [MANIFESTS, buildManifests(ids)],
     [ROUTERS, buildRouters(ids)],
     [SERVICES, buildServices(ids)],
+    [path.join(outDir, 'page-sync.ts'), `${BANNER}\nexport { PageSyncDO } from '${pageSync}';\n`],
   ];
 
   if (process.argv.includes('--check')) {

@@ -79,7 +79,7 @@ it('attributes contributor-originated hook disclosures to that contributor', asy
 });
 
 it('fails ingestion before copying or advancing its cursor when PHI read auditing fails', async () => {
-  await env.PUBLISHED_DB.prepare("INSERT INTO pages (uuid, name, slug, page_type, lect) VALUES ('incoming', 'Private submission', 'incoming', 'chart', '{}')").run();
+  await env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (-410, 'incoming', 'Private submission', 'incoming', 'chart', '{}')").run();
   await env.DB.prepare('ALTER TABLE audit_events RENAME TO audit_events_away').run();
   try {
     await expect(ingestSubmissions(env)).rejects.toThrow();
@@ -90,7 +90,7 @@ it('fails ingestion before copying or advancing its cursor when PHI read auditin
 });
 
 it('records autonomous ingestion without inventing a user identity', async () => {
-  await env.PUBLISHED_DB.prepare("INSERT INTO pages (uuid, name, slug, page_type, lect) VALUES ('incoming', 'Private submission', 'incoming', 'chart', '{}')").run();
+  await env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (-410, 'incoming', 'Private submission', 'incoming', 'chart', '{}')").run();
   expect((await ingestSubmissions(env)).created).toBe(1);
   expect(await env.DB.prepare("SELECT actor_user_id, acting_via FROM audit_events WHERE action = 'submission.ingest-read'").first()).toEqual({ actor_user_id: null, acting_via: 'system:submission-ingest' });
   expect(deliveries[0].auditRows).toBeGreaterThan(1);
@@ -135,9 +135,9 @@ it('refreshes classifications retained by an originating HTTP context', async ()
 it('inherits published taxonomy PHI before ingestion or hook disclosure', async () => {
   await env.DB.prepare('DELETE FROM data_classes').run();
   await env.DB.prepare("INSERT INTO data_classes (container_kind, container_key, class) VALUES ('taxonomy', 'diagnosis', 'phi')").run();
-  await env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (410, 'tagged-incoming', 'Private submission', 'incoming', 'chart', '{}')").run();
+  await env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (-410, 'tagged-incoming', 'Private submission', 'incoming', 'chart', '{}')").run();
   await env.PUBLISHED_DB.prepare("INSERT INTO tags (id, name, slug, taxonomy_slug) VALUES (411, 'Private diagnosis', 'diagnosis', 'diagnosis')").run();
-  await env.PUBLISHED_DB.prepare('INSERT INTO page_tags (page_id, tag_id) VALUES (410, 411)').run();
+  await env.PUBLISHED_DB.prepare('INSERT INTO page_tags (page_id, tag_id) VALUES (-410, 411)').run();
   await env.DB.prepare('ALTER TABLE audit_events RENAME TO audit_events_away').run();
   try {
     await expect(ingestSubmissions(env)).rejects.toThrow();

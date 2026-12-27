@@ -7,7 +7,7 @@ import { trashDraftPage } from './trash-fixtures';
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache, pluginById } from '../src/features/plugins/registry';
 import { enrollPluginTenant, revokePluginTenant } from '../src/features/plugins/enroll';
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import type { Env, Page } from '../src/types';
 
 const worker = (exports as unknown as { default: Fetcher }).default;
@@ -36,7 +36,7 @@ async function exportsFor(action: string) {
 async function resolved() { return (await pluginById(localEnv(), pluginId))!; }
 async function request(path: string, body?: BodyInit) {
   return worker.fetch(new Request(`http://localhost${path}`, { method: body === undefined ? 'GET' : 'POST', body,
-    headers: { Cookie: cookie, ...(body === undefined ? {} : { 'Content-Type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Site': 'same-origin' }) }, redirect: 'manual' }));
+    headers: { ...await formAuth(cookie), ...(body === undefined ? {} : { 'Content-Type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Site': 'same-origin' }) }, redirect: 'manual' }));
 }
 async function claim(ticket: string) {
   return worker.fetch(new Request('http://localhost/__cms/tenant/claim', { method: 'POST',

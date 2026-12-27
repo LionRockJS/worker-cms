@@ -13,6 +13,7 @@ import { str } from '../../core/http/forms';
 import { contextActor } from '../../core/compliance/audit/envelope';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { disableOwnAccount, disconnectOwnIdentity, isOwnAvatar, OWN_AVATAR_MAX_LENGTH, OWN_AVATAR_PATTERN, updateOwnAvatar, updateOwnProfileName } from '../../core/auth/accounts/self-profile';
+import { includeClassification } from '../../core/compliance/classification/labels';
 import { recordTableReads } from '../../core/compliance/audit/access-log';
 
 
@@ -118,6 +119,7 @@ profileRoutes.get('/profile', async (c) => {
     connectHref: `/auth/start?provider=${encodeURIComponent(provider)}&link=1`,
   }));
 
+  includeClassification('pii');
   return renderPage(c, profilePage, {
     name: user.name,
     email: user.email,

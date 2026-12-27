@@ -5,6 +5,7 @@ import type { Page, PageVersion, Tag, Taxonomy } from '../../../types';
 import { getLectScalar } from '../../pages/lect/fields';
 import type { PagePublicationStatus } from '../../../contracts/publish';
 import type { UiTranslator } from '../../i18n';
+import type { EditorScript } from '../../extensions';
 import { renderStructuredEditor, type StructuredEditorInput } from '../structured-content/model';
 import { editorTags } from './tags';
 import { editorVersions } from './versions';
@@ -57,6 +58,7 @@ export async function editorPage(views: Fetcher, opts: BaseTemplateProps & {
   /** Server-side UI translation for the document title. */
   t?: UiTranslator;
   structured?: StructuredEditorInput;
+  editorScripts?: EditorScript[];
 }): Promise<string> {
   const {
     userAvatar,
@@ -176,5 +178,5 @@ export async function editorPage(views: Fetcher, opts: BaseTemplateProps & {
     userAvatar,
   });
 
-  return adminLayout(views, opts, { title: pageTitle, body, editorSync: isEdit });
+  return adminLayout(views, opts, { title: pageTitle, body, editorSync: isEdit, editorScripts: opts.editorScripts });
 }

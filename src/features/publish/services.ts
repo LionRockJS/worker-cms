@@ -14,7 +14,7 @@ import { dashboardPublishedTags, dashboardStatusFilterLinks, filteredDashboardPa
 import { annotateDraftPages, editorPublicationState, filterDraftIdsByStatus } from './status';
 import { renderLiveVersionBadge } from './version-badge';
 import { ingestSubmissions } from './submission-ingest';
-import { eraseSubmissionSources } from './submission-erasure';
+import { eraseSubmissionSources, publishedCopies } from './submission-erasure';
 import { submissionMirrorIds } from './submission-mirrors';
 import { reconcileOperations } from './operations';
 
@@ -39,6 +39,7 @@ export const publishServices: FeatureServiceEntry = {
     filterDraftIdsByStatus,
     ingestSubmissions,
     eraseSubmissionSources,
+    publishedCopies,
     submissionMirrorIds,
     async isD1Live(env, uuid) {
       return !!await env.PUBLISHED_DB?.prepare('SELECT 1 FROM pages WHERE uuid = ?').bind(uuid).first();

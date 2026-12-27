@@ -44,7 +44,10 @@ export function percentile(values, p) {
 export function evaluate(results, budgetMs, errorRateMax) {
   const durations = results.filter(({ ok }) => ok).map(({ ms }) => ms);
   const errorRate = results.length ? results.filter(({ ok }) => !ok).length / results.length : 0;
-  const stats = { requests: results.length, errorRate, p50: percentile(durations, 50), p95: percentile(durations, 95), p99: percentile(durations, 99) };
+  // HTTP status or error name per request, so an error rate can be explained afterwards.
+  const outcomes = {};
+  for (const { outcome } of results) if (outcome) outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
+  const stats = { requests: results.length, outcomes, errorRate, p50: percentile(durations, 50), p95: percentile(durations, 95), p99: percentile(durations, 99) };
   const breaches = [];
   if (errorRate > errorRateMax) breaches.push(`error rate ${(errorRate * 100).toFixed(1)}% over ${(errorRateMax * 100).toFixed(1)}%`);
   if (budgetMs != null && (stats.p95 ?? Infinity) > budgetMs) breaches.push(`p95 ${stats.p95 ?? 'n/a'} ms over ${budgetMs} ms`);
@@ -66,9 +69,9 @@ async function run(origin, pathName, requests, concurrency) {
       try {
         const response = await fetch(new URL(pathName, origin), { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(15_000) });
         await response.body?.cancel();
-        results.push({ ok: response.status < 500, ms: Math.round(performance.now() - started) });
-      } catch {
-        results.push({ ok: false, ms: Math.round(performance.now() - started) });
+        results.push({ ok: response.status < 500, outcome: String(response.status), ms: Math.round(performance.now() - started) });
+      } catch (error) {
+        results.push({ ok: false, outcome: error?.name ?? 'Error', ms: Math.round(performance.now() - started) });
       }
     }
   };

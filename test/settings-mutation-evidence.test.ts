@@ -4,7 +4,7 @@ import { beforeEach,afterEach,expect,it } from 'vitest';
 import { Hono } from 'hono';
 import { verifyJWT } from '../src/core/auth/sessions/jwt';
 import worker from '../src/index';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { HOST_SETTINGS_KEYS,prepareHostSettingsMutation } from '../src/core/compliance/evidence/settings-mutation-evidence';
 import {
   APP_BRANDING_SETTING_KEY,
@@ -26,7 +26,7 @@ afterEach(async()=>{await env.DB.prepare(`DROP TRIGGER IF EXISTS ${fault}`).run(
 function form(alternate=false){return {app_name:alternate?'Other Private Name':'Private Name',app_icon:'beaker',primary_color:alternate?'#abc':'#def',app_font:'mono',admin_home_path:alternate?'/admin?token=other-private-query':'/admin?token=private-query',system_timezone:alternate?'+0900':'+0800',show_credits:alternate?'false':'true',visible_items:'pages',weight_pages:alternate?'21':'17',sidebar_label_pages_en:alternate?'Other Private Label':'Private Label'};}
 async function call(fields:Record<string,string>=form(),overrides:Partial<Env>={},path='/admin/settings/system'){
   const ctx=createExecutionContext();counter++;
-  const response=await worker.fetch(new Request(`https://cms.example.com${path}`,{method:'POST',headers:{Cookie:cookie,'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.98.${Math.floor(counter/250)}.${counter%250+1}`},body:new URLSearchParams(fields)}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);
+  const response=await worker.fetch(new Request(`https://cms.example.com${path}`,{method:'POST',headers:{...await formAuth(cookie),'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.98.${Math.floor(counter/250)}.${counter%250+1}`},body:new URLSearchParams(fields)}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);
   await waitOnExecutionContext(ctx);return response;
 }
 async function events(){return(await env.DB.prepare("SELECT * FROM audit_events WHERE action='settings.system.update' ORDER BY seq").all()).results;}
@@ -78,7 +78,7 @@ it('does not create an omitted credit preference for older forms',async()=>{cons
 it('retains existing creation timestamps when updating preferences',async()=>{await call();await env.DB.prepare("UPDATE settings SET created_at='2000-01-01' WHERE key IN (SELECT value FROM json_each(?))").bind(JSON.stringify(HOST_SETTINGS_KEYS)).run();await env.DB.prepare('DELETE FROM audit_events').run();expect((await call(form(true))).status).toBe(302);for(const row of(await state()).filter(r=>HOST_SETTINGS_KEYS.includes(r.key as typeof HOST_SETTINGS_KEYS[number])))expect(row.created_at).toBe('2000-01-01');});
 it('does not include or mutate unrelated secret settings',async()=>{await env.DB.prepare("INSERT INTO settings(key,value) VALUES ('plugin.secret.private-key','private-secret-value')").run();expect((await call()).status).toBe(302);expect(await env.DB.prepare("SELECT value FROM settings WHERE key='plugin.secret.private-key'").first()).toEqual({value:'private-secret-value'});expect(JSON.stringify(await events())).not.toContain('private-key');expect(JSON.stringify(await events())).not.toContain('private-secret-value');});
 it('retains invalid-timezone refusal without mutation',async()=>{const before=await state();const response=await call({...form(),system_timezone:'bad-timezone'});expect(response.status).toBe(303);expect(response.headers.get('Location')).toBe('/admin/settings/system?error=invalid-timezone');expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
-it('keeps the legacy menu POST as a redirect without a mutation event',async()=>{expect((await call(undefined,undefined,'/admin/settings/menu')).status).toBe(303);expect(await events()).toEqual([]);});
+it('rejects the retired menu POST without changing settings',async()=>{const before=await state();expect((await call(undefined,undefined,'/admin/settings/menu')).status).toBe(404);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it('keeps settings unavailable in regulated mode',async()=>{const before=await state();expect((await call(form(),{REGULATED_MODE:'true'})).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it('refuses malformed classification',async()=>{await classify('invalid');const before=await state();expect((await call()).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it('retains the exact receipt and full settings after a lost commit acknowledgment',async()=>{const response=await call(form(),{DB:race(async()=>{},true)});expect(response.status).toBe(503);expect(response.headers.get('Cache-Control')).toBe('no-store');expect(await events()).toHaveLength(1);expect((await state()).filter(r=>HOST_SETTINGS_KEYS.includes(r.key as typeof HOST_SETTINGS_KEYS[number]))).toHaveLength(5);});

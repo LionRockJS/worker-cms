@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, expect, it } from 'vitest';
 import worker from '../src/index';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 
 let cookie = '';
 beforeEach(async () => {
@@ -11,7 +11,7 @@ beforeEach(async () => {
 });
 async function call(path: string, body?: Record<string,string>, authenticated = true) {
   const ctx = createExecutionContext();
-  const response = await worker.fetch(new Request(`https://cms.example.com${path}`,{method:body?'POST':'GET',headers:{...(authenticated?{Cookie:cookie}:{}),'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':'192.0.2.191'},body:body?new URLSearchParams(body):undefined}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined},ctx);
+  const response = await worker.fetch(new Request(`https://cms.example.com${path}`,{method:body?'POST':'GET',headers:{...(authenticated?{...await formAuth(cookie)}:{}),'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':'192.0.2.191'},body:body?new URLSearchParams(body):undefined}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined},ctx);
   await waitOnExecutionContext(ctx);return response;
 }
 async function data(response: Response) {

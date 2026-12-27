@@ -1,3 +1,4 @@
+import { coreExtensions } from '../../core/extensions';
 import { pluginActingToken } from './acting-user';
 import { flushReadAudit } from '../../core/compliance/audit/access-log';
 import { auditPluginDisclosure } from './disclosure-audit';
@@ -24,9 +25,10 @@ import { auditPluginDisclosure } from './disclosure-audit';
 // ============================================================
 
 import type { AppContext } from '../../core/http/context';
-import type { EditViewContext, ReadViewContext } from '../../core/extensions';
-import type { ResolvedPlugin } from './types';
-import { pluginForEditView, pluginForNewView, pluginForReadView, PLUGIN_ORIGIN, PLUGIN_PREFIX } from './registry';
+import type { EditorScript, EditViewContext, ReadViewContext } from '../../core/extensions';
+import type { Env } from '../../types';
+import { pluginTrustLevel, type ResolvedPlugin } from './types';
+import { getPlugins, pluginForEditView, pluginForNewView, pluginForReadView, PLUGIN_ORIGIN, PLUGIN_PREFIX } from './registry';
 import { adminLayout } from '../../core/render/admin-layout';
 import { escHtml } from '../../core/render/html';
 import type { ApprovedPluginAssets } from '../../core/render/layout-types';
@@ -34,7 +36,7 @@ import { pluginClientView } from '../../core/render/client-view';
 import { buildBaseProps } from '../../core/render/base-props';
 import { viewsFor } from './views';
 import { sanitizePluginHtmlFragment } from './sanitize';
-import { isPluginClientViewResponse, pluginTenantId, pluginUserHeader, pluginUserPermissions, readPluginClientViewData, setPluginAuthHeaders } from './proxy';
+import { approvedUserEmail, isPluginClientViewResponse, pluginTenantId, pluginUserHeader, pluginUserPermissions, readPluginClientViewData, setPluginAuthHeaders } from './proxy';
 import { listApprovals } from './assets';
 import { pluginViewRevision, pluginWorkerRevision } from './revision';
 import { resolveUiLocale } from '../../core/i18n';
@@ -121,7 +123,7 @@ async function dispatchPluginView(
   const localizedContext = { ...context, uiLocale: uiLocale.code, uiDirection: uiLocale.direction };
   const headers = new Headers({
     'content-type': 'application/json',
-    'x-cms-user': pluginUserHeader(user, await pluginUserPermissions(c.env, plugin.manifest, user.role), await userCan(c, 'pii:reveal'), await pluginActingToken(c.env, plugin.manifest.id, user)),
+    'x-cms-user': pluginUserHeader(user, await pluginUserPermissions(c.env, plugin.manifest, user.role), await userCan(c, 'pii:reveal'), await pluginActingToken(c.env, plugin.manifest.id, user), await approvedUserEmail(c.env, plugin, user)),
   });
   setPluginAuthHeaders(headers, plugin.secret, pluginTenantId(c.env));
 
@@ -164,11 +166,11 @@ async function dispatchPluginView(
 
   const title = decodeTitle(upstream.headers.get('x-cms-title')) || fallbackTitle;
   const base = await buildBaseProps(c);
-  const editPresence = pluginEditPresence(endpoint, context, base);
+  const editPresence = coreExtensions().collaboration ? pluginEditPresence(endpoint, context, base) : null;
   const body = clientView
     ? pluginClientView(
         clientView.viewPath,
-        editPresence ? { ...clientView.data, cmsEditPresence: editPresence } : clientView.data,
+        { ...clientView.data, cmsEditPresence: editPresence },
         `/admin/plugins/${plugin.manifest.id}/views`,
         pluginViewRevision(plugin.manifest),
         plugin.manifest.i18n === true,
@@ -202,6 +204,23 @@ async function approvedAssetsFor(
       revision: pluginRevision || approval.integrity,
     }));
   return entries.length ? { [manifest.id]: entries } : {};
+}
+
+/** Approved scripts for the built-in editor, from trusted plugins that own the page type. */
+export async function pluginEditorScripts(env: Env, pageType: string): Promise<EditorScript[]> {
+  const scripts: EditorScript[] = [];
+  for (const { manifest } of await getPlugins(env)) {
+    if (pluginTrustLevel(manifest) !== 'trusted-ui' || !Object.hasOwn(manifest.contentTypes?.blueprint ?? {}, pageType)) continue;
+    const paths = new Set((manifest.assets ?? [])
+      .filter((asset) => asset.path.endsWith('.js') && asset.editorTypes?.includes(pageType))
+      .map((asset) => asset.path));
+    if (!paths.size) continue;
+    const revision = pluginWorkerRevision(manifest);
+    for (const { path, integrity } of await listApprovals(env.DB, manifest.id)) {
+      if (paths.has(path)) scripts.push({ src: `/admin/plugins/${manifest.id}${path}?r=${encodeURIComponent(revision || integrity)}`, integrity });
+    }
+  }
+  return scripts;
 }
 
 interface PluginEditPresence {

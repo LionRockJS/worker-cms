@@ -26,7 +26,7 @@ export interface DraftPublicationRow extends Page {
   hasLiveLectDrift?: boolean;
 }
 
-export type PublishRefusal = 'submission' | 'regulated' | 'classification_unavailable' | 'writes_unavailable';
+export type PublishRefusal = 'submission' | 'regulated' | 'classification_unavailable' | 'writes_unavailable' | 'rules_unavailable' | 'no_target';
 
 export interface PublishOutcome {
   /** Targets that were attempted, in order. */
@@ -40,7 +40,9 @@ export interface PublishOutcome {
    * mirror — publishing one would upsert the original live row it shares a uuid
    * with, and unpublishing/trashing one would DELETE that live row — or it holds
    * regulated data, which is never published, or deployment write containment
-   * prevents any publication.
+   * prevents any publication, or the plugin that decides what this page type
+   * publishes is away and the CMS has no record of its rules, or no target
+   * may receive its page type.
    */
   refused?: boolean;
   /** Which refusal it was, for the message the admin sees. */
@@ -50,14 +52,18 @@ export interface PublishOutcome {
 export interface BulkPublishOutcome {
   targets: string[];
   failures: string[];
-  /** Pages handed to the targets, in input order. */
+  /** Pages handed to a target, in input order. A page no target may receive is
+   *  in neither this list nor `refused`. */
   published: Page[];
   /** Pages skipped before an adapter: all input under deployment containment;
-   * otherwise submission mirrors first, then regulated pages. */
+   * otherwise submission mirrors, regulated pages, then unknown rules. */
   refused: Page[];
   /** The regulated subset of `refused`. A policy refusal, not a structural one,
    *  so a caller that reports per-page outcomes can say which it was. */
   refusedRegulated: Page[];
+  /** The subset of `refused` whose publishing rules are not known yet. Unlike
+   *  the others it can be published once its plugin has answered. */
+  refusedRules?: Page[];
   /** Whole-deployment containment; separate from record-level PHI refusals. */
   refusedReason?: 'writes_unavailable';
 }
@@ -109,5 +115,6 @@ export interface PublicationService {
   submissionMirrorIds(db: D1DatabaseClient, pageIds: number[]): Promise<Set<number>>;
   ingestSubmissions(env: Env, actor?: AuditActor, authority?: SubmissionIngestAuthority): Promise<{ scanned: number; created: number; more: boolean }>;
   eraseSubmissionSources(env: Env): Promise<number>;
+  publishedCopies(env: Env, uuids: string[]): Promise<string[]>;
   publishFlash(outcome: PublishOutcome): string;
 }

@@ -1,6 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { unsigned } from './notice-fixtures';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { resolveDataClasses } from '../src/core/compliance/classification/resolve';
@@ -61,9 +61,9 @@ async function associate() { await env.DB.prepare('INSERT INTO page_tags (page_i
 async function failAudit() {
   await env.DB.prepare("CREATE TRIGGER floor_audit_fail BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END").run();
 }
-function admin(path: string, body?: URLSearchParams) {
+async function admin(path: string, body?: URLSearchParams) {
   return worker.fetch(new Request(`http://localhost/admin${path}`, { method: body ? 'POST' : 'GET', redirect: 'manual',
-    headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.95.0.${++requestNo}`, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+    headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.95.0.${++requestNo}`, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
     body: body?.toString(),
   }));
 }
@@ -155,9 +155,9 @@ it('captures classification assigned to trash-only content and preserves it thro
 it.each(['pull', 'ingest'])('preserves actual published-only taxonomy sensitivity during %s', async operation => {
   await env.DB.prepare("UPDATE tags SET taxonomy_slug = 'public-labels'").run();
   await classify('taxonomy', 'clinical');
-  await env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (7030, 'incoming-floor', 'Incoming private', 'incoming-floor', 'article', '{}')").run();
+  await env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (-7030, 'incoming-floor', 'Incoming private', 'incoming-floor', 'article', '{}')").run();
   await env.PUBLISHED_DB.prepare("INSERT INTO tags (id, name, slug, taxonomy_slug) VALUES (7011, 'Private association', 'private-association', 'clinical')").run();
-  await env.PUBLISHED_DB.prepare('INSERT INTO page_tags (page_id, tag_id) VALUES (7030, 7011)').run();
+  await env.PUBLISHED_DB.prepare('INSERT INTO page_tags (page_id, tag_id) VALUES (-7030, 7011)').run();
   if (operation === 'pull') {
     expect((await admin('/pages/pull/incoming-floor', new URLSearchParams())).status).toBe(302);
     expect(await env.DB.prepare("SELECT data_class, retention_class FROM audit_events WHERE action = 'page.pull' AND target_id = 'incoming-floor'").first())

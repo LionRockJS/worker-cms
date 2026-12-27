@@ -194,4 +194,52 @@ describe('media serving headers', () => {
     expect(html.headers.get('Content-Disposition')).toMatch(/^attachment/);
     expect(html.headers.get('Content-Security-Policy')).toBe("default-src 'none'; sandbox");
   });
+
+  it('sends the part of a file that a player asks for', async () => {
+    const key = `test/${crypto.randomUUID()}.mp4`;
+    await putPublicMedia(key, '0123456789', { httpMetadata: { contentType: 'video/mp4' } });
+    const get = (headers: Record<string, string>, method = 'GET') =>
+      worker.fetch(new Request(`http://localhost/media/${key}`, { method, headers }));
+    const etag = (await get({})).headers.get('ETag')!;
+
+    for (const [range, part, sent] of [
+      ['bytes=0-1', '01', '0-1'], ['bytes=4-', '456789', '4-9'], ['bytes=-3', '789', '7-9'],
+      ['bytes=8-99', '89', '8-9'], ['bytes=-99', '0123456789', '0-9'],
+    ]) {
+      const response = await get({ Range: range });
+      expect(response.status, range).toBe(206);
+      expect(response.headers.get('Content-Range'), range).toBe(`bytes ${sent}/10`);
+      expect(response.headers.get('Content-Type')).toBe('video/mp4');
+      expect(response.headers.get('Content-Security-Policy')).toBe("default-src 'none'; sandbox");
+      expect(await response.text(), range).toBe(part);
+    }
+    expect(await (await get({ Range: 'bytes=0-1', 'If-Range': etag })).text()).toBe('01');
+
+    // Anything else gets the whole file.
+    for (const headers of [{}, { Range: 'bytes=0-1,4-5' }, { Range: 'bytes=5-2' }, { Range: 'bytes=-' }, { Range: 'items=0-1' },
+      { Range: 'bytes=0-1', 'If-Range': '"older"' }]) {
+      const response = await get(headers as Record<string, string>);
+      expect(response.status, JSON.stringify(headers)).toBe(200);
+      expect(response.headers.get('Accept-Ranges')).toBe('bytes');
+      expect(response.headers.get('Content-Range')).toBeNull();
+      expect(await response.text()).toBe('0123456789');
+    }
+    expect((await get({ Range: 'bytes=0-1' }, 'HEAD')).status).toBe(200);
+
+    for (const range of ['bytes=10-', 'bytes=-0']) {
+      const response = await get({ Range: range });
+      expect(response.status, range).toBe(416);
+      expect(response.headers.get('Content-Range'), range).toBe('bytes */10');
+    }
+  });
+
+  it('does not tell a range request that a file is private', async () => {
+    const key = `test/${crypto.randomUUID()}.mp4`;
+    await putPublicMedia(key, '0123456789', { httpMetadata: { contentType: 'video/mp4' }, customMetadata: { cmsPrivate: '1' } });
+    for (const Range of ['bytes=0-1', 'bytes=99-']) {
+      const response = await worker.fetch(new Request(`http://localhost/media/${key}`, { headers: { Range } }));
+      expect(response.status).toBe(404);
+      expect(response.headers.get('Content-Range')).toBeNull();
+    }
+  });
 });

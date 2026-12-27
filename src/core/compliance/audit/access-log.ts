@@ -1,6 +1,7 @@
 // Collect reads on the request context and flush them before a response or
 // disclosure. Read classification and row preparation live in read-classification.ts.
 
+import { classificationLabel, includeClassification, labelFile } from '../classification/labels';
 import { createMiddleware } from 'hono/factory';
 import type { Env, Variables } from '../../../types';
 import type { AppContext } from '../../http/context';
@@ -42,7 +43,7 @@ export function recordRead(read: PendingRead): void {
 export function recordPageReads(
   action: string,
   pages: ReadonlyArray<{ id: number | string; uuid?: string; page_type?: string | null }>,
-  opts: { actor?: AuditActor; queryFingerprint?: string } = {},
+  opts: { actor?: AuditActor; queryFingerprint?: string; minimumClass?: PendingRead['minimumClass'] } = {},
 ): void {
   if (!pages.length) return;
   const byType = new Map<string, string[]>();
@@ -61,6 +62,7 @@ export function recordPageReads(
       ids,
       count: ids.length,
       queryFingerprint: opts.queryFingerprint,
+      minimumClass: opts.minimumClass,
       actor: opts.actor,
       uuidById: Object.fromEntries(pages.filter(page => (page.page_type ?? 'default') === type && page.uuid).map(page => [String(page.id), page.uuid!])),
     });
@@ -85,6 +87,9 @@ export function recordTaxonomyReads(action: string, taxonomies: ReadonlyArray<{ 
 
 export function recordTableReads(action: string, table: string, ids: ReadonlyArray<string | number>, actor?: AuditActor): void {
   if (!ids.length) return;
+  // Personal account records stay labelled even on installations without
+  // a table policy. The signed-in user's navigation alone is not a user list.
+  if ((table === 'users' && action !== 'user.chrome-read') || table === 'pending_users') includeClassification('pii');
   const unique = [...new Set(ids.map(String))];
   recordRead({ action, kind: 'table', key: table, targetType: table, ids: unique, count: unique.length, actor });
 }
@@ -136,6 +141,7 @@ export async function auditBackgroundReads(env: Env, pending: PendingRead[], act
 export async function auditReads(c: AppContext, pending: PendingRead[], strict = false): Promise<void> {
   const groups = await prepareReadAudits(c.env, pending, contextActor(c), strict);
   for (const group of groups.values()) {
+    for (const row of group.rows) includeClassification(row.dataClass);
     if (strict || group.strict) {
       await writeAuditRows(c, group.rows, group.actor, true);
     } else {
@@ -160,6 +166,27 @@ export function auditUnavailable(c: AppContext): Response {
  */
 export const accessLog = createMiddleware<{ Bindings: Env; Variables: Variables }>(async (c, next) => {
   await next();
+  const media = requestContext.getStore()?.pendingReads?.find(read => read.action === 'media.read' && read.kind === 'media_prefix');
   const refused = await flushReadAudit(c);
-  if (refused) c.res = refused;
+  if (refused) { c.res = refused; return; }
+  const label = classificationLabel();
+  if (!label || !c.res.ok || c.res.status === 204) return;
+  const admin = c.req.path === '/admin' || c.req.path.startsWith('/admin/');
+  if (!admin && !media) return;
+  c.header('X-CMS-Classification', label);
+  const headers = c.res.headers;
+  if (media) labelFile(headers, media.key);
+  if (admin && headers.get('Content-Type')?.startsWith('text/html')) {
+    // The client renderer preserves this direct child of the bootstrap body.
+    c.res = new HTMLRewriter().on('#cms-client-root', {
+      element(el) {
+        if (label === 'PII') {
+          // The admin layout moves this marker into the sidebar after rendering.
+          el.before('<span data-cms-classification="PII" hidden>PII</span>', { html: true });
+          return;
+        }
+        el.before(`<div data-cms-classification="${label}" class="md:ml-64 bg-gray-900 px-4 py-2 text-sm font-semibold text-white">${label}</div>`, { html: true });
+      },
+    }).transform(c.res);
+  }
 });

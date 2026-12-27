@@ -8,6 +8,7 @@
     "upgrade": "node tools/install.mjs --upgrade",
     "dev": "npm run build && wrangler dev --local",
     "build": "npm run build:version && npm run build:features && npm run build:migrations && npm run build:views && npm run build:css && npm run build:js",
+    "size": "node tools/worker-size.mjs",
     "build:version": "node tools/build-version.mjs",
     "build:migrations": "node tools/build-migrations.mjs",
     "build:views": "node tools/build-views.mjs",
@@ -25,7 +26,7 @@
     "apple:client-secret": "node tools/generate-apple-client-secret.mjs",
     "type-check": "tsc --noEmit",
     "pretest": "npm run build",
-    "test": "node --test tools/test-section-engines.mjs tools/test-view-fragments.mjs tools/test-session-keepalive.mjs tools/test-local-plugin-views.mjs tools/test-install-config.mjs tools/test-check-schema.mjs tools/test-application-security.mjs tools/test-verified-release.mjs tools/test-disclosure-accounting.mjs tools/test-test-safety.mjs tools/test-privileged-utility.mjs tools/test-check-config.mjs tools/test-architecture-registers.mjs tools/test-check-dependencies.mjs tools/test-check-writers.mjs tools/test-load-test.mjs tools/test-cutover.mjs && npm run check:test-data && npm run check:profiles && npm run check:boundaries && npm run check:generated && npm run check:inventory && npm run check:requirements && npm run check:trust-boundaries && npm run check:secure-patterns && npm run check:dependencies && npm run check:writers && vitest run",
+    "test": "node --test tools/test-plugin-agreements.mjs tools/test-section-engines.mjs tools/test-view-fragments.mjs tools/test-session-keepalive.mjs tools/test-local-plugin-views.mjs tools/test-install-config.mjs tools/test-check-schema.mjs tools/test-application-security.mjs tools/test-verified-release.mjs tools/test-disclosure-accounting.mjs tools/test-test-safety.mjs tools/test-privileged-utility.mjs tools/test-check-config.mjs tools/test-architecture-registers.mjs tools/test-check-dependencies.mjs tools/test-check-writers.mjs tools/test-load-test.mjs tools/test-split-export.mjs tools/test-cutover.mjs && npm run check:test-data && npm run check:profiles && npm run check:boundaries && npm run check:generated && npm run check:inventory && npm run check:requirements && npm run check:trust-boundaries && npm run check:secure-patterns && npm run check:dependencies && npm run check:writers && vitest run",
     "db:cutover": "node --no-warnings tools/cutover.mjs",
     "check:dms-profile": "node tools/check-dms-profile.mjs",
     "check:feature-off": "node tools/check-feature-off.mjs",
@@ -56,7 +57,7 @@
     "yjs": "^13.6.33"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.10.1",
+    "@cloudflare/vitest-plugin": "^1.11.1",
     "@cloudflare/workers-types": "^5.20261129.1",
     "ejs": "^7.0.2",
     "esbuild": "^0.28.2",

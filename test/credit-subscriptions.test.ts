@@ -11,6 +11,7 @@ import {
   type CreditSubscriptionRow,
 } from '../src/features/credits/subscriptions';
 import type { PluginManifest } from '../src/features/plugins/types';
+import { actingAs } from './auth-fixtures';
 
 // Recurring credit billing: plugin-reported usage snapshots
 // (POST /__cms/credits/usage) upsert subscription rows the cron sweep bills
@@ -72,8 +73,8 @@ function cmsApi(method: string, path: string, body?: unknown, headers: Record<st
   }));
 }
 
-function reportUsage(key: string, quantity: number, userId = PAYER_ID): Promise<Response> {
-  return cmsApi('POST', '/__cms/credits/usage', { key, quantity, user_id: userId });
+async function reportUsage(key: string, quantity: number, userId = PAYER_ID): Promise<Response> {
+  return cmsApi('POST', '/__cms/credits/usage', { key, quantity, user_id: userId }, await actingAs(PLUGIN_ID, userId));
 }
 
 async function seedUser(id: number, credits: number): Promise<void> {
@@ -233,7 +234,8 @@ describe('POST /__cms/credits/usage', () => {
     const metered = await reportUsage('send_edm', 10);
     expect(metered.status).toBe(400);
     expect(((await metered.json()) as { error: string }).error).toBe('not_recurring');
-    expect((await reportUsage('record_storage', 10, 999_999)).status).toBe(400);
+    // No token can name a user who does not exist.
+    expect((await reportUsage('record_storage', 10, 999_999)).status).toBe(401);
   });
 });
 

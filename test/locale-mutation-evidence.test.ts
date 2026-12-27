@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext,waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach,afterEach,expect,it } from 'vitest';
 import worker from '../src/index';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { clearConfigCache,resolveCmsConfig } from '../src/core/content-types/content-config';
 import { CONTENT_DEFAULT_LANGUAGE_SETTING_KEY,buildTranslationCatalog } from '../src/core/i18n';
 import type { Env } from '../src/types';
@@ -22,7 +22,7 @@ type Operation=keyof typeof ops;
 async function call(op:Operation,overrides:Partial<Env>={},fields:Record<string,string>={},path:string=ops[op][0]){
   const ctx=createExecutionContext();counter++;
   const form=new URLSearchParams({code:'ja',label:'Changed Private Label',content_enabled:'on',ui_enabled:'on',direction:'rtl',fallback_code:'en',weight:'40',default_language:'en',locale:'fr',key:op==='messageCreate'?'private.new.key':'private.customer.key',value:'Private new message',...fields});
-  const response=await worker.fetch(new Request(`https://cms.example.com${path}`,{method:'POST',headers:{Cookie:cookie,'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.100.${Math.floor(counter/250)}.${counter%250+1}`},body:form}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
+  const response=await worker.fetch(new Request(`https://cms.example.com${path}`,{method:'POST',headers:{...await formAuth(cookie),'Sec-Fetch-Site':'same-origin','CF-Connecting-IP':`10.100.${Math.floor(counter/250)}.${counter%250+1}`},body:form}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
 }
 async function state(){return Promise.all(['locales','locale_messages','settings'].map(async table=>(await env.DB.prepare(`SELECT * FROM ${table} ORDER BY ${table==='settings'?'key':table==='locales'?'code':'locale_code,message_key'}`).all()).results));}
 async function events(){return(await env.DB.prepare("SELECT * FROM audit_events WHERE action IN ('locale.create','locale.update','locale.delete','locale.default.update','locale_message.upsert','locale_message.delete') ORDER BY seq").all()).results;}

@@ -25,6 +25,8 @@ export type AdminScreenTarget =
 export interface PageCreateReservationInput {
   pageTypes: ReadonlyArray<{ pageType: string; count: number }>;
   payerUserId: number | null;
+  /** The host verified the payer. An unproven one is refused if there is a cost. */
+  payerProven: boolean;
   contributorId?: string;
   /** Correlates a guarded creation intent; not a client retry token. */
   operationId?: string;
@@ -38,7 +40,7 @@ export type FeatureReservation =
   }
   | {
     ok: false;
-    status: 400 | 402;
+    status: 400 | 401 | 402;
     code: string;
     message: string;
     details?: Record<string, unknown>;
@@ -63,6 +65,11 @@ export interface FeatureServiceEntry {
 }
 
 const servicesById = new Map(featureServiceEntries.map((entry) => [entry.id, entry]));
+
+/** True when this build includes a feature that contributes services. */
+export function featureInstalled(id: string): boolean {
+  return servicesById.has(id);
+}
 
 export function publication(): PublicationService | undefined {
   return servicesById.get('publish')?.publication;

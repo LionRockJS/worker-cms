@@ -12,13 +12,15 @@ import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { limitedBytes } from '../../core/http/body-limit';
 import { computeIntegrity } from './assets';
 import { filePrefixesOverlap } from './file-prefixes';
+import { capabilityRequested, isGrantableCapability, LOOKUP, PUBLISH_RECEIVE, REVEAL } from './capabilities';
 import { auditPluginManagement } from './disclosure-audit';
 import { inspectPluginManifest,PLUGIN_ORIGIN } from './registry';
 import { REGISTRY,IDENTITY } from './evidence-common';
 import { capturePluginMutationContext,APPROVAL_TABLES,STATE_TABLE,invalidate } from './registration-evidence';
+import { approveLabelChange } from './type-rules';
 import { GRANT_ACTIONS,independentApprovalRequired,proposeGrant } from './approval-proposals';
 
-type Action='plugin.capability.approve'|'plugin.capability.revoke'|'plugin.identity.approve'|'plugin.asset.approve'|'plugin.asset.approve_all'|'plugin.asset.revoke'|'plugin.file_prefix.approve'|'plugin.file_prefix.revoke'|'plugin.page_type.approve'|'plugin.page_type.revoke'|'plugin.page_type.approve_all';
+type Action='plugin.capability.approve'|'plugin.capability.revoke'|'plugin.identity.approve'|'plugin.asset.approve'|'plugin.asset.approve_all'|'plugin.asset.revoke'|'plugin.file_prefix.approve'|'plugin.file_prefix.revoke'|'plugin.page_type.approve'|'plugin.page_type.revoke'|'plugin.page_type.approve_all'|'plugin.labels.approve';
 export interface PluginApprovalChange {id:number;action:Action;key?:string;access?:string}
 type Result='proposed'|'missing'|'unreachable'|'identity-ok'|'identity-claimed'|'identity-approved'|'invalid'|'fetch-failed'|'conflict'|'approved'|'revoked'|'approved-all';
 interface Plan {table:string;fields:string[];keys:string[];before:Row[];after:Row[];where:string;args:string[]}
@@ -37,7 +39,7 @@ export async function mutatePluginApproval(c:AppContext,change:PluginApprovalCha
   }
   const containment=['plugin.capability.revoke','plugin.asset.revoke','plugin.file_prefix.revoke','plugin.page_type.revoke'].includes(change.action);
   if(!containment)assertRegulatedWritesAllowed(c.env);
-  try {const result=await mutate(c,change);invalidate();return result;}catch(error){
+  try {const result=change.action==='plugin.labels.approve'?await approveLabelChange(c,change.id,change.key??''):await mutate(c,change);invalidate();return result;}catch(error){
     invalidate();
     if(error instanceof PolicyRefusal){await recordPolicyDenial(c,error.reason);return error.result;}
     await recordAuditOutage(c.env,'health',[],contextActor(c),undefined,{captureIncomplete:true});throw new PluginApprovalUnavailableError();
@@ -78,7 +80,7 @@ async function mutate(c:AppContext,{id,action,key='',access=''}:PluginApprovalCh
   for(const plan of plans)for(const r of plan.before){if(typeof r.plugin_id!=='string'||!safeId(r.plugin_id))throw new Error('Unsafe approval namespace');classes.push(classFor(base.policy,'plugin',r.plugin_id));}
   // Grants cover classified target scopes too, including wildcard types and
   // sensitive descendants beneath an approved parent storage prefix.
-  const pageScopes=[...plans[1].before.map(r=>String(r.page_type)),
+  const pageScopes=[...plans[1].before.map(r=>String(r.page_type)),...[PUBLISH_RECEIVE,LOOKUP,REVEAL].filter(prefix=>key.startsWith(prefix)).map(prefix=>key.slice(prefix.length)),
     ...(action.startsWith('plugin.page_type.')?[key,...(manifest?.contentTypes?.readTypes??[]),...(manifest?.contentTypes?.writeTypes??[]),...Object.keys(manifest?.contentTypes?.blueprint??{})]:[])];
   for(const scope of pageScopes){
     if(scope==='*')for(const [target,classification] of base.policy.exact)if(target.startsWith('page_type:'))classes.push(classification);
@@ -154,10 +156,10 @@ async function mutate(c:AppContext,{id,action,key='',access=''}:PluginApprovalCh
     }else plan.after=plan.after.filter(r=>r.plugin_id!==pluginId||r.path!==key);
     if(!action.endsWith('_all'))detail.key_fingerprint=await fingerprint(key);
   }else if(action.startsWith('plugin.capability.')){
-    if(key !== 'taxonomy:create')return 'invalid';
+    if(!isGrantableCapability(key))return 'invalid';
     const plan=plans[3];
     if(action.endsWith('.approve')){
-      if(!manifest?.capabilities?.includes(key))return 'invalid';
+      if(!capabilityRequested(manifest,key))return 'invalid';
       await approve(plan,{plugin_id:pluginId,capability:key,approved_by:actor.email});
     }else plan.after=plan.after.filter(r=>r.plugin_id!==pluginId||r.capability!==key);
     detail.capability=key;

@@ -27,6 +27,28 @@ async function roleState(c: AppContext, name: string) {
   return role && { label: role.builtin ? '' : role.label, permissions: [...role.permissions].sort() };
 }
 
+function roleChangeNote(
+  before: { label: string; permissions: string[] } | null,
+  next: { label: string; permissions: string[] },
+  action: 'create' | 'update' | 'unchanged' | 'skip',
+  dropped: number,
+): string {
+  const parts: string[] = [];
+  if (action === 'create') {
+    parts.push(next.permissions.length ? `Grant: ${next.permissions.join(', ')}` : 'No permissions');
+  } else if (action === 'update' && before) {
+    if (before.label !== next.label) parts.push(`Rename: ${before.label} → ${next.label}`);
+    const beforeSet = new Set(before.permissions);
+    const nextSet = new Set(next.permissions);
+    const added = next.permissions.filter((p) => !beforeSet.has(p));
+    const removed = before.permissions.filter((p) => !nextSet.has(p));
+    if (added.length) parts.push(`+ ${added.join(', ')}`);
+    if (removed.length) parts.push(`- ${removed.join(', ')}`);
+  }
+  if (dropped) parts.push(`${dropped} permission(s) not available on this CMS were left out.`);
+  return parts.join(' · ');
+}
+
 /** Role definitions and grants. The admin role is locked and never transferred. */
 const rolesSection: ConfigTransferSection = {
   id: 'roles',
@@ -85,8 +107,8 @@ const rolesSection: ConfigTransferSection = {
         const refused = await updateRole(c, name, label, permissions);
         if (refused) await refusal(refused);
       });
-      // Usually a plugin permission whose plugin is not registered or connected here yet.
-      if (dropped) plan.note = `${dropped} permission(s) not available on this CMS were left out.`;
+      const note = roleChangeNote(before, { label, permissions }, plan.action, dropped);
+      if (note) plan.note = note;
       plans.push(plan);
     }
     return plans;

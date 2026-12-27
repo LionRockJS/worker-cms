@@ -2,28 +2,45 @@
 // coercing the loosely-typed JSON they send back into something safe to store.
 
 import type { Page } from '../../../types';
-import type { ApiPage, ApiPageTag, AdvancedSearchInput } from './types';
-import { safeParseLect } from '../../../core/pages/lect/storage';
+import type { ApiPage, ApiPageTag, AdvancedSearchInput, PluginAuth } from './types';
+import { MASK, maskLectContactFields, maskPrivateValue } from '../../../core/render/privacy';
+import { safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import type { Lect } from '../../../core/pages/lect/model';
 import type { AdvancedSearchCriterion } from '../../../core/search/database/search';
-import type { Env } from '../../../types';
+import type { AppContext } from '../../../core/http/context';
 import { LectFieldCrypto } from '../../../core/compliance/field-crypto/lect-fields';
+import { recordPageReads } from '../../../core/compliance/audit/access-log';
+import { pluginReadActor } from './read-audit';
+import { revealedTypes } from './reveal';
 
 // ── Serialization ─────────────────────────────────────────────────────────────
 
-/**
- * Plugins read declared lect fields in clear, as they did before the fields
- * were sealed; their read scope was already checked. Open rows before
- * serializing them. Rows of undeclared types are returned as they are.
- */
-export async function openPluginPages<T extends Pick<Page, 'uuid' | 'page_type' | 'lect'>>(env: Env, rows: T[]): Promise<T[]> {
+/** Page-type scope alone never authorizes cleartext: only types an administrator
+ * approved for it are sent as they are (reveal.ts), and health data never is.
+ *
+ * Contact values are MASK, which no plugin can take for an address. A plugin
+ * that refuses masked addresses itself may send `x-mask-style: partial` to show
+ * people `co***n@ou***k.com` instead, also of an approved type. */
+export async function openPluginPages<T extends Pick<Page, 'id' | 'uuid' | 'page_type' | 'lect'> & { name?: string | null }>(c: AppContext, auth: PluginAuth, rows: T[]): Promise<T[]> {
   if (!rows.length) return rows;
-  const fields = await LectFieldCrypto.forEnv(env);
-  if (!rows.some((row) => fields.declaration(row.page_type))) return rows;
-  await fields.preload(rows);
-  return Promise.all(rows.map(async (row) => fields.declaration(row.page_type)
-    ? { ...row, lect: (await fields.open({ pageType: row.page_type, pageUuid: row.uuid, lect: row.lect }, true)).lect }
-    : row));
+  const partial = c.req.header('x-mask-style') === 'partial';
+  const fields = await LectFieldCrypto.forEnv(c.env);
+  const revealed = partial ? new Set<string>() : await revealedTypes(c, auth, rows.map(row => row.page_type));
+  const shown: T[] = [];
+  const opened = await Promise.all(rows.map(async row => {
+    const reveal = revealed.has(row.page_type ?? '');
+    const viewed = await fields.open({ pageType: row.page_type, pageUuid: row.uuid, lect: row.lect }, reveal && 'pii');
+    const contacts = maskLectContactFields(safeParseLect(viewed.lect), partial);
+    if (reveal) {
+      if (contacts.hasContactFields || viewed.sensitive) shown.push(row);
+      return viewed.sensitive ? { ...row, lect: viewed.lect } : row;
+    }
+    if (contacts.hasContactFields) return { ...row, name: partial ? maskPrivateValue(row.name, 'name') : MASK, slug: MASK, lect: stringifyLect(contacts.lect) };
+    return viewed.sensitive ? { ...row, lect: viewed.lect } : row;
+  }));
+  // Logged even where the page type is not classified as personal data yet.
+  recordPageReads('page.pii-reveal', shown, { actor: pluginReadActor(c, auth.pluginId), minimumClass: 'pii' });
+  return opened;
 }
 
 export function serializePage(page: Page): ApiPage {
@@ -62,7 +79,10 @@ export function serializePartialPage(row: Page, fields: string[]): Partial<ApiPa
 /** Accepts lect as a parsed object or a JSON string; anything else becomes empty. */
 export function coerceLect(value: unknown): Lect {
   if (!value) return {};
-  if (typeof value === 'string') return safeParseLect(value);
+  if (typeof value === 'string') {
+    // Left as sent: the merge normalizes it, and has to see an empty _blocks.
+    try { return coerceLect(JSON.parse(value)); } catch { return {}; }
+  }
   if (typeof value === 'object') return value as Lect;
   return {};
 }

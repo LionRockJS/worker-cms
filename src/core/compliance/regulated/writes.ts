@@ -16,7 +16,7 @@ export function assertRegulatedWritesAllowed(env: Pick<Env, 'REGULATED_MODE'>): 
 
 export function isPluginApprovalRevocation(request: Request): boolean {
   return request.method === 'POST'
-    && /^\/admin\/plugins-manage\/\d+\/(?:assets|files|page-types|capabilities\/taxonomy-create)\/revoke$/.test(new URL(request.url).pathname);
+    && /^\/admin\/plugins-manage\/\d+\/(?:assets|files|page-types|capabilities(?:\/taxonomy-create)?)\/revoke$/.test(new URL(request.url).pathname);
 }
 
 /** Exact host read/containment operations only. New mutation routes are denied

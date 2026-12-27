@@ -98,7 +98,9 @@ trashRoutes.post('/trash/:id/restore', requirePermission('trash:restore'), async
   const result=await mutatePageLifecycle(c.env,c.get('user'),'restore',{ids:[trashId]},{request:c});
   if(!result.count)return c.notFound();
 
-  return c.redirect(`/admin/trash?${await notice(c, 'Page restored to draft')}`);
+  return c.redirect(`/admin/trash?${await notice(c, result.reslugged
+    ? 'Page restored to draft with a new slug, because another page uses its old one'
+    : 'Page restored to draft')}`);
 });
 
 // ── Bulk restore (all, by type, or last-hour only) ───────────────────────────
@@ -114,11 +116,12 @@ trashRoutes.post('/trash/restore', requirePermission('trash:restore'), async (c)
   const pageType = (form.get('type') as string | null)?.trim() || null;
   const withinLastHour = (form.get('action') as string | null)?.trim() === '1h';
 
-  const {count}=await mutatePageLifecycle(c.env,c.get('user'),'restore',{pageType,withinLastHour},{request:c});
+  const {count,reslugged}=await mutatePageLifecycle(c.env,c.get('user'),'restore',{pageType,withinLastHour},{request:c});
 
   const noun = count === 1 ? 'page' : 'pages';
   const scope = withinLastHour ? ' from the last hour' : '';
-  return c.redirect(`/admin/trash?${await notice(c, `Restored ${count} ${noun}${scope} to drafts`)}`);
+  const renamed = reslugged ? `. ${reslugged} got a new slug, because another page uses the old one` : '';
+  return c.redirect(`/admin/trash?${await notice(c, `Restored ${count} ${noun}${scope} to drafts${renamed}`)}`);
 });
 
 // ── Permanently delete from trash ─────────────────────────────────────────────

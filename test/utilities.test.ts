@@ -4,7 +4,7 @@ import {
   rejectCrossOriginMutation,
   rejectCrossSiteRequest,
 } from '../src/core/security/request/origin';
-import { withSensitiveCacheHeaders, withSecurityHeaders } from '../src/core/security/request/response-headers';
+import { withRouteHeaders, withSecurityHeaders } from '../src/core/security/request/response-headers';
 import { hasPermission, permissionsFor } from '../src/core/auth/access/roles';
 import { blueprintToLect } from '../src/core/pages/lect/blueprint';
 import { getLectBlocks, getLectItems, mergeLects, safeParseLect } from '../src/core/pages/lect/storage';
@@ -272,21 +272,23 @@ describe('security utilities', () => {
   });
 
   it('marks authenticated surfaces as no-store without touching static paths', () => {
-    const admin = withSensitiveCacheHeaders(
+    const admin = withRouteHeaders(
       new Response('ok'),
       new Request('https://cms.example.com/admin'),
     );
-    const cmsApi = withSensitiveCacheHeaders(
+    const cmsApi = withRouteHeaders(
       new Response('ok'),
       new Request('https://cms.example.com/__cms/pages'),
     );
-    const asset = withSensitiveCacheHeaders(
+    const asset = withRouteHeaders(
       new Response('ok', { headers: { 'Cache-Control': 'public, max-age=86400' } }),
       new Request('https://cms.example.com/assets/admin.css'),
     );
 
     expect(admin.headers.get('Cache-Control')).toBe('no-store');
     expect(admin.headers.get('Pragma')).toBe('no-cache');
+    expect(cmsApi.headers.get('Cross-Origin-Resource-Policy')).toBe('same-origin');
+    expect(cmsApi.headers.has('Cross-Origin-Opener-Policy')).toBe(false);
     expect(cmsApi.headers.get('Cache-Control')).toBe('no-store');
     expect(asset.headers.get('Cache-Control')).toBe('public, max-age=86400');
   });

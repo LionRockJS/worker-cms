@@ -51,15 +51,6 @@ function missingTable(error: unknown): boolean {
   return error instanceof Error && /no such table: plugin_state/i.test(error.message);
 }
 
-/**
- * Escapes a prefix for a LIKE pattern. Valid keys may contain `_`, which LIKE
- * reads as "any single character" — without this, prefix `a_b` would also
- * match `axb`.
- */
-function likeEscape(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
-}
-
 /** One plugin's entries, optionally narrowed to a key prefix. */
 export async function listPluginState(
   db: D1DatabaseClient,
@@ -69,8 +60,9 @@ export async function listPluginState(
   try {
     const { results } = prefix
       ? await db
-        .prepare("SELECT key, value, updated_at FROM plugin_state WHERE plugin_id = ? AND key LIKE ? ESCAPE '\\' ORDER BY key ASC")
-        .bind(pluginId, `${likeEscape(prefix)}%`)
+        // Not LIKE: D1 refuses patterns over 50 bytes, and a key can be longer.
+        .prepare('SELECT key, value, updated_at FROM plugin_state WHERE plugin_id = ? AND substr(key, 1, ?) = ? ORDER BY key ASC')
+        .bind(pluginId, prefix.length, prefix)
         .all<PluginStateEntry>()
       : await db
         .prepare('SELECT key, value, updated_at FROM plugin_state WHERE plugin_id = ? ORDER BY key ASC')

@@ -15,7 +15,7 @@ import { announcePageEvent } from '../../../core/pages/events';
 import { blueprintToLect } from '../../../core/pages/lect/blueprint';
 import { stringifyLect } from '../../../core/pages/lect/storage';
 import type { Env, Variables, Page } from '../../../types';
-import type { BlueprintEntry } from '../../../cms-config';
+import { pageTypeHasPrivacyFields } from '../../../core/render/privacy';
 import {
   dashboardPageHref,
   dashboardPageNumber,
@@ -156,15 +156,7 @@ async function dashboardPagesForRequest(
 // even for a page type a plugin would otherwise render (see plugins/edit-view.ts).
 // The flag is threaded through the editor's form action and save redirects so it
 
-function pageTypeHasPrivacyFields(entries: BlueprintEntry[] | undefined): boolean {
-  return (entries ?? []).some((entry) => {
-    if (typeof entry === 'string') {
-      const name = entry.replace(/^[*@]/, '').split(':')[0].toLowerCase();
-      return name.includes('email') || name.includes('phone') || name === 'mobile' || name === 'fax';
-    }
-    return Object.values(entry).some(pageTypeHasPrivacyFields);
-  });
-}
+
 
 // Flash message for a publish fan-out: plain success, or success qualified
 

@@ -1,0 +1,93 @@
+{% assign primary = 'rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700' %}
+{% assign small = 'rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50' %}
+{% assign input = 'rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900' %}
+{% assign label = 'flex flex-col gap-1 text-sm font-medium text-gray-700' %}
+<div class="mx-auto max-w-3xl p-4 sm:p-6">
+  <h1 class="text-2xl font-bold text-gray-900">Sub-accounts</h1>
+  {% if noticeText != blank %}<div class="mt-4 rounded-md border p-3 text-sm bg-green-50 border-green-200 text-green-700" role="status">{{ noticeText }}</div>{% endif %}
+  {% if error != blank %}<div class="mt-4 rounded-md border p-3 text-sm bg-red-50 border-red-200 text-red-700" role="alert">{{ error }}</div>{% endif %}
+  {% if waiting %}
+    <p class="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Keep this login private until sub-accounts are active.
+      {% if canActivate %}<a class="underline" href="/admin/sub-accounts/setup">Go to activation</a>{% else %}Ask a site administrator to activate sub-accounts.{% endif %}
+    </p>
+  {% endif %}
+  <h2 class="mt-6 text-lg font-semibold text-gray-900">Members</h2>
+  <ul>
+  {% for member in members %}
+    <li class="border-b border-gray-100 py-3">
+      <div class="font-semibold text-gray-900">{{ member.name }} <span class="ml-2 text-xs font-normal text-gray-500">{{ member.role }}</span></div>
+      <div class="text-xs text-gray-500">{{ member.status }}</div>
+      <div class="mt-2 flex flex-wrap items-start gap-2">
+      {% unless member.base %}
+        <span class="text-xs text-gray-500">Only this person can manage their privileged sub-account.</span>
+      {% else %}
+        {% if member.disabled %}
+          <form method="post" action="{{ member.base }}/enable"><button class="{{ small }}">Enable</button></form>
+        {% elsif member.self == false %}
+          <form method="post" action="{{ member.base }}/disable"><button class="{{ small }}">Disable</button></form>
+        {% endif %}
+        {% if member.clearDelay %}<form method="post" action="{{ member.base }}/clear-delay"><button class="{{ small }}">Clear delay</button></form>{% endif %}
+        <details class="mt-2"><summary class="cursor-pointer text-xs text-indigo-700">Reset PIN</summary>
+          <form method="post" action="{{ member.base }}/pin" class="mt-2 flex flex-col gap-2">
+            {% render "snippets/sub-account-pin.liquid", name: "pin", label: "New PIN" %}
+            {% render "snippets/sub-account-pin.liquid", name: "confirm", label: "New PIN again" %}
+            <button class="{{ small }}">Reset PIN</button>
+          </form>
+        </details>
+        {% if member.manager %}
+          {% unless member.self %}
+            <form method="post" action="{{ member.base }}/manager"><input type="hidden" name="action" value="demote"><button class="{{ small }}">Remove manager</button></form>
+          {% endunless %}
+        {% else %}
+          <details class="mt-2"><summary class="cursor-pointer text-xs text-indigo-700">Make manager</summary>
+            <form method="post" action="{{ member.base }}/manager" class="mt-2 flex flex-col gap-2">
+              <input type="hidden" name="action" value="promote">
+              {% render "snippets/sub-account-pin.liquid", name: "pin", label: "Their new manager PIN (6+ digits)" %}
+              {% render "snippets/sub-account-pin.liquid", name: "confirm", label: "Again" %}
+              <button class="{{ small }}">Make manager</button>
+            </form>
+          </details>
+          <form method="post" action="{{ member.base }}/role" class="mt-2 inline-flex gap-2">
+            <select name="role" class="{{ input }}">{% for role in roles %}<option value="{{ role }}"{% if role == member.role %} selected{% endif %}>{{ role }}</option>{% endfor %}</select>
+            <button class="{{ small }}">Set role</button>
+          </form>
+        {% endif %}
+      {% endunless %}
+      </div>
+    </li>
+  {% endfor %}
+  </ul>
+  <h2 class="mt-6 text-lg font-semibold text-gray-900">Add a member</h2>
+  {% if roles.size > 0 %}
+    <form method="post" action="/admin/sub-accounts/members" class="mt-2 flex max-w-sm flex-col gap-3">
+      <label class="{{ label }}">Name<input name="name" maxlength="80" required class="{{ input }}"></label>
+      <label class="{{ label }}">Role<select name="role" class="{{ input }}">{% for role in roles %}<option>{{ role }}</option>{% endfor %}</select></label>
+      {% render "snippets/sub-account-pin.liquid", name: "pin", label: "Their PIN (4+ digits)" %}
+      {% render "snippets/sub-account-pin.liquid", name: "confirm", label: "Their PIN again" %}
+      <button class="{{ primary }}">Add member</button>
+    </form>
+  {% else %}
+    <p class="mt-2 text-sm text-gray-600">No role is limited enough for a sub-account member yet. Ask a site administrator.</p>
+  {% endif %}
+  <h2 class="mt-6 text-lg font-semibold text-gray-900">Your PIN and recovery codes</h2>
+  <form method="post" action="/admin/sub-accounts/pin" class="mt-2 flex max-w-sm flex-col gap-3">
+    {% render "snippets/sub-account-pin.liquid", name: "pin", label: "New manager PIN" %}
+    {% render "snippets/sub-account-pin.liquid", name: "confirm", label: "New manager PIN again" %}
+    <button class="{{ primary }}">Change my PIN</button>
+  </form>
+  <form method="post" action="/admin/sub-accounts/recovery-codes" class="mt-4"><button class="{{ small }}">Make new recovery codes</button></form>
+  {% if switchWarning or switchAction %}
+    <h2 class="mt-6 text-lg font-semibold text-gray-900">Switch to individual account</h2>
+    {% if switchWarning %}
+      <p class="mt-2 text-sm text-gray-700">{{ switchWarning }}</p>
+    {% else %}
+      <p data-explanation class="mt-2 text-sm text-gray-700">You keep your account, roles and data. This signs you out on all devices and removes your PIN and recovery codes.
+        Anyone who can sign in with a linked provider will have direct access to your account. Secure those accounts and end other provider sessions first.</p>
+      <form method="post" action="{{ switchAction }}" class="mt-4 flex max-w-sm flex-col gap-3">
+        <label class="text-sm"><input type="checkbox" name="exclusive" value="yes" required> Only I can access every linked sign-in.</label>
+        {% render "snippets/sub-account-pin.liquid", name: "pin", label: "Current manager PIN" %}
+        <button class="{{ primary }}">Switch to individual account</button>
+      </form>
+    {% endif %}
+  {% endif %}
+</div>

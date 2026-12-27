@@ -11,6 +11,7 @@ import type { AppContext } from '../../core/http/context';
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../types';
 import { requirePermission } from '../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../core/http/admin-form-token';
 import { renderPage } from '../../core/render/chrome';
 import { languagesPage, translationsPage, type LocaleViewRow } from './template';
 import {
@@ -29,10 +30,10 @@ async function validationRedirect(c:AppContext,error:unknown,href:string):Promis
   throw error;
 }
 
-i18nRoutes.use('/settings/languages', requirePermission('menu:manage'));
-i18nRoutes.use('/settings/languages/*', requirePermission('menu:manage'));
-i18nRoutes.use('/settings/translations', requirePermission('menu:manage'));
-i18nRoutes.use('/settings/translations/*', requirePermission('menu:manage'));
+i18nRoutes.use('/settings/languages', requirePermission('menu:manage'), requireAdminFormToken);
+i18nRoutes.use('/settings/languages/*', requirePermission('menu:manage'), requireAdminFormToken);
+i18nRoutes.use('/settings/translations', requirePermission('menu:manage'), requireAdminFormToken);
+i18nRoutes.use('/settings/translations/*', requirePermission('menu:manage'), requireAdminFormToken);
 
 function message(value: string | undefined): string {
   return value ? value.slice(0, 300) : '';

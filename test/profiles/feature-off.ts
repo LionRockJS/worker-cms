@@ -54,7 +54,23 @@ it('serves core requests and omits the disabled feature entry points', async () 
   expect(dashboard.status).toBe(200);
   const html = await dashboard.text();
   expect(html).toContain('Private record');
-  expect((await request(`/admin/pages/${page!.id}/edit`)).status).toBe(200);
+  const editor = await request(`/admin/pages/${page!.id}/edit`);
+  expect(editor.status).toBe(200);
+  if (disabled.has('collaboration')) {
+    expect(coreExtensions().collaboration).toBeUndefined();
+    expect(await editor.text()).not.toMatch(/assets\/(yjs|editor-sync)\.js/);
+    for (const path of ['presence', 'sync']) {
+      expect((await request(`/admin/api/${path}/${page!.id}`)).status).toBe(404);
+    }
+    expect((await request(`/admin/api/presence/${page!.id}`, {})).status).toBe(404);
+    const stub = env.PAGE_SYNC.get(env.PAGE_SYNC.idFromName(`page-${page!.id}`));
+    expect((await stub.fetch('https://page-sync/?action=presence')).status).toBe(404);
+    const updated = await request(`/admin/pages/${page!.id}`, {
+      name: 'Edited alone', slug: 'private-record', page_type: 'default',
+    });
+    expect(updated.status).toBe(302);
+    expect(await env.DB.prepare('SELECT name FROM pages WHERE id = ?').bind(page!.id).first('name')).toBe('Edited alone');
+  }
   expect((await request('/admin/i18n/catalog/en')).status).toBe(200);
   for (const id of disabled) {
     for (const path of entryPoints[id] ?? []) {

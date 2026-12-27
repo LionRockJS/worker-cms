@@ -34,7 +34,7 @@ strictly partitioned between:
    didn't mint. `PUBLISHED_DB.tags` is a different case: the whole catalogue is
    CMS-owned, mirrored from `DB.tags`, so `publishTags` may clear a row holding
    the same id or slug under a stale uuid.
-2. **External submission Workers** — INSERT-only. They mint their own ids and
+2. **External submission Workers** — INSERT-only. They mint their own negative ids and
    uuids and never update or delete their source rows. `worker-rsvp` is one
    producer, but submissions are not restricted to RSVP page types.
 
@@ -71,8 +71,9 @@ the grouping key travels on the tag itself.
 
 ## Submission ingest (published → draft)
 
-`src/utils/submission-ingest.ts` treats every `PUBLISHED_DB.pages` row whose
-uuid is not present in `DB.pages` as a submission, regardless of page type. It mirrors
+`submission-ingest.ts` treats every `PUBLISHED_DB.pages` row with a negative id
+whose uuid is not present in `DB.pages` as a submission, regardless of page type.
+A positive id is a published copy, never a submission. It mirrors
 the row with the same uuid (idempotent via the draft uuid unique constraint),
 mints a draft id and an `ingest-submission` page version, and fires the
 `submission` hook so subscribed plugins can react. Ingest is cron-driven (`wrangler.toml [triggers]`)
@@ -85,6 +86,7 @@ Invariants the ingest and publish paths preserve:
   Purging a submission mirror from trash records its uuid in
   `DB.submission_erasures` and deletes the source row (W12). Ingest skips any
   uuid that is in trash or erased, so a deleted submission is not re-mirrored.
+  Purging any other page does the same when a published copy is still there.
 - **Submission mirrors are never publishable or unpublished.** Their existing
   page-version history (`ingest-submission` or `pull-published`) records their
   origin, so `publishPageToTargets` and `unpublishPageFromTargets` can refuse

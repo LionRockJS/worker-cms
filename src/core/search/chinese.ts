@@ -77,25 +77,59 @@ export async function foldChinese(value: string): Promise<string> {
   return out;
 }
 
+/** `term` as it is written inside JSON text, where a quotation mark has a backslash in front. */
+export function jsonSearchTerm(term: string): string {
+  return JSON.stringify(term).slice(1, -1);
+}
+
+/** Every way to write a character, itself included. */
+function writtenForms(char: string, { s2t, t2s, regional }: ChineseMaps): Set<string> {
+  const regionalForms = regional.get(char) ?? [char];
+  const forms = new Set(regionalForms);
+  for (const form of regionalForms) {
+    // Use direct script mappings. Following them transitively would join
+    // otherwise unrelated traditional characters such as 發 and 髮.
+    for (const converted of [s2t.get(form), t2s.get(form)]) {
+      if (!converted) continue;
+      for (const variant of regional.get(converted) ?? [converted]) forms.add(variant);
+    }
+  }
+  return forms;
+}
+
+/**
+ * For each character of `term` with more than one form: all its forms, mapped to
+ * one of them. Characters of the term that share a form map to the same one.
+ */
+export async function chineseVariants(term: string): Promise<Map<string, string>> {
+  const variants = new Map<string, string>();
+  if (!HAN.test(term)) return variants;
+  const tables = await loadMaps();
+  for (const char of new Set(term)) {
+    const forms = writtenForms(char, tables);
+    if (forms.size < 2) continue;
+    const joined = new Set([...forms].map((form) => variants.get(form)).filter(Boolean));
+    for (const [form, to] of variants) if (joined.has(to)) variants.set(form, char);
+    for (const form of forms) variants.set(form, char);
+  }
+  return variants;
+}
+
+export interface SearchPattern {
+  operator: 'LIKE' | 'GLOB';
+  pattern: string;
+}
+
 /** A SQLite substring pattern with one character class per Chinese variant group. */
-export async function chineseSearchPattern(term: string): Promise<{ operator: 'LIKE' | 'GLOB'; pattern: string }> {
+export async function chineseSearchPattern(term: string): Promise<SearchPattern> {
   const like = `%${term.replaceAll(' ', '%')}%`;
   if (!HAN.test(term)) return { operator: 'LIKE', pattern: like };
 
-  const { s2t, t2s, regional } = await loadMaps();
+  const tables = await loadMaps();
   let hasVariants = false;
   let glob = '*';
   for (const char of term) {
-    const regionalForms = regional.get(char) ?? [char];
-    const forms = new Set(regionalForms);
-    for (const form of regionalForms) {
-      // Use direct script mappings. Following them transitively would join
-      // otherwise unrelated traditional characters such as 發 and 髮.
-      for (const converted of [s2t.get(form), t2s.get(form)]) {
-        if (!converted) continue;
-        for (const variant of regional.get(converted) ?? [converted]) forms.add(variant);
-      }
-    }
+    const forms = writtenForms(char, tables);
     if (forms.size > 1) {
       hasVariants = true;
       glob += `[${[...forms].join('')}]`;

@@ -12,7 +12,7 @@ import { connectingIp } from '../core/http/client-ip';
 // ============================================================
 
 import { Hono } from 'hono';
-import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import { setCookie, deleteCookie } from 'hono/cookie';
 import { signJWT, verifyJWT } from '../core/auth/sessions/jwt';
 import { generateCodeVerifier, generateCodeChallenge, generateState } from '../core/auth/accounts/pkce';
 import { rateLimitByIP } from '../core/security/request/rate-limit';
@@ -536,9 +536,7 @@ async function handleOAuthCallback(c: AppContext, params: OAuthCallbackParams): 
 
   // Verify PKCE state cookie (legacy unprefixed name accepted for one release)
   const secureCookie = isSecureRequest(c.req.raw);
-  const stateCookie = getCookie(c, oauthStateCookieName(secureCookie))
-    ?? (secureCookie ? getCookie(c, oauthStateCookieName(false)) : undefined)
-    ?? getCookie(c, 'oauth_state');
+  const stateCookie = readAuthCookie(c, oauthStateCookieName);
   deleteCookie(c, oauthStateCookieName(secureCookie), {
     secure: secureCookie,
     sameSite: secureCookie ? 'None' : 'Lax',

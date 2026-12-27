@@ -1,3 +1,4 @@
+import { coreExtensions } from '../../../core/extensions';
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
 import { captureSelfAuthorization } from '../../../core/auth/access/access-authorization';
@@ -150,8 +151,8 @@ pageAccessRoutes.post('/pages/:id/access', async c => {
     if (String(error).includes('malformed JSON')) return c.text('Page access or the selected account changed. Reload and try again.', 409);
     throw error;
   }
-  c.executionCtx.waitUntil(c.env.PAGE_SYNC.get(c.env.PAGE_SYNC.idFromName(`page-${page.id}`))
-    .fetch('https://page-sync/?action=access-changed', { method: 'POST' }).catch(() => {}));
+  const sync = coreExtensions().collaboration;
+  if (sync) c.executionCtx.waitUntil(sync.notify(c.env, page.id, 'access-changed'));
   return c.redirect(action === 'transfer' && String(owner) !== c.get('user').sub && !authority.admin
     ? '/admin' : `/admin/pages/${page.id}/access`, 303);
 });

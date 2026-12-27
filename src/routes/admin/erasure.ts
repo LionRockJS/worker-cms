@@ -9,6 +9,7 @@
 
 import { Hono } from 'hono';
 import { requirePermission } from '../../core/auth/access/guards';
+import { requireAdminFormToken } from '../../core/http/admin-form-token';
 import { userCan } from '../../core/auth/access/permissions';
 import { recordPageReads } from '../../core/compliance/audit/access-log';
 import { eraseSealedPages, findErasureMatches } from '../../core/pages/sealed-erasure';
@@ -39,13 +40,13 @@ erasureRoutes.get('/erasure', requirePermission('pii:erase'), async (c) => {
   return render(c, { outcome });
 });
 
-erasureRoutes.post('/erasure', requirePermission('pii:erase'), async (c) => {
+erasureRoutes.post('/erasure', requirePermission('pii:erase'), requireAdminFormToken, async (c) => {
   if (!await userCan(c, 'pii:reveal')) return render(c, { error: 'erasure.reveal_required' });
   const value = String((await c.req.formData()).get('value') ?? '').trim().slice(0, 500);
   return render(c, { value, searched: !!value, matches: await search(c, value) });
 });
 
-erasureRoutes.post('/erasure/erase', requirePermission('pii:erase'), async (c) => {
+erasureRoutes.post('/erasure/erase', requirePermission('pii:erase'), requireAdminFormToken, async (c) => {
   if (!await userCan(c, 'pii:reveal')) return render(c, { error: 'erasure.reveal_required' });
   const form = await c.req.formData();
   const value = String(form.get('value') ?? '').trim().slice(0, 500);

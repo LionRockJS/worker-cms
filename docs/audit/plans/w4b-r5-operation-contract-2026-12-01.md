@@ -115,7 +115,7 @@ Each slice is one reviewable commit with its tests.
    - `src/features/publish/operations.ts` runs from the publish feature's cron hook and handles up to 20 uncertain operations per tick:
      - `applied` resolves as `confirmed` (or `reapplied` after a retry);
      - targets touched by a later operation resolve as `superseded`;
-     - `absent` re-sends the target's current state through the ordinary publish or withdrawal path, scoped to that destination and reusing the operation id, then checks the result at the destination.
+     - `absent` re-sends the target's current state through the ordinary publish or withdrawal path, scoped to that destination and reusing the operation id, then checks the result at the destination. A page saved since the operation is not re-sent (changed 27 December 2026): nobody decided to publish the newer draft. If no other page is missing, the operation resolves as `superseded`.
    - Authority is rechecked first: a user must still exist and hold `content:publish`. A withdrawal only needs the target to still exist. Plugin-asserted actors go to the operator. Regulated and submission-mirror refusals become `withheld`.
    - The operator queue is a JSON API beside the publication approvals, admin-only (`menu:manage`). `GET /admin/settings/publication-operations` lists uncertain operations; `POST …/:id/check` runs one now; `POST …/:id/resolve` closes one as `manual`, with a required reason in the same audited batch. `POST …/resolve-bulk` closes up to 100 at once under one reason. A screen for it is not built yet.
    - Tests: `test/publication-operations.test.ts`.

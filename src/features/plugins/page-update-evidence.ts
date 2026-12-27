@@ -1,40 +1,35 @@
+import { retainMaskedContacts } from '../../core/render/privacy';
+import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
+import { PAGE, TAG, APPROVAL, FLOOR, LINK } from './page-evidence-columns';
 import { pluginPageFilter } from './acting-user';
 import type { AppContext } from '../../core/http/context';
 import type { Page } from '../../types';
 import type { PluginAuth } from './api/types';
 import { cmsConfig } from '../../cms-config';
 import { ServiceMutationUnavailableError } from '../../core/compliance/audit/receipts';
-import type { AuditActor } from '../../core/compliance/audit/types';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { classFor, strongestClass } from '../../core/compliance/classification/model';
 import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import { snapshot, guard, resultGuard, fingerprint, json, type Row } from '../../core/db/bounded-mutation';
 import { abortIf } from '../../core/db/transaction-guard';
-import { timingSafeEqualStr } from '../../core/http/crypto';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
 import { beginServiceAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import type { PlannedWrite, MutationGroup } from '../../core/compliance/evidence/audited-mutation/contracts';
 import { requestContext } from '../../core/http/request-context';
 import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/db/snapshot-id';
 import { pageTypeScopeAllows } from './page-types';
-import { REGISTRY, IDENTITY, unavailable, noteActingUser } from './evidence-common';
+import { requirePluginRegistration, snapshotPluginCredential, unavailable, noteActingUser } from './evidence-common';
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
 import { reindexAfterWrite } from '../../core/search/blind-index';
 
-const APPROVAL = ['id','created_at','updated_at','plugin_id','page_type','access','approved_by'];
-const PAGE = ['id','uuid','created_at','updated_at','name','slug','weight','start','end','timezone','page_type','lect','page_id','creator','editors'];
 const CONTENT = ['name','slug','weight','start','end','timezone','page_type','lect','page_id','creator','editors'] as const;
-const LINK = ['id','uuid','created_at','updated_at','page_id','tag_id','weight'];
 const HISTORY = ['id','uuid','created_at','updated_at','page_id','action'];
-const TAG = ['id','uuid','taxonomy_slug'];
-const FLOOR = ['uuid','level'];
 const brand = Symbol('plugin-page-mutation-authority');
 /** Capture before reading the body. Blueprint declarations and wildcard
  * delegation remain requests: current exact write approvals are required. */
 export async function capturePluginPageMutationAuthority(c: AppContext, auth: PluginAuth, purpose: 'create'|'update'|'duplicate'|'delete'|'tag-ensure'|'taxonomy-ensure'|'submission-ingest' = 'update') {
   try {
-    const registration = auth.plugin.registration;
-    if (!registration || !Number.isSafeInteger(registration.id) || registration.id <= 0) throw new Error('Missing registration identity');
+    const registration = requirePluginRegistration(auth);
     // A supported lifecycle writer can remove/re-create an identical pin within
     // one clock second. Its new durable registry receipt still changes this
     // witness, so a later automatic claim cannot revive this old request.
@@ -42,22 +37,19 @@ export async function capturePluginPageMutationAuthority(c: AppContext, auth: Pl
     if (!journal || !Number.isSafeInteger(journal.generation) || journal.generation < 0) throw new Error('Registry witness unavailable');
     const policy = await resolveDataClasses(c.env, true);
     if (!policy.ok) throw new Error('Page policy unavailable');
-    const rows = await snapshot<Row>(c, 'plugins', REGISTRY, 'id=?', [registration.id]);
-    const pins = await snapshot<Row>(c, 'plugin_identity_approvals', IDENTITY, 'plugin_row_id=?', [registration.id]);
+    const credential = await snapshotPluginCredential(c, auth);
+    if (credential.registration !== registration) throw new Error('Plugin registration changed');
+    const { actor } = credential;
     const approvals = await snapshot<Row>(c, 'plugin_page_type_approvals', APPROVAL, 'plugin_id=?', [auth.pluginId]);
     const taxonomyGrant = purpose === 'taxonomy-ensure' && auth.plugin.requestedManifest?.capabilities?.includes('taxonomy:create')
       ? await c.env.DB.prepare("SELECT id FROM plugin_capability_approvals WHERE plugin_id=? AND capability='taxonomy:create'")
         .bind(auth.pluginId).first<{id: number}>() : null;
-    const row = rows[0];
-    if (!row || row.uuid !== registration.uuid || row.enabled !== 1 || row.url !== auth.plugin.binding || pins[0]?.manifest_id !== auth.pluginId || !row.secret
-      || !timingSafeEqualStr(String(row.secret), auth.plugin.apiSecret) || !timingSafeEqualStr(String(row.secret), c.req.header('x-plugin-secret') ?? '')) throw new Error('Page credential changed');
     const writes = new Set(approvals.filter(r => r.access === 'write').map(r => String(r.page_type)));
     if (!auth.plugin.requestedManifest) throw new Error('Missing manifest observation');
     const requested = auth.plugin.requestedManifest.contentTypes;
     const allowed = new Set(Object.keys(requested?.blueprint ?? {}).filter(type => writes.has(type) && !Object.hasOwn(cmsConfig.blueprint, type)));
     for (const type of requested?.writeTypes ?? []) if (writes.has(type)) allowed.add(type);
     if (allowed.size !== auth.allowedTypes.size || [...allowed].some(type => !auth.allowedTypes.has(type))) throw new Error('Page scope changed');
-    const actor: AuditActor = { userId: null, roles: null, sessionSid: null, via: `plugin:${registration.uuid}` };
     const context = requestContext.getStore(); if (context) context.readActor = actor;
     const dataClass = strongestClass(['plugins','plugin_identity_approvals','plugin_page_type_approvals','pages','page_versions','page_tags','tags','taxonomies','page_sensitivity_floors','audit_events',...(purpose==='taxonomy-ensure'?['plugin_capability_approvals']:[]),...(purpose==='delete'?['trash_pages','trash_page_versions','trash_page_tags']:[])].map(table => classFor(policy, 'table', table)).concat(classFor(policy, 'plugin', auth.pluginId)));
     await auditBackgroundReads(c.env, ['plugins','plugin_identity_approvals','plugin_page_type_approvals','audit_events'].map(table => ({ action: `plugin.page-${purpose}-authority-read`, kind: 'table' as const, key: table, targetType: table === 'audit_events' ? 'plugin_registry_journal' : table, ids: table === 'plugin_page_type_approvals' ? approvals.map(row => String(row.id)) : [table === 'audit_events' ? registration.uuid : String(registration.id)], count: table === 'plugin_page_type_approvals' ? approvals.length : 1, minimumClass: dataClass === 'none' ? undefined : dataClass })), actor);
@@ -66,7 +58,11 @@ export async function capturePluginPageMutationAuthority(c: AppContext, auth: Pl
       minimumClass: dataClass === 'none' ? undefined : dataClass }], actor);
     const check = () => [...(taxonomyGrant ? [abortIf(c.env,
       "NOT EXISTS (SELECT 1 FROM plugin_capability_approvals WHERE id=? AND plugin_id=? AND capability='taxonomy:create')",
-      [taxonomyGrant.id, auth.pluginId])] : []), guard(c, 'plugins', REGISTRY, rows, 'id=?', [registration.id]), guard(c, 'plugin_identity_approvals', IDENTITY, pins, 'plugin_row_id=?', [registration.id]), guard(c, 'plugin_page_type_approvals', APPROVAL, approvals, 'plugin_id=?', [auth.pluginId]), classificationPolicyGuard(c.env, policy), abortIf(c.env, "(SELECT COALESCE(MAX(seq),0) FROM audit_events WHERE target_type='plugin' AND target_id=?)<>?", [registration.uuid, journal.generation])];
+      [taxonomyGrant.id, auth.pluginId])] : []),
+      ...credential.check(),
+      guard(c, 'plugin_page_type_approvals', APPROVAL, approvals, 'plugin_id=?', [auth.pluginId]),
+      classificationPolicyGuard(c.env, policy),
+      abortIf(c.env, "(SELECT COALESCE(MAX(seq),0) FROM audit_events WHERE target_type='plugin' AND target_id=?)<>?", [registration.uuid, journal.generation])];
     return { [brand]: true as const, purpose, actor, policy, dataClass, check, allowed, taxonomyCreationApproved: !!taxonomyGrant, registryId: registration.id, identityFingerprint: await fingerprint(auth.pluginId) };
   } catch { return unavailable(c); }
 }
@@ -120,17 +116,16 @@ type Sources = Awaited<ReturnType<typeof readPluginPageUpdateSources>>;
 export interface PluginPageUpdate { before: Page; next: Page; action: string; tags?: number[] }
 export interface PluginPageUpdateDenial { page: Page; reason: 'forbidden_page_type'|'version_precondition' }
 
-/**
- * Plugins read declared fields in clear and write them back in clear; they are
- * sealed here against the stored lect, so unchanged values keep their
- * ciphertext and a restored value from the page's own history is accepted.
- */
+/** Preserve echoed masks and seal complete replacements. */
 async function sealUpdates(c: AppContext, changes: PluginPageUpdate[]): Promise<void> {
   if (!changes.length) return;
+  for (const { next, before } of changes) {
+    if (next.lect?.includes('***')) next.lect = stringifyLect(retainMaskedContacts(safeParseLect(next.lect), safeParseLect(before.lect)));
+  }
   const fields = await LectFieldCrypto.forEnv(c.env);
   if (!changes.some(change => fields.declaration(change.next.page_type))) return;
   const sealed = await fields.sealMany(changes.map(({ before, next }) => ({
-    pageType: next.page_type, pageUuid: before.uuid, lect: next.lect, previous: before.lect,
+    pageType: next.page_type, pageUuid: before.uuid, lect: next.lect, previous: before.lect, keepPrevious: true,
   })));
   changes.forEach((change, index) => { change.next = { ...change.next, lect: sealed[index] }; });
 }

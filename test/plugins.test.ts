@@ -7,7 +7,7 @@ import { deliverHook, deliverHooks } from '../src/features/plugins/hooks';
 import { approvePageTypeAccess } from '../src/features/plugins/page-types';
 import { viewsFor } from '../src/features/plugins/views';
 import { cmsConfig } from '../src/cms-config';
-import { signJWT } from './auth-fixtures';
+import { signJWT, formAuth } from './auth-fixtures';
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { CMS_ADMIN_JOB_KIND } from '../src/features/jobs/queue';
 import type { CmsAdminJobMessage } from '../src/core/extensions';
@@ -235,8 +235,8 @@ describe('deliverHook', () => {
     expect(plugin.hookCalls).toHaveLength(1);
     expect(plugin.hookCalls[0].event).toBe('publish');
     expect(plugin.hookCalls[0].headers.get('x-plugin-secret')).toBe('s');
-    expect(plugin.hookCalls[0].body?.page).toMatchObject({ id: 5, slug: 'x' });
-    expect(plugin.hookCalls[0].body?.user).toMatchObject({ id: '7', role: 'admin' });
+    expect(plugin.hookCalls[0].body?.page).toEqual({ id: 5 });
+    expect(plugin.hookCalls[0].body?.user).toMatchObject({ id: '7', role: 'admin', name: '***', email: '***' });
     // W4b R4: the hook is an external operation, identified to the plugin.
     const operationId = plugin.hookCalls[0].headers.get('x-cms-operation-id');
     expect(await env.DB.prepare('SELECT kind, destination, state FROM external_operations WHERE id = ?').bind(operationId).first())
@@ -364,7 +364,7 @@ describe('plugin tenant configuration management', () => {
     return `access_token=${token}`;
   }
 
-  it('reads and writes declared tenant vars through the authenticated plugin API', async () => {
+  it('writes declared tenant vars without ever showing a stored value', async () => {
     const url = `https://plugin-tenant-config-${crypto.randomUUID()}.local`;
     const secret = 'server-secret';
     const manifest = {
@@ -396,17 +396,20 @@ describe('plugin tenant configuration management', () => {
     const previousOrigin = testEnv.CANONICAL_ORIGIN;
     testEnv.CANONICAL_ORIGIN = 'https://cms.example.com';
     try {
-      const headers = { Cookie: await adminCookie(), 'Sec-Fetch-Site': 'same-origin' };
+      const headers = { ...await formAuth(await adminCookie()), 'Sec-Fetch-Site': 'same-origin' };
       const edit = await worker.fetch(new Request(
         `http://localhost/admin/plugins-manage/${await env.DB.prepare('SELECT id FROM plugins WHERE url = ?').bind(url).first<{ id: number }>().then((row) => row!.id)}/edit`,
         { headers },
       ));
       expect(edit.status).toBe(200);
-      const editData = bodyData(await edit.text());
+      const editHtml = await edit.text();
+      // The plugin here is on an old SDK that still returns values.
+      expect(editHtml).not.toContain('old-secret');
+      const editData = bodyData(editHtml);
       expect(editData.tenantConfigAvailable).toBe(true);
       expect(editData.tenantVars).toEqual([
-        { name: 'GITHUB_APP_ID', value: '123456' },
-        { name: 'GITHUB_APP_SECRET', value: 'old-secret' },
+        { name: 'GITHUB_APP_ID', isSet: true },
+        { name: 'GITHUB_APP_SECRET', isSet: true },
       ]);
 
       const row = await env.DB.prepare('SELECT id FROM plugins WHERE url = ?').bind(url).first<{ id: number }>();
@@ -424,7 +427,19 @@ describe('plugin tenant configuration management', () => {
       const update = requests.find((request) => request.path === '/__plugin/tenants/config' && request.body !== null);
       expect(update?.headers.get('x-plugin-secret')).toBe(secret);
       expect(update?.headers.get('x-cms-tenant')).toBe('https://cms.example.com');
-      expect(update?.body).toEqual({ vars: { GITHUB_APP_ID: '987654', GITHUB_APP_SECRET: null } });
+      // Blank keeps the stored secret: it is not mentioned at all.
+      expect(update?.body).toEqual({ vars: { GITHUB_APP_ID: '987654' }, clear: [] });
+
+      requests.length = 0;
+      const cleared = await worker.fetch(new Request(`http://localhost/admin/plugins-manage/${row!.id}/tenant-config`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ tenant_var_GITHUB_APP_ID: '', tenant_var_GITHUB_APP_SECRET: '', tenant_clear_GITHUB_APP_SECRET: '1' }),
+        redirect: 'manual',
+      }));
+      expect(cleared.status).toBe(302);
+      expect(requests.find((request) => request.path === '/__plugin/tenants/config')?.body)
+        .toEqual({ vars: { GITHUB_APP_SECRET: null }, clear: ['GITHUB_APP_SECRET'] });
     } finally {
       if (previousOrigin === undefined) delete testEnv.CANONICAL_ORIGIN;
       else testEnv.CANONICAL_ORIGIN = previousOrigin;
@@ -454,7 +469,7 @@ describe('plugin tenant configuration management', () => {
               return new Response(null, { status: 403 });
             }
             if (!enrollments || ++configReads <= 2) return new Response(null, { status: 403 });
-            return Response.json({ vars: { EMAIL_FROM: 'events@example.com', UNDECLARED: 'private' } });
+            return Response.json({ vars: { EMAIL_FROM: '' }, configured: ['EMAIL_FROM', 'UNDECLARED'] });
           }
           default:
             return new Response(null, { status: 404 });
@@ -463,7 +478,7 @@ describe('plugin tenant configuration management', () => {
     } as unknown as Fetcher);
 
     const base = `http://localhost/admin/plugins-manage/${row!.id}`;
-    const headers = { Cookie: await adminCookie(), 'Sec-Fetch-Site': 'same-origin' };
+    const headers = { ...await formAuth(await adminCookie()), 'Sec-Fetch-Site': 'same-origin' };
     const before = await worker.fetch(new Request(`${base}/edit`, { headers }));
     expect(bodyData(await before.text()).tenantConfigPending).toBe(false);
 
@@ -476,7 +491,7 @@ describe('plugin tenant configuration management', () => {
     expect(await pending.json()).toMatchObject({ available: false, retryable: true });
     const ready = await worker.fetch(new Request(`${base}/tenant-config`, { headers }));
     expect(ready.headers.get('cache-control')).toBe('no-store');
-    expect(await ready.json()).toEqual({ available: true, values: { EMAIL_FROM: 'events@example.com' } });
+    expect(await ready.json()).toEqual({ available: true, configured: ['EMAIL_FROM'] });
     expect(enrollments).toBe(1);
   });
 });
@@ -559,7 +574,7 @@ describe('plugin admin proxy', () => {
     expect(forwarded.get('cookie')).toBeNull();
     expect(forwarded.get('x-plugin-secret')).toBe('server-secret');
     // x-cms-user must be the server-derived identity, not the client header.
-    expect(JSON.parse(forwarded.get('x-cms-user') ?? '{}')).toMatchObject({ id: '1', email: 'admin@example.com' });
+    expect(JSON.parse(forwarded.get('x-cms-user') ?? '{}')).toMatchObject({ id: '1', email: '***', name: '***' });
   });
 
   it('passes plugin redirects back to the browser instead of following them internally', async () => {
@@ -780,7 +795,7 @@ describe('plugin admin proxy', () => {
     expect(captured[0].body).toBe('scope=lists');
     expect(captured[0].headers.get('x-plugin-secret')).toBe('server-secret');
     expect(captured[0].headers.get('x-cms-background-job')).toBe('1');
-    expect(JSON.parse(captured[0].headers.get('x-cms-user') ?? '{}')).toMatchObject({ id: '1', email: 'admin@example.com' });
+    expect(JSON.parse(captured[0].headers.get('x-cms-user') ?? '{}')).toMatchObject({ id: '1', email: '***', name: '***' });
     const job = await env.DB.prepare('SELECT status, attempts, result_status, result_location FROM admin_jobs WHERE id = ?')
       .bind(sent[0].jobId)
       .first<{ status: string; attempts: number; result_status: number; result_location: string }>();
@@ -1489,6 +1504,38 @@ describe('plugin admin proxy', () => {
     }
   });
 
+  it('opens the plugin editor for a form that asks for an email, but not for a page that holds one', async () => {
+    testEnv.PLUGIN_SECRET = 'server-secret';
+    const url = 'https://plugin-form-editview.local';
+    await env.DB.prepare('INSERT INTO plugins (label, url, enabled) VALUES (?, ?, 1)').bind('Events', url).run();
+    __injectPluginFetcher(url, {
+      fetch: async (input: RequestInfo | URL): Promise<Response> => {
+        const { pathname } = new URL(input instanceof Request ? input.url : input);
+        if (pathname === '/__plugin/manifest') return Response.json({ ...EVENTS_MANIFEST, editViews: ['event'] });
+        if (pathname === '/__plugin/edit') return new Response('<p>PLUGIN_FORM_BUILDER</p>', { headers: { 'content-type': 'text/html', 'x-cms-chrome': '1' } });
+        return new Response('nf', { status: 404 });
+      },
+    } as unknown as Fetcher);
+    const contact = { _type: 'form-contact', label_name: { mis: 'Name' }, label_email: { mis: 'Email' }, require_email: 'yes' };
+    const token = await signJWT(
+      { sub: '1', name: 'A', email: 'a@example.com', role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 },
+      testEnv.JWT_SECRET,
+    );
+    for (const [slug, lect, opens] of [
+      ['form-builder', { _blocks: [contact] }, true],
+      ['form-with-address', { _blocks: [{ ...contact, email: 'ada@example.com' }] }, false],
+    ] as const) {
+      const { id } = (await env.DB.prepare("INSERT INTO pages (name, slug, weight, page_type, lect) VALUES ('Sign up', ?, 5, 'event', ?) RETURNING id")
+        .bind(slug, JSON.stringify(lect)).first<{ id: number }>())!;
+      try {
+        const html = await (await worker.fetch(new Request(`http://localhost/admin/pages/${id}/edit`, { headers: { Cookie: `access_token=${token}`, 'Sec-Fetch-Site': 'same-origin' } }))).text();
+        expect(html.includes('PLUGIN_FORM_BUILDER'), slug).toBe(opens);
+      } finally {
+        await env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id).run();
+      }
+    }
+  });
+
   it('injects editor sync data into plugin client edit views', async () => {
     testEnv.PLUGIN_SECRET = 'server-secret';
     const url = 'https://plugin-client-editview.local';
@@ -1556,6 +1603,55 @@ describe('plugin admin proxy', () => {
           userAvatar: '',
         },
       });
+    } finally {
+      await env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(pageId).run();
+    }
+  });
+
+  it('loads approved editor scripts in the built-in editor for page types the plugin owns', async () => {
+    testEnv.PLUGIN_SECRET = 'server-secret';
+    const url = 'https://plugin-editor-scripts.local';
+    await env.DB.prepare('INSERT INTO plugins (label, url, enabled) VALUES (?, ?, 1)').bind('Events', url).run();
+    const manifest = {
+      ...EVENTS_MANIFEST,
+      assets: [
+        { path: '/assets/warn.js', editorTypes: ['event', 'default'] },
+        { path: '/assets/pending.js', editorTypes: ['event'] },
+        { path: '/assets/page-only.js' },
+      ],
+    };
+    const integrity = await computeIntegrity(new TextEncoder().encode('console.log("warn")').buffer);
+    await approveAsset(env.DB, 'events', '/assets/warn.js', integrity, 'admin@example.com');
+    await approveAsset(env.DB, 'events', '/assets/page-only.js', integrity, 'admin@example.com');
+    __injectPluginFetcher(url, {
+      fetch: async (input: RequestInfo | URL): Promise<Response> => {
+        const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        return new URL(u).pathname === '/__plugin/manifest' ? Response.json(manifest) : new Response('nf', { status: 404 });
+      },
+    } as unknown as Fetcher);
+    const now = Math.floor(Date.now() / 1000);
+    const token = await signJWT({
+      sub: '1', email: 'admin@example.com', name: 'Admin User', role: 'admin',
+      type: 'access', exp: now + 900, iat: now,
+    }, env.JWT_SECRET);
+    const scripts = async (path: string) => {
+      const response = await worker.fetch(new Request(`http://localhost${path}`, {
+        headers: { Cookie: `access_token=${token}`, 'Sec-Fetch-Site': 'same-origin' },
+      }));
+      expect(response.status).toBe(200);
+      return renderPayload(await response.text()).layoutData.editorScripts;
+    };
+
+    const approved = [{ src: `/admin/plugins/events/assets/warn.js?r=${encodeURIComponent(integrity)}`, integrity }];
+    expect(await scripts('/admin/pages/new?page_type=event')).toEqual(approved);
+    // "default" belongs to the CMS, so a plugin cannot add scripts to it.
+    expect(await scripts('/admin/pages/new?page_type=default')).toEqual([]);
+    expect(await scripts('/admin/pages/new?page_type=event&native=1')).toEqual([]);
+
+    const pageId = (await env.DB.prepare('INSERT INTO pages (name, slug, weight, page_type, lect) VALUES (?, ?, ?, ?, ?) RETURNING id')
+      .bind('Gala', 'gala-scripts', 5, 'event', '{}').first<{ id: number }>())!.id;
+    try {
+      expect(await scripts(`/admin/pages/${pageId}/edit`)).toEqual(approved);
     } finally {
       await env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(pageId).run();
     }
@@ -1872,7 +1968,7 @@ describe('plugin admin proxy', () => {
     const approveResponse = await worker.fetch(new Request('http://localhost/admin/plugins-manage/44/page-types/approve', {
       method: 'POST',
       headers: {
-        Cookie: cookie,
+        ...await formAuth(cookie),
         'Content-Type': 'application/x-www-form-urlencoded',
         'Sec-Fetch-Site': 'same-origin',
       },
@@ -1910,7 +2006,7 @@ describe('plugin admin proxy', () => {
       sub: '1', email: 'admin@example.com', name: 'Admin User', role: 'admin',
       type: 'access', exp: now + 900, iat: now,
     }, env.JWT_SECRET);
-    const headers = { Cookie: `access_token=${token}`, 'Sec-Fetch-Site': 'same-origin' };
+    const headers = { ...await formAuth(`access_token=${token}`), 'Sec-Fetch-Site': 'same-origin' };
     const pageUrl = 'http://localhost/admin/plugins-manage/44/page-types';
     const listUrl = 'http://localhost/admin/plugins-manage';
     const expectListStatus = async (pageTypeStatus: 'pending' | 'approved') => {
@@ -1930,7 +2026,7 @@ describe('plugin admin proxy', () => {
       type: 'access', exp: now + 900, iat: now,
     }, env.JWT_SECRET);
     const denied = await worker.fetch(new Request(`${pageUrl}/approve-all`, {
-      method: 'POST', headers: { ...headers, Cookie: `access_token=${moderatorToken}` },
+      method: 'POST', headers: { ...headers, ...await formAuth(`access_token=${moderatorToken}`) },
     }));
     expect(denied.status).toBe(403);
     expect((await env.DB.prepare('SELECT * FROM plugin_page_type_approvals').all()).results).toHaveLength(1);
@@ -1988,7 +2084,7 @@ describe('plugin admin proxy', () => {
       sub: '1', email: 'admin@example.com', name: 'Admin User', role: 'admin',
       type: 'access', exp: now + 900, iat: now,
     }, env.JWT_SECRET);
-    const headers = { Cookie: `access_token=${token}`, 'Sec-Fetch-Site': 'same-origin' };
+    const headers = { ...await formAuth(`access_token=${token}`), 'Sec-Fetch-Site': 'same-origin' };
 
     const listResponse = await worker.fetch(new Request('http://localhost/admin/plugins-manage', { headers }));
     expect(listResponse.status).toBe(200);
@@ -2001,6 +2097,32 @@ describe('plugin admin proxy', () => {
     expect(bodyData(await pageResponse.text()).prefixes).toEqual([
       expect.objectContaining({ prefix: 'uploads/', approved: false, conflict: false }),
     ]);
+
+    const editor = await signJWT({
+      sub: '4501', email: 'editor@example.invalid', name: 'Editor', role: 'editor',
+      type: 'access', exp: now + 900, iat: now,
+    }, env.JWT_SECRET);
+    const denied = await worker.fetch('http://localhost/admin/plugins-manage/45/files/approve', {
+      method: 'POST', headers: { ...headers, ...await formAuth(`access_token=${editor}`) },
+      body: new URLSearchParams({ prefix: 'uploads/' }),
+    });
+    expect(denied.status).toBe(403);
+
+    for (const [path, field, message] of [
+      ['files', 'prefix', 'Unknown file prefix'],
+      ['assets', 'path', 'Unknown asset path'],
+      ['page-types', 'page_type', 'Unknown page type access'],
+    ]) {
+      const invalid = await worker.fetch(`http://localhost/admin/plugins-manage/45/${path}/approve`, {
+        method: 'POST', headers, body: new URLSearchParams({ [field]: 'undeclared', access: 'write' }),
+      });
+      expect(invalid.status).toBe(400);
+      expect(await invalid.text()).toBe(message);
+    }
+    const missing = await worker.fetch('http://localhost/admin/plugins-manage/999999/assets/approve-all', {
+      method: 'POST', headers,
+    });
+    expect(missing.status).toBe(404);
 
     const approveResponse = await worker.fetch(new Request('http://localhost/admin/plugins-manage/45/files/approve', {
       method: 'POST',
@@ -2108,7 +2230,7 @@ describe('plugin admin proxy', () => {
     iconFile.set('icon_sprite', new File(['<svg><symbol id="ticket"><rect width="24" height="24"/></symbol></svg>'], 'icons.svg'));
     const uploadResponse = await worker.fetch(new Request('http://localhost/admin/settings/system/icon-sprite', {
       method: 'POST', redirect: 'manual', body: iconFile,
-      headers: { Cookie: `access_token=${token}`, 'Sec-Fetch-Site': 'same-origin' },
+      headers: { ...await formAuth(`access_token=${token}`), 'Sec-Fetch-Site': 'same-origin' },
     }));
     expect(uploadResponse.status).toBe(303);
     expect(uploadResponse.headers.get('Location')).toBe('/admin/settings/system?flash=icon-sprite-uploaded');
@@ -2116,7 +2238,7 @@ describe('plugin admin proxy', () => {
       method: 'POST',
       redirect: 'manual',
       headers: {
-        Cookie: `access_token=${token}`,
+        ...await formAuth(`access_token=${token}`),
         'Content-Type': 'application/x-www-form-urlencoded',
         'Sec-Fetch-Site': 'same-origin',
       },
@@ -2155,7 +2277,7 @@ describe('plugin admin proxy', () => {
       expect.objectContaining({ label: 'Mail Settings' }),
     ]));
 
-    const headers = { Cookie: `access_token=${token}`, 'Sec-Fetch-Site': 'same-origin' };
+    const headers = { ...await formAuth(`access_token=${token}`), 'Sec-Fetch-Site': 'same-origin' };
     await env.DB.prepare('UPDATE plugins SET enabled = 0 WHERE url = ?').bind(url).run();
     clearManifestCache();
     const disabled = await worker.fetch(new Request('http://localhost/admin/settings/system', { headers }));
@@ -2366,6 +2488,37 @@ describe('plugin asset proxy', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(response.headers.get('content-type')).toContain('application/json');
+  });
+
+  it('serves view files only as data, whatever the plugin says they are', async () => {
+    const url = `https://plugin-active-view-${crypto.randomUUID()}.local`;
+    await env.DB.prepare('INSERT INTO plugins (label, url, enabled, secret) VALUES (?, ?, 1, ?)').bind('Check-in', url, 'server-secret').run();
+    const manifest = (trustLevel: string) => ({ fetch: async (input: RequestInfo | URL) => {
+      const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (new URL(href).pathname === '/__plugin/manifest') return Response.json({ ...ASSET_MANIFEST, trustLevel });
+      return new Response('<script src="evil.js"></script>', {
+        headers: { 'content-type': 'text/html', refresh: '0;url=https://elsewhere.example/', 'x-accel-redirect': '/secret' },
+      });
+    } } as unknown as Fetcher);
+    const get = async (path: string) => worker.fetch(new Request(`http://localhost/admin/plugins/checkin/views/${path}`, {
+      headers: { Cookie: await adminCookie(), 'Sec-Fetch-Site': 'same-origin' },
+    }));
+
+    __injectPluginFetcher(url, manifest('trusted-ui'));
+    for (const [path, type] of [['templates/a.json', 'application/json'], ['sections/a.liquid', 'text/plain']]) {
+      const response = await get(path);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toBe(`${type}; charset=utf-8`);
+      expect(response.headers.get('refresh')).toBeNull();
+      expect(response.headers.get('x-accel-redirect')).toBeNull();
+    }
+    for (const path of ['page.html', 'page.xhtml', 'evil.js', 'logo.svg', 'a.json/evil.js']) expect((await get(path)).status, path).toBe(404);
+
+    for (const trustLevel of ['sandboxed-ui', 'server-only']) {
+      clearManifestCache();
+      __injectPluginFetcher(url, manifest(trustLevel));
+      expect((await get('templates/a.json')).status, trustLevel).toBe(404);
+    }
   });
 
   it('caches revisioned plugin view files immutably', async () => {
