@@ -1,37 +1,65 @@
 // Builds the HTML page of a protocol from its Markdown in docs/, which stays the source.
-// Usage: node tools/build-plugin-protocol.mjs [plugin-protocol | cms-core-protocol | cms-publish-protocol | cms-features-protocol]
+// Usage: node tools/build-plugin-protocol.mjs [plugin-protocol | cms-core-protocol | cms-publish-protocol | cms-features-protocol] [zh-hk]
+// With zh-hk it builds the Traditional Chinese page from docs/zh-hk/.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Marked } from 'marked';
 
-const root = new URL('../docs/', import.meta.url);
 const name = process.argv[2] ?? 'plugin-protocol';
+const zh = process.argv[3] === 'zh-hk';
+const root = new URL(zh ? '../docs/zh-hk/' : '../docs/', import.meta.url);
+const t = (english, chinese) => (zh ? chinese : english);
 const doc = {
   'plugin-protocol': {
     title: 'CMS Plugin Protocol',
     heading: 'CMS Plugin <span>Protocol</span>',
     search: 'Technical specification of the HTTP protocol between a content management system and its plugins: manifest, authentication, enrollment, host API, hooks, publishing and admin UI. Developers read it to build a compatible CMS or plugin.',
     reference: 'Reference host: Worker CMS. Reference plugin SDK: <code>@lionrockjs/worker-cms-plugin</code>',
+    zh: {
+      title: 'CMS 插件協定',
+      heading: 'CMS 插件<span>協定</span>',
+      search: '內容管理系統與其插件之間 HTTP 協定的技術規格：manifest、身分驗證、登記、主機 API、hook、發佈及後台介面。供開發者建立相容的 CMS 或插件。',
+      reference: '參考主機：Worker CMS。參考插件 SDK：<code>@lionrockjs/worker-cms-plugin</code>',
+    },
   },
   'cms-core-protocol': {
     title: 'CMS Core Protocol',
     heading: 'CMS Core <span>Protocol</span>',
     search: 'Technical specification of the content model of a content management system: pages, structured content, blueprints, merge rules, content types, tags, languages, roles and page lifecycle, with test vectors. Developers read it to build a compatible CMS.',
     reference: 'Reference CMS: Worker CMS',
+    zh: {
+      title: 'CMS 核心協定',
+      heading: 'CMS 核心<span>協定</span>',
+      search: '內容管理系統內容模型的技術規格：頁面、結構化內容、blueprint、合併規則、內容類型、標籤、語言、角色及頁面生命週期，並附測試向量。供開發者建立相容的 CMS。',
+      reference: '參考 CMS：Worker CMS',
+    },
   },
   'cms-publish-protocol': {
     title: 'CMS Publish Protocol',
     heading: 'CMS Publish <span>Protocol</span>',
     search: 'Technical specification of how a content management system publishes pages to a database or files, how public sites read them, and how sites send submissions back, with test vectors. Developers read it to build a compatible CMS or website.',
     reference: 'Reference CMS: Worker CMS',
+    zh: {
+      title: 'CMS 發佈協定',
+      heading: 'CMS 發佈<span>協定</span>',
+      search: '內容管理系統如何把頁面發佈至資料庫或檔案、公開網站如何讀取，以及網站如何送回提交內容的技術規格，並附測試向量。供開發者建立相容的 CMS 或網站。',
+      reference: '參考 CMS：Worker CMS',
+    },
   },
   'cms-features-protocol': {
     title: 'CMS Features Protocol',
     heading: 'CMS Features <span>Protocol</span>',
     search: 'Technical specification of the optional features of a content management system: media files, search, interface languages, credits, background work, the settings file and the audit log, with test vectors. Developers read it to build a compatible CMS.',
     reference: 'Reference CMS: Worker CMS',
+    zh: {
+      title: 'CMS 功能協定',
+      heading: 'CMS 功能<span>協定</span>',
+      search: '內容管理系統選用功能的技術規格：媒體檔案、搜尋、介面語言、點數、背景工作、設定檔及審計日誌，並附測試向量。供開發者建立相容的 CMS。',
+      reference: '參考 CMS：Worker CMS',
+    },
   },
 }[name];
 if (!doc) throw new Error(`Unknown protocol ${name}`);
+if (zh) Object.assign(doc, doc.zh);
 const source = readFileSync(new URL(`${name}.md`, root), 'utf8');
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -52,37 +80,37 @@ const paint = (text) => {
   return out + esc(text.slice(at));
 };
 // Section numbers take the quieter second tone, like headings on 0xcms.com.
-const tone = (html) => html.replace(/^(\d+(?:\.\d+|\.)|Appendix \w:)/, '<span class="n">$1</span>');
+const tone = (html) => html.replace(/^(\d+(?:\.\d+|\.)|Appendix \w:|附錄 \w：)/, '<span class="n">$1</span>');
 
 // ── The two ASCII drawings become figures ──
 const lane = (dir, path, note) => `<li class="${dir}"><code>${esc(path)}</code> <span>${note}</span></li>`;
-const architecture = `<figure class="arch" id="diagram" aria-label="Calls between the host and the plugin">
-<div class="host"><b>Host</b><span>The CMS. Owns content, users and approvals.</span></div>
+const architecture = `<figure class="arch" id="diagram" aria-label="${t('Calls between the host and the plugin', '主機與插件之間的呼叫')}">
+<div class="host"><b>${t('Host', '主機')}</b><span>${t('The CMS. Owns content, users and approvals.', '即 CMS。擁有內容、使用者及批准。')}</span></div>
 <ul>
-${lane('to', 'GET /__plugin/manifest', 'Public')}
-${lane('to', 'POST /__plugin/hooks/*', 'Secret')}
-${lane('to', 'POST /__plugin/publish/*', 'Secret')}
-${lane('to', 'ANY /__plugin/admin/*', 'Secret')}
-${lane('from', 'ANY /__cms/*', 'Secret')}
+${lane('to', 'GET /__plugin/manifest', t('Public', '公開'))}
+${lane('to', 'POST /__plugin/hooks/*', t('Secret', '需要密鑰'))}
+${lane('to', 'POST /__plugin/publish/*', t('Secret', '需要密鑰'))}
+${lane('to', 'ANY /__plugin/admin/*', t('Secret', '需要密鑰'))}
+${lane('from', 'ANY /__cms/*', t('Secret', '需要密鑰'))}
 </ul>
-<div class="plug"><b>Plugin</b><span>A separate HTTPS service that extends it.</span></div>
+<div class="plug"><b>${t('Plugin', '插件')}</b><span>${t('A separate HTTPS service that extends it.', '擴充主機功能的獨立 HTTPS 服務。')}</span></div>
 </figure>`;
 
 const steps = [
-  ['a-h', 'Connect'],
-  ['h', 'Create the ticket, store only its hash'],
+  ['a-h', t('Connect', '連接')],
+  ['h', t('Create the ticket, store only its hash', '建立票據，只儲存其雜湊值')],
   ['h-p', '<code>POST /__plugin<wbr>/tenants<wbr>/enroll</code> <code>{ tenant, plugin_id, ticket }</code>'],
-  ['p', 'Validate the tenant origin'],
+  ['p', t('Validate the tenant origin', '驗證租戶的 origin')],
   ['p-h', '<code>POST /__cms<wbr>/tenant<wbr>/claim</code> <code>{ ticket, plugin_id }</code>'],
-  ['h', 'Consume the ticket'],
+  ['h', t('Consume the ticket', '使用票據')],
   ['h-p', '<code>{ tenant, cms_url, secret }</code>'],
-  ['p', 'Verify, then store'],
+  ['p', t('Verify, then store', '核實後儲存')],
   ['p-h', '<code>200 { ok: true, ... }</code>'],
 ];
-const names = { a: 'Admin', h: 'Host', p: 'Plugin' };
-const who = (at) => at.split('-').map((k) => names[k]).join(' to ');
-const enrollment = `<figure class="seq" aria-label="Enrollment sequence">
-<div class="heads" aria-hidden="true"><b>Admin</b><b>Host</b><b>Plugin</b></div>
+const names = { a: t('Admin', '管理員'), h: t('Host', '主機'), p: t('Plugin', '插件') };
+const who = (at) => at.split('-').map((k) => names[k]).join(t(' to ', '至'));
+const enrollment = `<figure class="seq" aria-label="${t('Enrollment sequence', '登記次序')}">
+<div class="heads" aria-hidden="true"><b>${names.a}</b><b>${names.h}</b><b>${names.p}</b></div>
 <ol>
 ${steps.map(([at, text]) => `<li class="${at}"><span class="sr">${who(at)}: </span><span>${text}</span></li>`).join('\n')}
 </ol>
@@ -103,7 +131,8 @@ const md = new Marked({
     code({ text, lang }) {
       if (text.includes('|  HOST  |')) {
         architectureSeen = true;
-        return '<p>The <a href="#diagram">diagram at the top of this page</a> shows every call and which ones need the secret.</p>\n';
+        return t('<p>The <a href="#diagram">diagram at the top of this page</a> shows every call and which ones need the secret.</p>\n',
+          '<p><a href="#diagram">本頁頂部的圖</a>顯示每種呼叫，以及哪些需要密鑰。</p>\n');
       }
       if (text.startsWith('Admin        Host')) {
         enrollmentSeen = true;
@@ -134,9 +163,9 @@ const md = new Marked({
   },
 });
 
-const [intro, rest] = source.split(/^## Contents$/m);
+const [intro, rest] = source.split(/^## (?:Contents|目錄)$/m);
 const bodyMd = rest.slice(rest.indexOf('\n---\n') + 5);
-const abstract = intro.slice(intro.indexOf('This document specifies'));
+const abstract = intro.slice(intro.indexOf(t('This document specifies', '本文件規定')));
 let body = md.parse(bodyMd);
 if (name === 'plugin-protocol' && (!architectureSeen || !enrollmentSeen)) fail('A drawing in the Markdown changed; update its figure here.');
 
@@ -147,10 +176,12 @@ const refs = (list) => list.replace(/\d+(?:\.\d+)?/g, ref);
 body = body
   .split(/(<pre[\s\S]*?<\/pre>|<h\d[\s\S]*?<\/h\d>|<code>[\s\S]*?<\/code>|<a [\s\S]*?<\/a>)/)
   .map((part, i) => (i % 2 ? part : part
-    .replace(/(<td data-l="Section">)([\d., ]+)(<\/td>)/g, (_, a, n, b) => a + refs(n) + b)
+    .replace(/(<td data-l="(?:Section|章節)">)([\d., ]+)(<\/td>)/g, (_, a, n, b) => a + refs(n) + b)
     .replace(/\b(sections?\s+|see\s+)(\d+(?:\.\d+)?)\b/g, (_, a, n) => a + ref(n))
     .replace(/\b(in\s+)(\d+\.\d+)\b/g, (_, a, n) => a + ref(n))
-    .replace(/\((\d{1,2}(?:\.\d+)?(?:, \d{1,2}(?:\.\d+)?)*)\)/g, (_, n) => `(${refs(n)})`)))
+    .replace(/\((\d{1,2}(?:\.\d+)?(?:, \d{1,2}(?:\.\d+)?)*)\)/g, (_, n) => `(${refs(n)})`)
+    .replace(/（(\d{1,2}(?:\.\d+)?(?:, \d{1,2}(?:\.\d+)?)*)）/g, (_, n) => `（${refs(n)}）`)
+    .replace(/第 (\d+(?:\.\d+)?)((?:、| 及 | 或 | 至 )\d+(?:\.\d+)?)* 節|見 \d+(?:\.\d+)?|(?<=[\u4e00-\u9fff] |：)\d+\.\d+(?= [\u4e00-\u9fff]|[，。：])/g, (m) => refs(m))))
   .join('');
 
 const top = headings.filter((h) => h.depth === 2);
@@ -161,8 +192,8 @@ const nav = top.map((h) => {
   return `<li>${link(h)}${subs.length ? `<ul>${subs.map((s) => `<li>${link(s)}</li>`).join('')}</ul>` : ''}</li>`;
 }).join('\n');
 
-const version = /\*\*Version:\*\* (.+)/.exec(intro)?.[1] ?? fail('No version line');
-const status = /\*\*Status:\*\* (.+)/.exec(intro)?.[1] ?? fail('No status line');
+const version = /\*\*(?:Version:|版本：)\*\* (.+)/.exec(intro)?.[1] ?? fail('No version line');
+const status = /\*\*(?:Status:|狀態：)\*\* (.+)/.exec(intro)?.[1] ?? fail('No status line');
 
 const css = `
 /* Colours, fonts and panel styles are those of 0xcms.com (theme.css there). */
@@ -243,7 +274,9 @@ nav>ul{display:flex;gap:26px;padding:0 var(--gut);width:max-content}nav a{paddin
 .stack td:empty{display:none}.pair td:first-child{width:42%}th,td{padding-inline:14px}h2{margin-top:80px}
 .seq{padding-inline:6px}.seq,.seq code{font-size:13px}.seq li>span:last-child{padding-inline:2px}}
 @media print{:root{color-scheme:light;--bg:#fff;--ink:#000;--text:#111;--muted:#555;--line:#ddd;--line2:#999;--orange:#a84f00;--blue:#0b5fa8}.bar,nav,.code button,#net,header::before{display:none}.page{display:block}.arch,.code,.seq,.code button,.seq li>span:last-child{background:#fff}h2,h3{break-after:avoid}tr,.seq{break-inside:avoid}pre{white-space:pre-wrap}}
-`;
+${t('', `:root{--sans:"Barlow","PingFang HK","Microsoft JhengHei","Noto Sans HK",system-ui,sans-serif;--head:"Barlow Condensed","PingFang HK","Microsoft JhengHei","Noto Sans HK",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,"PingFang HK","Microsoft JhengHei","Noto Sans HK",monospace}
+h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
+`)}`;
 
 const script = `{
 const links=new Map([...document.querySelectorAll('nav a')].map(a=>[a.hash.slice(1),a]));
@@ -263,11 +296,11 @@ const mark=()=>{
 };
 addEventListener('scroll',mark,{passive:true});mark();
 for(const box of document.querySelectorAll('.code')){
-  const b=document.createElement('button');b.type='button';b.textContent='Copy';
+  const b=document.createElement('button');b.type='button';b.textContent='${t('Copy', '複製')}';
   b.onclick=async()=>{
-    try{await navigator.clipboard.writeText(box.querySelector('code').textContent);b.textContent='Copied'}
-    catch{b.textContent='Copy failed'}
-    setTimeout(()=>{b.textContent='Copy'},1500);
+    try{await navigator.clipboard.writeText(box.querySelector('code').textContent);b.textContent='${t('Copied', '已複製')}'}
+    catch{b.textContent='${t('Copy failed', '複製失敗')}'}
+    setTimeout(()=>{b.textContent='${t('Copy', '複製')}'},1500);
   };
   box.append(b);
 }
@@ -293,14 +326,29 @@ const resized=new ResizeObserver(size);resized.observe(net);
 const seen=new IntersectionObserver(([e])=>{shown=e.isIntersecting;cancelAnimationFrame(frame);if(shown&&w)draw()});seen.observe(net);
 }`;
 
+// The website has these three pages in Chinese; the others are in English only.
+const bar = [
+  [t('index.html', 'zh-hk/index.html'), t('Overview', '總覽')],
+  [t('features.html', 'zh-hk/features.html'), t('Features', '功能')],
+  [t('cms-update.html', 'zh-hk/cms-update.html'), t('Updates', '更新')],
+  ['code-layers.html', t('Code layers', '程式碼分層')],
+  ['folder-structure.html', t('Folder structure', '資料夾結構')],
+  ['compliance-status.html', t('Compliance status', '合規狀況')],
+  ...Object.entries({ 'cms-core-protocol': t('Core protocol', '核心協定'), 'cms-publish-protocol': t('Publish protocol', '發佈協定'), 'cms-features-protocol': t('Features protocol', '功能協定'), 'plugin-protocol': t('Plugin protocol', '插件協定') })
+    .map(([n, label]) => [`${t('', 'zh-hk/')}${n}.html`, label, n === name]),
+].map(([path, label, current]) => `<a href="https://0xcms.com/${path}"${current ? ' aria-current="page"' : ''}>${label}</a>`).join('');
+const other = t(`<a href="https://0xcms.com/zh-hk/${name}.html" hreflang="zh-HK" lang="zh-HK">繁中</a>`, `<a href="https://0xcms.com/${name}.html" hreflang="en" lang="en">English</a>`);
+
 const html = `<!DOCTYPE html>
-<!-- Generated from ${name}.md by tools/build-plugin-protocol.mjs. Edit the Markdown, then rebuild. -->
-<html lang="en">
+<!-- Generated from ${zh ? 'zh-hk/' : ''}${name}.md by tools/build-plugin-protocol.mjs. Edit the Markdown, then rebuild. -->
+<html lang="${t('en', 'zh-HK')}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${doc.title}</title>
-<meta name="claude:search" content="${doc.search} A long, near-black reference page with orange and blue accents, a section menu, tables and code samples, like an RFC or API spec.">
+<link rel="alternate" hreflang="en" href="${t('', '../')}${name}.html">
+<link rel="alternate" hreflang="zh-HK" href="${t('zh-hk/', '')}${name}.html">
+<meta name="claude:search" content="${doc.search}${t(' A long, near-black reference page with orange and blue accents, a section menu, tables and code samples, like an RFC or API spec.', '')}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@400;500&family=Geist+Mono:wght@400;500;700&display=swap">
@@ -308,16 +356,16 @@ const html = `<!DOCTYPE html>
 </head>
 <body>
 <div class="bar"><a class="logo" href="https://0xcms.com/"><i>0x</i><span>0x<span>CMS</span></span></a>
-<div><a href="https://0xcms.com/index.html">Overview</a><a href="https://0xcms.com/features.html">Features</a><a href="https://0xcms.com/cms-update.html">Updates</a><a href="https://0xcms.com/code-layers.html">Code layers</a><a href="https://0xcms.com/folder-structure.html">Folder structure</a><a href="https://0xcms.com/compliance-status.html">Compliance status</a>${Object.entries({ 'cms-core-protocol': 'Core', 'cms-publish-protocol': 'Publish', 'cms-features-protocol': 'Features', 'plugin-protocol': 'Plugin' }).map(([n, label]) => `<a href="https://0xcms.com/${n}.html"${n === name ? ' aria-current="page"' : ''}>${label} protocol</a>`).join('')}</div></div>
+<div>${bar}</div>${other}</div>
 <header id="top">
 <canvas id="net" aria-hidden="true"></canvas>
 <div class="intro">
-<div><p class="pill">Version ${esc(version)}</p><h1>${doc.heading}</h1></div>
-<div>${md.parse(abstract)}<p class="meta">${esc(status)}<br>${doc.reference}</p></div></div>
+<div><p class="pill">${t('Version', '版本')} ${esc(version)}</p><h1>${doc.heading}</h1></div>
+<div>${md.parse(abstract)}<p class="meta">${esc(status)}<br>${doc.reference}${t('', `<br>如與<a href="../${name}.html">英文版</a>有歧異，以英文版為準`)}</p></div></div>
 ${name === 'plugin-protocol' ? architecture : ''}
 </header>
 <div class="page">
-<nav aria-label="Contents"><ul>
+<nav aria-label="${t('Contents', '目錄')}"><ul>
 ${nav}
 </ul></nav>
 <main>
@@ -328,4 +376,4 @@ ${body}</main>
 </html>
 `;
 writeFileSync(new URL(`${name}.html`, root), html);
-console.log(`docs/${name}.html: ${headings.length} headings, ${html.length} characters`);
+console.log(`docs/${zh ? 'zh-hk/' : ''}${name}.html: ${headings.length} headings, ${html.length} characters`);
