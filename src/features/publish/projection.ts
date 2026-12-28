@@ -13,6 +13,7 @@
 
 import type { Env } from '../../types';
 import { coreExtensions } from '../../core/extensions';
+import { dropField } from '../../core/pages/lect/groups';
 import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
 import { parsePublishKek } from '../../core/compliance/field-crypto/keyring';
@@ -102,7 +103,8 @@ export async function publishedPageKeys(
 /**
  * Applies one rule to a stored lect string. Without a rule (or with an empty
  * lect) the input is returned byte-identical, so non-projected types keep
- * exact string equality with their live copy. Structural `_`-prefixed keys
+ * exact string equality with their live copy. A rule for `link` covers the
+ * whole group: `link__url` and `link.url`. Structural `_`-prefixed keys
  * (`_type`, `_pointers`, draft metadata) always survive `keep` mode.
  */
 export function projectLect(lect: string | null, rule: PublishLectRule | undefined): string | null {
@@ -115,10 +117,10 @@ export function projectLect(lect: string | null, rule: PublishLectRule | undefin
   if (keep) {
     const allowed = new Set(keep);
     for (const key of Object.keys(parsed)) {
-      if (!['_type', '_pointers', '_draft'].includes(key) && !allowed.has(key)) delete parsed[key];
+      if (!['_type', '_pointers', '_draft'].includes(key) && !allowed.has(key) && !allowed.has(key.split('__')[0])) delete parsed[key];
     }
   } else if (drop?.length) {
-    for (const key of drop) delete parsed[key];
+    for (const key of drop) dropField(parsed, key);
   }
   return stringifyLect(parsed);
 }

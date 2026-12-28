@@ -3,7 +3,7 @@ import { pageAccessGuard, pageAccessFilter } from '../../core/auth/access/page-a
 import { contextActor } from '../../core/compliance/audit/envelope';
 import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
 import { guard, json, snapshot } from '../../core/db/bounded-mutation';
-import { classFor, strongestClass } from '../../core/compliance/classification/model';
+import { classAtLevel, classFor, classLevel, isClassLevel, strongestClass } from '../../core/compliance/classification/model';
 import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import { pinSensitivityStatement } from '../../core/compliance/classification/sensitivity-floors';
 import { abortIf } from '../../core/db/transaction-guard';
@@ -80,12 +80,12 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
     snapshot<{ level: number }>(c, 'page_sensitivity_floors', ['level'], 'uuid = ?', [uuid]),
   ]);
   const retained = floors[0]?.level;
-  if (retained !== undefined && retained !== 1 && retained !== 2) throw new Error('Invalid draft sensitivity floor');
+  if (retained !== undefined && !isClassLevel(retained)) throw new Error('Invalid draft sensitivity floor');
   const pageClass = strongestClass([
     ...evidence.map(row => row.dataClass),
     classFor(policy, 'page_type', source.page_type ?? 'default'),
     ...tags.map(tag => classFor(policy, 'taxonomy', tag.taxonomy_slug ?? 'default')),
-    retained === 2 ? 'phi' : retained === 1 ? 'pii' : 'none',
+    classAtLevel(retained),
   ]);
   const receiptClass = strongestClass([pageClass, ...['pages', 'page_versions', 'page_tags', 'tags',
     'taxonomies', 'page_sensitivity_floors', 'audit_events'].map(table => classFor(policy, 'table', table))]);
@@ -127,7 +127,7 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
     ...authorityChecks(),
     ...localChecks(),
     guard(c, 'page_sensitivity_floors', ['level'],
-      pageClass === 'none' ? [] : [{ level: pageClass === 'phi' ? 2 : 1 }], 'uuid = ?', [uuid]),
+      pageClass === 'none' ? [] : [{ level: classLevel(pageClass) }], 'uuid = ?', [uuid]),
     abortIf(env, `NOT EXISTS (SELECT 1 FROM pages WHERE ${pageFields.map(field => `${field} IS ?`).join(' AND ')}
       AND id BETWEEN 1 AND 9007199254740991)`, values),
     abortIf(env, `(SELECT COUNT(*) FROM page_tags WHERE page_id = ${draftPageId}) <> ?

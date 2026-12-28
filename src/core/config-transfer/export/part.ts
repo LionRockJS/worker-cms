@@ -17,8 +17,8 @@ export async function exportConfigPart(c: AppContext, selected: ConfigTransferSe
   const sections: Record<string, unknown[]> = {};
   const bundle = { classification: 'none', format: CONFIG_TRANSFER_FORMAT, version: CONFIG_TRANSFER_VERSION, exportedAt,
     source: c.env.CANONICAL_ORIGIN || new URL(c.req.url).origin, sections };
-  // The default reserves enough bytes for either PII or PHI.
-  let bytes = configBundleBytes(JSON.stringify(bundle));
+  // Reserves enough bytes for the longest class name, set once the reads are classified.
+  let bytes = configBundleBytes(JSON.stringify({ ...bundle, classification: 'confidential' }));
   let count = 0;
   let next: ExportPosition | undefined;
   for (const section of selected.slice(start ? selected.findIndex(s => s.id === start.section) : 0)) {

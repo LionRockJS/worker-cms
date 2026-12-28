@@ -31,7 +31,11 @@ import { classificationPolicyGuard } from '../../core/compliance/classification/
 import {
   CONTAINER_KINDS,
   DATA_CLASSES,
+  classAtLevelSql,
   classFor,
+  classLevel,
+  isDataClass,
+  strongestClass,
   type ContainerKind,
   type DataClass,
   type DataClassRow,
@@ -127,7 +131,7 @@ auditRoutes.get('/audit', requirePermission('audit:read'), async (c) => {
   ).bind(...params, pageSize, (currentPage - 1) * pageSize).all<AuditEventRow>();
   recordTableReads('user.audit-actor-read', 'users', rows.results.filter(row => row.actor_name !== null && row.actor_user_id !== null).map(row => row.actor_user_id!));
 
-  for (const dataClass of ['none', 'pii', 'phi'] as const) {
+  for (const dataClass of ['none', ...DATA_CLASSES] as const) {
     const ids = rows.results.filter(row => row.data_class === dataClass).map(row => row.event_id);
     if (ids.length) recordRead({ action: 'audit.events-read', kind: 'table', key: 'audit_events', targetType: 'audit_event', ids, count: ids.length, minimumClass: dataClass === 'none' ? undefined : dataClass });
   }
@@ -162,16 +166,16 @@ auditRoutes.get('/audit', requirePermission('audit:read'), async (c) => {
 // ── Container classification ──────────────────────────────────────────────────
 // Viewing the policy needs audit:read; changing it is a system setting and
 // needs menu:manage, because classifying a container is what turns read
-// logging — and, for phi, fail-closed serving — on for it.
+// logging — and, for spi and phi, fail-closed serving — on for it.
 // Lowering or removing one additionally needs classes:declassify and a reason
 // (see declassify.ts).
 
 auditRoutes.get('/audit/classes', requirePermission('audit:read'), async (c) => {
   const rows = await c.env.DB.prepare(
     `SELECT d.id, d.container_kind, d.container_key,
-      CASE WHEN f.level = 2 THEN 'phi' ELSE d.class END AS class, d.note, d.created_at
+      CASE WHEN f.level IS NULL THEN d.class ELSE ${classAtLevelSql('f.level')} END AS class, d.note, d.created_at
      FROM data_classes d LEFT JOIN data_class_floors f ON f.container_kind = d.container_kind AND f.container_key = d.container_key
-     UNION ALL SELECT 0, f.container_kind, f.container_key, CASE f.level WHEN 2 THEN 'phi' ELSE 'pii' END,
+     UNION ALL SELECT 0, f.container_kind, f.container_key, ${classAtLevelSql('f.level')},
        'Retained classification; removal requires review.', '' FROM data_class_floors f
        WHERE NOT EXISTS (SELECT 1 FROM data_classes d WHERE d.container_kind = f.container_kind AND d.container_key = f.container_key)
      ORDER BY container_kind, container_key`,
@@ -212,8 +216,8 @@ auditRoutes.post('/audit/classes', requirePermission('menu:manage'), requireAdmi
     }
     return declassifyResponse(c, kind as ContainerKind, key, dataClass as DataClass, String(form.get('reason') ?? ''), note);
   }
-  // A narrower media prefix under a broader PHI one cannot lower it either.
-  if (classFor(effective, kind as ContainerKind, key) === 'phi' && dataClass !== 'phi') {
+  // A narrower media prefix under a stricter broader one cannot lower it either.
+  if (classLevel(classFor(effective, kind as ContainerKind, key)) > classLevel(dataClass as DataClass)) {
     return c.json({ error: 'Classification reduction requires a reviewed declassification process' }, 409, { 'Cache-Control': 'no-store' });
   }
 
@@ -294,8 +298,9 @@ auditRoutes.get('/audit/review', requirePermission('audit:read'), async (c) => {
   for (const signal of signals) {
     recordTableReads('user.audit-actor-read', 'users', signal.rows.flatMap(row => row.user_id == null ? [] : [row.user_id]));
     if (!signal.rows.length) continue;
-    const minimumClass = signal.rows.some(row => row.data_class === 'phi') ? 'phi' : signal.rows.some(row => row.data_class === 'pii') ? 'pii' : undefined;
-    recordRead({ action: 'audit.signal-read', kind: 'table', key: 'audit_events', targetType: 'audit_signal', ids: [signal.id], count: signal.rows.length, minimumClass });
+    const minimumClass = strongestClass(signal.rows.map(row => row.data_class));
+    recordRead({ action: 'audit.signal-read', kind: 'table', key: 'audit_events', targetType: 'audit_signal', ids: [signal.id], count: signal.rows.length,
+      minimumClass: minimumClass === 'none' ? undefined : minimumClass });
   }
 
   // Opening the review is itself a read of the trail.
@@ -338,8 +343,7 @@ auditRoutes.get('/audit/outages/:id', requirePermission('audit:read'), async (c)
   try {
     const incident = await readOutage(c.env, c.req.param('id'));
     if (!incident) return c.notFound();
-    const dataClass = incident.records.some(row => row.dataClass === 'phi') ? 'phi'
-      : incident.records.some(row => row.dataClass === 'pii') ? 'pii' : 'none';
+    const dataClass = strongestClass(incident.records.map(row => isDataClass(row.dataClass) ? row.dataClass : null));
     await writeAuditRows(c, [{ action: 'audit.outage.read', eventClass: 'admin', dataClass,
       retentionClass: dataClass === 'none' ? 'admin_config' : `${dataClass}_access`, outcome: 'success', targetType: 'audit_outage', targetId: incident.id,
       targetIds: null, targetCount: 1, containerKey: null, queryFingerprint: null, detail: null,

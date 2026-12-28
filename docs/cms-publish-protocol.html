@@ -192,12 +192,13 @@ plugin protocol hides from a single plugin,
 <ol>
 <li><strong>Field rule.</strong> Apply the <code>publishLect</code> rule of the page type, if it has one.
 <code>keep</code> leaves only the named top-level keys, and <code>drop</code> removes the named ones.
+The name <code>link</code> also covers <code>link__url</code> and every other key that starts with <code>link__</code>.
 When both are given, <code>keep</code> wins. With <code>keep</code>, <code>_type</code> and <code>_pointers</code> stay as
 well. No other key does, so <code>_blocks</code> MUST be named to be published.</li>
 <li><strong>Privacy labels.</strong> Remove each field that <code>sensitiveFields</code> labels, unless its
 type publishes encrypted values and the class is <code>pii</code>. Then its value stays
-encrypted (section <a href="#12-encrypted-values">12</a>). A <code>phi</code> field is removed in every case, and a readable
-value of a labelled field MUST NOT be sent.</li>
+encrypted (section <a href="#12-encrypted-values">12</a>). An <code>spi</code> or <code>phi</code> field is removed in every case, and
+a readable value of a labelled field MUST NOT be sent.</li>
 </ol>
 <p>The second step comes last so that no field rule can bring a private field back. A
 type without rule or labels is sent whole.</p>
@@ -626,9 +627,9 @@ Give it only to a site that must show such values.</li>
     <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;new&quot;</i>, <i class="k">&quot;visits&quot;</i>: [{ <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;day&quot;</i>: <i class="s">&quot;1&quot;</i> }] }
   },
   {
-    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;ciphertext keeps encrypted pii and still removes phi&quot;</i>,
-    <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg&quot;</i>, <i class="k">&quot;diagnosis&quot;</i>: <i class="s">&quot;x&quot;</i> },
-    <i class="k">&quot;sensitiveFields&quot;</i>: { <i class="k">&quot;publish&quot;</i>: <i class="s">&quot;ciphertext&quot;</i>, <i class="k">&quot;fields&quot;</i>: { <i class="k">&quot;email&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;pii&quot;</i> }, <i class="k">&quot;diagnosis&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;phi&quot;</i> } } },
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;ciphertext keeps encrypted pii and still removes spi and phi&quot;</i>,
+    <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg&quot;</i>, <i class="k">&quot;id_no&quot;</i>: <i class="s">&quot;x&quot;</i>, <i class="k">&quot;diagnosis&quot;</i>: <i class="s">&quot;x&quot;</i> },
+    <i class="k">&quot;sensitiveFields&quot;</i>: { <i class="k">&quot;publish&quot;</i>: <i class="s">&quot;ciphertext&quot;</i>, <i class="k">&quot;fields&quot;</i>: { <i class="k">&quot;email&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;pii&quot;</i> }, <i class="k">&quot;id_no&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;spi&quot;</i> }, <i class="k">&quot;diagnosis&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;phi&quot;</i> } } },
     <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg&quot;</i> }
   }
 ]</code></pre></div>

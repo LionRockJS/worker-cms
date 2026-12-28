@@ -1,6 +1,6 @@
 import type { Env } from '../../../types';
 import { abortIf } from '../../db/transaction-guard';
-import type { DataClassMap } from './model';
+import { classLevel, DATA_CLASSES, type DataClassMap } from './model';
 
 // Presence checks are part of classification admission, including on an
 // existing deployment with retained trash tables but the feature disabled.
@@ -9,8 +9,12 @@ const coreObjects = ['table:data_class_floors', 'table:page_sensitivity_floors',
     'retype_guard', 'tag_move_guard', 'taxonomy_rename'].map(name => `trigger:sensitivity_${name}`)];
 const trashObjects = ['view:sensitivity_trash_sources',
   ...['page_insert', 'page_update', 'link_insert', 'link_update', 'tag_update', 'policy_insert', 'policy_update'].map(name => `trigger:sensitivity_trash_${name}`)];
+// Before 0027_data_class_levels.sql the floors cannot hold every class, so one
+// that is set would go unrecorded. Without any class there is nothing to lose.
+const oldLevels = `(EXISTS (SELECT 1 FROM data_classes) AND NOT EXISTS (SELECT 1 FROM sqlite_master
+  WHERE type = 'table' AND name = 'data_class_floors' AND sql LIKE '%IN (${DATA_CLASSES.map(classLevel).join(', ')})%'))`;
 const missing = (objects: string[]) => `(SELECT COUNT(*) FROM sqlite_master WHERE type || ':' || name IN (${objects.map(name => `'${name}'`).join(',')})) <> ${objects.length}`;
-export const sensitivitySchemaFailureSql = `${missing(coreObjects)} OR
+export const sensitivitySchemaFailureSql = `${missing(coreObjects)} OR ${oldLevels} OR
   (EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'trash_pages') AND ${missing(trashObjects)})`;
 
 /** Missing version machinery refuses classification rather than silently

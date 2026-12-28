@@ -9,7 +9,7 @@ import { requirePermission } from '../../../core/auth/access/guards';
 import { rateLimitByIP } from '../../../core/security/request/rate-limit';
 import { mutationAuditEvidence } from '../../../core/compliance/audit/receipts';
 import { resolveDataClasses } from '../../../core/compliance/classification/resolve';
-import { classFor } from '../../../core/compliance/classification/model';
+import { classFor, publishable } from '../../../core/compliance/classification/model';
 import { inventoried } from '../../../core/compliance/regulated/profile';
 import { scanUpload } from '../../../core/security/upload-scan';
 import { regulatedWritesBlocked } from '../../../core/compliance/regulated/writes';
@@ -88,7 +88,7 @@ mediaUploadRoutes.post('/upload', async (c) => {
       if (regulatedWritesBlocked(c.env)) throw new Error('Media upload contained');
       await c.env.MEDIA_BUCKET.put(key, file.stream(), {
         httpMetadata: { contentType: validation.contentType },
-        customMetadata: { cmsUploadId: uploadId, ...(dataClass ? { cmsClassification: dataClass } : {}), ...(dataClass === 'phi' ? { cmsPrivate: '1' } : {}) },
+        customMetadata: { cmsUploadId: uploadId, ...(dataClass ? { cmsClassification: dataClass } : {}), ...(!publishable(dataClass) ? { cmsPrivate: '1' } : {}) },
       });
       await c.env.DB.batch([
         c.env.DB.prepare('INSERT INTO media_files (key, url, filename, content_type, size) VALUES (?, ?, ?, ?, ?)')

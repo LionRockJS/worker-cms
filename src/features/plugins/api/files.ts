@@ -20,7 +20,7 @@ import { inventoried } from '../../../core/compliance/regulated/profile';
 import { actingUserId } from './create';
 import { maxUploadBytes } from '../../../core/http/body-limit';
 import { scanUpload } from '../../../core/security/upload-scan';
-import { classFor, strongestClass } from '../../../core/compliance/classification/model';
+import { classFor, isDataClass, strongestClass } from '../../../core/compliance/classification/model';
 import { classificationPolicyFailureSql } from '../../../core/compliance/classification/guards';
 import { writeBackgroundAuditRows } from '../../../core/compliance/audit/writers';
 import { mutationRow } from '../../../core/compliance/audit/envelope';
@@ -79,7 +79,7 @@ function objectHeaders(object: R2Object): Headers {
   headers.set('cache-control', 'no-store');
   headers.set('etag', object.httpEtag);
   const stored = object.customMetadata?.cmsClassification;
-  if (stored === 'pii' || stored === 'phi') includeClassification(stored);
+  if (isDataClass(stored)) includeClassification(stored);
   labelFile(headers, object.key);
   return headers;
 }

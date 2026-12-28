@@ -1,5 +1,9 @@
 # CMS Publish Protocol
 
+> **Moved.** This protocol is now maintained in
+> [worker-cms-protocol](https://github.com/LionRockJS/worker-cms-protocol/blob/main/en/cms-publish-protocol.md) ([read it online](https://lionrockjs.github.io/worker-cms-protocol/en/cms-publish-protocol.html)).
+> Make changes there. This copy stays for this repository's tests and tools.
+
 **Version:** 1 (draft)
 **Status:** Draft for publication
 **Reference CMS:** Worker CMS (this repository)
@@ -112,12 +116,13 @@ A CMS MUST reduce the lect before it leaves for any target, in this order:
 
 1. **Field rule.** Apply the `publishLect` rule of the page type, if it has one.
    `keep` leaves only the named top-level keys, and `drop` removes the named ones.
+   The name `link` also covers `link__url` and every other key that starts with `link__`.
    When both are given, `keep` wins. With `keep`, `_type` and `_pointers` stay as
    well. No other key does, so `_blocks` MUST be named to be published.
 2. **Privacy labels.** Remove each field that `sensitiveFields` labels, unless its
    type publishes encrypted values and the class is `pii`. Then its value stays
-   encrypted (section 12). A `phi` field is removed in every case, and a readable
-   value of a labelled field MUST NOT be sent.
+   encrypted (section 12). An `spi` or `phi` field is removed in every case, and
+   a readable value of a labelled field MUST NOT be sent.
 
 The second step comes last so that no field rule can bring a private field back. A
 type without rule or labels is sent whole.
@@ -612,9 +617,9 @@ Reducing the lect (4.1):
     "result": { "_type": "guest", "status": "new", "visits": [{ "_weight": 0, "day": "1" }] }
   },
   {
-    "case": "ciphertext keeps encrypted pii and still removes phi",
-    "lect": { "_type": "guest", "email": "enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg", "diagnosis": "x" },
-    "sensitiveFields": { "publish": "ciphertext", "fields": { "email": { "class": "pii" }, "diagnosis": { "class": "phi" } } },
+    "case": "ciphertext keeps encrypted pii and still removes spi and phi",
+    "lect": { "_type": "guest", "email": "enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg", "id_no": "x", "diagnosis": "x" },
+    "sensitiveFields": { "publish": "ciphertext", "fields": { "email": { "class": "pii" }, "id_no": { "class": "spi" }, "diagnosis": { "class": "phi" } } },
     "result": { "_type": "guest", "email": "enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg" }
   }
 ]

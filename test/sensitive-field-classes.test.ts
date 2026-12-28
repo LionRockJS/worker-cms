@@ -10,7 +10,7 @@ const e = () => ({ ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undef
 const uuid = '99620000-0000-4000-8000-000000000001';
 
 let saved: typeof cmsConfig.sensitiveFields;
-function declare(fields: Record<string, { class: 'pii' | 'phi'; search?: 'exact' }>) {
+function declare(fields: Record<string, { class: 'pii' | 'spi' | 'phi'; search?: 'exact' }>) {
   cmsConfig.sensitiveFields = { guest: { fields } };
 }
 const version = async () => (await env.DB.prepare('SELECT version FROM classification_policy_version WHERE id = 1').first<{ version: number }>())!.version;
@@ -46,8 +46,8 @@ describe('sensitive-field classes', () => {
     expect(await raiseSensitiveFieldClasses(e())).toEqual(['guest']);
 
     expect((await classOf())?.class).toBe('pii');
-    expect(await floor()).toBe(1);
-    expect((await env.DB.prepare('SELECT level FROM page_sensitivity_floors WHERE uuid = ?').bind(uuid).first<{ level: number }>())?.level).toBe(1);
+    expect(await floor()).toBe(10);
+    expect((await env.DB.prepare('SELECT level FROM page_sensitivity_floors WHERE uuid = ?').bind(uuid).first<{ level: number }>())?.level).toBe(10);
     expect(await version()).toBe(before + 2);
     const [event] = await events();
     expect(event).toMatchObject({ acting_via: 'system:sensitive-field-classes', actor_user_id: null, data_class: 'pii' });
@@ -63,13 +63,22 @@ describe('sensitive-field classes', () => {
     expect(await events()).toHaveLength(1);
   });
 
+  it('raises a confidential type to SPI for an SPI field, and leaves a PHI type alone', async () => {
+    await env.DB.prepare("INSERT INTO data_classes (container_kind, container_key, class) VALUES ('page_type', 'guest', 'confidential')").run();
+    declare({ email: { class: 'pii' }, id_no: { class: 'spi', search: 'exact' } });
+    expect(await raiseSensitiveFieldClasses(e())).toEqual(['guest']);
+    expect((await classOf())?.class).toBe('spi');
+    await env.DB.prepare("UPDATE data_classes SET class = 'phi' WHERE container_key = 'guest'").run();
+    expect(await raiseSensitiveFieldClasses(e())).toEqual([]);
+  });
+
   it('raises a PII type to PHI for a PHI field and keeps the admin note', async () => {
     await env.DB.prepare("INSERT INTO data_classes (container_kind, container_key, class, note) VALUES ('page_type', 'guest', 'pii', 'admin note')").run();
     declare({ email: { class: 'pii' }, id_no: { class: 'phi', search: 'exact' } });
 
     expect(await raiseSensitiveFieldClasses(e())).toEqual(['guest']);
     expect(await classOf()).toEqual({ class: 'phi', note: 'admin note' });
-    expect(await floor()).toBe(2);
+    expect(await floor()).toBe(40);
     expect(JSON.parse((await events())[0].detail)).toMatchObject({ class: 'phi', previous_class: 'pii' });
   });
 
@@ -88,6 +97,6 @@ describe('sensitive-field classes', () => {
     cmsConfig.sensitiveFields = undefined;
     expect(await raiseSensitiveFieldClasses(e())).toEqual([]);
     expect((await classOf())?.class).toBe('pii');
-    expect(await floor()).toBe(1);
+    expect(await floor()).toBe(10);
   });
 });

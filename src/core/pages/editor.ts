@@ -5,6 +5,7 @@ import { num, str } from '../http/forms';
 import { blockToLect, blueprintToLect, getBlueprintProps } from './lect/blueprint';
 import { getLectLocalizedValue } from './lect/fields';
 import { postToLect } from './lect/form';
+import { canonicalLect } from './lect/groups';
 import { defaultLectItem, type Lect, type LectItem } from './lect/model';
 import { getLectBlocks, getLectItems, mergeLects, normalizeLect, safeParseLect } from './lect/storage';
 
@@ -33,7 +34,7 @@ export function blockNamesFor(config: CmsConfig, pageType: string): string[] {
 export function lectForPage(config: CmsConfig, pageType: string, stored: string | null | undefined): Lect {
   return mergeLects(
     blueprintToLect(pageType, config.blueprint, config.defaultLanguage),
-    safeParseLect(stored),
+    canonicalLect(config, pageType, safeParseLect(stored)),
   );
 }
 
@@ -46,7 +47,7 @@ export function editorsFromForm(form: FormData): string | null {
 }
 
 export function lectFromForm(config: CmsConfig, pageType: string, existing: Lect, form: FormData, language: string): Lect {
-  const jsonLect = safeParseLect(str(form.get('lect_json')));
+  const jsonLect = canonicalLect(config, pageType, safeParseLect(str(form.get('lect_json'))));
   const postedLect = postToLect(form, language);
   return mergeLects(
     mergeLects(blueprintToLect(pageType, config.blueprint, config.defaultLanguage), existing),

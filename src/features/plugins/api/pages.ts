@@ -47,8 +47,9 @@ import { isUuid, pageNames, pointerForms, uuidRefs } from '../../../core/db/uuid
 import { emitPluginHooks } from './hooks';
 import { jsonSearchTerm } from '../../../core/search/chinese';
 import { textMatch } from '../../../core/search/text-match';
-import { advancedSearchOperator, advancedSearchOrder, advancedSearchSort, advancedSearchSortPath, performAdvancedSearch, withTagIds } from '../../../core/search/database/search';
-import { blueprintToLect } from '../../../core/pages/lect/blueprint';
+import { advancedSearchOperator, advancedSearchOrder, advancedSearchSort, advancedSearchSortPaths, performAdvancedSearch, withPathForms, withTagIds } from '../../../core/search/database/search';
+import { lectForPage } from '../../../core/pages/editor';
+import { canonicalLect } from '../../../core/pages/lect/groups';
 import { mergeLects, safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { resolveSensitiveFields } from '../../../core/compliance/field-crypto/sensitive-fields';
@@ -620,8 +621,6 @@ pagesApiRoutes.post('/pages/search', async (c) => {
 
   const parsedCriteria = parseApiSearchCriteria(body.criteria);
   if (!parsedCriteria) return c.json({ error: 'invalid_criteria' }, 400);
-  const criteria = await withTagIds(c.env.DB, parsedCriteria);
-
   const config = await resolveCmsConfig(c.env);
   const requestedPageTypes = requestedSearchPageTypes(body);
   const pageTypes = requestedPageTypes.length === 0 || requestedPageTypes.includes('all')
@@ -632,6 +631,7 @@ pagesApiRoutes.post('/pages/search', async (c) => {
   for (const pageType of pageTypes) {
     if (!pageTypeScopeAllows(auth.readableTypes, pageType)) return forbiddenPageType(c, auth, pageType);
   }
+  const criteria = withPathForms(await withTagIds(c.env.DB, parsedCriteria), pageTypes, config);
 
   const limit = Math.min(Math.max(Math.trunc(asFiniteNumber(body.limit ?? body.pagesize) ?? 20), 1), 500);
   const page = Math.max(Math.trunc(asFiniteNumber(body.page) ?? 1), 1);
@@ -655,7 +655,7 @@ pagesApiRoutes.post('/pages/search', async (c) => {
     limit,
     page,
     sort,
-    sortPath: advancedSearchSortPath(body.sort, pageTypes, config, labels),
+    sortPaths: advancedSearchSortPaths(body.sort, pageTypes, config, labels),
     order,
   });
 
@@ -820,7 +820,7 @@ pagesApiRoutes.patch('/pages/batch', async (c) => {
     if (!pageTypeScopeAllows(authority.allowed, page.page_type ?? '')) {
       errors.push({ index: candidate.index, error: 'forbidden_page_type' }); denied.push({ page, reason: 'forbidden_page_type' }); continue;
     }
-    const merged = mergeLects(mergeLects(blueprintToLect(page.page_type ?? 'default', config.blueprint, config.defaultLanguage), safeParseLect(page.lect)), coerceLect(candidate.input.lect));
+    const merged = mergeLects(lectForPage(config, page.page_type ?? 'default', page.lect), canonicalLect(config, page.page_type ?? 'default', coerceLect(candidate.input.lect)));
     changes.push({ before: page, next: { ...page, lect: stringifyLect(withDraftMetadata(merged, 0)) }, action: versionAction(candidate.input.version_action, 'update') });
   }
   const saved = await commitPluginPageUpdates(c, source, changes, denied);
@@ -872,7 +872,7 @@ async function updatePage(c: AppContext): Promise<Response> {
   const pageType = page.page_type ?? 'default';
   const name = typeof body.name === 'string' && body.name.trim() && !isMasked(body.name) ? body.name.trim() : page.name;
   const slug = typeof body.slug === 'string' && body.slug.trim() && !isMasked(body.slug) ? await ensureUniqueDraftSlug(c.env.DB, slugify(body.slug), id) : page.slug;
-  const merged = 'lect' in body ? mergeLects(mergeLects(blueprintToLect(pageType, config.blueprint, config.defaultLanguage), safeParseLect(page.lect)), coerceLect(body.lect)) : safeParseLect(page.lect);
+  const merged = 'lect' in body ? mergeLects(lectForPage(config, pageType, page.lect), canonicalLect(config, pageType, coerceLect(body.lect))) : safeParseLect(page.lect);
   const next: Page = { ...page, name, slug, lect: stringifyLect(withDraftMetadata(merged, 0)), weight: asFiniteNumber(body.weight) ?? page.weight,
     start: 'start' in body ? (typeof body.start === 'string' ? body.start : null) : page.start,
     end: 'end' in body ? (typeof body.end === 'string' ? body.end : null) : page.end,

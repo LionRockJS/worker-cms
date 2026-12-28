@@ -26,7 +26,7 @@ Architecture rules that the boundaries depend on:
 - `core/` never imports a feature, and features never import each other (`tools/check-boundaries.mjs`).
 - Every admin route sits behind `authMiddleware` and a `requirePermission` capability. Plugin API routes go through `authenticatePlugin` and the host-approved scopes.
 - All plugin traffic goes through the registry fetcher, with no redirects, a deadline and size bounds. Do not call a plugin URL directly.
-- PII and PHI leave only through the publication projection and the audited disclosure paths.
+- Classified data (PII, confidential, SPI and PHI) leaves only through the publication projection and the audited disclosure paths.
 
 ## Coding patterns (A.8.28)
 

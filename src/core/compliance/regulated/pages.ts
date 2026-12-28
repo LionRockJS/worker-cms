@@ -1,13 +1,13 @@
 // ============================================================
 // Shared page classification for publication and collaborative editing.
 //
-// PHI is not published. Minimization (projection.ts) thins what a published
+// Confidential, SPI and PHI pages are not published. Minimization (projection.ts) thins what a published
 // consumer receives, but it is declared by plugins and returns the whole lect
 // when no rule exists, so it cannot carry this: a disabled plugin would silently
 // restore full disclosure. This gate is host-owned, runs before any snapshot is
 // built, and refuses the page outright.
 //
-// A page is regulated when either container it belongs to is classified `phi`:
+// A page is regulated when either container it belongs to has such a class:
 //
 //   - its page type, the obvious case;
 //   - a taxonomy any of its tags belongs to, because the *association* is the
@@ -24,15 +24,12 @@
 
 import { inventoried } from './profile';
 import type { Env, Page } from '../../../types';
-import { classFor, type DataClassMap } from '../classification/model';
+import { classFor, publishable, type DataClass, type DataClassMap } from '../classification/model';
 import { resolveDataClasses } from '../classification/resolve';
 import { pageSensitivityFloors } from '../classification/sensitivity-floors';
 
 /** Classification, structural and deployment-containment refusals share the
  * publication result contract; none is a successful target receipt. */
-/** The class that may never be published. */
-const REGULATED_CLASS = 'phi';
-
 /** Bound-parameter budget for one read, shared between page ids and taxonomies. */
 const BOUND_PARAM_BUDGET = 90;
 
@@ -44,36 +41,40 @@ export interface RegulatedPages {
   unavailable: boolean;
 }
 
+type Blocks = (dataClass: DataClass) => boolean;
+
 /** Taxonomy slugs classified as regulated. Usually none, which costs no query. */
-function regulatedTaxonomies(map: DataClassMap): string[] {
+function regulatedTaxonomies(map: DataClassMap, blocks: Blocks): string[] {
   const prefix = 'taxonomy:';
   return [...map.exact.entries()]
-    .filter(([key, dataClass]) => dataClass === REGULATED_CLASS && key.startsWith(prefix))
+    .filter(([key, dataClass]) => blocks(dataClass) && key.startsWith(prefix))
     .map(([key]) => key.slice(prefix.length));
 }
 
 /**
- * Which of these pages hold regulated data. One classification lookup (already
+ * Which of these pages hold data of a class that `blocks` names: by default
+ * those that may not be published. One classification lookup (already
  * cached for the request by the read path) plus, only when a taxonomy is
  * classified, one tag read per chunk.
  */
-export async function regulatedPages(env: Env, pages: Page[]): Promise<RegulatedPages> {
+export async function regulatedPages(env: Env, pages: Page[], blocks: Blocks = (dataClass) => !publishable(dataClass)): Promise<RegulatedPages> {
   const ids = new Set<number>();
+  const blocked = (dataClass: DataClass | null | undefined) => !!dataClass && blocks(dataClass);
   if (!pages.length) return { ids, unavailable: false };
 
   const map = await resolveDataClasses(env);
   if (!map.ok) return { ids, unavailable: true };
   try {
     const floors = await pageSensitivityFloors(env, pages.map(page => page.uuid), 'uuid');
-    for (const page of pages) if (floors.get(page.uuid) === REGULATED_CLASS) ids.add(page.id);
+    for (const page of pages) if (blocked(floors.get(page.uuid))) ids.add(page.id);
   } catch { return { ids, unavailable: true }; }
 
   for (const page of pages) {
     if (!inventoried(env, 'page_type', page.page_type ?? 'default')) return { ids, unavailable: true };
-    if (classFor(map, 'page_type', page.page_type ?? 'default') === REGULATED_CLASS) ids.add(page.id);
+    if (blocked(classFor(map, 'page_type', page.page_type ?? 'default'))) ids.add(page.id);
   }
 
-  const taxonomies = regulatedTaxonomies(map);
+  const taxonomies = regulatedTaxonomies(map, blocks);
   if (!taxonomies.length) return { ids, unavailable: false };
 
   // Pages already refused on their type need no tag read.

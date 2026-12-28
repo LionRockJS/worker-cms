@@ -10,7 +10,7 @@ import { serviceMutationAuditEvidence, ServiceMutationUnavailableError } from '.
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { auditBackgroundReads, flushReadAudit } from '../../core/compliance/audit/access-log';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
-import { classFor, strongestClass } from '../../core/compliance/classification/model';
+import { classAtLevel, classFor, isClassLevel, strongestClass } from '../../core/compliance/classification/model';
 import { PageLifecycleUnavailableError } from '../../core/pages/trash-lifecycle';
 import { pageTypeScopeAllows } from './page-types';
 import { forbiddenPageTypeBody } from './api/auth';
@@ -71,13 +71,13 @@ export async function deletePluginPages(c:AppContext,auth:PluginAuth,authority:P
    guard(c,'tags',['id','uuid','taxonomy_slug'],tags,'id IN (SELECT value FROM json_each(?))',[json(tagIds)]),
   ];
   const floors=await snapshot<Row>(c,'page_sensitivity_floors',['uuid','level'],'uuid IN (SELECT value FROM json_each(?))',[json(selected.map(p=>p.uuid))]);
-  if(floors.some(f=>f.level!==1&&f.level!==2))throw new Error('Invalid deletion floor');
+  if(floors.some(f=>!isClassLevel(f.level)))throw new Error('Invalid deletion floor');
   const LINK=['id','uuid','page_id','tag_id'];
   const links=await snapshot<Row>(c,'page_tags',LINK,'page_id IN (SELECT value FROM json_each(?))',[json(selected.map(p=>p.id))]);
   const tagIds=[...new Set(links.map(l=>l.tag_id))];
   const tags=await snapshot<Row>(c,'tags',['id','uuid','taxonomy_slug'],'id IN (SELECT value FROM json_each(?))',[json(tagIds)]);
   if(tags.length!==tagIds.length)throw new Error('Deletion tag identity unavailable');
-  const classes=[...tags.map(t=>classFor(authority.policy,'taxonomy',String(t.taxonomy_slug??'default'))),authority.dataClass,...selected.map(p=>classFor(authority.policy,'page_type',String(p.page_type??'default'))),...(declared?[classFor(authority.policy,'page_type',declared)]:[]),...floors.map(f=>f.level===2?'phi':'pii')];
+  const classes=[...tags.map(t=>classFor(authority.policy,'taxonomy',String(t.taxonomy_slug??'default'))),authority.dataClass,...selected.map(p=>classFor(authority.policy,'page_type',String(p.page_type??'default'))),...(declared?[classFor(authority.policy,'page_type',declared)]:[]),...floors.map(f=>classAtLevel(Number(f.level)))];
   evidenceClass=strongestClass(classes);
   await auditBackgroundReads(c.env,[{action:'plugin.page-delete-selection-read',kind:'table',key:'pages',targetType:'page',ids:selected.map(p=>String(p.id)),count:selected.length,minimumClass:evidenceClass==='none'?undefined:evidenceClass,detail:{operation_id:operationId,selector_fingerprint:selectionFingerprint}}],authority.actor);
   await auditBackgroundReads(c.env,['page_sensitivity_floors','page_tags','tags'].map(table=>({action:'plugin.page-delete-selection-metadata-read',kind:'table' as const,key:table,targetType:table,ids:selected.map(p=>String(p.uuid)),count:selected.length,minimumClass:evidenceClass==='none'?undefined:evidenceClass})),authority.actor);

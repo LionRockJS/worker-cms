@@ -7,19 +7,25 @@
 // The approval is the plugin's, not its users'. When a request names a user,
 // that user must hold pii:reveal too, proven by the host-signed token, so staff
 // who may not see personal data do not see it through the plugin. Without a
-// user (a scheduled send, a public page) the approval alone decides.
+// user (a scheduled send, a public page) the approval alone decides, and only for
+// `pii` fields: `spi` also needs the user to be signed in now, so a background
+// job's token is not enough, and `phi` is never sent.
 
 import type { AppContext } from '../../../core/http/context';
 import { approvedCapabilities, capabilityRequested, REVEAL } from '../capabilities';
 import { userMayReveal } from './sensitive-search';
+import type { SensitiveFieldClass } from '../../../contracts/sensitive-fields';
 import type { PluginAuth } from './types';
 
-export async function revealedTypes(c: AppContext, auth: PluginAuth, pageTypes: Iterable<string | null>): Promise<Set<string>> {
+/** The approved types, and the strictest field class this request may open in them. */
+export async function revealedTypes(
+  c: AppContext, auth: PluginAuth, pageTypes: Iterable<string | null>,
+): Promise<{ types: Set<string>; upTo: SensitiveFieldClass }> {
   const manifest = auth.plugin.requestedManifest ?? auth.plugin.manifest;
   const asked = [...new Set(pageTypes)].filter((type): type is string => !!type && capabilityRequested(manifest, REVEAL + type));
-  if (!asked.length) return new Set();
+  if (!asked.length) return { types: new Set(), upTo: 'pii' };
   const acting = c.get('actingUser');
-  if (acting && !(acting.verified && await userMayReveal(c, acting.id))) return new Set();
+  if (acting && !(acting.verified && await userMayReveal(c, acting.id))) return { types: new Set(), upTo: 'pii' };
   const approved = await approvedCapabilities(c.env, auth.pluginId);
-  return new Set(asked.filter((type) => approved.has(REVEAL + type)));
+  return { types: new Set(asked.filter((type) => approved.has(REVEAL + type))), upTo: acting?.session ? 'spi' : 'pii' };
 }

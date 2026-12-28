@@ -1,10 +1,10 @@
 import { requestContext } from '../../http/request-context';
-import type { DataClass } from './model';
+import { classLevel, type DataClass } from './model';
 
 // Keep the strongest class across explicit audit flushes and the final drain.
 export function includeClassification(value: DataClass | 'none'): void {
   const context = requestContext.getStore();
-  if (context && value !== 'none' && context.responseClass !== 'phi') context.responseClass = value;
+  if (context && value !== 'none' && classLevel(value) > classLevel(context.responseClass)) context.responseClass = value;
 }
 
 export function classificationLabel() {

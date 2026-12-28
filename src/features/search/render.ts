@@ -20,6 +20,7 @@ import {
   advancedSearchSort,
   advancedSearchTargetPageTypes,
   performAdvancedSearch,
+  withPathForms,
   withTagIds,
 } from '../../core/search/database/search';
 import {
@@ -46,11 +47,12 @@ const BULK_REPLACE_PREVIEW_CHANGE_LIMIT = 500;
 
 export async function renderAdvancedSearch(c: AppContext, defaultPageType = 'all', canSelectPageType = true) {
   const config = await resolveCmsConfig(c.env);
-  const criteria = await withTagIds(c.env.DB, parseAdvancedSearchCriteria(c.req.url));
+  const parsedCriteria = await withTagIds(c.env.DB, parseAdvancedSearchCriteria(c.req.url));
   const selectedPageType = canSelectPageType
     ? advancedSearchSelectedPageType(c.req.query('page_type'), defaultPageType, config)
     : advancedSearchSelectedPageType(undefined, defaultPageType, config);
   const pageTypes = advancedSearchTargetPageTypes(selectedPageType, config);
+  const criteria = withPathForms(parsedCriteria, pageTypes, config);
   const operator = advancedSearchOperator(c.req.query('operator'));
   const pageSize = advancedSearchPageSize(c.req.query('pagesize'));
   const requestedPage = Math.max(num(c.req.query('page'), 1), 1);

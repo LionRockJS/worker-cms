@@ -59,7 +59,7 @@
       "direction": "inbound",
       "counterpart": "Signed-in staff browsers, and feature routers mounted under /admin",
       "trust": "A valid, unrevoked access token whose account and role are re-read on every request, then a capability check per route.",
-      "data": ["all CMS content, including PII/PHI", "configuration"],
+      "data": ["all CMS content, including PII, SPI and PHI", "configuration"],
       "entries": ["route /admin"],
       "guards": [
         { "file": "src/routes/admin/index.ts", "contains": "adminRoutes.use('*', authMiddleware)" },
@@ -306,7 +306,7 @@
       "name": "Publication to the public copy",
       "direction": "data-flow",
       "counterpart": "Public sites reading PUBLISHED_DB and publish targets",
-      "trust": "Only the publication projection leaves: declared and PHI fields are stripped unless a type publishes ciphertext, and approvals apply where required.",
+      "trust": "Only the publication projection leaves: declared fields are stripped unless a type publishes PII as ciphertext, and approvals apply where required.",
       "data": ["published page content"],
       "entries": [],
       "guards": [

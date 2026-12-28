@@ -114,7 +114,7 @@ over HTTPS, is in the companion documents.</p>
 <li><a href="#2-scope"><span class="n">2.</span> Scope</a></li>
 <li><a href="#3-conformance"><span class="n">3.</span> Conformance</a></li>
 <li><a href="#4-page"><span class="n">4.</span> Page</a><ul><li><a href="#41-slug"><span class="n">4.1</span> Slug</a></li><li><a href="#42-publication-window"><span class="n">4.2</span> Publication window</a></li><li><a href="#43-parent"><span class="n">4.3</span> Parent</a></li><li><a href="#44-id-and-uuid"><span class="n">4.4</span> Id and uuid</a></li></ul></li>
-<li><a href="#5-lect"><span class="n">5.</span> Lect</a><ul><li><a href="#51-rules-for-stored-content"><span class="n">5.1</span> Rules for stored content</a></li><li><a href="#52-reserved-keys"><span class="n">5.2</span> Reserved keys</a></li><li><a href="#53-reading"><span class="n">5.3</span> Reading</a></li></ul></li>
+<li><a href="#5-lect"><span class="n">5.</span> Lect</a><ul><li><a href="#51-rules-for-stored-content"><span class="n">5.1</span> Rules for stored content</a></li><li><a href="#52-reserved-keys"><span class="n">5.2</span> Reserved keys</a></li><li><a href="#53-reading"><span class="n">5.3</span> Reading</a></li><li><a href="#54-relation-to-lect"><span class="n">5.4</span> Relation to LECT</a></li></ul></li>
 <li><a href="#6-blueprints"><span class="n">6.</span> Blueprints</a><ul><li><a href="#61-entries"><span class="n">6.1</span> Entries</a></li><li><a href="#62-seeding"><span class="n">6.2</span> Seeding</a></li><li><a href="#63-blocks"><span class="n">6.3</span> Blocks</a></li></ul></li>
 <li><a href="#7-merging"><span class="n">7.</span> Merging</a></li>
 <li><a href="#8-content-types"><span class="n">8.</span> Content types</a><ul><li><a href="#81-sources"><span class="n">8.1</span> Sources</a></li><li><a href="#82-lists"><span class="n">8.2</span> Lists</a></li><li><a href="#83-names"><span class="n">8.3</span> Names</a></li><li><a href="#84-when-a-type-goes-away"><span class="n">8.4</span> When a type goes away</a></li></ul></li>
@@ -261,9 +261,10 @@ based on time (version 7) tells when the page was made.</li>
 a signature.</li>
 </ul>
 <h2 id="5-lect"><a href="#5-lect"><span class="n">5.</span> Lect</a></h2>
-<p>A lect is a flat JSON object:</p>
+<p>A lect is a JSON object in the <a href="https://lectjs.com/index.html">LECT</a> format, with the
+additions in <a href="#54-relation-to-lect">5.4</a>:</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Content</th><th>Form</th><th>Example</th></tr></thead>
-<tbody><tr><td data-l="Content">Attribute</td><td data-l="Form">Top-level scalar</td><td data-l="Example"><code>&quot;date&quot;: &quot;2026-05-01&quot;</code></td></tr>
+<tbody><tr><td data-l="Content">Attribute</td><td data-l="Form">Scalar</td><td data-l="Example"><code>&quot;date&quot;: &quot;2026-05-01&quot;</code>, <code>&quot;price&quot;: 29.99</code>, <code>&quot;featured&quot;: true</code></td></tr>
 <tr><td data-l="Content">Localized field</td><td data-l="Form">Object keyed by language</td><td data-l="Example"><code>&quot;title&quot;: { &quot;en&quot;: &quot;Gala&quot;, &quot;fr&quot;: &quot;Gala&quot; }</code></td></tr>
 <tr><td data-l="Content">Pointer</td><td data-l="Form"><code>uuid</code> of a page under <code>_pointers</code></td><td data-l="Example"><code>&quot;_pointers&quot;: { &quot;venue&quot;: &quot;5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11&quot; }</code></td></tr>
 <tr><td data-l="Content">Repeatable</td><td data-l="Form">Array of objects</td><td data-l="Example"><code>&quot;speakers&quot;: [{ &quot;_weight&quot;: 0, &quot;name&quot;: { &quot;en&quot;: &quot;A&quot; } }]</code></td></tr>
@@ -273,14 +274,27 @@ a signature.</li>
 localized fields, <code>_pointers</code> and repeatables of their own.</p>
 <h3 id="51-rules-for-stored-content"><a href="#51-rules-for-stored-content"><span class="n">5.1</span> Rules for stored content</a></h3>
 <ul>
-<li>A pointer MUST be written as the <code>uuid</code> of a page, a string in lower case. A plugin can
+<li><p>A pointer MUST be written as the <code>uuid</code> of a page, a string in lower case. A plugin can
 still leave an id in a draft, see the plugin protocol,
-<a href="plugin-protocol.html#912-ids-and-uuids">9.12</a>.</li>
-<li>Array members MUST be objects. A CMS drops scalar members.</li>
-<li>The keys <code>__proto__</code>, <code>prototype</code> and <code>constructor</code> MUST be removed at every
-level, in every programming language.</li>
-<li>A CMS MUST keep fields that the blueprint does not declare. A plugin can store
-its own fields, and a type can lose a field and get it back.</li>
+<a href="plugin-protocol.html#912-ids-and-uuids">9.12</a>.</p>
+</li>
+<li><p>An attribute SHOULD keep its JSON type when it is saved: <code>29.99</code> does not become
+<code>&quot;29.99&quot;</code>, nor <code>true</code> become <code>&quot;true&quot;</code>. A new attribute is <code>&quot;&quot;</code> whatever its type
+(<a href="#62-seeding">6.2</a>), so a reader MUST accept <code>&quot;&quot;</code> where it expects a number or a boolean. It
+SHOULD also accept a number written as text.</p>
+</li>
+<li><p>A name with a double underscore, such as <code>link__label</code>, is one key. The underscores
+only show that <code>link__label</code> and <code>link__url</code> belong together:</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;link__label&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;More&quot;</i> }, <i class="k">&quot;link__url&quot;</i>: <i class="s">&quot;/more&quot;</i> }</code></pre></div>
+</li>
+<li><p>Array members MUST be objects. A CMS drops scalar members.</p>
+</li>
+<li><p>The keys <code>__proto__</code>, <code>prototype</code> and <code>constructor</code> MUST be removed at every
+level, in every programming language.</p>
+</li>
+<li><p>A CMS MUST keep fields that the blueprint does not declare. A plugin can store
+its own fields, and a type can lose a field and get it back.</p>
+</li>
 </ul>
 <h3 id="52-reserved-keys"><a href="#52-reserved-keys"><span class="n">5.2</span> Reserved keys</a></h3>
 <p>Keys that start with <code>_</code> are reserved for the protocol and the CMS.</p>
@@ -310,7 +324,31 @@ an editor can leave a translation blank on purpose.</li>
 <li><strong>Drift.</strong> A blueprint can change after content was stored. A reader that
 expects a localized field and finds a scalar SHOULD use the scalar for every
 language.</li>
+<li><strong>Nested groups.</strong> Earlier versions of this document stored <code>link__url</code> as
+<code>&quot;link&quot;: { &quot;url&quot;: &quot;/more&quot; }</code>. A CMS MUST read that form for every name with a double
+underscore that a blueprint declares, and MUST write one key when it saves the page.
+When both forms are there, the one key wins, unless it is empty. Other readers SHOULD
+accept both forms while such content can exist.</li>
 </ul>
+<h3 id="54-relation-to-lect"><a href="#54-relation-to-lect"><span class="n">5.4</span> Relation to LECT</a></h3>
+<p>LECT is described at <a href="https://lectjs.com/index.html">lectjs.com</a>. Where that page and
+this document differ, this document applies.</p>
+<div class="scroll"><table class="pair"><thead><tr><th>LECT</th><th>This document</th></tr></thead>
+<tbody><tr><td data-l="LECT">Attribute</td><td data-l="This document">Attribute</td></tr>
+<tr><td data-l="LECT">Multilingual object</td><td data-l="This document">Localized field</td></tr>
+<tr><td data-l="LECT">Collection</td><td data-l="This document">Repeatable</td></tr>
+<tr><td data-l="LECT"><code>_type</code>, <code>_pointers</code></td><td data-l="This document">The same</td></tr></tbody></table></div>
+<p>This document adds or narrows:</p>
+<ul>
+<li><code>null</code> as the value of an attribute;</li>
+<li>blocks, embedded tags and the other keys in <a href="#52-reserved-keys">5.2</a> that LECT does not have;</li>
+<li>the order by <code>_weight</code>, where LECT has array order only (<a href="#53-reading">5.3</a>);</li>
+<li>pointers, which are the <code>uuid</code> of a page, where LECT allows any id (<a href="#51-rules-for-stored-content">5.1</a>);</li>
+<li>the form of language codes, and the code <code>mis</code> (section <a href="#10-languages">10</a>).</li>
+</ul>
+<p>LECT content is a valid lect once its pointers and language codes have the form
+required here. Its field names SHOULD follow 5.2. In the other direction, a program that
+knows only LECT can read a lect, but it can show items in the wrong order.</p>
 <h2 id="6-blueprints"><a href="#6-blueprints"><span class="n">6.</span> Blueprints</a></h2>
 <p>A blueprint is a JSON array of entries:</p>
 <div class="code"><pre tabindex="0"><code class="json">[
@@ -332,9 +370,8 @@ language.</li>
 Without one it is <code>text</code>, and for a pointer <code>page/basic</code>. A CMS that does not
 know a type MUST show a text control and MUST NOT refuse the blueprint.</li>
 <li>For a pointer, <code>page/&lt;type&gt;</code> names the page type it points to.</li>
-<li>A double underscore nests: <code>link__url</code> is stored at <code>link.url</code>. This applies to
-attributes and localized fields. A pointer keeps its name as it is:
-<code>*link__page</code> is stored at <code>_pointers.link__page</code>.</li>
+<li>A double underscore is part of the name: <code>link__url</code> is stored at <code>link__url</code>, and
+<code>*link__page</code> at <code>_pointers.link__page</code> (<a href="#51-rules-for-stored-content">5.1</a>).</li>
 <li>Repeatables can nest. Editors and forms need to support only two levels.</li>
 </ul>
 <h3 id="62-seeding"><a href="#62-seeding"><span class="n">6.2</span> Seeding</a></h3>
@@ -617,7 +654,8 @@ with an error, not shorten the content.</li>
   <i class="k">&quot;date&quot;</i>: <i class="s">&quot;&quot;</i>,
   <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;&quot;</i>, <i class="k">&quot;link__page&quot;</i>: <i class="s">&quot;&quot;</i> },
   <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;mis&quot;</i>: <i class="s">&quot;&quot;</i> },
-  <i class="k">&quot;link&quot;</i>: { <i class="k">&quot;label&quot;</i>: { <i class="k">&quot;mis&quot;</i>: <i class="s">&quot;&quot;</i> }, <i class="k">&quot;url&quot;</i>: <i class="s">&quot;&quot;</i> },
+  <i class="k">&quot;link__label&quot;</i>: { <i class="k">&quot;mis&quot;</i>: <i class="s">&quot;&quot;</i> },
+  <i class="k">&quot;link__url&quot;</i>: <i class="s">&quot;&quot;</i>,
   <i class="k">&quot;speakers&quot;</i>: [
     {
       <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>,
@@ -752,11 +790,15 @@ regulated data. They are in <code>src/types.ts</code>.</li>
 <li>It also reads an older content shape with the keys <code>attributes</code>, <code>pointers</code>,
 <code>values</code>, <code>items</code>, <code>blocks</code> and <code>tags</code>, and converts it. It takes a lect for that
 shape when it has no other keys and at least one of these besides <code>items</code>.</li>
+<li>It converts nested groups (<a href="#53-reading">5.3</a>) when it opens or saves a page. In searches, publish
+rules and privacy labels, <code>link.url</code> and <code>link__url</code> name the same field. Old versions
+and trash keep the form that they have.</li>
 </ul>
 <p>It does not yet follow these points:</p>
 <ul>
 <li>Its editor writes ids into pointers (<a href="#51-rules-for-stored-content">5.1</a>). They become uuids later, see the plugin
 protocol, <a href="plugin-protocol.html#appendix-c-reference-host-notes">Appendix C</a>.</li>
+<li>Its editor saves every attribute as text, so <code>29.99</code> becomes <code>&quot;29.99&quot;</code> (<a href="#51-rules-for-stored-content">5.1</a>).</li>
 </ul>
 </main>
 </div>

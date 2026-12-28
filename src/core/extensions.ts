@@ -185,6 +185,8 @@ export interface AdvancedSearchCriterion {
   index: number;
   term: string;
   path: string;
+  /** Every path where the value can be stored, when that is more than `path` (withPathForms). */
+  paths?: string[];
   tags: string[];
 }
 

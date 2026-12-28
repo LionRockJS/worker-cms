@@ -1,5 +1,9 @@
 # CMS Features Protocol
 
+> **Moved.** This protocol is now maintained in
+> [worker-cms-protocol](https://github.com/LionRockJS/worker-cms-protocol/blob/main/en/cms-features-protocol.md) ([read it online](https://lionrockjs.github.io/worker-cms-protocol/en/cms-features-protocol.html)).
+> Make changes there. This copy stays for this repository's tests and tools.
+
 **Version:** 1 (draft)
 **Status:** Draft for publication
 **Reference CMS:** Worker CMS (this repository)
@@ -168,8 +172,8 @@ It SHOULD accept these:
 | `zip` | `application/zip` | `application/x-zip-compressed` | |
 | `woff2` | `font/woff2` | | |
 
-- A CMS MUST NOT accept `html`, `svg` or `xml`, nor any other format that can hold a
-  script.
+- A CMS MUST NOT accept `html`, `svg` or `xml`, nor any other format whose scripts a
+  browser runs on the address that served the file.
 - When the browser sends a type, it MUST be the stored type or one in the third column.
   A missing type is allowed.
 - The CMS MUST store the type from this table and never the one that was sent.
@@ -473,7 +477,8 @@ holds pages, users, files or secrets.
 - `format` and `version` MUST be exactly these. `sections` MUST be an object of arrays. A
   CMS MUST refuse any other file as a whole.
 - `exportedAt` and `source` are for people. A CMS MUST NOT decide anything from them.
-- `classification` is OPTIONAL: `none`, `PII` or `PHI`, for how sensitive the file is.
+- `classification` is OPTIONAL: `none`, `PII`, `CONFIDENTIAL`, `SPI` or `PHI`, for how
+  sensitive the file is.
 - A file has at most 2,000,000 bytes. A larger export is split into several files. Each is
   complete and has the same `exportedAt`, and they are imported in order.
 
@@ -541,7 +546,7 @@ as in the plugin protocol, [10.7](plugin-protocol.md#107-audit-and-holds).
 | `event_id` | A UUID that stays the same in every copy |
 | `occurred_at` | ISO 8601 in UTC with milliseconds |
 | `event_class` | `auth`, `read`, `mutation`, `export` or `admin` |
-| `data_class` | `none`, `pii` or `phi`: the most sensitive data that was involved |
+| `data_class` | `none`, `pii`, `confidential`, `spi` or `phi`, in that order: the most sensitive data that was involved |
 | `retention_class` | Name of the rule that says how long to keep it |
 | `action` | Such as `page.update`: the kind of thing, a dot, what was done |
 | `outcome` | `success`, `denied` or `error` |
@@ -660,7 +665,7 @@ Search (section 5). Each query runs over all pages. `result` lists the slugs in 
     {
       "slug": "spring-gala", "name": "Spring Gala", "page_type": "event", "tags": [4, 9],
       "lect": {
-        "_type": "event", "_pointers": { "venue": "88" }, "date": "2026-05-01",
+        "_type": "event", "_pointers": { "venue": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11" }, "date": "2026-05-01",
         "title": { "en": "Spring charity gala", "fr": "Bal de printemps" },
         "speakers": [{ "_weight": 0, "name": { "en": "Ada Lovelace" } }, { "_weight": 1, "name": { "en": "Grace Hopper" } }],
         "days": [
@@ -691,7 +696,7 @@ Search (section 5). Each query runs over all pages. `result` lists the slugs in 
     { "case": "A backslash with the full path", "operator": "AND", "criteria": [{ "term": "c:\\fun", "path": "motto.en" }], "result": ["autumn-fair"] },
     { "case": "Not the form in JSON", "operator": "AND", "criteria": [{ "term": "\"en\"" }], "result": [] },
     { "case": "A long term", "operator": "AND", "criteria": [{ "term": "ada lovelace grace hopper opening panel closing remarks" }], "result": ["spring-gala"] },
-    { "case": "A pointer", "operator": "AND", "criteria": [{ "term": "88", "path": "_pointers.venue" }], "result": ["spring-gala"] },
+    { "case": "A pointer", "operator": "AND", "criteria": [{ "term": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11", "path": "_pointers.venue" }], "result": ["spring-gala"] },
     { "case": "A number", "operator": "AND", "criteria": [{ "term": "120", "path": "seats" }], "result": ["autumn-fair"] },
     { "case": "All tags of one criterion", "operator": "AND", "criteria": [{ "tags": [4, 9] }], "result": ["spring-gala"] },
     { "case": "A term and a tag in one criterion", "operator": "OR", "criteria": [{ "term": "gala", "tags": [4] }], "result": ["spring-gala"] },
@@ -912,5 +917,6 @@ Archive (10.2). Fields that are not listed are null. Each entry is one segment w
   answer, it tries again after an hour.
 - It runs bulk actions in steps of 100 pages. Of the plugin actions, it holds back only the
   copying and deleting of an event in the `events` plugin.
-- An import makes at most 25 changes per step. The user repeats it until none are left.
+- An import makes at most 25 changes per step and repeats until none are left.
+  `MAX_IMPORT_CHANGES` changes the number.
 - It archives audit events in Cloudflare R2, up to 1000 per segment.

@@ -2,6 +2,7 @@ import type { CmsConfig } from '../../../cms-config';
 import type { PageVersion } from '../../../types';
 import type { BlueprintProps, FieldProps } from '../../pages/lect/blueprint';
 import { getLectLocalizedValue, getLectPointer, getLectScalar } from '../../pages/lect/fields';
+import { dottedPath } from '../../compliance/field-crypto/sensitive-fields';
 import type { Lect, LectItem } from '../../pages/lect/model';
 import { getLectBlocks, getLectItems } from '../../pages/lect/storage';
 import { fieldId, fieldLabel, renderPageField, type PageFieldRenderModel } from './fields';
@@ -82,7 +83,7 @@ export interface StructuredEditorInput {
 
 export function renderStructuredEditor(opts: StructuredEditorInput): StructuredEditorRenderModel {
   const { config, language, lect, blueprintProps, blockProps, blockNames } = opts;
-  const sensitive = new Set(opts.sensitiveFields ?? []);
+  const sensitive = new Set((opts.sensitiveFields ?? []).map(dottedPath));
   const rootFields = renderLectFields('', lect, blueprintProps, language, config.defaultLanguage, { sensitive });
   const blocks = getLectBlocks(lect)
     .map((block, index) => ({ block, index }))
@@ -305,6 +306,5 @@ function renderItemGroup(
  */
 function declaredPath(prefix: string, name: string): string {
   const parent = prefix.replace(/^\./, '').replace(/\[\d+\]/g, '[*]');
-  const field = name.replace(/__/g, '.');
-  return parent ? `${parent}.${field}` : field;
+  return dottedPath(parent ? `${parent}.${name}` : name);
 }

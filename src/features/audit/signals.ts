@@ -14,7 +14,8 @@
 // policy. They are exported so tests pin them and an operator can see them.
 // ============================================================
 
-import type { Env } from '../../types';
+import type { DataClass, Env } from '../../types';
+import { CLASSES_SQL, strongestClassSql } from '../../core/compliance/classification/model';
 import { monitorSource } from '../../core/compliance/audit/audit-outages';
 import { verifyAuditArchive, type SealVerification } from './sweep';
 
@@ -41,7 +42,7 @@ export interface SignalRow {
   /** Actual joined user source, for metadata policy; never a synthetic fallback label. */
   user_id?: number | null;
   /** Internal source sensitivity for classified audit-of-audit reads. */
-  data_class?: 'pii' | 'phi' | null;
+  data_class?: DataClass | null;
   /** Who or what the row is about. */
   subject: string;
   /** Where it happened — a container, a path, an address. */
@@ -101,10 +102,10 @@ async function bulkReads(env: Env): Promise<ReviewSignal> {
             ae.container_key AS context, MAX(u.id) AS user_id,
             SUM(ae.target_count) AS value,
             COUNT(*) AS events,
-            CASE WHEN MAX(ae.data_class = 'phi') = 1 THEN 'phi' WHEN MAX(ae.data_class = 'pii') = 1 THEN 'pii' END AS data_class
+            ${strongestClassSql('ae.data_class')} AS data_class
        FROM audit_events ae
        LEFT JOIN users u ON u.id = CAST(ae.actor_user_id AS INTEGER)
-      WHERE ae.event_class IN ('read', 'export') AND ae.data_class IN ('pii', 'phi')
+      WHERE ae.event_class IN ('read', 'export') AND ae.data_class IN ${CLASSES_SQL}
         AND ae.occurred_at >= ?
       GROUP BY ae.actor_user_id, ae.container_key
      HAVING SUM(ae.target_count) >= ?
@@ -130,7 +131,7 @@ async function refusedAccess(env: Env): Promise<ReviewSignal> {
             COALESCE(ae.source_ip, 'no address') AS context, MAX(u.id) AS user_id,
             COUNT(*) AS value,
             COUNT(DISTINCT ae.action) AS events,
-            CASE WHEN MAX(ae.data_class = 'phi') = 1 THEN 'phi' WHEN MAX(ae.data_class = 'pii') = 1 THEN 'pii' END AS data_class
+            ${strongestClassSql('ae.data_class')} AS data_class
        FROM audit_events ae
        LEFT JOIN users u ON u.id = CAST(ae.actor_user_id AS INTEGER)
       WHERE ae.outcome = 'denied' AND ae.occurred_at >= ?
@@ -159,9 +160,9 @@ async function contributorAlone(env: Env): Promise<ReviewSignal> {
             ae.container_key AS context,
             SUM(ae.target_count) AS value,
             COUNT(*) AS events,
-            CASE WHEN MAX(ae.data_class = 'phi') = 1 THEN 'phi' WHEN MAX(ae.data_class = 'pii') = 1 THEN 'pii' END AS data_class
+            ${strongestClassSql('ae.data_class')} AS data_class
        FROM audit_events ae
-      WHERE ae.event_class IN ('read', 'export') AND ae.data_class IN ('pii', 'phi')
+      WHERE ae.event_class IN ('read', 'export') AND ae.data_class IN ${CLASSES_SQL}
         AND ae.acting_via IS NOT NULL AND ae.actor_user_id IS NULL
         AND ae.occurred_at >= ?
       GROUP BY ae.acting_via, ae.container_key

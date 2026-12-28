@@ -420,12 +420,13 @@ store, such as answers to a form. The host imports these records (<a href="#101-
 publishes pages of the type, see the publish protocol,
 <a href="cms-publish-protocol.html#11-submissions">section 11</a>. The type stays a submission type
 until an admin changes that, also when the plugin stops declaring it.</p>
-<p><code>sensitiveFields</code> declares personal or health data in owned types:</p>
+<p><code>sensitiveFields</code> declares personal, sensitive personal or health data in owned types:</p>
 <div class="code"><pre tabindex="0"><code class="json">{
   <i class="k">&quot;guest&quot;</i>: {
     <i class="k">&quot;publish&quot;</i>: <i class="s">&quot;strip&quot;</i>,
     <i class="k">&quot;fields&quot;</i>: {
       <i class="k">&quot;email&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;pii&quot;</i>, <i class="k">&quot;search&quot;</i>: <i class="s">&quot;exact&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;email&quot;</i> },
+      <i class="k">&quot;id_no&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;spi&quot;</i>, <i class="k">&quot;search&quot;</i>: <i class="s">&quot;exact&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;id&quot;</i> },
       <i class="k">&quot;visits[*].note&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;phi&quot;</i> }
     }
   }
@@ -433,13 +434,16 @@ until an admin changes that, also when the plugin stops declaring it.</p>
 <div class="scroll"><table class="pair"><thead><tr><th>Key</th><th>Values</th></tr></thead>
 <tbody><tr><td data-l="Key"><code>publish</code></td><td data-l="Values"><code>strip</code> (default) or <code>ciphertext</code></td></tr>
 <tr><td data-l="Key"><code>fields</code></td><td data-l="Values">1 to 64 lect paths, up to four segments, where <code>[*]</code> marks a repeatable</td></tr>
-<tr><td data-l="Key"><code>class</code></td><td data-l="Values"><code>pii</code> or <code>phi</code></td></tr>
-<tr><td data-l="Key"><code>search</code></td><td data-l="Values"><code>none</code> (default), <code>exact</code>, <code>ngram</code> or <code>exact+ngram</code>. <code>phi</code> allows only <code>none</code> and <code>exact</code></td></tr>
+<tr><td data-l="Key"><code>class</code></td><td data-l="Values"><code>pii</code>: personal, such as an email. <code>spi</code>: sensitive personal, such as an identity document number, religion or bank account. <code>phi</code>: health</td></tr>
+<tr><td data-l="Key"><code>search</code></td><td data-l="Values"><code>none</code> (default), <code>exact</code>, <code>ngram</code> or <code>exact+ngram</code>. <code>spi</code> and <code>phi</code> allow only <code>none</code> and <code>exact</code></td></tr>
 <tr><td data-l="Key"><code>kind</code></td><td data-l="Values"><code>text</code>, <code>name</code>, <code>email</code>, <code>phone</code> or <code>id</code></td></tr></tbody></table></div>
 <p>A host that supports protection at rest MUST encrypt these fields, MUST mask them
-in API reads, and MUST never publish <code>phi</code>. A host that does not support it MUST
-refuse the manifest or warn the admin. It MUST NOT ignore the declaration
+in API reads, and MUST never publish <code>spi</code> or <code>phi</code>. A host that does not support
+it MUST refuse the manifest or warn the admin. It MUST NOT ignore the declaration
 silently.</p>
+<p><code>spi</code> was added after version 1 was first published. A host that does not know a
+class MUST refuse the manifest, so a plugin SHOULD use <code>spi</code> only once its hosts
+support it, and <code>phi</code> until then.</p>
 <p>A manifest is only there while the plugin answers, and the plugin can change it at
 any time. Neither may expose data, so a host MUST keep its own copy of
 <code>publishLect</code> and <code>sensitiveFields</code> for each owned type:</p>
@@ -450,7 +454,8 @@ the host MUST apply the copy.</li>
 the plugin owns it, it MUST refuse to publish pages of that type.</li>
 <li>A label that is added or made stricter takes effect at once.</li>
 <li>A label that is removed or made weaker MUST NOT take effect until an admin
-approves it (<a href="#63-approvals">6.3</a>). Weaker means <code>phi</code> to <code>pii</code>, or <code>strip</code> to <code>ciphertext</code>.</li>
+approves it (<a href="#63-approvals">6.3</a>). Weaker means a class later to
+earlier in the order <code>pii</code>, <code>spi</code>, <code>phi</code>, or <code>strip</code> to <code>ciphertext</code>.</li>
 </ul>
 <p>A change to <code>publishLect</code> takes effect without approval.</p>
 <h3 id="58-tenant-variables"><a href="#58-tenant-variables"><span class="n">5.8</span> Tenant variables</a></h3>
@@ -750,6 +755,9 @@ it offers nothing, and the values stay masked.</li>
 <li>For an approved type the host sends names, emails, phone numbers and labelled
 fields of class <code>pii</code> as they are stored, in every page response. Fields of class
 <code>phi</code> MUST stay masked.</li>
+<li>Fields of class <code>spi</code> need more than the approval. The host sends them only when
+<code>x-acting-user-token</code> proves a user who holds <code>pii:reveal</code> <strong>and</strong> names their
+session. For a background task they MUST stay masked, also when it names a user.</li>
 <li>When a request names an acting user, the host MUST also check that user. It sends
 real values only when <code>x-acting-user-token</code> proves the user and they hold
 <code>pii:reveal</code>. <code>x-acting-user-id</code> alone is not proof, so the values stay masked.</li>
@@ -1599,8 +1607,8 @@ write the page itself.</p>
 <tr><td data-l="Field name"><code>.days[0].slots[1]@time</code></td><td data-l="Writes to">Nested repeatables</td></tr>
 <tr><td data-l="Field name"><code>#0.body|en</code></td><td data-l="Writes to">Field of block 0</td></tr></tbody></table></div>
 <p>Repeatables nest at most two levels deep in a form. When the language suffix is
-absent, the value goes to the form&#39;s <code>language</code>. A double underscore in a name
-nests, as in <a href="#83-blueprint-entries">8.3</a>. The host merges the posted
+absent, the value goes to the form&#39;s <code>language</code>. A double underscore is part of the
+name, so <code>.link__label|en</code> writes to <code>link__label.en</code>. The host merges the posted
 content into the stored lect by the rules in <a href="#84-merge-rules">8.4</a>. A form that shows a repeatable
 MUST therefore post all of its items.</p>
 <h2 id="15-errors-limits-and-retries"><a href="#15-errors-limits-and-retries"><span class="n">15.</span> Errors, limits and retries</a></h2>

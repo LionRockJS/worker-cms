@@ -1,5 +1,7 @@
 import { retainMaskedContacts } from '../../core/render/privacy';
+import { canonicalLect } from '../../core/pages/lect/groups';
 import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
+import { resolveCmsConfig } from '../../core/content-types/content-config';
 import { PAGE, TAG, APPROVAL, FLOOR, LINK } from './page-evidence-columns';
 import { pluginPageFilter } from './acting-user';
 import type { AppContext } from '../../core/http/context';
@@ -8,7 +10,7 @@ import type { PluginAuth } from './api/types';
 import { cmsConfig } from '../../cms-config';
 import { ServiceMutationUnavailableError } from '../../core/compliance/audit/receipts';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
-import { classFor, strongestClass } from '../../core/compliance/classification/model';
+import { classAtLevel, classFor, classLevel, isClassLevel, strongestClass } from '../../core/compliance/classification/model';
 import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import { snapshot, guard, resultGuard, fingerprint, json, type Row } from '../../core/db/bounded-mutation';
 import { abortIf } from '../../core/db/transaction-guard';
@@ -96,9 +98,9 @@ export async function readPluginPageUpdateSources(c: AppContext, authority: Auth
   try {
     const { links, versions, tags, floors } = mutation.rows;
     const pages = mutation.rows.pages as unknown as Page[];
-    if (floors.some(row => row.level !== 1 && row.level !== 2)) throw new Error('Invalid page floor');
+    if (floors.some(row => !isClassLevel(row.level))) throw new Error('Invalid page floor');
     const classification = (page: Page, extraTags: Row[] = []) => strongestClass([authority.dataClass, classFor(authority.policy, 'page_type', page.page_type ?? 'default'),
-      floors.find(row => row.uuid === page.uuid)?.level === 2 ? 'phi' : floors.find(row => row.uuid === page.uuid)?.level === 1 ? 'pii' : undefined,
+      classAtLevel(floors.find(row => row.uuid === page.uuid)?.level as number | undefined),
       ...[...tags.filter(tag => links.some(link => link.page_id === page.id && link.tag_id === tag.id)), ...extraTags].map(tag => classFor(authority.policy, 'taxonomy', String(tag.taxonomy_slug ?? 'default')))]);
     await auditBackgroundReads(c.env, pages.map(page => {
       const dataClass = classification(page);
@@ -120,7 +122,9 @@ export interface PluginPageUpdateDenial { page: Page; reason: 'forbidden_page_ty
 async function sealUpdates(c: AppContext, changes: PluginPageUpdate[]): Promise<void> {
   if (!changes.length) return;
   for (const { next, before } of changes) {
-    if (next.lect?.includes('***')) next.lect = stringifyLect(retainMaskedContacts(safeParseLect(next.lect), safeParseLect(before.lect)));
+    if (!next.lect?.includes('***')) continue;
+    const stored = canonicalLect(await resolveCmsConfig(c.env), before.page_type ?? 'default', safeParseLect(before.lect));
+    next.lect = stringifyLect(retainMaskedContacts(safeParseLect(next.lect), stored));
   }
   const fields = await LectFieldCrypto.forEnv(c.env);
   if (!changes.some(change => fields.declaration(change.next.page_type))) return;
@@ -275,7 +279,7 @@ export async function commitPluginPageUpdates(c: AppContext, source: Sources, ch
           const classes = [classFor(tools.policy, 'page_type', page.page_type ?? 'default'),
             ...[...source.tags, ...extraTags].filter(tag => targets.includes(Number(tag.id)))
               .map(tag => classFor(tools.policy, 'taxonomy', String(tag.taxonomy_slug ?? 'default')))];
-          const expected = change ? Math.max(retained, classes.includes('phi') ? 2 : classes.includes('pii') ? 1 : 0) : retained;
+          const expected = change ? Math.max(retained, classLevel(strongestClass(classes))) : retained;
           return abortIf(c.env, 'COALESCE((SELECT level FROM page_sensitivity_floors WHERE uuid=?),0)<>?', [page.uuid, expected]);
         }),
         abortIf(c.env, `EXISTS(SELECT 1 FROM json_each(?) e WHERE NOT EXISTS(

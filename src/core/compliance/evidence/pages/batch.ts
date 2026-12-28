@@ -3,7 +3,7 @@ import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../../db/snapshot-id';
 import type { Env, JWTPayload, Page } from '../../../../types';
 import type { AppContext } from '../../../http/context';
 import { captureAccessAuthorization, captureContentJobAuthorization } from '../../../auth/access/access-authorization';
-import { classFor, strongestClass, type DataClass } from '../../classification/model';
+import { classAtLevel, classFor, classLevel, isClassLevel, strongestClass, type DataClass } from '../../classification/model';
 import { classificationPolicyGuard } from '../../classification/guards';
 import type { AuditActor } from '../../audit/types';
 import { abortIf } from '../../../db/transaction-guard';
@@ -60,7 +60,7 @@ async function prepare(env: Env, user: JWTPayload, pages: Array<Pick<Page,'id'|'
   const tagRows = tags.results as Array<{id:number;taxonomy_slug:string|null}>;
   const floorRows = floors.results as Array<{uuid:string;level:number}>;
   const versionRows = versions.results as Array<{id:number;page_id:number}>;
-  if (floorRows.some(f=>f.level!==1&&f.level!==2)) throw new Error('Content floor invalid');
+  if (floorRows.some(f=>!isClassLevel(f.level))) throw new Error('Content floor invalid');
   const guards = [pageAccessGuard(env,user,pages.map(page => page.uuid),true)];
   if (job) guards.push(job.delegationGuard);
   const membershipGuard = () => abortIf(env, `(SELECT COUNT(*) FROM page_tags WHERE page_id IN (SELECT value FROM json_each(?))) <> ?
@@ -81,8 +81,7 @@ async function prepare(env: Env, user: JWTPayload, pages: Array<Pick<Page,'id'|'
     for (const id of new Set([...(linksByPage.get(page.id)??[]),...extraTagIds])) {
       const tag=tagsById.get(id);if(tag)classes.push(classFor(policy,'taxonomy',tag.taxonomy_slug??'default'));
     }
-    const floor = floorByUuid.get(page.uuid);
-    return floor===2 || classes.includes('phi') ? 'phi' as const : floor===1 || classes.includes('pii') ? 'pii' as const : 'none' as const;
+    return strongestClass([...classes, classAtLevel(floorByUuid.get(page.uuid))]);
   };
   const actor: AuditActor = {userId:user.sub,roles:user.role,sessionSid:user.sid??null,via:context.job ? `job:${context.job.id}` : null};
   const grouped = new Map<string,typeof pages>();
@@ -204,7 +203,7 @@ async function applyChanges(env: Env,user: JWTPayload, changes: LocalPageChange[
   // Tag edits can legitimately raise retained UUID floors; they cannot lower
   // an old floor or leave evidence below the final protection level.
   for (const change of changes) expect.push(abortIf(env,`COALESCE((SELECT level FROM page_sensitivity_floors WHERE uuid=?),0) > ?
-    OR COALESCE((SELECT level FROM page_sensitivity_floors WHERE uuid=?),0) < ?`,[change.before.uuid,prepared.dataClass(change.before)==='phi'?2:prepared.dataClass(change.before)==='pii'?1:0,
+    OR COALESCE((SELECT level FROM page_sensitivity_floors WHERE uuid=?),0) < ?`,[change.before.uuid,classLevel(prepared.dataClass(change.before)),
     change.before.uuid,prepared.floorRows.find(f=>f.uuid===change.before.uuid)?.level??0]));
   if (context.job && !checkpoint) expect.push(context.job.guard);
   await prepared.mutation.commit(async () => ({

@@ -222,7 +222,8 @@ export interface BlockType {
 // re-export them; import from there in compliance code.
 
 export type ContainerKind = 'page_type' | 'taxonomy' | 'media_prefix' | 'plugin' | 'table';
-export type DataClass = 'pii' | 'phi';
+/** Strictest last. What each one changes is in compliance/classification/model.ts. */
+export type DataClass = 'pii' | 'confidential' | 'spi' | 'phi';
 
 /** Exact matches keyed `kind:key`, plus retained media prefixes. */
 export interface DataClassMap {
@@ -301,7 +302,7 @@ export interface Env {
   REGULATED_MODE?: string;
   /** G4 (A.5.3): 'true' requires a second administrator to approve plugin trust grants (always on with REGULATED_MODE). */
   INDEPENDENT_APPROVAL_REQUIRED?: string;
-  /** JSON array of {kind,key,class: public|pii|phi}; must match live classification. */
+  /** JSON array of {kind,key,class: public|pii|confidential|spi|phi}; must match live classification. */
   REGULATED_INVENTORY?: string;
   DB: D1DatabaseClient;
   PUBLISHED_DB?: D1DatabaseClient;
@@ -315,6 +316,8 @@ export interface Env {
   MEDIA_BUCKET?: R2Bucket;
   MEDIA_SCANNER?: Fetcher;
   MAX_UPLOAD_MB?: string | number;
+  /** Settings import changes applied per request (default 25). */
+  MAX_IMPORT_CHANGES?: string | number;
   MEDIA_SCAN_REQUIRED?: string;
   /** Private cache for plugin Liquid/JSON views; enabled per plugin. */
   PLUGIN_VIEWS_BUCKET?: R2Bucket;
@@ -367,6 +370,9 @@ export interface Env {
   /** "true" pauses all database writes for maintenance: requests other than
    *  static assets get 503, scheduled work is skipped, queued jobs are retried. */
   WRITE_PAUSE?: string;
+  /** "true" lets the cron sweep store grouped fields of old pages as single keys.
+   *  Without it the sweep only logs how many would change. See core/pages/flat-key-sweep.ts. */
+  FLAT_KEY_SWEEP?: string;
   /** Queue for CMS-owned admin background jobs, such as long plugin actions. */
   ADMIN_JOBS_QUEUE?: Queue<CmsAdminJobMessage>;
   /** HMAC-SHA256 secret for signing JWTs – set via `wrangler secret put JWT_SECRET` */

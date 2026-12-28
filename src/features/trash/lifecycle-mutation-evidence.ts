@@ -4,7 +4,7 @@ import type { Env,JWTPayload } from '../../types';
 import { PageLifecycleUnavailableError, type ServiceTrashAuthority, type TrashedPageRef } from '../../core/pages/trash-lifecycle';
 import type { ContentBatchContext } from '../../core/compliance/evidence/pages/batch';
 import { captureAccessAuthorization,captureContentJobAuthorization } from '../../core/auth/access/access-authorization';
-import { classFor, strongestClass, type DataClassMap } from '../../core/compliance/classification/model';
+import { classAtLevel, classFor, classLevel, isClassLevel, strongestClass, type DataClassMap } from '../../core/compliance/classification/model';
 import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import type { AuditActor, AuditEntry } from '../../core/compliance/audit/types';
 import { abortIf } from '../../core/db/transaction-guard';
@@ -161,11 +161,11 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
   const tags=snapshotRows<Row>(['id','uuid','taxonomy_slug'],tagResult.results[0]);
   if(action==='restore'&&links.some(l=>!tags.some(t=>t.id===l.tag_id)))throw new Error('Restoration tag unavailable');
   const floors=floorResult.results.map(({uuid,level})=>({uuid,level}));
-  if(floors.some(f=>f.level!==1&&f.level!==2))throw new Error('Invalid lifecycle sensitivity');
+  if(floors.some(f=>!isClassLevel(f.level)))throw new Error('Invalid lifecycle sensitivity');
   const classes=[src,sv,sl,...(action==='purge'?[]:[dst,dv,dl]),'tags'].map(t=>classFor(policy,'table',t));
   for(const page of [...sources,...destinations,...children,...sourceParents,...destinationParents])classes.push(classFor(policy,'page_type',String(page.page_type??'default')));
   for(const tag of tags)classes.push(classFor(policy,'taxonomy',String(tag.taxonomy_slug??'default')));
-  for(const floor of floors)classes.push(floor.level===2?'phi':'pii');
+  for(const floor of floors)classes.push(classAtLevel(floor.level)!);
   if(service&&service.dataClass!=='none')classes.push(service.dataClass);
   const dataClass=strongestClass(classes);
   const actor:AuditActor=service?.actor??{userId:user!.sub,roles:user!.role,sessionSid:user!.sid??null,via:via??null};
@@ -284,7 +284,7 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
   if(service)expected.push(abortIf(env,`EXISTS(SELECT 1 FROM trash_pages WHERE uuid IN (SELECT value FROM json_each(?)) AND (updated_at<? OR updated_at>CURRENT_TIMESTAMP))`,[uuidJson,clock.now]),guard({env},'tags',['id','uuid','taxonomy_slug'],tags,'id IN (SELECT value FROM json_each(?))',[json(tagIds)]));
   expected.push(...(service?.after?.()??[]),
     abortIf(env,`EXISTS (SELECT 1 FROM page_sensitivity_floors WHERE uuid IN (SELECT value FROM json_each(?)) AND level>?)
-      OR EXISTS (SELECT 1 FROM json_each(?) e WHERE COALESCE((SELECT level FROM page_sensitivity_floors WHERE uuid=json_extract(e.value,'$.uuid')),0)<json_extract(e.value,'$.level'))`,[json(floorUuids),dataClass==='phi'?2:dataClass==='pii'?1:0,json(floors)]));
+      OR EXISTS (SELECT 1 FROM json_each(?) e WHERE COALESCE((SELECT level FROM page_sensitivity_floors WHERE uuid=json_extract(e.value,'$.uuid')),0)<json_extract(e.value,'$.level'))`,[json(floorUuids),classLevel(dataClass),json(floors)]));
   if(job)expected.push(job.delegationGuard);
   await mutation.commit(() => ({
     admit: base,

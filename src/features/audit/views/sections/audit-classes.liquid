@@ -80,7 +80,7 @@
               <td class="px-6 py-4 text-sm text-gray-500 font-mono">{{ row.kind }}</td>
               <td class="px-6 py-4 text-sm font-medium text-gray-900 font-mono">{{ row.key }}</td>
               <td class="px-6 py-4">
-                {% if row.isPhi %}
+                {% if row.isRestricted %}
                   <span class="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700">{{ row.class }}</span>
                 {% else %}
                   <span class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700">{{ row.class }}</span>

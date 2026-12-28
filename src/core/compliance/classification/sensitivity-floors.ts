@@ -1,6 +1,6 @@
 import type { Env } from '../../../types';
 import type { AuditRow } from '../audit/types';
-import type { DataClass } from './model';
+import { classAtLevel, classLevel, isClassLevel, strongestClass, type DataClass } from './model';
 
 /** Durable page identity survives retyping, association changes and trash/restore. */
 export async function pageSensitivityFloors(env: Env, ids: string[], source: 'pages' | 'trash_pages' | 'page_versions' | 'uuid' = 'pages'): Promise<Map<string, DataClass>> {
@@ -19,8 +19,8 @@ export async function pageSensitivityFloors(env: Env, ids: string[], source: 'pa
     .bind(JSON.stringify(ids)).all<{ id: string | number; level: number }>();
   const floors = new Map<string, DataClass>();
   for (const row of rows.results) {
-    if (row.level !== 1 && row.level !== 2) throw new Error('Page sensitivity invalid');
-    floors.set(String(row.id), row.level === 2 ? 'phi' : 'pii');
+    if (!isClassLevel(row.level)) throw new Error('Page sensitivity invalid');
+    floors.set(String(row.id), classAtLevel(row.level)!);
   }
   return floors;
 }
@@ -33,8 +33,8 @@ export async function typeSensitivityFloors(env: Env, types: string[], trash = f
     WHERE COALESCE(p.page_type, 'default') IN (SELECT value FROM json_each(?)) GROUP BY COALESCE(p.page_type, 'default')`)
     .bind(JSON.stringify(types)).all<{ key: string; level: number }>();
   return new Map(rows.results.map(row => {
-    if (row.level !== 1 && row.level !== 2) throw new Error('Page sensitivity invalid');
-    return [row.key, row.level === 2 ? 'phi' : 'pii'];
+    if (!isClassLevel(row.level)) throw new Error('Page sensitivity invalid');
+    return [row.key, classAtLevel(row.level)!];
   }));
 }
 
@@ -48,7 +48,7 @@ export function copySensitivityStatement(db: D1DatabaseClient, sourceUuid: strin
 /** Protect an incoming source before it can be materialized under a lower container. */
 export function pinSensitivityStatement(db: D1DatabaseClient, uuid: string, dataClass: DataClass): D1PreparedStatement {
   return db.prepare(`INSERT INTO page_sensitivity_floors (uuid, level) VALUES (?, ?)
-    ON CONFLICT(uuid) DO UPDATE SET level = MAX(page_sensitivity_floors.level, excluded.level)`).bind(uuid, dataClass === 'phi' ? 2 : 1);
+    ON CONFLICT(uuid) DO UPDATE SET level = MAX(page_sensitivity_floors.level, excluded.level)`).bind(uuid, classLevel(dataClass));
 }
 
 /** Incoming UUIDs inherit the actual audited source, not a local tag-ID guess. */
@@ -57,7 +57,7 @@ export function incomingSensitivityStatements(db: D1DatabaseClient, rows: AuditR
   for (const row of rows) {
     if (!['published_page', 'live_page'].includes(row.targetType ?? '') || row.dataClass === 'none') continue;
     for (const uuid of row.targetIds ?? (row.targetId ? [row.targetId] : [])) {
-      if (row.dataClass === 'phi' || !floors.has(uuid)) floors.set(uuid, row.dataClass);
+      floors.set(uuid, strongestClass([floors.get(uuid), row.dataClass]) as DataClass);
     }
   }
   return [...floors].map(([uuid, dataClass]) => pinSensitivityStatement(db, uuid, dataClass));

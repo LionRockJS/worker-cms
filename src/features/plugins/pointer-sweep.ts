@@ -16,11 +16,8 @@
 
 import type { AuditActor } from '../../core/compliance/audit/types';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
-import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
-import { classFor, strongestClass } from '../../core/compliance/classification/model';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
-import { pageSensitivityFloors } from '../../core/compliance/classification/sensitivity-floors';
-import { beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
+import { DRAFT_ROW_SQL, rewriteDraftLects, type DraftRow } from '../../core/pages/lect-rewrite';
 import { pointerNames, pointersToUuids } from '../../core/pages/lect/pointers';
 import type { Env } from '../../types';
 import { isPageTypeWildcard } from './page-types';
@@ -34,17 +31,6 @@ const REST_MS = 24 * 60 * 60 * 1000;
 const ACTOR: AuditActor = { userId: null, roles: null, sessionSid: null, via: 'system:pointer-sweep' };
 
 interface SweepState { cursor: number; restUntil?: number }
-
-interface DraftRow {
-  id: number;
-  uuid: string;
-  page_type: string;
-  lect: string;
-  updated_at: string;
-  /** The newest version, when it mirrors the page. */
-  version_id: number | null;
-  version_updated_at: string | null;
-}
 
 /** The page types that wait, each with the plugins it waits for. */
 async function waitingTypes(env: Env): Promise<Map<string, string[]>> {
@@ -77,10 +63,7 @@ export async function runPointerSweep(env: Env, now = Date.now()): Promise<strin
   }
 
   // Only pages with an id that names a page are read, and so audited.
-  const rows = (await env.DB.prepare(`SELECT p.id, p.uuid, COALESCE(p.page_type, 'default') AS page_type, p.lect, p.updated_at,
-      v.id AS version_id, v.updated_at AS version_updated_at
-    FROM pages p LEFT JOIN page_versions v ON v.lect IS p.lect
-      AND v.id = (SELECT id FROM page_versions WHERE page_id = p.id ORDER BY created_at DESC, rowid DESC LIMIT 1)
+  const rows = (await env.DB.prepare(`${DRAFT_ROW_SQL}
     WHERE p.id > ? AND p.id <= ? AND COALESCE(p.page_type, 'default') NOT IN (SELECT value FROM json_each(?))
       AND EXISTS (SELECT 1 FROM json_tree(CASE WHEN json_valid(p.lect) THEN p.lect ELSE '{}' END) j
         JOIN pages target ON target.id = CAST(j.atom AS INTEGER)
@@ -104,38 +87,7 @@ async function convert(env: Env, rows: DraftRow[]): Promise<void> {
   }), ACTOR, { exact: true, policy });
 
   const names = await pointerNames(env.DB, rows.map((row) => row.lect));
-  const floors = await pageSensitivityFloors(env, rows.map((row) => row.uuid), 'uuid');
-  const dataClass = strongestClass([
-    ...rows.map((row) => classFor(policy, 'page_type', row.page_type)), ...floors.values(), classFor(policy, 'table', 'pages'),
-  ]);
-  const versions = rows.filter((row) => row.version_id !== null);
-  // A page that was saved since it was read stops the batch, and the slice is tried again.
-  const update = (table: string, id: number, row: DraftRow) =>
-    ({ sql: `UPDATE ${table} SET lect = ? WHERE id = ? AND lect IS ?`, args: [pointersToUuids(row.lect, names), id, row.lect] });
-  // Nobody edited these pages, so the time that the triggers set is put back.
-  const restore = (table: string, times: Array<[number | null, string | null]>) => ({
-    sql: `UPDATE ${table} SET updated_at = (SELECT json_extract(value, '$[1]') FROM json_each(?1) WHERE json_extract(value, '$[0]') = ${table}.id)
-      WHERE id IN (SELECT json_extract(value, '$[0]') FROM json_each(?1))`,
-    args: [JSON.stringify(times)], changes: times.length,
-  });
-  const mutation = await beginSystemAuditedMutation(env, { snapshot: {}, classify: [] }, {
-    actor: ACTOR, policy, check: () => [classificationPolicyGuard(env, policy)],
-  });
-  await mutation.commit(() => ({
-    groups: [{
-      writes: [
-        ...rows.map((row) => update('pages', row.id, row)),
-        ...versions.map((row) => update('page_versions', row.version_id!, row)),
-        restore('pages', rows.map((row) => [row.id, row.updated_at])),
-        ...(versions.length ? [restore('page_versions', versions.map((row) => [row.version_id, row.version_updated_at]))] : []),
-      ],
-      evidence: { dataClass, entry: {
-        action: 'page.pointer-sweep', entityType: 'pages', entityId: crypto.randomUUID(),
-        detail: { ids: rows.map((row) => row.id), page_uuids: rows.map((row) => row.uuid) },
-      } },
-    }],
-    expect: [],
-  }));
+  await rewriteDraftLects(env, rows.map((row) => ({ row, lect: pointersToUuids(row.lect, names) })), { action: 'page.pointer-sweep', actor: ACTOR, policy });
 }
 
 async function readState(env: Env): Promise<SweepState> {

@@ -274,7 +274,7 @@ it.each([
   const versions = (await env.DB.prepare("SELECT uuid, lect FROM page_versions WHERE action = 'pull-published'").all<{ uuid: string; lect: string }>()).results;
   expect(versions).toEqual([{ uuid: expect.any(String), lect: '{}' }]);
   expect(await env.DB.prepare("SELECT weight FROM page_tags WHERE uuid = 'retry-link'").first()).toEqual({ weight: 9 });
-  expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid = 'pull-retry'").first()).toEqual({ level: 2 });
+  expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid = 'pull-retry'").first()).toEqual({ level: 40 });
   const receipts = (await env.DB.prepare("SELECT actor_user_id, data_class, retention_class, detail FROM audit_events WHERE action = 'page.pull' AND target_id = 'pull-retry'")
     .all<{ actor_user_id: string; data_class: string; retention_class: string; detail: string }>()).results;
   expect(receipts).toEqual([{ actor_user_id: '9701', data_class: 'phi', retention_class: 'phi_mutation', detail: expect.any(String) }]);

@@ -1,4 +1,4 @@
-import type { AuditActor, AuditRequest } from '../../../types';
+import type { AuditActor, AuditRequest, DataClass } from '../../../types';
 
 export type { AuditActor, AuditRequest, PendingRead } from '../../../types';
 
@@ -24,7 +24,7 @@ export interface AuditRow {
   retentionClass: string;
   outcome: Outcome;
   /** 'none' until a classified container is involved. */
-  dataClass: 'none' | 'pii' | 'phi';
+  dataClass: DataClass | 'none';
   targetType: string | null;
   /** The single target, kept scalar so it is indexable. */
   targetId: string | null;

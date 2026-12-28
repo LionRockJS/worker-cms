@@ -31,6 +31,7 @@ import { accessLog, auditUnavailable, ReadAuditUnavailableError } from './core/c
 import { assertRegulatedReady } from './core/compliance/regulated/profile';
 import { assertRegulatedWritesAllowed, isPluginApprovalRevocation, regulatedRequestWriteBlocked, RegulatedWritesUnavailableError } from './core/compliance/regulated/writes';
 import { FieldCryptoError } from './core/compliance/field-crypto/keyring';
+import { runFlatKeySweep } from './core/pages/flat-key-sweep';
 import { runSealedFieldSweep } from './core/pages/sealed-field-sweep';
 import { raiseSensitiveFieldClasses } from './core/compliance/evidence/classification/sensitive-field-classes';
 import { featureInstalled } from './features';
@@ -340,6 +341,12 @@ export default {
       if (sweep) console.log(`sealed-field sweep: ${sweep.step} read ${sweep.read}, changed ${sweep.changed}`);
     } catch (error) {
       console.error('sealed-field sweep failed', error);
+    }
+    try {
+      const flat = await runFlatKeySweep(sessionEnv);
+      if (flat) console.log(flat);
+    } catch (error) {
+      console.error('flat key sweep failed', error);
     }
     try {
       const operations = await pruneFinishedOperations(sessionEnv);

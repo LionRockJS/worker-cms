@@ -1,5 +1,7 @@
 # CMS 核心協定
 
+> **已遷移。** 本協定現於 [worker-cms-protocol](https://github.com/LionRockJS/worker-cms-protocol/blob/main/zh-hant/cms-core-protocol.md) 維護（[線上閱讀](https://lionrockjs.github.io/worker-cms-protocol/zh-hant/cms-core-protocol.html)）。請在該處修改。此副本保留，供本儲存庫的測試及工具使用。
+
 **版本：** 1（草案）
 **狀態：** 待發表草案
 **原文：** [英文版](../cms-core-protocol.md)。如兩個版本有歧異，以英文版為準。
@@ -164,11 +166,11 @@ CMS 遵從第 4 至 12 節，即屬符合本協定。以下部分為**選用**�
 
 ## 5. Lect
 
-lect 是一個扁平的 JSON 物件：
+lect 是採用 [LECT](https://lectjs.com/index.html) 格式的 JSON 物件，並加上第 5.4 節所列的補充：
 
 | 內容 | 形式 | 例子 |
 | --- | --- | --- |
-| 屬性（attribute） | 頂層純量 | `"date": "2026-05-01"` |
+| 屬性（attribute） | 純量 | `"date": "2026-05-01"`、`"price": 29.99`、`"featured": true` |
 | 多語欄位（localized field） | 以語言為鍵的物件 | `"title": { "en": "Gala", "fr": "Gala" }` |
 | 指標（pointer） | `_pointers` 下的頁面 `uuid` | `"_pointers": { "venue": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11" }` |
 | 可重複欄位（repeatable） | 物件陣列 | `"speakers": [{ "_weight": 0, "name": { "en": "A" } }]` |
@@ -180,6 +182,12 @@ lect 是一個扁平的 JSON 物件：
 ### 5.1 已儲存內容的規則
 
 - 指標**必須**寫成頁面的 `uuid`，即小寫的字串。插件仍可能在草稿中留下 id，見插件協定[第 9.12 節](plugin-protocol.md#912-id-與-uuid)。
+- 儲存時，屬性**應**保留其 JSON 類型：`29.99` 不會變成 `"29.99"`，`true` 亦不會變成 `"true"`。新屬性不論類型，初始值都是 `""`（第 6.2 節），因此讀取端預期是數字或布林值時，**必須**接受 `""`。讀取端亦**應**接受以文字寫成的數字。
+- 帶有雙底線的名稱（例如 `link__label`）是一個鍵。雙底線只表示 `link__label` 與 `link__url` 屬於同一組：
+
+  ```json
+  { "link__label": { "en": "More" }, "link__url": "/more" }
+  ```
 - 陣列成員**必須**是物件。CMS 會捨棄純量成員。
 - **必須**在每一層移除 `__proto__`、`prototype` 及 `constructor` 這些鍵，不論使用甚麼程式語言。
 - CMS **必須**保留 blueprint 沒有宣告的欄位。插件可儲存自己的欄位，而類型亦可能失去某個欄位，其後再取回。
@@ -208,6 +216,28 @@ lect 是一個扁平的 JSON 物件：
 - **次序**：項目及區塊按 `_weight` 排序，較小者在前。權重相同者保持在陣列中的次序，沒有權重者當作 0。讀取端**不得**只依賴陣列次序。
 - **語言**：以某語言讀取多語欄位時，如該語言的鍵存在，就用它的值；否則用預設內容語言的值；再沒有就用空字串。鍵存在而值為空，仍算有值，因此編輯者可以刻意留空某個譯文。
 - **不一致**：內容儲存後，blueprint 仍可能改變。讀取端預期是多語欄位卻讀到純量時，**應**把該純量用於所有語言。
+- **巢狀群組**：本文件較早的版本把 `link__url` 儲存為 `"link": { "url": "/more" }`。對 blueprint 所宣告的每個帶有雙底線的名稱，CMS **必須**能讀取該形式，並在儲存頁面時**必須**寫成一個鍵。兩種形式並存時，以一個鍵的形式為準，除非其值為空。只要這類內容仍可能存在，其他讀取端亦**應**接受兩種形式。
+
+### 5.4 與 LECT 的關係
+
+LECT 的說明載於 [lectjs.com](https://lectjs.com/index.html)。該頁與本文件不同時，以本文件為準。
+
+| LECT | 本文件 |
+| --- | --- |
+| Attribute | 屬性 |
+| Multilingual object | 多語欄位 |
+| Collection | 可重複欄位 |
+| `_type`、`_pointers` | 相同 |
+
+本文件補充或收窄了以下各項：
+
+- 屬性的值可以是 `null`；
+- 區塊、內嵌標籤，以及第 5.2 節中 LECT 沒有的其他鍵；
+- 按 `_weight` 排序，而 LECT 只有陣列次序（第 5.3 節）；
+- 指標是頁面的 `uuid`，而 LECT 容許任何 id（第 5.1 節）；
+- 語言代碼的格式，以及代碼 `mis`（第 10 節）。
+
+LECT 內容的指標及語言代碼符合本文件要求的格式後，就是有效的 lect。其欄位名稱**應**遵從第 5.2 節。反過來，只認識 LECT 的程式也能讀取 lect，但顯示項目的次序可能有誤。
 
 ## 6. Blueprint
 
@@ -235,7 +265,7 @@ Blueprint 是由條目組成的 JSON 陣列：
 
 - `type` 決定編輯者看到的控制項，**不得**改變所儲存的內容。未指定時為 `text`，指標則為 `page/basic`。CMS 不認識某個類型時，**必須**顯示文字控制項，而**不得**拒絕該 blueprint。
 - 對指標而言，`page/<type>` 指出它所指向的頁面類型。
-- 雙底線表示巢狀：`link__url` 儲存於 `link.url`。這適用於屬性及多語欄位。指標則保留原名：`*link__page` 儲存於 `_pointers.link__page`。
+- 雙底線是名稱的一部分：`link__url` 儲存於 `link__url`，`*link__page` 儲存於 `_pointers.link__page`（第 5.1 節）。
 - 可重複欄位可以巢狀。編輯器及表單只需支援兩層。
 
 ### 6.2 初始填充
@@ -515,7 +545,8 @@ CMS 按插件協定[第 11 節](plugin-protocol.md#11-生命週期-hook)向插�
   "date": "",
   "_pointers": { "venue": "", "link__page": "" },
   "name": { "mis": "" },
-  "link": { "label": { "mis": "" }, "url": "" },
+  "link__label": { "mis": "" },
+  "link__url": "",
   "speakers": [
     {
       "_weight": 0,
@@ -651,7 +682,9 @@ CMS 按插件協定[第 11 節](plugin-protocol.md#11-生命週期-hook)向插�
 - 它的權限多於第 11.3 節所列，用於點數、審計及受規管資料等功能，載於 `src/types.ts`。
 - 受記錄保留（record hold）約束的頁面不能清除。
 - 它亦會讀取舊有的內容形態，其鍵為 `attributes`、`pointers`、`values`、`items`、`blocks` 及 `tags`，並加以轉換。當 lect 沒有其他鍵，並且除 `items` 外至少有其中一個鍵時，便視為該形態。
+- 它在開啟或儲存頁面時轉換巢狀群組（第 5.3 節）。在搜尋、發佈規則及私隱標籤中，`link.url` 與 `link__url` 指同一個欄位。舊版本及垃圾桶保持原有的形式。
 
 它尚未遵從以下各點：
 
 - 其編輯器在指標寫入 id（第 5.1 節）。這些 id 其後會改為 uuid，見插件協定的[附錄 C](plugin-protocol.md#附錄-c參考主機說明)。
+- 其編輯器把所有屬性儲存為文字，因此 `29.99` 會變成 `"29.99"`（第 5.1 節）。

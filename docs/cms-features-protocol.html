@@ -236,8 +236,8 @@ It SHOULD accept these:</p>
 <tr><td data-l="Ending"><code>zip</code></td><td data-l="Stored type"><code>application/zip</code></td><td data-l="Also sent as"><code>application/x-zip-compressed</code></td><td data-l="First bytes (hex)"></td></tr>
 <tr><td data-l="Ending"><code>woff2</code></td><td data-l="Stored type"><code>font/woff2</code></td><td data-l="Also sent as"></td><td data-l="First bytes (hex)"></td></tr></tbody></table></div>
 <ul>
-<li>A CMS MUST NOT accept <code>html</code>, <code>svg</code> or <code>xml</code>, nor any other format that can hold a
-script.</li>
+<li>A CMS MUST NOT accept <code>html</code>, <code>svg</code> or <code>xml</code>, nor any other format whose scripts a
+browser runs on the address that served the file.</li>
 <li>When the browser sends a type, it MUST be the stored type or one in the third column.
 A missing type is allowed.</li>
 <li>The CMS MUST store the type from this table and never the one that was sent.</li>
@@ -492,7 +492,8 @@ holds pages, users, files or secrets.</p>
 <li><code>format</code> and <code>version</code> MUST be exactly these. <code>sections</code> MUST be an object of arrays. A
 CMS MUST refuse any other file as a whole.</li>
 <li><code>exportedAt</code> and <code>source</code> are for people. A CMS MUST NOT decide anything from them.</li>
-<li><code>classification</code> is OPTIONAL: <code>none</code>, <code>PII</code> or <code>PHI</code>, for how sensitive the file is.</li>
+<li><code>classification</code> is OPTIONAL: <code>none</code>, <code>PII</code>, <code>CONFIDENTIAL</code>, <code>SPI</code> or <code>PHI</code>, for how
+sensitive the file is.</li>
 <li>A file has at most 2,000,000 bytes. A larger export is split into several files. Each is
 complete and has the same <code>exportedAt</code>, and they are imported in order.</li>
 </ul>
@@ -553,7 +554,7 @@ as in the plugin protocol, <a href="plugin-protocol.html#107-audit-and-holds">10
 <tr><td data-l="Field"><code>event_id</code></td><td data-l="Meaning">A UUID that stays the same in every copy</td></tr>
 <tr><td data-l="Field"><code>occurred_at</code></td><td data-l="Meaning">ISO 8601 in UTC with milliseconds</td></tr>
 <tr><td data-l="Field"><code>event_class</code></td><td data-l="Meaning"><code>auth</code>, <code>read</code>, <code>mutation</code>, <code>export</code> or <code>admin</code></td></tr>
-<tr><td data-l="Field"><code>data_class</code></td><td data-l="Meaning"><code>none</code>, <code>pii</code> or <code>phi</code>: the most sensitive data that was involved</td></tr>
+<tr><td data-l="Field"><code>data_class</code></td><td data-l="Meaning"><code>none</code>, <code>pii</code>, <code>confidential</code>, <code>spi</code> or <code>phi</code>, in that order: the most sensitive data that was involved</td></tr>
 <tr><td data-l="Field"><code>retention_class</code></td><td data-l="Meaning">Name of the rule that says how long to keep it</td></tr>
 <tr><td data-l="Field"><code>action</code></td><td data-l="Meaning">Such as <code>page.update</code>: the kind of thing, a dot, what was done</td></tr>
 <tr><td data-l="Field"><code>outcome</code></td><td data-l="Meaning"><code>success</code>, <code>denied</code> or <code>error</code></td></tr>
@@ -658,7 +659,7 @@ bytes in hex, and <code>result</code> is the stored type or the error:</p>
     {
       <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;tags&quot;</i>: [<i class="s">4</i>, <i class="s">9</i>],
       <i class="k">&quot;lect&quot;</i>: {
-        <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;88&quot;</i> }, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>,
+        <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11&quot;</i> }, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>,
         <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Spring charity gala&quot;</i>, <i class="k">&quot;fr&quot;</i>: <i class="s">&quot;Bal de printemps&quot;</i> },
         <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Ada Lovelace&quot;</i> } }, { <i class="k">&quot;_weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Grace Hopper&quot;</i> } }],
         <i class="k">&quot;days&quot;</i>: [
@@ -689,7 +690,7 @@ bytes in hex, and <code>result</code> is the stored type or the error:</p>
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A backslash with the full path&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;c:\\fun&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;motto.en&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;autumn-fair&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Not the form in JSON&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;\&quot;en\&quot;&quot;</i> }], <i class="k">&quot;result&quot;</i>: [] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A long term&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;ada lovelace grace hopper opening panel closing remarks&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
-    { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A pointer&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;88&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;_pointers.venue&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
+    { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A pointer&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;_pointers.venue&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A number&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;120&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;seats&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;autumn-fair&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;All tags of one criterion&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;tags&quot;</i>: [<i class="s">4</i>, <i class="s">9</i>] }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A term and a tag in one criterion&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;OR&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;gala&quot;</i>, <i class="k">&quot;tags&quot;</i>: [<i class="s">4</i>] }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
@@ -878,7 +879,8 @@ screens. Private files are at <code>/admin/media/&lt;key&gt;</code> and need <co
 answer, it tries again after an hour.</li>
 <li>It runs bulk actions in steps of 100 pages. Of the plugin actions, it holds back only the
 copying and deleting of an event in the <code>events</code> plugin.</li>
-<li>An import makes at most 25 changes per step. The user repeats it until none are left.</li>
+<li>An import makes at most 25 changes per step and repeats until none are left.
+<code>MAX_IMPORT_CHANGES</code> changes the number.</li>
 <li>It archives audit events in Cloudflare R2, up to 1000 per segment.</li>
 </ul>
 </main>

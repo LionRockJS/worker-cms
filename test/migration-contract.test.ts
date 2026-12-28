@@ -36,6 +36,7 @@ describe('flattened migration contract', () => {
       '0016_external_operations.sql', '0017_plugin_approval_proposals.sql', '0018_security_reports.sql', '0019_login_accounts.sql',
       '0020_session_pin_verification.sql',
       '0022_family_page_policy.sql', '0023_pending_users.sql', '0024_plugin_type_rules.sql', '0025_parent_uuid.sql',
+      '0027_data_class_levels.sql',
     ]);
     expect(names[0]).toBe('0001_initial_schema.sql');
     // The published database has no feature switches, so an additive file there

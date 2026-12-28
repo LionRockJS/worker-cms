@@ -2,7 +2,7 @@
 //
 // The property under test is one-directional and absolute: no configuration,
 // no missing plugin and no classification outage may let a page classified
-// `phi` reach a publish target. So each case asserts both halves — the refusal
+// `confidential`, `spi` or `phi` reach a publish target. So each case asserts both halves — the refusal
 // the caller sees, AND that the published database is still empty — because a
 // refusal that reports correctly while the row lands anyway is the failure this
 // gate exists to prevent.
@@ -127,7 +127,7 @@ describe('publishing one page', () => {
     expect(await livePages()).toEqual([page.uuid]);
   });
 
-  it('still publishes a pii page — only phi is withheld', async () => {
+  it('still publishes a pii page — only the stricter classes are withheld', async () => {
     // pii is logged on read, not withheld from publication; conflating the two
     // would make the classification screen unusable for ordinary contact data.
     const page = await seedPage(0, 'contact');
@@ -137,9 +137,9 @@ describe('publishing one page', () => {
     expect(await livePages()).toEqual([page.uuid]);
   });
 
-  it('refuses a page whose type is classified phi', async () => {
+  it.each(['confidential', 'spi', 'phi'])('refuses a page whose type is classified %s', async (dataClass) => {
     const page = await seedPage(0, 'chart');
-    await classify('page_type', 'chart', 'phi');
+    await classify('page_type', 'chart', dataClass);
 
     expect(await publishPageToTargets(testEnv(), page.id)).toMatchObject({
       targets: [],
@@ -150,12 +150,12 @@ describe('publishing one page', () => {
     expect(await livePages()).toEqual([]);
   });
 
-  it('refuses an ordinary page tagged from a classified taxonomy', async () => {
+  it.each(['confidential', 'spi', 'phi'])('refuses an ordinary page tagged from a taxonomy classified %s', async (dataClass) => {
     // The association is the regulated fact: "page X is in the oncology
     // programme" discloses it even though the page type is a plain article.
     const page = await seedPage(0, 'article');
     await tagPage(page, 901, 'diagnosis');
-    await classify('taxonomy', 'diagnosis', 'phi');
+    await classify('taxonomy', 'diagnosis', dataClass);
 
     expect(await publishPageToTargets(testEnv(), page.id)).toMatchObject({ refusedReason: 'regulated' });
     expect(await livePages()).toEqual([]);

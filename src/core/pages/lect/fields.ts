@@ -6,7 +6,7 @@ import type { Lect, LectScalar, LectValue } from './model';
 const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
 export function getLectScalar(lect: Lect, rawName: string): string {
-  const value = getPathValue(lect, fieldPath(rawName));
+  const value = getValue(lect, rawName);
   // A scalar field can hold a localized record when the stored lect drifted from
   // the blueprint (e.g. a page saved with a localized `name` is later viewed under
   // a blueprint that declares `@name`). Coerce to the first language value so the
@@ -29,7 +29,7 @@ export function getLectLocalizedValue(
   language: string,
   defaultLanguage?: string,
 ): string {
-  const value = getPathValue(lect, fieldPath(rawName));
+  const value = getValue(lect, rawName);
   if (isScalar(value)) return scalarToString(value);
   if (isScalarRecord(value)) {
     return scalarToString(value[language] ?? (defaultLanguage ? value[defaultLanguage] : undefined) ?? '');
@@ -44,48 +44,27 @@ export function setPointerValue(lect: Lect, rawName: string, value: LectScalar):
 }
 
 export function setLocalizedValue(lect: Lect, rawName: string, language: string, value: LectScalar): void {
-  const path = fieldPath(rawName);
-  if (!path.length || !isSafeObjectKey(language)) return;
-  const parent = ensurePathParent(lect, path);
-  const key = path[path.length - 1];
-  const current = parent[key];
+  if (!rawName || !isSafeObjectKey(rawName) || !isSafeObjectKey(language)) return;
+  const current = lect[rawName];
   const map = isScalarRecord(current) ? normalizeScalarRecord(current) : {};
   map[language] = value;
-  parent[key] = map;
+  lect[rawName] = map;
 }
 
 export function setScalarPath(lect: Lect, rawName: string, value: LectScalar): void {
-  const path = fieldPath(rawName);
-  if (!path.length) return;
-  const parent = ensurePathParent(lect, path);
-  parent[path[path.length - 1]] = value;
+  if (rawName && isSafeObjectKey(rawName)) lect[rawName] = value;
 }
 
-function getPathValue(lect: Lect, path: string[]): LectValue | undefined {
-  if (!path.length) return undefined;
-  let current: LectValue | undefined = lect;
-  for (const key of path) {
-    if (!isPlainObject(current)) return undefined;
-    current = current[key] as LectValue | undefined;
-  }
-  return current;
+/** `link__label` is one key. Earlier CMS versions stored it as `link.label` (see groups.ts). */
+function getValue(lect: Lect, rawName: string): LectValue | undefined {
+  if (!isSafeObjectKey(rawName)) return undefined;
+  if (Object.hasOwn(lect, rawName) || !rawName.includes('__')) return lect[rawName];
+  return valueAt(lect, rawName.split('__')) as LectValue | undefined;
 }
 
-function ensurePathParent(lect: Lect, path: string[]): Lect {
-  let current = lect;
-  for (const key of path.slice(0, -1)) {
-    const next = current[key];
-    if (!isPlainObject(next) || Array.isArray(next)) {
-      current[key] = {};
-    }
-    current = current[key] as Lect;
-  }
-  return current;
-}
-
-function fieldPath(raw: string): string[] {
-  const path = raw.split('__').filter(Boolean);
-  return path.every(isSafeObjectKey) ? path : [];
+/** The value inside nested objects, by own keys only. */
+export function valueAt(lect: Lect, path: string[]): unknown {
+  return path.reduce<unknown>((value, key) => isPlainObject(value) && Object.hasOwn(value, key) ? value[key] : undefined, lect);
 }
 
 export function unknownToScalar(value: unknown): LectScalar {

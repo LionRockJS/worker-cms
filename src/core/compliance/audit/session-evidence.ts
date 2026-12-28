@@ -1,7 +1,7 @@
 import type { AuthDbUser, Env } from '../../../types';
 import type { AppContext } from '../../http/context';
 import { safeRoleAuditValue } from './role-mutation-sql';
-import { classFor } from '../classification/model';
+import { classFor, strongestClass } from '../classification/model';
 import { resolveDataClasses } from '../classification/resolve';
 import { sessionAuditEnvelope } from './envelope';
 import { auditOutboxEvidence, drainAuditMutationOutbox } from './audit-mutation-outbox';
@@ -30,8 +30,7 @@ export async function sessionPolicy(env: Env, revocation = false) {
   const classes = ['users', 'sessions', 'roles', 'role_permissions', 'user_oauth_identities'].map(table => classFor(policy, 'table', table));
   // Containment must survive unavailable/changing policy. Always retain PHI
   // evidence for revocations, even if a lower class was observed before the batch.
-  return { policy, dataClass: classes.includes('phi') || revocation ? 'phi' as const
-    : classes.includes('pii') ? 'pii' as const : 'none' as const, unavailable: false };
+  return { policy, dataClass: revocation ? 'phi' as const : strongestClass(classes), unavailable: false };
 }
 
 export function sessionUserGuard(env: Env, user: AuthDbUser) {

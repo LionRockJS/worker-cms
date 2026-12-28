@@ -238,11 +238,16 @@ it('retains ordinary sparse delete hooks on a core/plugins deployment without tr
 
 it('refuses floor storage outages before disclosing or publishing retained private content', async () => {
   await associate(); await classify('taxonomy', 'clinical'); await env.DB.prepare('DELETE FROM page_tags').run();
+  // A rename rewrites `excluded.level` in the triggers, so they are put back too.
+  const triggers = (await env.DB.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%page_sensitivity_floors%'").all<{ name: string; sql: string }>()).results;
   await env.DB.prepare('ALTER TABLE page_sensitivity_floors RENAME TO sensitivity_floor_away').run();
   try {
     expect((await admin('/pages/7000/read')).status).toBe(503);
     expect((await publishPageToTargets(env, 7000, actor))?.refusedReason).toBe('classification_unavailable');
-  } finally { await env.DB.prepare('ALTER TABLE sensitivity_floor_away RENAME TO page_sensitivity_floors').run(); }
+  } finally {
+    await env.DB.prepare('ALTER TABLE sensitivity_floor_away RENAME TO page_sensitivity_floors').run();
+    for (const { name, sql } of triggers) await env.DB.batch([env.DB.prepare(`DROP TRIGGER ${name}`), env.DB.prepare(sql)]);
+  }
 });
 
 it.each(['sensitivity_link_insert', 'sensitivity_trash_policy_insert'])('fails classification admission when capture trigger %s is missing', async name => {
@@ -296,6 +301,20 @@ it('lowers phi to pii through the edit form and keeps a page at the level its ot
   expect(await floor()).toBe('pii');
   // Tagged into the still-PHI taxonomy, so it stays PHI.
   expect(await floor('other-source')).toBe('phi');
+});
+
+it('lowers one class at a time and raises without a reason', async () => {
+  const set = async (value: string, reason = '') => unsigned((await admin('/audit/classes', new URLSearchParams({ container_kind: 'page_type', container_key: 'article', class: value, reason }))).headers.get('Location'));
+  for (const value of ['pii', 'confidential', 'spi', 'phi']) {
+    expect(await set(value)).toContain('audit.flash.saved');
+    expect(await floor()).toBe(value);
+  }
+  for (const value of ['spi', 'confidential', 'pii']) {
+    expect(await set(value)).toContain('reason_required');
+    expect(await set(value, 'Reviewed')).toContain('declassified');
+    expect(classFor(await resolveDataClasses(env, true), 'page_type', 'article')).toBe(value);
+    expect(await floor()).toBe(value);
+  }
 });
 
 it('declassifies a retained policy-only entry', async () => {

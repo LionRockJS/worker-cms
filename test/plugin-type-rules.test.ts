@@ -272,10 +272,10 @@ it('records once per change, also for requests that arrive together, and forgets
 });
 
 it('combines two declarations at the stricter setting of each field', () => {
-  const rule = (dataClass: 'pii' | 'phi', search: 'none' | 'exact' | 'ngram' = 'none') => ({ class: dataClass, search, kind: 'text' as const });
+  const rule = (dataClass: 'pii' | 'spi' | 'phi', search: 'none' | 'exact' | 'ngram' = 'none') => ({ class: dataClass, search, kind: 'text' as const });
   expect(strictestLabels(undefined, undefined)).toBeUndefined();
   expect(strictestLabels(
-    { publish: 'ciphertext', fields: { a: rule('phi'), b: rule('pii'), c: rule('pii') } },
-    { publish: 'strip', fields: { a: rule('pii', 'ngram'), b: rule('phi', 'exact'), d: rule('pii') } },
-  )).toEqual({ publish: 'strip', fields: { a: rule('phi'), b: rule('phi', 'exact'), c: rule('pii'), d: rule('pii') } });
+    { publish: 'ciphertext', fields: { a: rule('phi'), b: rule('pii'), c: rule('pii'), e: rule('spi'), f: rule('spi') } },
+    { publish: 'strip', fields: { a: rule('pii', 'ngram'), b: rule('phi', 'exact'), d: rule('pii'), e: rule('pii', 'ngram'), f: rule('phi') } },
+  )).toEqual({ publish: 'strip', fields: { a: rule('phi'), b: rule('phi', 'exact'), c: rule('pii'), d: rule('pii'), e: rule('spi'), f: rule('phi') } });
 });

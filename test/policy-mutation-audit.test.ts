@@ -65,10 +65,10 @@ async function events() {
 
 it('commits attributable policy evidence with a PII assignment and PHI upgrade', async () => {
   expect((await change('pii')).status).toBe(302);
-  expect(await floors()).toEqual({ container: 1, page: 1 });
+  expect(await floors()).toEqual({ container: 10, page: 10 });
   expect((await change('phi', 'new synthetic note')).status).toBe(302);
   expect(await policy()).toEqual({ class: 'phi', note: 'new synthetic note' });
-  expect(await floors()).toEqual({ container: 2, page: 2 });
+  expect(await floors()).toEqual({ container: 40, page: 40 });
   const rows = await events();
   expect(rows).toHaveLength(2);
   expect(new Set(rows.map(row => row.event_id)).size).toBe(2);
@@ -128,7 +128,7 @@ it('rolls back an upgrade and its floor changes when evidence insertion fails', 
   await env.DB.prepare("CREATE TRIGGER w4b_audit_failure BEFORE INSERT ON audit_events WHEN NEW.action = 'data_class.set' BEGIN SELECT RAISE(ABORT, 'synthetic audit failure'); END").run();
   expect((await change('phi')).status).toBe(503);
   expect(await policy()).toEqual({ class: 'pii', note: 'original' });
-  expect(await floors()).toEqual({ container: 1, page: 1 });
+  expect(await floors()).toEqual({ container: 10, page: 10 });
   expect(await events()).toEqual([]);
 });
 
@@ -146,7 +146,7 @@ it('allows an explicit retry after a known rollback to create one policy and eve
   await env.DB.prepare('DROP TRIGGER w4b_audit_failure').run();
   expect((await change('phi')).status).toBe(302);
   expect(await policy()).toMatchObject({ class: 'phi' });
-  expect(await floors()).toEqual({ container: 2, page: 2 });
+  expect(await floors()).toEqual({ container: 40, page: 40 });
   expect(await events()).toHaveLength(1);
 });
 
@@ -156,6 +156,6 @@ it('refuses a PHI reduction that gives no reason, without success evidence', asy
   expect(refused.status).toBe(302);
   expect(refused.headers.get('Location')).toContain('flash=audit.flash.reason_required');
   expect(await policy()).toEqual({ class: 'phi', note: null });
-  expect(await floors()).toEqual({ container: 2, page: 2 });
+  expect(await floors()).toEqual({ container: 40, page: 40 });
   expect(await events()).toEqual([]);
 });

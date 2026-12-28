@@ -9,12 +9,13 @@ import { assertPluginPageAuthority } from './page-update-evidence';
 import { PluginPageCreateUnavailableError, preparePluginPageCreates, commitPluginPageCreates, recordPluginCreateReservationRefusal, recordPluginCreateFailure, type PluginPageCopyEvidence } from './page-create-evidence';
 import { snapshot, guard, fingerprint, json, type Row } from '../../core/db/bounded-mutation';
 import { abortIf } from '../../core/db/transaction-guard';
-import { classFor, strongestClass } from '../../core/compliance/classification/model';
+import { classAtLevel, classFor, classLevel, isClassLevel, strongestClass } from '../../core/compliance/classification/model';
 import { auditBackgroundReads, auditReads, flushReadAudit } from '../../core/compliance/audit/access-log';
 import { countPageMetadata } from '../../core/pages/database/count-metadata';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { blueprintToLect } from '../../core/pages/lect/blueprint';
+import { canonicalLect, dropField } from '../../core/pages/lect/groups';
 import { mergeLects, safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { withDraftMetadata } from '../../core/pages/draft-metadata';
 import { resolveCmsConfig } from '../../core/content-types/content-config';
@@ -48,11 +49,11 @@ async function sources(c:AppContext,authority:Authority,selector:{sql:string;par
   const tags=await snapshot<Row>(c,'tags',TAG,'id IN (SELECT value FROM json_each(?))',tagArgs);
   if(tags.length!==new Set(links.map(link=>link.tag_id)).size)throw new Error('Source association unavailable');
   const floors=await snapshot<Row>(c,'page_sensitivity_floors',['uuid','level'],'uuid IN (SELECT value FROM json_each(?))',uuids);
-  if(floors.some(floor=>floor.level!==1&&floor.level!==2))throw new Error('Source floor invalid');
+  if(floors.some(floor=>!isClassLevel(floor.level)))throw new Error('Source floor invalid');
   const bodyClass=(page:Page)=>strongestClass([
     ...['pages','page_tags','tags','taxonomies'].map(table=>classFor(authority.policy,'table',table)),classFor(authority.policy,'page_type',pageType),
     ...tags.filter(tag=>links.some(link=>link.page_id===page.id&&link.tag_id===tag.id)).map(tag=>classFor(authority.policy,'taxonomy',String(tag.taxonomy_slug??'default'))),
-    floors.find(floor=>floor.uuid===page.uuid)?.level===2?'phi':floors.find(floor=>floor.uuid===page.uuid)?.level===1?'pii':undefined]);
+    classAtLevel(floors.find(floor=>floor.uuid===page.uuid)?.level as number|undefined)]);
   const dataClass=strongestClass([authority.dataClass,...pages.map(bodyClass)]),minimum=dataClass==='none'?undefined:dataClass;
   await auditBackgroundReads(c.env,[{action:'plugin.page-duplicate-source-read',kind:'page_type',key:pageType,targetType:'page',ids:pages.map(page=>String(page.id)),uuidById:Object.fromEntries(pages.map(page=>[String(page.id),page.uuid])),count:pages.length,minimumClass:minimum,detail:{operation:'duplicate',operation_id:operationId,phase:'source_capture',selector_fingerprint:selectorFingerprint}},
     ...['page_tags','tags','page_sensitivity_floors'].map(table=>({action:'plugin.page-duplicate-metadata-read',kind:'table' as const,key:table,targetType:table,ids:table==='page_tags'?links.map(row=>String(row.id)):table==='tags'?tags.map(row=>String(row.id)):floors.map(row=>String(row.uuid)),count:table==='page_tags'?links.length:table==='tags'?tags.length:floors.length,minimumClass:minimum}))],authority.actor);
@@ -95,16 +96,16 @@ async function duplicate(c:AppContext,auth:PluginAuth,authority:Authority,body:D
   if(!Number.isSafeInteger(cursor))return c.json({error:'invalid_cursor'},400);
   const observed=await sources(c,authority,selector,pageType,cursor,operationId);
   const selected=observed.pages.slice(0,MAX_COPIES);
-  const config=await resolveCmsConfig(c.env),seed=blueprintToLect(pageType,config.blueprint,config.defaultLanguage),overrides=coerceLect(body.lect);
+  const config=await resolveCmsConfig(c.env),seed=blueprintToLect(pageType,config.blueprint,config.defaultLanguage),overrides=canonicalLect(config,pageType,coerceLect(body.lect));
   const dropKeys=Array.isArray(body.drop_lect)?body.drop_lect.filter((key):key is string=>typeof key==='string'):[];
   const transformFingerprint=await fingerprint(json({overrides,dropKeys,targetParent}));
   const ids=await generatedPageIds(c.env.DB,selected.length,new Set(selected.map(page=>page.id)));
   const slugs=await existingSlugSet(c.env.DB,selected.map(page=>slugify(page.slug)||slugify(page.name)||pageType));
   const plans=selected.map((page,index)=>{
-    const lect=safeParseLect(page.lect);for(const key of dropKeys)delete lect[key];
+    const lect=canonicalLect(config,pageType,safeParseLect(page.lect));for(const key of dropKeys)dropField(lect,key);
     return {id:ids[index],uuid:crypto.randomUUID(),pageType,name:page.name,baseSlug:slugify(page.slug)||slugify(page.name)||pageType,slug:allocateSlug(slugify(page.slug)||slugify(page.name)||pageType,slugs),lect:stringifyLect(withDraftMetadata(mergeLects(seed,mergeLects(lect,overrides)),0)),weight:page.weight??5,start:page.start,end:page.end,timezone:page.timezone,parentId:targetParent,tags:[]};
   });
-  const provenance:PluginPageCopyEvidence={operationId,sources:plans.map((plan,index)=>({targetUuid:plan.uuid,id:selected[index].id,uuid:selected[index].uuid,floor:observed.bodyClass(selected[index])==='phi'?2:observed.bodyClass(selected[index])==='pii'?1:0})),check:()=>observed.check(plans.map(plan=>plan.uuid)),dataClass:observed.dataClass,detail:{selector_fingerprint:observed.selectorFingerprint,transform_fingerprint:transformFingerprint,source_cursor:cursor,source_count:observed.count,request_cap:MAX_COPIES}};
+  const provenance:PluginPageCopyEvidence={operationId,sources:plans.map((plan,index)=>({targetUuid:plan.uuid,id:selected[index].id,uuid:selected[index].uuid,floor:classLevel(observed.bodyClass(selected[index]))})),check:()=>observed.check(plans.map(plan=>plan.uuid)),dataClass:observed.dataClass,detail:{selector_fingerprint:observed.selectorFingerprint,transform_fingerprint:transformFingerprint,source_cursor:cursor,source_count:observed.count,request_cap:MAX_COPIES}};
   const source=await preparePluginPageCreates(c,authority,plans,[],provenance);
   if(source.violation)return c.json({error:'limit_exceeded',violation:source.violation},409);
   if(!plans.length)return c.json({count:0,next_cursor:null,done:true});

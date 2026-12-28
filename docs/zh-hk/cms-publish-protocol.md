@@ -1,5 +1,7 @@
 # CMS 發佈協定
 
+> **已遷移。** 本協定現於 [worker-cms-protocol](https://github.com/LionRockJS/worker-cms-protocol/blob/main/zh-hant/cms-publish-protocol.md) 維護（[線上閱讀](https://lionrockjs.github.io/worker-cms-protocol/zh-hant/cms-publish-protocol.html)）。請在該處修改。此副本保留，供本儲存庫的測試及工具使用。
+
 **版本：** 1（草案）
 **狀態：** 待發表草案
 **原文：** [英文版](../cms-publish-protocol.md)。如兩個版本有歧異，以英文版為準。
@@ -96,8 +98,8 @@
 
 lect 送往任何目標之前，CMS **必須**按以下次序縮減：
 
-1. **欄位規則**：如頁面類型有 `publishLect` 規則，便套用它。`keep` 只留下所列的頂層鍵，`drop` 則移除所列的鍵。兩者同時存在時以 `keep` 為準。使用 `keep` 時，`_type` 及 `_pointers` 亦會保留，但其他鍵不會，因此要發佈 `_blocks`，就**必須**把它列出。
-2. **私隱標示**：移除 `sensitiveFields` 所標示的每個欄位，除非其類型會發佈加密值，而類別為 `pii`；此時其值保持加密（第 12 節）。`phi` 欄位在任何情況下都會移除，而受標示欄位的可讀值**不得**送出。
+1. **欄位規則**：如頁面類型有 `publishLect` 規則，便套用它。`keep` 只留下所列的頂層鍵，`drop` 則移除所列的鍵。名稱 `link` 亦涵蓋 `link__url` 及所有以 `link__` 開頭的鍵。兩者同時存在時以 `keep` 為準。使用 `keep` 時，`_type` 及 `_pointers` 亦會保留，但其他鍵不會，因此要發佈 `_blocks`，就**必須**把它列出。
+2. **私隱標示**：移除 `sensitiveFields` 所標示的每個欄位，除非其類型會發佈加密值，而類別為 `pii`；此時其值保持加密（第 12 節）。`spi` 及 `phi` 欄位在任何情況下都會移除，而受標示欄位的可讀值**不得**送出。
 
 第二步放在最後，是為了令任何欄位規則都不能把私隱欄位帶回來。沒有規則亦沒有標示的類型會整份送出。
 
@@ -473,9 +475,9 @@ enc:1:<key version>:<base64url( iv | ciphertext | tag )>
     "result": { "_type": "guest", "status": "new", "visits": [{ "_weight": 0, "day": "1" }] }
   },
   {
-    "case": "ciphertext keeps encrypted pii and still removes phi",
-    "lect": { "_type": "guest", "email": "enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg", "diagnosis": "x" },
-    "sensitiveFields": { "publish": "ciphertext", "fields": { "email": { "class": "pii" }, "diagnosis": { "class": "phi" } } },
+    "case": "ciphertext keeps encrypted pii and still removes spi and phi",
+    "lect": { "_type": "guest", "email": "enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg", "id_no": "x", "diagnosis": "x" },
+    "sensitiveFields": { "publish": "ciphertext", "fields": { "email": { "class": "pii" }, "id_no": { "class": "spi" }, "diagnosis": { "class": "phi" } } },
     "result": { "_type": "guest", "email": "enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg" }
   }
 ]

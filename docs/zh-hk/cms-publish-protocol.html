@@ -176,8 +176,8 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
 <h3 id="41-縮減-lect"><a href="#41-縮減-lect"><span class="n">4.1</span> 縮減 lect</a></h3>
 <p>lect 送往任何目標之前，CMS <strong>必須</strong>按以下次序縮減：</p>
 <ol>
-<li><strong>欄位規則</strong>：如頁面類型有 <code>publishLect</code> 規則，便套用它。<code>keep</code> 只留下所列的頂層鍵，<code>drop</code> 則移除所列的鍵。兩者同時存在時以 <code>keep</code> 為準。使用 <code>keep</code> 時，<code>_type</code> 及 <code>_pointers</code> 亦會保留，但其他鍵不會，因此要發佈 <code>_blocks</code>，就<strong>必須</strong>把它列出。</li>
-<li><strong>私隱標示</strong>：移除 <code>sensitiveFields</code> 所標示的每個欄位，除非其類型會發佈加密值，而類別為 <code>pii</code>；此時其值保持加密（第 <a href="#12-加密值">12</a> 節）。<code>phi</code> 欄位在任何情況下都會移除，而受標示欄位的可讀值<strong>不得</strong>送出。</li>
+<li><strong>欄位規則</strong>：如頁面類型有 <code>publishLect</code> 規則，便套用它。<code>keep</code> 只留下所列的頂層鍵，<code>drop</code> 則移除所列的鍵。名稱 <code>link</code> 亦涵蓋 <code>link__url</code> 及所有以 <code>link__</code> 開頭的鍵。兩者同時存在時以 <code>keep</code> 為準。使用 <code>keep</code> 時，<code>_type</code> 及 <code>_pointers</code> 亦會保留，但其他鍵不會，因此要發佈 <code>_blocks</code>，就<strong>必須</strong>把它列出。</li>
+<li><strong>私隱標示</strong>：移除 <code>sensitiveFields</code> 所標示的每個欄位，除非其類型會發佈加密值，而類別為 <code>pii</code>；此時其值保持加密（第 <a href="#12-加密值">12</a> 節）。<code>spi</code> 及 <code>phi</code> 欄位在任何情況下都會移除，而受標示欄位的可讀值<strong>不得</strong>送出。</li>
 </ol>
 <p>第二步放在最後，是為了令任何欄位規則都不能把私隱欄位帶回來。沒有規則亦沒有標示的類型會整份送出。</p>
 <p>規則來自擁有該類型的插件，見插件協定<a href="plugin-protocol.html#57-內容類型">第 5.7 節</a>，或來自 CMS 本身。該節亦說明插件不在時如何處理。</p>
@@ -487,9 +487,9 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
     <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;new&quot;</i>, <i class="k">&quot;visits&quot;</i>: [{ <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;day&quot;</i>: <i class="s">&quot;1&quot;</i> }] }
   },
   {
-    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;ciphertext keeps encrypted pii and still removes phi&quot;</i>,
-    <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg&quot;</i>, <i class="k">&quot;diagnosis&quot;</i>: <i class="s">&quot;x&quot;</i> },
-    <i class="k">&quot;sensitiveFields&quot;</i>: { <i class="k">&quot;publish&quot;</i>: <i class="s">&quot;ciphertext&quot;</i>, <i class="k">&quot;fields&quot;</i>: { <i class="k">&quot;email&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;pii&quot;</i> }, <i class="k">&quot;diagnosis&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;phi&quot;</i> } } },
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;ciphertext keeps encrypted pii and still removes spi and phi&quot;</i>,
+    <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg&quot;</i>, <i class="k">&quot;id_no&quot;</i>: <i class="s">&quot;x&quot;</i>, <i class="k">&quot;diagnosis&quot;</i>: <i class="s">&quot;x&quot;</i> },
+    <i class="k">&quot;sensitiveFields&quot;</i>: { <i class="k">&quot;publish&quot;</i>: <i class="s">&quot;ciphertext&quot;</i>, <i class="k">&quot;fields&quot;</i>: { <i class="k">&quot;email&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;pii&quot;</i> }, <i class="k">&quot;id_no&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;spi&quot;</i> }, <i class="k">&quot;diagnosis&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;phi&quot;</i> } } },
     <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg&quot;</i> }
   }
 ]</code></pre></div>

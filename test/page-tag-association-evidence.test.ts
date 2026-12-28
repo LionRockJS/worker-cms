@@ -59,7 +59,7 @@ for(const op of Object.keys(paths) as Operation[]) {
       if(change==='page')return env.DB.prepare("UPDATE pages SET uuid='changed-uuid' WHERE id=12010").run();
       if(change==='tag')return env.DB.prepare("UPDATE tags SET uuid='changed-tag' WHERE id=12030").run();
       if(change==='links')return env.DB.prepare('UPDATE page_tags SET weight=99 WHERE id=12040').run();
-      return env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('page-uuid',2)").run();
+      return env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('page-uuid',40)").run();
     })();concurrent=await state();});expect((await call(op,{DB})).status).toBe(503);expect(await events()).toEqual([]);
     expect(await state()).toEqual(concurrent!);
   });
@@ -82,8 +82,8 @@ it.each(['0','-1','12x','1.5','9007199254740992'])('rejects invalid association 
 it('deletes only the selected link, preserving legacy duplicates and their weights',async()=>{
   await env.DB.prepare("INSERT INTO page_tags(id,uuid,page_id,tag_id,weight) VALUES (12041,'duplicate-link',12010,12030,9)").run();expect((await call('remove')).status).toBe(200);expect((await env.DB.prepare('SELECT id,uuid,weight FROM page_tags').all()).results).toEqual([{id:12041,uuid:'duplicate-link',weight:9}]);const detail=JSON.parse(String((await events())[0].detail));expect(detail.links_before).toHaveLength(2);expect(detail.links_after).toHaveLength(1);
 });
-it('retains taxonomy sensitivity after removing its last association',async()=>{await classify('taxonomy','clinical');expect((await call('remove')).status).toBe(200);expect((await events())[0].data_class).toBe('phi');expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid='page-uuid'").first()).toEqual({level:2});});
-it('raises the page floor when adding a protected taxonomy',async()=>{await classify('taxonomy','other');expect((await call('add')).status).toBe(200);expect((await events())[0].data_class).toBe('phi');expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid='page-uuid'").first()).toEqual({level:2});});
+it('retains taxonomy sensitivity after removing its last association',async()=>{await classify('taxonomy','clinical');expect((await call('remove')).status).toBe(200);expect((await events())[0].data_class).toBe('phi');expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid='page-uuid'").first()).toEqual({level:40});});
+it('raises the page floor when adding a protected taxonomy',async()=>{await classify('taxonomy','other');expect((await call('add')).status).toBe(200);expect((await events())[0].data_class).toBe('phi');expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid='page-uuid'").first()).toEqual({level:40});});
 it.each(['add','remove'] as const)('refuses ignored %s association writes',async op=>{const before=await state();await env.DB.prepare(`CREATE TRIGGER ${trigger} BEFORE ${op==='add'?'INSERT':'DELETE'} ON page_tags BEGIN SELECT RAISE(IGNORE); END`).run();expect((await call(op)).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it.each(['ignore','rewrite'])('refuses %s page timestamp updates',async fault=>{const before=await state();await env.DB.prepare(`CREATE TRIGGER ${trigger} ${fault==='ignore'?"BEFORE UPDATE ON pages BEGIN SELECT RAISE(IGNORE); END":"AFTER UPDATE ON pages BEGIN UPDATE pages SET updated_at='2000-01-01' WHERE id=NEW.id; END"}`).run();expect((await call('add')).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it('rolls back a rewritten association payload',async()=>{const before=await state();await env.DB.prepare(`CREATE TRIGGER ${trigger} AFTER INSERT ON page_tags BEGIN UPDATE page_tags SET weight=999 WHERE id=NEW.id; END`).run();expect((await call('add')).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});

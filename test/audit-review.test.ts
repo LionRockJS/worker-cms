@@ -259,6 +259,14 @@ describe('the review screen', () => {
   });
 });
 
+it.each(['pii', 'confidential', 'spi', 'phi'])('counts %s reads in the bulk-read and accountable-user signals', async (dataClass) => {
+  await seedRead({ dataClass, targetCount: BULK_READ_RECORDS });
+  await seedRead({ dataClass, actorUserId: null, actingVia: 'reading-plugin' });
+  const signals = await reviewSignals(env as unknown as Env);
+  expect(signalById(signals, 'bulk_reads').rows).toMatchObject([{ data_class: dataClass }]);
+  expect(signalById(signals, 'contributor_alone').rows).toMatchObject([{ data_class: dataClass }]);
+});
+
 it('includes classified export events in the existing bulk-read signal', async () => {
   await seedRead({ eventClass: 'export', targetCount: BULK_READ_RECORDS });
   expect(signalById(await reviewSignals(env as unknown as Env), 'bulk_reads').rows).toHaveLength(1);

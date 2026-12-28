@@ -1,4 +1,4 @@
-import type { Env, Page, PageVersion } from '../types';
+import type { DataClass, Env, Page, PageVersion } from '../types';
 import type { AuditActor } from '../core/compliance/audit/types';
 import type { UiTranslator } from '../core/i18n';
 import type { AppContext } from '../core/http/context';
@@ -7,7 +7,7 @@ import type { LivePageSnapshot, PagePublicationStatus } from '../contracts/publi
 /** A trusted caller can bind its current credential proof to the core writer. */
 export interface SubmissionIngestAuthority {
   check(): D1PreparedStatement[];
-  dataClass: 'none' | 'pii' | 'phi';
+  dataClass: DataClass | 'none';
   detail: Record<string, unknown>;
 }
 

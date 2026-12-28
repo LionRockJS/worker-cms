@@ -8,7 +8,7 @@
     "backlog": "Not yet archived",
     "chain_broken": "chain broken",
     "classification": "Data Classification",
-    "classification_help": "Reads are recorded only for containers listed here. Classifying one as phi also makes a failed audit write refuse the request.",
+    "classification_help": "Reads are recorded only for containers listed here. From loosest to strictest: pii, confidential, spi, phi. Everything above pii is never published. For spi and phi, a failed audit write also refuses the request.",
     "confirm_declassify": "Remove this classification? Reads stop being recorded, and pages under it lose its protection.",
     "container_key": "Container",
     "container_kind": "Kind",

@@ -1,5 +1,9 @@
 # CMS Core Protocol
 
+> **Moved.** This protocol is now maintained in
+> [worker-cms-protocol](https://github.com/LionRockJS/worker-cms-protocol/blob/main/en/cms-core-protocol.md) ([read it online](https://lionrockjs.github.io/worker-cms-protocol/en/cms-core-protocol.html)).
+> Make changes there. This copy stays for this repository's tests and tools.
+
 **Version:** 1 (draft)
 **Status:** Draft for publication
 **Reference CMS:** Worker CMS (this repository)
@@ -196,11 +200,12 @@ Every page and every tag has two names:
 
 ## 5. Lect
 
-A lect is a flat JSON object:
+A lect is a JSON object in the [LECT](https://lectjs.com/index.html) format, with the
+additions in 5.4:
 
 | Content | Form | Example |
 | --- | --- | --- |
-| Attribute | Top-level scalar | `"date": "2026-05-01"` |
+| Attribute | Scalar | `"date": "2026-05-01"`, `"price": 29.99`, `"featured": true` |
 | Localized field | Object keyed by language | `"title": { "en": "Gala", "fr": "Gala" }` |
 | Pointer | `uuid` of a page under `_pointers` | `"_pointers": { "venue": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11" }` |
 | Repeatable | Array of objects | `"speakers": [{ "_weight": 0, "name": { "en": "A" } }]` |
@@ -215,6 +220,16 @@ localized fields, `_pointers` and repeatables of their own.
 - A pointer MUST be written as the `uuid` of a page, a string in lower case. A plugin can
   still leave an id in a draft, see the plugin protocol,
   [9.12](plugin-protocol.md#912-ids-and-uuids).
+- An attribute SHOULD keep its JSON type when it is saved: `29.99` does not become
+  `"29.99"`, nor `true` become `"true"`. A new attribute is `""` whatever its type
+  (6.2), so a reader MUST accept `""` where it expects a number or a boolean. It
+  SHOULD also accept a number written as text.
+- A name with a double underscore, such as `link__label`, is one key. The underscores
+  only show that `link__label` and `link__url` belong together:
+
+  ```json
+  { "link__label": { "en": "More" }, "link__url": "/more" }
+  ```
 - Array members MUST be objects. A CMS drops scalar members.
 - The keys `__proto__`, `prototype` and `constructor` MUST be removed at every
   level, in every programming language.
@@ -255,6 +270,35 @@ lect for one.
 - **Drift.** A blueprint can change after content was stored. A reader that
   expects a localized field and finds a scalar SHOULD use the scalar for every
   language.
+- **Nested groups.** Earlier versions of this document stored `link__url` as
+  `"link": { "url": "/more" }`. A CMS MUST read that form for every name with a double
+  underscore that a blueprint declares, and MUST write one key when it saves the page.
+  When both forms are there, the one key wins, unless it is empty. Other readers SHOULD
+  accept both forms while such content can exist.
+
+### 5.4 Relation to LECT
+
+LECT is described at [lectjs.com](https://lectjs.com/index.html). Where that page and
+this document differ, this document applies.
+
+| LECT | This document |
+| --- | --- |
+| Attribute | Attribute |
+| Multilingual object | Localized field |
+| Collection | Repeatable |
+| `_type`, `_pointers` | The same |
+
+This document adds or narrows:
+
+- `null` as the value of an attribute;
+- blocks, embedded tags and the other keys in 5.2 that LECT does not have;
+- the order by `_weight`, where LECT has array order only (5.3);
+- pointers, which are the `uuid` of a page, where LECT allows any id (5.1);
+- the form of language codes, and the code `mis` (section 10).
+
+LECT content is a valid lect once its pointers and language codes have the form
+required here. Its field names SHOULD follow 5.2. In the other direction, a program that
+knows only LECT can read a lect, but it can show items in the wrong order.
 
 ## 6. Blueprints
 
@@ -284,9 +328,8 @@ A blueprint is a JSON array of entries:
   Without one it is `text`, and for a pointer `page/basic`. A CMS that does not
   know a type MUST show a text control and MUST NOT refuse the blueprint.
 - For a pointer, `page/<type>` names the page type it points to.
-- A double underscore nests: `link__url` is stored at `link.url`. This applies to
-  attributes and localized fields. A pointer keeps its name as it is:
-  `*link__page` is stored at `_pointers.link__page`.
+- A double underscore is part of the name: `link__url` is stored at `link__url`, and
+  `*link__page` at `_pointers.link__page` (5.1).
 - Repeatables can nest. Editors and forms need to support only two levels.
 
 ### 6.2 Seeding
@@ -645,7 +688,8 @@ gives this lect:
   "date": "",
   "_pointers": { "venue": "", "link__page": "" },
   "name": { "mis": "" },
-  "link": { "label": { "mis": "" }, "url": "" },
+  "link__label": { "mis": "" },
+  "link__url": "",
   "speakers": [
     {
       "_weight": 0,
@@ -788,8 +832,12 @@ Merging (section 7). Each case merges `incoming` into `stored`:
 - It also reads an older content shape with the keys `attributes`, `pointers`,
   `values`, `items`, `blocks` and `tags`, and converts it. It takes a lect for that
   shape when it has no other keys and at least one of these besides `items`.
+- It converts nested groups (5.3) when it opens or saves a page. In searches, publish
+  rules and privacy labels, `link.url` and `link__url` name the same field. Old versions
+  and trash keep the form that they have.
 
 It does not yet follow these points:
 
 - Its editor writes ids into pointers (5.1). They become uuids later, see the plugin
   protocol, [Appendix C](plugin-protocol.md#appendix-c-reference-host-notes).
+- Its editor saves every attribute as text, so `29.99` becomes `"29.99"` (5.1).

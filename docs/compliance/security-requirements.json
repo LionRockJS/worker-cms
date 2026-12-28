@@ -56,22 +56,22 @@
     },
     {
       "id": "SR-06",
-      "requirement": "A page classified phi, by type, taxonomy or sensitivity floor, is never published, and publication fails closed when classification cannot be read.",
+      "requirement": "A page classified confidential, spi or phi, by type, taxonomy or sensitivity floor, is never published, and publication fails closed when classification cannot be read.",
       "controls": ["A.5.12", "A.8.12"],
       "source": "W1, W3",
       "tests": [
-        { "file": "test/publish-regulated.test.ts", "title": "refuses a page whose type is classified phi" },
-        { "file": "test/publish-regulated.test.ts", "title": "refuses an ordinary page tagged from a classified taxonomy" },
+        { "file": "test/publish-regulated.test.ts", "title": "refuses a page whose type is classified %s" },
+        { "file": "test/publish-regulated.test.ts", "title": "refuses an ordinary page tagged from a taxonomy classified %s" },
         { "file": "test/publish-regulated.test.ts", "title": "refuses everything when the classification cannot be read" }
       ]
     },
     {
       "id": "SR-07",
-      "requirement": "Media under a phi prefix is never served on public routes, cannot be told apart from a missing object, and only media:regulated holders read it.",
+      "requirement": "Media under a confidential, spi or phi prefix is never served on public routes, cannot be told apart from a missing object, and only media:regulated holders read it.",
       "controls": ["A.8.12", "A.8.3"],
       "source": "W2",
       "tests": [
-        { "file": "test/media-regulated.test.ts", "title": "withholds an object under a phi prefix" },
+        { "file": "test/media-regulated.test.ts", "title": "withholds an object under a %s prefix" },
         { "file": "test/media-regulated.test.ts", "title": "cannot be told apart from a missing object" },
         { "file": "test/media-regulated.test.ts", "title": "answers 503, not 404, when the classification cannot be read" },
         { "file": "test/media-regulated.test.ts", "title": "refuses an editor, who may upload media but not read regulated media" }
@@ -170,7 +170,7 @@
     },
     {
       "id": "SR-17",
-      "requirement": "Declared PII/PHI fields are stored sealed on every write path, bound to their page, field and language, and a sealed value that was altered or moved does not open.",
+      "requirement": "Declared PII, SPI and PHI fields are stored sealed on every write path, bound to their page, field and language, and a sealed value that was altered or moved does not open.",
       "controls": ["A.8.24", "A.8.11"],
       "source": "W9",
       "tests": [
@@ -196,7 +196,7 @@
     },
     {
       "id": "SR-19",
-      "requirement": "Publication strips declared fields unless the page type publishes ciphertext, always strips PHI, carries page keys only to the published database wrapped under the publish root, and refuses ciphertext without that root.",
+      "requirement": "Publication strips declared fields unless the page type publishes ciphertext, always strips SPI and PHI, carries page keys only to the published database wrapped under the publish root, and refuses ciphertext without that root.",
       "controls": ["A.8.12", "A.8.24"],
       "source": "W12",
       "tests": [

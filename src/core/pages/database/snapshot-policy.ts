@@ -1,4 +1,4 @@
-import type { ContainerKind, DataClass } from '../../compliance/classification/model';
+import { classAtLevel, classLevel, isClassLevel, type ContainerKind, type DataClass } from '../../compliance/classification/model';
 import { json, snapshotRows, snapshotStatement, type Row } from '../../db/bounded-mutation';
 import type { AppContext } from '../../http/context';
 
@@ -31,7 +31,7 @@ export async function readRelatedRows(
   const versionIds = (versionResult?.results as Array<{ id: number }> | undefined)?.map(row => row.id) ?? [];
   if (versionIds.length > 5000) throw new Error('Content manifest requires review');
   const floor = (floorResult.results[0] as { level: number } | undefined)?.level ?? null;
-  if (floor !== null && floor !== 1 && floor !== 2) throw new Error('Invalid page sensitivity floor');
+  if (floor !== null && !isClassLevel(floor)) throw new Error('Invalid page sensitivity floor');
   return {
     links: snapshotRows<Row>(linkFields, linkResult.results[0] as { snapshot: string }),
     tags: snapshotRows<Row>(tagFields, tagResult.results[0] as { snapshot: string }),
@@ -50,9 +50,10 @@ export function pageRead(action: string, page: { id: number; uuid: string; page_
 }
 
 export function sensitivityLevel(dataClass: DataClass | 'none'): number {
-  return dataClass === 'phi' ? 2 : dataClass === 'pii' ? 1 : 0;
+  return classLevel(dataClass);
 }
 
 export function retainedFloorClasses(floor: number | null): DataClass[] {
-  return floor === 2 ? ['phi'] : floor === 1 ? ['pii'] : [];
+  const dataClass = classAtLevel(floor);
+  return dataClass ? [dataClass] : [];
 }

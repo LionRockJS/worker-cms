@@ -21,7 +21,7 @@ import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { contextActor } from '../../core/compliance/audit/envelope';
 import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
-import type { ContainerKind, DataClass, DataClassMap } from '../../core/compliance/classification/model';
+import { classLevel, type ContainerKind, type DataClass, type DataClassMap } from '../../core/compliance/classification/model';
 import { clearDataClassCache, resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { resolveSensitiveFields, strongestFieldClass } from '../../core/compliance/field-crypto/sensitive-fields';
 import { abortIf } from '../../core/db/transaction-guard';
@@ -31,8 +31,6 @@ export const MAX_REASON = 500;
 export type DeclassifyTarget = DataClass | 'none';
 export type DeclassifyOutcome = 'done' | 'not_lower' | 'declared_fields' | 'denied' | 'unavailable';
 
-const LEVEL: Record<DeclassifyTarget, number> = { none: 0, pii: 1, phi: 2 };
-
 /** The class the container itself holds, ignoring broader media prefixes. */
 export function ownClass(policy: DataClassMap, kind: ContainerKind, key: string): DataClass | null {
   if (kind === 'media_prefix') return policy.prefixes.find((entry) => entry.key === key)?.class ?? null;
@@ -40,7 +38,7 @@ export function ownClass(policy: DataClassMap, kind: ContainerKind, key: string)
 }
 
 export function isLowering(current: DataClass | null, to: DeclassifyTarget): current is DataClass {
-  return !!current && LEVEL[to] < LEVEL[current];
+  return !!current && classLevel(to) < classLevel(current);
 }
 
 /** Pages currently under a page type or taxonomy, in drafts and (when installed) trash. */
@@ -65,7 +63,7 @@ export async function declassify(c: AppContext, input: {
   if (kind === 'page_type') {
     const declared = (await resolveSensitiveFields(env))[key];
     // The sensitive-field cron would raise it straight back.
-    if (declared && LEVEL[to] < LEVEL[strongestFieldClass(declared)]) return 'declared_fields';
+    if (declared && classLevel(to) < classLevel(strongestFieldClass(declared))) return 'declared_fields';
   }
 
   try {
@@ -100,7 +98,7 @@ export async function declassify(c: AppContext, input: {
         ON CONFLICT(container_kind, container_key) DO UPDATE SET class = excluded.class, note = COALESCE(excluded.note, data_classes.note)`)
         .bind(kind, key, to, input.note || null),
       env.DB.prepare('UPDATE data_class_floors SET level = ? WHERE container_kind = ? AND container_key = ? AND level > ?')
-        .bind(LEVEL[to], kind, key, LEVEL[to]),
+        .bind(classLevel(to), kind, key, classLevel(to)),
     ];
     const pageWrites = affected ? [
       env.DB.prepare(`UPDATE page_sensitivity_floors SET level = ${remaining}
@@ -110,7 +108,7 @@ export async function declassify(c: AppContext, input: {
     ] : [];
     const expected = to === 'none'
       ? 'EXISTS (SELECT 1 FROM data_classes WHERE container_kind = ?1 AND container_key = ?2) OR EXISTS (SELECT 1 FROM data_class_floors WHERE container_kind = ?1 AND container_key = ?2)'
-      : 'NOT EXISTS (SELECT 1 FROM data_classes WHERE container_kind = ?1 AND container_key = ?2 AND class = ?3) OR EXISTS (SELECT 1 FROM data_class_floors WHERE container_kind = ?1 AND container_key = ?2 AND level > 1)';
+      : 'NOT EXISTS (SELECT 1 FROM data_classes WHERE container_kind = ?1 AND container_key = ?2 AND class = ?3) OR EXISTS (SELECT 1 FROM data_class_floors WHERE container_kind = ?1 AND container_key = ?2 AND level > ?4)';
 
     await env.DB.batch([
       authorization.guard(),
@@ -119,7 +117,7 @@ export async function declassify(c: AppContext, input: {
       ...pageWrites,
       evidence.write,
       evidence.guard,
-      abortIf(env, expected, to === 'none' ? [kind, key] : [kind, key, to]),
+      abortIf(env, expected, to === 'none' ? [kind, key] : [kind, key, to, classLevel(to)]),
     ]);
   } catch {
     // As with data_class.set: the outcome of a failed batch is unknown, so do

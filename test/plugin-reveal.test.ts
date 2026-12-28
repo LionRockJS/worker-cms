@@ -143,6 +143,24 @@ it('stays hidden from a user who may not reveal personal data', async () => {
   expect(await show({ 'x-acting-user-id': String(VIEWER) })).toMatchObject(HIDDEN);
 });
 
+it('sends an spi field only to a signed-in user who may reveal, and logs it as spi', async () => {
+  const contentTypes = manifest.contentTypes as any;
+  contentTypes.blueprint.invitee.push('@id_no');
+  contentTypes.sensitiveFields.invitee.fields.id_no = { class: 'spi', search: 'exact', kind: 'id' };
+  clearConfigCache(); clearManifestCache();
+  await api('PUT', `/pages/${ada}`, { lect: { id_no: 'A1234567' } });
+  expect(await show(await as('admin'))).toMatchObject(HIDDEN);
+  await decide('approve');
+  const idNo = async (headers?: Record<string, string>) => (await show(headers)).lect.id_no;
+  // Neither the plugin alone nor a background job for the user is enough.
+  expect(await idNo()).toBe('***');
+  expect(await idNo(await as('admin', null))).toBe('***');
+  expect(await idNo(await as('contact_viewer_none'))).toBe('***');
+  await env.DB.prepare('DELETE FROM audit_events').run();
+  expect(await show(await as('admin'))).toMatchObject({ lect: { ...REAL.lect, id_no: 'A1234567' } });
+  expect((await env.DB.prepare("SELECT data_class FROM audit_events WHERE action = 'page.pii-reveal'").all()).results).toEqual([{ data_class: 'spi' }]);
+});
+
 it('logs each reveal', async () => {
   const reveals = async () => (await env.DB.prepare("SELECT acting_via, detail FROM audit_events WHERE action = 'page.pii-reveal'").all<Record<string, unknown>>()).results;
   const before = (await reveals()).length;

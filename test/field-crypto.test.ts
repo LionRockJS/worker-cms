@@ -183,16 +183,19 @@ describe('sensitive field declarations', () => {
     ['bad class', { guest: { fields: { email: { class: 'public' } } } }],
     ['bad search', { guest: { fields: { email: { class: 'pii', search: 'fuzzy' } } } }],
     ['bad kind', { guest: { fields: { email: { class: 'pii', kind: 'address' } } } }],
+    ['a class for containers only', { guest: { fields: { email: { class: 'confidential' } } } }],
+    ['SPI n-grams', { guest: { fields: { id_no: { class: 'spi', search: 'ngram' } } } }],
     ['PHI n-grams', { guest: { fields: { diagnosis: { class: 'phi', search: 'ngram' } } } }],
   ])('rejects %s', (_label, value) => {
     expect(() => parseSensitiveFields(value)).toThrow(expect.objectContaining({ code: 'sensitive_fields_invalid' }));
   });
 
-  it('never publishes PHI, even from a ciphertext type', () => {
+  it('never publishes SPI or PHI, even from a ciphertext type', () => {
     const [declaration] = Object.values(parseSensitiveFields({
-      guest: { publish: 'ciphertext', fields: { email: { class: 'pii' }, diagnosis: { class: 'phi' } } },
+      guest: { publish: 'ciphertext', fields: { email: { class: 'pii' }, id_no: { class: 'spi' }, diagnosis: { class: 'phi' } } },
     }));
     expect(fieldPublishMode(declaration, 'email')).toBe('ciphertext');
+    expect(fieldPublishMode(declaration, 'id_no')).toBe('strip');
     expect(fieldPublishMode(declaration, 'diagnosis')).toBe('strip');
   });
 

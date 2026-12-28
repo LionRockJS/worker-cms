@@ -5,7 +5,7 @@ import { prepareReadAudits } from '../../core/compliance/audit/read-classificati
 import type { PendingRead } from '../../core/compliance/audit/types';
 import type { PublishAdapter, PublishedTag, PublishSnapshot } from '../../contracts/publish';
 import { auditOutboundIntent } from '../../core/compliance/audit/outbound-audit';
-import { strongestClass, type DataClassMap } from '../../core/compliance/classification/model';
+import { publishable, strongestClass, type DataClassMap } from '../../core/compliance/classification/model';
 import { classificationPolicyFailureSql } from '../../core/compliance/classification/guards';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
@@ -77,8 +77,8 @@ export async function auditPublishTransfer(
   const groups = await prepareReadAudits(env, reads, actor, true, policy);
   // Recheck at transfer time as well as at the earlier publication gate.
   // Contributor classification records the destination; it does not grant an
-  // exception to the host's blanket prohibition on publishing PHI content.
-  if (groups.some(group => group.rows.some(row => row.dataClass === 'phi' && row.targetType !== 'plugin'))) {
+  // exception to the host's blanket prohibition on publishing confidential, SPI or PHI content.
+  if (groups.some(group => group.rows.some(row => !publishable(row.dataClass) && row.targetType !== 'plugin'))) {
     throw new Error('Regulated publication refused');
   }
   for (const group of groups) await writeBackgroundAuditRows(env, group.rows, group.actor, true);

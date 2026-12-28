@@ -82,7 +82,7 @@ it('rechecks a moved ancestor outside the tag mutation snapshot at commit', asyn
 it('advances the policy generation for an authorized classified taxonomy rename and retains PHI',async()=>{
   await classify('taxonomy','old');const before=(await env.DB.prepare('SELECT version FROM classification_policy_version').first<{version:number}>())!.version;
   expect((await call('taxUpdate')).status).toBe(302);const event=(await events())[0];expect(event.data_class).toBe('phi');expect(JSON.parse(String(event.detail))).toMatchObject({classification_policy_version_before:before,classification_policy_version:before+1,moved_tag_ids:[10020,10021]});
-  expect(await env.DB.prepare("SELECT level FROM data_class_floors WHERE container_kind='taxonomy' AND container_key='renamed'").first()).toEqual({level:2});
+  expect(await env.DB.prepare("SELECT level FROM data_class_floors WHERE container_kind='taxonomy' AND container_key='renamed'").first()).toEqual({level:40});
 });
 it('rolls back a classified taxonomy rename if its receipt revokes the session',async()=>{
   await classify('taxonomy','old');
@@ -106,17 +106,17 @@ it('uses the UUID of a new tag for publication and for local evidence',async()=>
   expect(await env.PUBLISHED_DB.prepare('SELECT slug FROM tags WHERE uuid=?').bind(tag!.uuid).first()).toEqual({slug:'created'});
 });
 it('keeps UUID-floor classification after deleting the final live and trash tag links',async()=>{
-  await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('page-uuid-live',2),('page-uuid-trash',2)").run();expect((await call('tagDelete')).status).toBe(302);expect((await events())[0].data_class).toBe('phi');expect((await env.DB.prepare('SELECT level FROM page_sensitivity_floors').all()).results).toHaveLength(2);
+  await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('page-uuid-live',40),('page-uuid-trash',40)").run();expect((await call('tagDelete')).status).toBe(302);expect((await events())[0].data_class).toBe('phi');expect((await env.DB.prepare('SELECT level FROM page_sensitivity_floors').all()).results).toHaveLength(2);
 });
 it('produces no new event for identical tag weights',async()=>{expect((await call('weights')).status).toBe(200);const before=await events();expect((await call('weights')).status).toBe(200);expect(await events()).toEqual(before);});
 it('keeps regulated taxonomy writes contained',async()=>{expect((await call('tagUpdate',{REGULATED_MODE:'true'})).status).toBe(503);expect(await events()).toEqual([]);});
 it.each(['tag-write','tag-delete','orphan','child','floor','link'])('rolls back partial relationship or state writes: %s',async failure=>{
-  if(failure==='floor')await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('page-uuid-live',2)").run();
+  if(failure==='floor')await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('page-uuid-live',40)").run();
   const before=await state();const sql=failure==='tag-write'?"BEFORE UPDATE ON tags WHEN OLD.id=10020 BEGIN SELECT RAISE(IGNORE); END"
     :failure==='tag-delete'?"BEFORE DELETE ON tags WHEN OLD.id=10020 BEGIN SELECT RAISE(IGNORE); END"
     :failure==='orphan'?"BEFORE UPDATE ON tags WHEN OLD.taxonomy_slug='old' AND NEW.taxonomy_slug IS NULL BEGIN SELECT RAISE(IGNORE); END"
     :failure==='child'?"BEFORE UPDATE ON tags WHEN OLD.parent_tag=10020 AND NEW.parent_tag IS NULL BEGIN SELECT RAISE(IGNORE); END"
-    :failure==='floor'?"AFTER INSERT ON audit_events WHEN NEW.action='tag.delete' BEGIN UPDATE page_sensitivity_floors SET level=1 WHERE uuid='page-uuid-live'; END"
+    :failure==='floor'?"AFTER INSERT ON audit_events WHEN NEW.action='tag.delete' BEGIN UPDATE page_sensitivity_floors SET level=10 WHERE uuid='page-uuid-live'; END"
     :"AFTER INSERT ON audit_events WHEN NEW.action='tag.update' BEGIN INSERT INTO page_tags(id,page_id,tag_id) VALUES (3,10030,10020); END";
   await env.DB.prepare(`CREATE TRIGGER ${fault} ${sql}`).run();const operation=failure==='orphan'?'taxDelete':failure==='tag-write'||failure==='link'?'tagUpdate':'tagDelete';
   expect((await call(operation)).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);

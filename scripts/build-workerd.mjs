@@ -48,8 +48,8 @@ const { workerOptions } = unstable_getMiniflareWorkerOptions("wrangler.toml");
 const localViews = localPluginViewsOptions();
 workerOptions.serviceBindings = { ...workerOptions.serviceBindings, ...localViews.serviceBindings };
 workerOptions.bindings = { ...workerOptions.bindings, ...localViews.bindings };
-const { MAX_UPLOAD_MB, SECURITY_TXT_CONTACT, SECURITY_TXT_EXPIRES } = process.env;
-for (const [key, value] of Object.entries({ MAX_UPLOAD_MB, SECURITY_TXT_CONTACT, SECURITY_TXT_EXPIRES })) {
+const { MAX_UPLOAD_MB, MAX_IMPORT_CHANGES, FLAT_KEY_SWEEP, SECURITY_TXT_CONTACT, SECURITY_TXT_EXPIRES } = process.env;
+for (const [key, value] of Object.entries({ MAX_UPLOAD_MB, MAX_IMPORT_CHANGES, FLAT_KEY_SWEEP, SECURITY_TXT_CONTACT, SECURITY_TXT_EXPIRES })) {
   if (value !== undefined) workerOptions.bindings[key] = value;
 }
 workerOptions.r2Buckets = { ...workerOptions.r2Buckets, ...localAuditBucketOptions().r2Buckets };

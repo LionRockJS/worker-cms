@@ -11,6 +11,7 @@ import { asFiniteNumber, asPositiveSafeInteger, coerceLect, hasSubmittedValue } 
 import { isUuid, uuidRefs } from '../../../core/db/uuid-refs';
 import { emitPluginHooks } from './hooks';
 import { blueprintToLect } from '../../../core/pages/lect/blueprint';
+import { canonicalLect } from '../../../core/pages/lect/groups';
 import { mergeLects, stringifyLect } from '../../../core/pages/lect/storage';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
@@ -84,7 +85,7 @@ export function prepareCreateInput(
     withDraftMetadata(
       mergeLects(
         blueprintToLect(pageType, config.blueprint, config.defaultLanguage),
-        coerceLect(input.lect),
+        canonicalLect(config, pageType, coerceLect(input.lect)),
       ),
       0,
     ),

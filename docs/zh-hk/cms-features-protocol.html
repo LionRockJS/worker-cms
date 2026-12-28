@@ -214,7 +214,7 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
 <tr><td data-l="副檔名"><code>zip</code></td><td data-l="儲存類型"><code>application/zip</code></td><td data-l="亦可能傳送為"><code>application/x-zip-compressed</code></td><td data-l="起始位元組（十六進制）"></td></tr>
 <tr><td data-l="副檔名"><code>woff2</code></td><td data-l="儲存類型"><code>font/woff2</code></td><td data-l="亦可能傳送為"></td><td data-l="起始位元組（十六進制）"></td></tr></tbody></table></div>
 <ul>
-<li>CMS <strong>不得</strong>接受 <code>html</code>、<code>svg</code> 或 <code>xml</code>，亦不接受任何其他可載有指令碼的格式。</li>
+<li>CMS <strong>不得</strong>接受 <code>html</code>、<code>svg</code> 或 <code>xml</code>，亦<strong>不得</strong>接受任何其他會讓瀏覽器在提供該檔案的 origin 上執行其指令碼的格式。</li>
 <li>如瀏覽器傳送了類型，它<strong>必須</strong>是儲存類型，或第三欄所列的類型。沒有傳送類型亦可。</li>
 <li>CMS <strong>必須</strong>儲存本表所列的類型，永遠不採用所傳送的類型。</li>
 <li>如本表列有起始位元組，則<strong>必須</strong>相符。</li>
@@ -394,7 +394,7 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
 <ul>
 <li><code>format</code> 及 <code>version</code> <strong>必須</strong>與此完全相同。<code>sections</code> <strong>必須</strong>是由陣列組成的物件。任何其他檔案，CMS <strong>必須</strong>整份拒絕。</li>
 <li><code>exportedAt</code> 及 <code>source</code> 供人閱讀。CMS <strong>不得</strong>據此作任何決定。</li>
-<li><code>classification</code> 為<strong>選用</strong>：<code>none</code>、<code>PII</code> 或 <code>PHI</code>，表示檔案的敏感程度。</li>
+<li><code>classification</code> 為<strong>選用</strong>：<code>none</code>、<code>PII</code>、<code>CONFIDENTIAL</code>、<code>SPI</code> 或 <code>PHI</code>，表示檔案的敏感程度。</li>
 <li>檔案最大為 2,000,000 位元組。較大的匯出會分成多個檔案，每個均為完整檔案，<code>exportedAt</code> 相同，並按次序匯入。</li>
 </ul>
 <h3 id="92-部分"><a href="#92-部分"><span class="n">9.2</span> 部分</a></h3>
@@ -441,7 +441,7 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
 <tr><td data-l="欄位"><code>event_id</code></td><td data-l="意思">在每份副本中均保持不變的 UUID</td></tr>
 <tr><td data-l="欄位"><code>occurred_at</code></td><td data-l="意思">ISO 8601，採用 UTC，精確至毫秒</td></tr>
 <tr><td data-l="欄位"><code>event_class</code></td><td data-l="意思"><code>auth</code>、<code>read</code>、<code>mutation</code>、<code>export</code> 或 <code>admin</code></td></tr>
-<tr><td data-l="欄位"><code>data_class</code></td><td data-l="意思"><code>none</code>、<code>pii</code> 或 <code>phi</code>：所涉及的最敏感資料</td></tr>
+<tr><td data-l="欄位"><code>data_class</code></td><td data-l="意思"><code>none</code>、<code>pii</code>、<code>confidential</code>、<code>spi</code> 或 <code>phi</code>，按此次序：所涉及的最敏感資料</td></tr>
 <tr><td data-l="欄位"><code>retention_class</code></td><td data-l="意思">規定保存多久的規則名稱</td></tr>
 <tr><td data-l="欄位"><code>action</code></td><td data-l="意思">例如 <code>page.update</code>：對象種類、一點、所做的事</td></tr>
 <tr><td data-l="欄位"><code>outcome</code></td><td data-l="意思"><code>success</code>、<code>denied</code> 或 <code>error</code></td></tr>
@@ -521,7 +521,7 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
     {
       <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;tags&quot;</i>: [<i class="s">4</i>, <i class="s">9</i>],
       <i class="k">&quot;lect&quot;</i>: {
-        <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;88&quot;</i> }, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>,
+        <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11&quot;</i> }, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>,
         <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Spring charity gala&quot;</i>, <i class="k">&quot;fr&quot;</i>: <i class="s">&quot;Bal de printemps&quot;</i> },
         <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Ada Lovelace&quot;</i> } }, { <i class="k">&quot;_weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Grace Hopper&quot;</i> } }],
         <i class="k">&quot;days&quot;</i>: [
@@ -552,7 +552,7 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A backslash with the full path&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;c:\\fun&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;motto.en&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;autumn-fair&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Not the form in JSON&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;\&quot;en\&quot;&quot;</i> }], <i class="k">&quot;result&quot;</i>: [] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A long term&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;ada lovelace grace hopper opening panel closing remarks&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
-    { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A pointer&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;88&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;_pointers.venue&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
+    { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A pointer&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;_pointers.venue&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A number&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;120&quot;</i>, <i class="k">&quot;path&quot;</i>: <i class="s">&quot;seats&quot;</i> }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;autumn-fair&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;All tags of one criterion&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;AND&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;tags&quot;</i>: [<i class="s">4</i>, <i class="s">9</i>] }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
     { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A term and a tag in one criterion&quot;</i>, <i class="k">&quot;operator&quot;</i>: <i class="s">&quot;OR&quot;</i>, <i class="k">&quot;criteria&quot;</i>: [{ <i class="k">&quot;term&quot;</i>: <i class="s">&quot;gala&quot;</i>, <i class="k">&quot;tags&quot;</i>: [<i class="s">4</i>] }], <i class="k">&quot;result&quot;</i>: [<i class="s">&quot;spring-gala&quot;</i>] },
@@ -733,7 +733,7 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
 <li>它亦為自己的畫面，在 <code>/media-preview/&lt;key&gt;</code> 提供圖片的小型 WebP 版本。私有檔案在 <code>/admin/media/&lt;key&gt;</code>，並需要 <code>media:regulated</code>。</li>
 <li>它每 5 分鐘收取經常性費用，每次最多 25 項。如插件沒有回應，一小時後再試。</li>
 <li>它以每步 100 個頁面執行批量操作。在插件動作之中，它只擱置 <code>events</code> 插件中複製及刪除活動的動作。</li>
-<li>匯入每步最多作 25 項更改。使用者重複執行，直至沒有餘下項目。</li>
+<li>匯入每步最多作 25 項更改，並重複執行，直至沒有餘下項目。<code>MAX_IMPORT_CHANGES</code> 可更改數目。</li>
 <li>它把審計事件封存於 Cloudflare R2，每個區段最多 1000 個。</li>
 </ul>
 </main>

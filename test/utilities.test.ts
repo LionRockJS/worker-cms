@@ -39,7 +39,7 @@ describe('lect utilities', () => {
     expect(getLectScalar({ name: {} } as never, 'name')).toBe('');
   });
 
-  it('maps form field names into nested lect paths, items, pointers, and blocks', () => {
+  it('maps form field names into lect fields, items, pointers, and blocks', () => {
     const lect = postToLect({
       '@published': 'true',
       '*parent': '42',
@@ -57,7 +57,7 @@ describe('lect utilities', () => {
       published: 'true',
       _pointers: { parent: '42' },
       title: { en: 'Hello', 'zh-hant': '你好' },
-      link: { url: { en: '/hello' } },
+      link__url: { en: '/hello' },
       items: [{
         kind: 'primary',
         name: { en: 'First item' },

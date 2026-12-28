@@ -35,7 +35,7 @@ import { publishedPageKeys, publishLectRules, publishProjector, sealedFields, ty
 import { regulatedPages } from '../../core/compliance/regulated/pages';
 import { auditPublishTransfer, auditWithdrawal, sendPublicationDelivery, PublicationDispatchRefusedError, withdrawalReads, type WithdrawalRead } from './audit';
 import type { AuditActor } from '../../core/compliance/audit/types';
-import { classFor } from '../../core/compliance/classification/model';
+import { classFor, publishable } from '../../core/compliance/classification/model';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { inventoried } from '../../core/compliance/regulated/profile';
 import { auditLiveReads } from './read-audit';
@@ -537,7 +537,7 @@ export async function publishTagsToTargets(
   if (found.some(tag => !inventoried(env, 'taxonomy', tag.taxonomy_slug ?? 'default'))) {
     return { ...refusal('classification_unavailable'), count: 0 };
   }
-  const tags = found.filter(tag => classFor(classes, 'taxonomy', tag.taxonomy_slug ?? 'default') !== 'phi');
+  const tags = found.filter(tag => publishable(classFor(classes, 'taxonomy', tag.taxonomy_slug ?? 'default')));
   const refusedCount = found.length - tags.length;
   if (refusedCount && !tags.length) return { ...refusal('regulated'), count: 0, refusedCount };
   if (!tags.length) return { targets, failures: [], count: 0 };

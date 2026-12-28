@@ -94,7 +94,7 @@ All paths below are relative to `/__cms`. JSON requests should send
 | `DELETE /pages/:id` | Move a scoped page to trash and attempt publication withdrawal separately. |
 | `DELETE /pages/batch` | Body `{ ids: [...] }`. Trash a bounded set of scoped pages. |
 | `DELETE /pages/children` | Select by `page_type` and `parent_page_id` or pointer filters. Returns `trashed` and `done`; repeat while `done` is false. Published copies are not withdrawn by this endpoint. |
-| `GET /content-meta` | Readable page types, languages, default language, taxonomy names/slugs, searchable `path_specs` and `sensitive_fields` (PII/PHI lect paths per type, e.g. `email[*].email`); optional `types` filter. `tags=<taxonomy slug>,…` adds the `tags` of those taxonomies (`id`, `name`, `taxonomy_slug`). |
+| `GET /content-meta` | Readable page types, languages, default language, taxonomy names/slugs, searchable `path_specs` and `sensitive_fields` (PII/SPI/PHI lect paths per type, e.g. `email[*].email`); optional `types` filter. `tags=<taxonomy slug>,…` adds the `tags` of those taxonomies (`id`, `name`, `taxonomy_slug`). |
 | `POST /taxonomies/ensure` | Body `{ names: [name, ...] }`. Returns `{ taxonomies: [{ name, slug }, ...] }` for up to 100 names. Declare `"capabilities": ["taxonomy:create"]` in the manifest and approve **Create taxonomies** under **Plugins → Page types**. Existing taxonomies are reused by exact name. |
 | `POST /tags/ensure` | Body `{ tags: [{ taxonomy, name }, ...] }`. Find or create tags by taxonomy slug and name; requires write scope. |
 | `GET /limits` | Effective declared quotas and usage. Supply `page_id` for parent usage or `pointer_value` for pointer usage; otherwise scoped usage is `null`. |
@@ -148,6 +148,9 @@ values, for example to send email, can ask for them per page type:
 - If the plugin sends data on a schedule, let only users with `pii:reveal` choose what
   is sent and where. Its pages can also be edited in the CMS, so sign those settings
   on save and check them before each run, as Event Actions does.
+- Fields labelled `spi` are shown only on a call that forwards the token of a signed-in
+  user with `pii:reveal`. A cron run or a background job, also one for a user, gets
+  `***`.
 - Fields labelled `phi` always stay `***`. `x-mask-style: partial` still masks.
 - Keep handling `***`: the approval can be revoked, and not every user may see the
   values. Two masked records are not the same person.

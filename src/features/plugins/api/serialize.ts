@@ -17,7 +17,8 @@ import { revealedTypes } from './reveal';
 // ── Serialization ─────────────────────────────────────────────────────────────
 
 /** Page-type scope alone never authorizes cleartext: only types an administrator
- * approved for it are sent as they are (reveal.ts), and health data never is.
+ * approved for it are sent as they are (reveal.ts), `spi` fields only to a
+ * signed-in user, and health data never is.
  *
  * Contact values are MASK, which no plugin can take for an address. A plugin
  * that refuses masked addresses itself may send `x-mask-style: partial` to show
@@ -26,21 +27,23 @@ export async function openPluginPages<T extends Pick<Page, 'id' | 'uuid' | 'page
   if (!rows.length) return rows;
   const partial = c.req.header('x-mask-style') === 'partial';
   const fields = await LectFieldCrypto.forEnv(c.env);
-  const revealed = partial ? new Set<string>() : await revealedTypes(c, auth, rows.map(row => row.page_type));
-  const shown: T[] = [];
+  const { types: revealed, upTo } = partial ? { types: new Set<string>(), upTo: 'pii' as const } : await revealedTypes(c, auth, rows.map(row => row.page_type));
+  const shown = { pii: [] as T[], spi: [] as T[] };
   const opened = await Promise.all(rows.map(async row => {
     const reveal = revealed.has(row.page_type ?? '');
-    const viewed = await fields.open({ pageType: row.page_type, pageUuid: row.uuid, lect: row.lect }, reveal && 'pii');
+    const viewed = await fields.open({ pageType: row.page_type, pageUuid: row.uuid, lect: row.lect }, reveal && upTo);
     const contacts = maskLectContactFields(safeParseLect(viewed.lect), partial);
     if (reveal) {
-      if (contacts.hasContactFields || viewed.sensitive) shown.push(row);
+      if (contacts.hasContactFields || viewed.sensitive) shown[viewed.opened === 'spi' ? 'spi' : 'pii'].push(row);
       return viewed.sensitive ? { ...row, lect: viewed.lect } : row;
     }
     if (contacts.hasContactFields) return { ...row, name: partial ? maskPrivateValue(row.name, 'name') : MASK, slug: MASK, lect: stringifyLect(contacts.lect) };
     return viewed.sensitive ? { ...row, lect: viewed.lect } : row;
   }));
   // Logged even where the page type is not classified as personal data yet.
-  recordPageReads('page.pii-reveal', shown, { actor: pluginReadActor(c, auth.pluginId), minimumClass: 'pii' });
+  for (const minimumClass of ['pii', 'spi'] as const) {
+    recordPageReads('page.pii-reveal', shown[minimumClass], { actor: pluginReadActor(c, auth.pluginId), minimumClass });
+  }
   return opened;
 }
 

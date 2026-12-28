@@ -363,6 +363,7 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
     <i class="k">&quot;publish&quot;</i>: <i class="s">&quot;strip&quot;</i>,
     <i class="k">&quot;fields&quot;</i>: {
       <i class="k">&quot;email&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;pii&quot;</i>, <i class="k">&quot;search&quot;</i>: <i class="s">&quot;exact&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;email&quot;</i> },
+      <i class="k">&quot;id_no&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;spi&quot;</i>, <i class="k">&quot;search&quot;</i>: <i class="s">&quot;exact&quot;</i>, <i class="k">&quot;kind&quot;</i>: <i class="s">&quot;id&quot;</i> },
       <i class="k">&quot;visits[*].note&quot;</i>: { <i class="k">&quot;class&quot;</i>: <i class="s">&quot;phi&quot;</i> }
     }
   }
@@ -370,16 +371,17 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
 <div class="scroll"><table class="pair"><thead><tr><th>鍵</th><th>值</th></tr></thead>
 <tbody><tr><td data-l="鍵"><code>publish</code></td><td data-l="值"><code>strip</code>（預設）或 <code>ciphertext</code></td></tr>
 <tr><td data-l="鍵"><code>fields</code></td><td data-l="值">1 至 64 個 lect 路徑，最多四段，其中 <code>[*]</code> 表示可重複欄位</td></tr>
-<tr><td data-l="鍵"><code>class</code></td><td data-l="值"><code>pii</code> 或 <code>phi</code></td></tr>
-<tr><td data-l="鍵"><code>search</code></td><td data-l="值"><code>none</code>（預設）、<code>exact</code>、<code>ngram</code> 或 <code>exact+ngram</code>。<code>phi</code> 只容許 <code>none</code> 及 <code>exact</code></td></tr>
+<tr><td data-l="鍵"><code>class</code></td><td data-l="值"><code>pii</code>：個人資料，例如電郵地址。<code>spi</code>：敏感個人資料，例如身分證明文件號碼、宗教或銀行帳戶。<code>phi</code>：健康資料</td></tr>
+<tr><td data-l="鍵"><code>search</code></td><td data-l="值"><code>none</code>（預設）、<code>exact</code>、<code>ngram</code> 或 <code>exact+ngram</code>。<code>spi</code> 及 <code>phi</code> 只容許 <code>none</code> 及 <code>exact</code></td></tr>
 <tr><td data-l="鍵"><code>kind</code></td><td data-l="值"><code>text</code>、<code>name</code>、<code>email</code>、<code>phone</code> 或 <code>id</code></td></tr></tbody></table></div>
-<p>支援儲存保護的主機<strong>必須</strong>加密這些欄位，<strong>必須</strong>在 API 讀取時遮蔽它們，並且<strong>必須</strong>永不發佈 <code>phi</code>。不支援的主機<strong>必須</strong>拒絕該 manifest 或警告管理員。它<strong>不得</strong>不作聲地忽略該宣告。</p>
+<p>支援儲存保護的主機<strong>必須</strong>加密這些欄位，<strong>必須</strong>在 API 讀取時遮蔽它們，並且<strong>必須</strong>永不發佈 <code>spi</code> 或 <code>phi</code>。不支援的主機<strong>必須</strong>拒絕該 manifest 或警告管理員。它<strong>不得</strong>不作聲地忽略該宣告。</p>
+<p><code>spi</code> 是在版本 1 首次發表之後加入的。不認識某個類別的主機<strong>必須</strong>拒絕該 manifest，因此插件<strong>應</strong>在其主機支援之後才使用 <code>spi</code>，在此之前使用 <code>phi</code>。</p>
 <p>只有在插件有回應時才能取得 manifest，而插件可隨時更改它。兩種情況都不可令資料外洩，因此主機<strong>必須</strong>為每個自有類型保存自己的一份 <code>publishLect</code> 及 <code>sensitiveFields</code> 副本：</p>
 <ul>
 <li>當插件無法連接或已停用，或不再宣告該類型時，主機<strong>必須</strong>採用該副本。</li>
 <li>如主機沒有某個插件可寫入類型的副本，亦無法判斷該插件是否擁有它，則<strong>必須</strong>拒絕發佈該類型的頁面。</li>
 <li>新增或收緊的標示即時生效。</li>
-<li>移除或放寬的標示，在管理員批准之前<strong>不得</strong>生效（<a href="#63-批准">6.3</a>）。放寬是指由 <code>phi</code> 改為 <code>pii</code>，或由 <code>strip</code> 改為 <code>ciphertext</code>。</li>
+<li>移除或放寬的標示，在管理員批准之前<strong>不得</strong>生效（<a href="#63-批准">6.3</a>）。放寬是指按 <code>pii</code>、<code>spi</code>、<code>phi</code> 的次序，由較後的類別改為較前的類別，或由 <code>strip</code> 改為 <code>ciphertext</code>。</li>
 </ul>
 <p><code>publishLect</code> 的變更毋須批准即可生效。</p>
 <h3 id="58-租戶變數"><a href="#58-租戶變數"><span class="n">5.8</span> 租戶變數</a></h3>
@@ -560,6 +562,7 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
 <li>適用於任何頁面類型的插件，例如匯出工具，<strong>可</strong>請求 <code>reveal:*</code>。主機隨後提供每個頁面類型以供批准。它<strong>不得</strong>提供或接受對 <code>reveal:*</code> 本身的批准，因此每個類型仍是獨立的決定。</li>
 <li><code>reveal:*</code> 是在版本 1 首次發表之後加入的。不認識它的主機不會提供任何選項，而有關值會保持遮蔽。</li>
 <li>對已批准的類型，主機在每個頁面回應中，按儲存的原樣傳送姓名、電郵地址、電話號碼及類別為 <code>pii</code> 的已標示欄位。類別為 <code>phi</code> 的欄位<strong>必須</strong>保持遮蔽。</li>
+<li>類別為 <code>spi</code> 的欄位，單有批准並不足夠。只有在 <code>x-acting-user-token</code> 證明了一位擁有 <code>pii:reveal</code> 的使用者，<strong>並且</strong>指明其工作階段時，主機才傳送它們。對於背景工作，它們<strong>必須</strong>保持遮蔽，即使該工作指明了使用者。</li>
 <li>如請求指明行事使用者，主機亦<strong>必須</strong>檢查該使用者。只有在 <code>x-acting-user-token</code> 證明了該使用者，而該使用者擁有 <code>pii:reveal</code> 時，才傳送真實值。單獨的 <code>x-acting-user-id</code> 不是證明，因此有關值保持遮蔽。</li>
 <li>沒有指明使用者的請求，是背景工作或公開頁面。這時只由批准決定。</li>
 <li>在沒有使用者的情況下傳送真實值的插件，例如按排程傳送，<strong>必須</strong>確保傳送甚麼及送往何處是由擁有 <code>pii:reveal</code> 的人選定。否則不可看到該等值的使用者便可令它們送到自己手上。</li>
@@ -1123,7 +1126,7 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
 <tr><td data-l="欄位名稱"><code>.speakers[0]*company</code></td><td data-l="寫入至">可重複欄位項目的指標</td></tr>
 <tr><td data-l="欄位名稱"><code>.days[0].slots[1]@time</code></td><td data-l="寫入至">巢狀的可重複欄位</td></tr>
 <tr><td data-l="欄位名稱"><code>#0.body|en</code></td><td data-l="寫入至">區塊 0 的欄位</td></tr></tbody></table></div>
-<p>在表單中，可重複欄位最多巢狀兩層。沒有語言後綴時，值會寫入表單的 <code>language</code>。名稱中的雙底線表示巢狀，如 <a href="#83-blueprint-條目">8.3</a> 所述。主機按 <a href="#84-合併規則">8.4</a> 的規則把提交的內容合併到已儲存的 lect。因此顯示可重複欄位的表單，<strong>必須</strong>提交其所有項目。</p>
+<p>在表單中，可重複欄位最多巢狀兩層。沒有語言後綴時，值會寫入表單的 <code>language</code>。雙底線是名稱的一部分，因此 <code>.link__label|en</code> 會寫入 <code>link__label.en</code>。主機按 <a href="#84-合併規則">8.4</a> 的規則把提交的內容合併到已儲存的 lect。因此顯示可重複欄位的表單，<strong>必須</strong>提交其所有項目。</p>
 <h2 id="15-錯誤限制及重試"><a href="#15-錯誤限制及重試"><span class="n">15.</span> 錯誤、限制及重試</a></h2>
 <h3 id="151-錯誤格式"><a href="#151-錯誤格式"><span class="n">15.1</span> 錯誤格式</a></h3>
 <p>來自 <code>/__cms</code> 的每個錯誤都是 JSON，並有固定的、可供機器讀取的代碼：</p>

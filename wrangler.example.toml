@@ -139,6 +139,15 @@ simple = { limit = 30, period = 60 }
 # Optional per-file limit in whole MiB for editor and plugin uploads (default 25).
 # MAX_UPLOAD_MB = "50"
 
+# Optional number of changes a settings import makes per request (default 25).
+# Lower it if imports reach the Worker's limits.
+# MAX_IMPORT_CHANGES = "10"
+
+# Pages saved by an older CMS hold grouped fields as "link": { "label": ... }.
+# Scheduled maintenance logs how many there are. Set this to store them, and
+# their published copies, as "link__label". Back up both databases first.
+# FLAT_KEY_SWEEP = "true"
+
 # Optional /.well-known/security.txt. Replace both examples and renew before expiry.
 # Use a monitored mailto: or HTTPS contact and a future UTC timestamp.
 # SECURITY_TXT_CONTACT="mailto:security@example.org"

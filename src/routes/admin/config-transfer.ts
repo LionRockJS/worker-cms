@@ -28,7 +28,13 @@ import { tagsSection } from './config-transfer/tags';
 import { taxonomiesSection } from './config-transfer/taxonomy';
 
 /** Changes applied per request; D1 calls per change are bounded, the total is not. */
-export const MAX_CHANGES_PER_REQUEST = 25;
+export const DEFAULT_IMPORT_CHANGES = 25;
+
+export function maxImportChanges(env: Pick<Env, 'MAX_IMPORT_CHANGES'>): number {
+  const value = String(env.MAX_IMPORT_CHANGES ?? '').trim();
+  const changes = Number(value);
+  return /^\d+$/.test(value) && changes > 0 && Number.isSafeInteger(changes) ? changes : DEFAULT_IMPORT_CHANGES;
+}
 
 /** Every section this CMS can export or import, in apply order. */
 export function configTransferSections(): ConfigTransferSection[] {
@@ -81,7 +87,7 @@ async function previewSections(c: AppContext, bundle: ConfigTransferBundle): Pro
 /** Applies planned changes section by section, re-planning each section after
  *  the previous one so later sections see what earlier ones created. */
 export async function applyConfigBundle(c: AppContext, bundle: ConfigTransferBundle, selected: ReadonlySet<string>,
-  budget = MAX_CHANGES_PER_REQUEST): Promise<ConfigTransferResult> {
+  budget = maxImportChanges(c.env)): Promise<ConfigTransferResult> {
   assertRegulatedWritesAllowed(c.env);
   const result: ConfigTransferResult = { applied: 0, remaining: 0, failed: [], stopped: '' };
   const attemptId = crypto.randomUUID();

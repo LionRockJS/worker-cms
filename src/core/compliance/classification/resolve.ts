@@ -2,13 +2,9 @@ import type { Env } from '../../../types';
 import { requestContext } from '../../http/request-context';
 import { recordAuditOutage } from '../audit/audit-outages';
 import { classificationVersionSchemaFailureSql, sensitivitySchemaFailureSql } from './guards';
-import { CONTAINER_KINDS, type ContainerKind, type DataClass, type DataClassMap } from './model';
+import { CONTAINER_KINDS, classAtLevelSql, classLevel, isDataClass, type ContainerKind, type DataClass, type DataClassMap } from './model';
 
 const EMPTY: DataClassMap = { exact: new Map(), prefixes: [], size: 0, ok: false };
-
-function isDataClass(value: string): value is DataClass {
-  return value === 'pii' || value === 'phi';
-}
 
 /** Resolves the classification map, cached for the rest of this request. */
 export async function resolveDataClasses(env: Env, fresh = false, reportFailure = true): Promise<DataClassMap> {
@@ -19,7 +15,7 @@ export async function resolveDataClasses(env: Env, fresh = false, reportFailure 
   let ok = true;
   const rows = await env.DB.prepare(`WITH policy AS (
     SELECT container_kind, container_key, class FROM data_classes
-    UNION ALL SELECT container_kind, container_key, CASE level WHEN 2 THEN 'phi' WHEN 1 THEN 'pii' ELSE 'invalid' END FROM data_class_floors
+    UNION ALL SELECT container_kind, container_key, ${classAtLevelSql('level')} FROM data_class_floors
     UNION ALL SELECT 'table', 'sensitivity_schema', 'invalid' WHERE ${sensitivitySchemaFailureSql}
     UNION ALL SELECT 'table', 'classification_version_schema', 'invalid' WHERE ${classificationVersionSchemaFailureSql}
   ) SELECT p.container_kind, p.container_key, p.class, v.version
@@ -42,7 +38,7 @@ export async function resolveDataClasses(env: Env, fresh = false, reportFailure 
     }
     const id = `${row.container_kind}:${row.container_key}`;
     const previous = effective.get(id);
-    if (!previous || row.class === 'phi') effective.set(id, { kind: row.container_kind as ContainerKind, key: row.container_key, class: row.class });
+    if (classLevel(row.class) > classLevel(previous?.class)) effective.set(id, { kind: row.container_kind as ContainerKind, key: row.container_key, class: row.class });
   }
   for (const row of effective.values()) {
     map.size++;
@@ -53,7 +49,7 @@ export async function resolveDataClasses(env: Env, fresh = false, reportFailure 
     }
   }
   // Stable specificity order for grouped evidence; protection uses the highest
-  // matching class so a narrower prefix cannot lower an older PHI boundary.
+  // matching class so a narrower prefix cannot lower an older, stricter boundary.
   map.prefixes.sort((a, b) => b.key.length - a.key.length);
 
   if (!map.ok && reportFailure) await recordAuditOutage(env, 'classification');

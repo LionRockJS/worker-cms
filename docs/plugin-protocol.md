@@ -1,5 +1,9 @@
 # CMS Plugin Protocol
 
+> **Moved.** This protocol is now maintained in
+> [worker-cms-protocol](https://github.com/LionRockJS/worker-cms-protocol/blob/main/en/plugin-protocol.md) ([read it online](https://lionrockjs.github.io/worker-cms-protocol/en/plugin-protocol.html)).
+> Make changes there. This copy stays for this repository's tests and tools.
+
 **Version:** 1 (draft)
 **Status:** Draft for publication
 **Reference host:** Worker CMS (this repository)
@@ -399,7 +403,7 @@ publishes pages of the type, see the publish protocol,
 [section 11](cms-publish-protocol.md#11-submissions). The type stays a submission type
 until an admin changes that, also when the plugin stops declaring it.
 
-`sensitiveFields` declares personal or health data in owned types:
+`sensitiveFields` declares personal, sensitive personal or health data in owned types:
 
 ```json
 {
@@ -407,6 +411,7 @@ until an admin changes that, also when the plugin stops declaring it.
     "publish": "strip",
     "fields": {
       "email": { "class": "pii", "search": "exact", "kind": "email" },
+      "id_no": { "class": "spi", "search": "exact", "kind": "id" },
       "visits[*].note": { "class": "phi" }
     }
   }
@@ -417,14 +422,18 @@ until an admin changes that, also when the plugin stops declaring it.
 | --- | --- |
 | `publish` | `strip` (default) or `ciphertext` |
 | `fields` | 1 to 64 lect paths, up to four segments, where `[*]` marks a repeatable |
-| `class` | `pii` or `phi` |
-| `search` | `none` (default), `exact`, `ngram` or `exact+ngram`. `phi` allows only `none` and `exact` |
+| `class` | `pii`: personal, such as an email. `spi`: sensitive personal, such as an identity document number, religion or bank account. `phi`: health |
+| `search` | `none` (default), `exact`, `ngram` or `exact+ngram`. `spi` and `phi` allow only `none` and `exact` |
 | `kind` | `text`, `name`, `email`, `phone` or `id` |
 
 A host that supports protection at rest MUST encrypt these fields, MUST mask them
-in API reads, and MUST never publish `phi`. A host that does not support it MUST
-refuse the manifest or warn the admin. It MUST NOT ignore the declaration
+in API reads, and MUST never publish `spi` or `phi`. A host that does not support
+it MUST refuse the manifest or warn the admin. It MUST NOT ignore the declaration
 silently.
+
+`spi` was added after version 1 was first published. A host that does not know a
+class MUST refuse the manifest, so a plugin SHOULD use `spi` only once its hosts
+support it, and `phi` until then.
 
 A manifest is only there while the plugin answers, and the plugin can change it at
 any time. Neither may expose data, so a host MUST keep its own copy of
@@ -436,7 +445,8 @@ any time. Neither may expose data, so a host MUST keep its own copy of
   the plugin owns it, it MUST refuse to publish pages of that type.
 - A label that is added or made stricter takes effect at once.
 - A label that is removed or made weaker MUST NOT take effect until an admin
-  approves it (6.3). Weaker means `phi` to `pii`, or `strip` to `ciphertext`.
+  approves it (6.3). Weaker means a class later to
+  earlier in the order `pii`, `spi`, `phi`, or `strip` to `ciphertext`.
 
 A change to `publishLect` takes effect without approval.
 
@@ -832,6 +842,9 @@ addresses. Such a plugin requests `reveal:` followed by a page type, for example
 - For an approved type the host sends names, emails, phone numbers and labelled
   fields of class `pii` as they are stored, in every page response. Fields of class
   `phi` MUST stay masked.
+- Fields of class `spi` need more than the approval. The host sends them only when
+  `x-acting-user-token` proves a user who holds `pii:reveal` **and** names their
+  session. For a background task they MUST stay masked, also when it names a user.
 - When a request names an acting user, the host MUST also check that user. It sends
   real values only when `x-acting-user-token` proves the user and they hold
   `pii:reveal`. `x-acting-user-id` alone is not proof, so the values stay masked.
@@ -1921,8 +1934,8 @@ write the page itself.
 | `#0.body\|en` | Field of block 0 |
 
 Repeatables nest at most two levels deep in a form. When the language suffix is
-absent, the value goes to the form's `language`. A double underscore in a name
-nests, as in 8.3. The host merges the posted
+absent, the value goes to the form's `language`. A double underscore is part of the
+name, so `.link__label|en` writes to `link__label.en`. The host merges the posted
 content into the stored lect by the rules in 8.4. A form that shows a repeatable
 MUST therefore post all of its items.
 

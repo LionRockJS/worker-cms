@@ -3,6 +3,7 @@ import { guard, json, type Row } from '../../../db/bounded-mutation';
 import { nextIdSql } from '../../../db/snapshot-id';
 import { abortIf } from '../../../db/transaction-guard';
 import type { AppContext } from '../../../http/context';
+import { classLevel } from '../../classification/model';
 import { assertRegulatedWritesAllowed } from '../../regulated/writes';
 import type { PlannedWrite } from '../audited-mutation/contracts';
 import { beginAuditedMutation } from '../audited-mutation/runner';
@@ -13,7 +14,7 @@ function beginTaxonomyMutation(c: AppContext, permission: 'tag:write' | 'taxonom
 }
 function finalGuards(c:AppContext,s:TaxonomySnapshot,tags:TagMetadata[],taxonomies:Taxonomy[],links:Row[],trashLinks:Row[],
   created: { tagUuid?:string; taxonomySlug?:string } = {}) {
-  const level=s.dataClass==='phi'?2:s.dataClass==='pii'?1:0;
+  const level=classLevel(s.dataClass);
   const tagScope = `(${s.where}) OR id IN (SELECT value FROM json_each(?))`;
   const tagBindings = [...s.bindings,json(s.tagRows.map(t=>t.id))];
   const statements=[

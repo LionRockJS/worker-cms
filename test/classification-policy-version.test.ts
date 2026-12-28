@@ -21,7 +21,7 @@ let cookie: string;
 let count = 0;
 const trigger = 'classification_version_test_fault';
 async function version() { return (await env.DB.prepare('SELECT version FROM classification_policy_version WHERE id = 1').first<{ version: number }>())!.version; }
-async function upgrade() { await env.DB.prepare("INSERT INTO data_class_floors (container_kind, container_key, level) VALUES ('table', 'users', 2) ON CONFLICT(container_kind,container_key) DO UPDATE SET level=2").run(); }
+async function upgrade() { await env.DB.prepare("INSERT INTO data_class_floors (container_kind, container_key, level) VALUES ('table', 'users', 40) ON CONFLICT(container_kind,container_key) DO UPDATE SET level=40").run(); }
 async function events() { return (await env.DB.prepare("SELECT * FROM audit_events WHERE outcome = 'success' AND action IN ('user.create','user.oauth-link','user.oauth-profile','profile.update','auth.login','auth.session.rotate','auth.session.grace','user.roles','user.delete','role.create','role.update','role.delete','data_class.set')").all()).results; }
 
 beforeEach(async () => {
@@ -119,13 +119,13 @@ it('checks the expected new generation after an authorized policy change',async 
 });
 it('rolls back a classification change and its generation if audit evidence changes policy again',async () => {
   const before=await version();
-  await env.DB.prepare(`CREATE TRIGGER ${trigger} AFTER INSERT ON audit_events WHEN NEW.action='data_class.set' BEGIN UPDATE data_class_floors SET level=2 WHERE container_key='users'; END`).run();
+  await env.DB.prepare(`CREATE TRIGGER ${trigger} AFTER INSERT ON audit_events WHEN NEW.action='data_class.set' BEGIN UPDATE data_class_floors SET level=40 WHERE container_key='users'; END`).run();
   expect((await api('/admin/audit/classes',{container_kind:'table',container_key:'users',class:'pii'})).status).toBe(503);
   expect(await version()).toBe(before); expect(await events()).toEqual([]);
 });
 it.each(['data_classes','data_class_floors'])('increments generation on all writes to %s, including equal-value updates',async table => {
   const before=await version();
-  await env.DB.prepare(`INSERT INTO ${table} (container_kind,container_key,${table==='data_classes'?'class':'level'}) VALUES ('table','sessions',?)`).bind(table==='data_classes'?'pii':1).run();
+  await env.DB.prepare(`INSERT INTO ${table} (container_kind,container_key,${table==='data_classes'?'class':'level'}) VALUES ('table','sessions',?)`).bind(table==='data_classes'?'pii':10).run();
   const inserted=await version(); expect(inserted).toBeGreaterThan(before);
   await env.DB.prepare(`UPDATE ${table} SET container_key=container_key WHERE container_key='sessions'`).run(); expect(await version()).toBeGreaterThan(inserted);
   const updated=await version(); await env.DB.prepare(`DELETE FROM ${table} WHERE container_key='sessions'`).run(); expect(await version()).toBeGreaterThan(updated);
@@ -176,7 +176,7 @@ it.each([
 ] as const)('rolls back %s and a policy change made by an audit trigger',async (action,event) => {
   const before=await version(); const users=(await env.DB.prepare('SELECT * FROM users ORDER BY id').all()).results;
   await env.DB.prepare(`CREATE TRIGGER ${trigger} AFTER INSERT ON audit_events WHEN NEW.action='${event}' BEGIN
-    INSERT INTO data_class_floors(container_kind,container_key,level) VALUES ('table','users',2);
+    INSERT INTO data_class_floors(container_kind,container_key,level) VALUES ('table','users',40);
   END`).run();
   expect((await invoke(action)).status).toBe(503);
   expect(await version()).toBe(before); expect(await events()).toEqual([]);

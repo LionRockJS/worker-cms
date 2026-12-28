@@ -2,7 +2,7 @@ import type { SubmissionIngestAuthority } from '../publication';
 import { auditBackgroundReads } from '../../core/compliance/audit/access-log';
 import type { AuditActor } from '../../core/compliance/audit/types';
 import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
-import { classFor } from '../../core/compliance/classification/model';
+import { classAtLevel, classFor, classLevel, isClassLevel, strongestClass } from '../../core/compliance/classification/model';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { abortIf } from '../../core/db/transaction-guard';
 import { fingerprint, guard, json, resultGuard, snapshot, snapshotRows, snapshotStatement } from '../../core/db/bounded-mutation';
@@ -168,7 +168,7 @@ export async function ingestSubmissions(
   const trashed = trashRows ? snapshotRows<DraftIdentity>(IDENTITY_FIELDS, trashRows.results[0]) : [];
   const floorArgs = [json([...new Set([...sourceRows, ...parents].map(row => row.uuid))])];
   const floors = await snapshot<{ uuid: string; level: number }>(context, 'page_sensitivity_floors', ['uuid', 'level'], UUID_SET, floorArgs);
-  if (floors.some(floor => floor.level !== 1 && floor.level !== 2)) throw new Error('Invalid submission floor');
+  if (floors.some(floor => !isClassLevel(floor.level))) throw new Error('Invalid submission floor');
   const blocked = new Set([...drafts, ...erased, ...trashed].map(row => row.uuid));
   const plans: Array<LiveSubmissionRow & { versionUuid: string }> = [];
   for (const row of sourceRows) {
@@ -200,7 +200,7 @@ export async function ingestSubmissions(
   for (const read of evidence) {
     if (read.dataClass === 'none') continue;
     for (const uuid of read.targetIds ?? (read.targetId ? [read.targetId] : [])) {
-      expectedFloors.set(uuid, Math.max(expectedFloors.get(uuid) ?? 0, read.dataClass === 'phi' ? 2 : 1));
+      expectedFloors.set(uuid, Math.max(expectedFloors.get(uuid) ?? 0, classLevel(read.dataClass)));
     }
   }
 
@@ -211,8 +211,7 @@ export async function ingestSubmissions(
     ...['pages', 'page_versions', 'settings', 'submission_erasures', 'page_sensitivity_floors', 'audit_events',
       ...(hasTrash ? ['trash_pages'] : [])].map(table => classFor(policy, 'table', table)),
   ];
-  const dataClass: 'none' | 'pii' | 'phi' = [...expectedFloors.values()].includes(2) || classes.includes('phi') ? 'phi'
-    : expectedFloors.size || classes.includes('pii') ? 'pii' : 'none';
+  const dataClass = strongestClass([...classes, ...[...expectedFloors.values()].map(classAtLevel)]);
   const minimumClass = dataClass === 'none' ? undefined : dataClass;
   await auditBackgroundReads(env, [
     { action: 'submission.ingest-cursor-read', kind: 'table', key: 'settings', targetType: 'settings', ids: cursorRows.length ? cursorArgs : [], count: cursorRows.length, minimumClass },

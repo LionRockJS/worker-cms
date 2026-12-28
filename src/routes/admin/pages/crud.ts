@@ -18,6 +18,7 @@ import { viewSourceFor } from '../../../core/render/view-source';
 import { coreExtensions } from '../../../core/extensions';
 import { publication, reservePageCreate, type FeatureReservation } from '../../../features/services';
 import { blueprintToLect } from '../../../core/pages/lect/blueprint';
+import { canonicalLect } from '../../../core/pages/lect/groups';
 import { safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import type { Env, Variables, Page, PageVersion } from '../../../types';
 import { appendQuery, safeAdminReturnPath } from '../../../core/http/urls';
@@ -649,7 +650,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
       .first<PageVersion>();
     if (!version) return c.notFound();
     const revertedLect = stringifyLect(
-      withDraftMetadata(safeParseLect(version.lect ?? page.lect), userIdFromContext(c)),
+      withDraftMetadata(canonicalLect(config, page.page_type ?? 'default', safeParseLect(version.lect ?? page.lect)), userIdFromContext(c)),
     );
     // Restoring is an ordinary edit: the old snapshot becomes the working copy
     // and is appended to history. The pre-revert content stays in history as

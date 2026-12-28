@@ -1,5 +1,7 @@
 # CMS 功能協定
 
+> **已遷移。** 本協定現於 [worker-cms-protocol](https://github.com/LionRockJS/worker-cms-protocol/blob/main/zh-hant/cms-features-protocol.md) 維護（[線上閱讀](https://lionrockjs.github.io/worker-cms-protocol/zh-hant/cms-features-protocol.html)）。請在該處修改。此副本保留，供本儲存庫的測試及工具使用。
+
 **版本：** 1（草案）
 **狀態：** 待發表草案
 **原文：** [英文版](../cms-features-protocol.md)。如兩個版本有歧異，以英文版為準。
@@ -145,7 +147,7 @@ CMS 按檔案名稱的副檔名判斷，不分大小寫。它**必須**有一份
 | `zip` | `application/zip` | `application/x-zip-compressed` | |
 | `woff2` | `font/woff2` | | |
 
-- CMS **不得**接受 `html`、`svg` 或 `xml`，亦不接受任何其他可載有指令碼的格式。
+- CMS **不得**接受 `html`、`svg` 或 `xml`，亦**不得**接受任何其他會讓瀏覽器在提供該檔案的 origin 上執行其指令碼的格式。
 - 如瀏覽器傳送了類型，它**必須**是儲存類型，或第三欄所列的類型。沒有傳送類型亦可。
 - CMS **必須**儲存本表所列的類型，永遠不採用所傳送的類型。
 - 如本表列有起始位元組，則**必須**相符。
@@ -374,7 +376,7 @@ CMS 可暫時擱置送往 `/admin/plugins/<id>/*` 的 `POST`，以重新導向�
 
 - `format` 及 `version` **必須**與此完全相同。`sections` **必須**是由陣列組成的物件。任何其他檔案，CMS **必須**整份拒絕。
 - `exportedAt` 及 `source` 供人閱讀。CMS **不得**據此作任何決定。
-- `classification` 為**選用**：`none`、`PII` 或 `PHI`，表示檔案的敏感程度。
+- `classification` 為**選用**：`none`、`PII`、`CONFIDENTIAL`、`SPI` 或 `PHI`，表示檔案的敏感程度。
 - 檔案最大為 2,000,000 位元組。較大的匯出會分成多個檔案，每個均為完整檔案，`exportedAt` 相同，並按次序匯入。
 
 ### 9.2 部分
@@ -428,7 +430,7 @@ CMS 可暫時擱置送往 `/admin/plugins/<id>/*` 的 `POST`，以重新導向�
 | `event_id` | 在每份副本中均保持不變的 UUID |
 | `occurred_at` | ISO 8601，採用 UTC，精確至毫秒 |
 | `event_class` | `auth`、`read`、`mutation`、`export` 或 `admin` |
-| `data_class` | `none`、`pii` 或 `phi`：所涉及的最敏感資料 |
+| `data_class` | `none`、`pii`、`confidential`、`spi` 或 `phi`，按此次序：所涉及的最敏感資料 |
 | `retention_class` | 規定保存多久的規則名稱 |
 | `action` | 例如 `page.update`：對象種類、一點、所做的事 |
 | `outcome` | `success`、`denied` 或 `error` |
@@ -522,7 +524,7 @@ CMS 為每個區段保存 `first_seq`、`last_seq`、`event_count` 及兩個雜�
     {
       "slug": "spring-gala", "name": "Spring Gala", "page_type": "event", "tags": [4, 9],
       "lect": {
-        "_type": "event", "_pointers": { "venue": "88" }, "date": "2026-05-01",
+        "_type": "event", "_pointers": { "venue": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11" }, "date": "2026-05-01",
         "title": { "en": "Spring charity gala", "fr": "Bal de printemps" },
         "speakers": [{ "_weight": 0, "name": { "en": "Ada Lovelace" } }, { "_weight": 1, "name": { "en": "Grace Hopper" } }],
         "days": [
@@ -553,7 +555,7 @@ CMS 為每個區段保存 `first_seq`、`last_seq`、`event_count` 及兩個雜�
     { "case": "A backslash with the full path", "operator": "AND", "criteria": [{ "term": "c:\\fun", "path": "motto.en" }], "result": ["autumn-fair"] },
     { "case": "Not the form in JSON", "operator": "AND", "criteria": [{ "term": "\"en\"" }], "result": [] },
     { "case": "A long term", "operator": "AND", "criteria": [{ "term": "ada lovelace grace hopper opening panel closing remarks" }], "result": ["spring-gala"] },
-    { "case": "A pointer", "operator": "AND", "criteria": [{ "term": "88", "path": "_pointers.venue" }], "result": ["spring-gala"] },
+    { "case": "A pointer", "operator": "AND", "criteria": [{ "term": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11", "path": "_pointers.venue" }], "result": ["spring-gala"] },
     { "case": "A number", "operator": "AND", "criteria": [{ "term": "120", "path": "seats" }], "result": ["autumn-fair"] },
     { "case": "All tags of one criterion", "operator": "AND", "criteria": [{ "tags": [4, 9] }], "result": ["spring-gala"] },
     { "case": "A term and a tag in one criterion", "operator": "OR", "criteria": [{ "term": "gala", "tags": [4] }], "result": ["spring-gala"] },
@@ -766,5 +768,5 @@ CMS 為每個區段保存 `first_seq`、`last_seq`、`event_count` 及兩個雜�
 - 它亦為自己的畫面，在 `/media-preview/<key>` 提供圖片的小型 WebP 版本。私有檔案在 `/admin/media/<key>`，並需要 `media:regulated`。
 - 它每 5 分鐘收取經常性費用，每次最多 25 項。如插件沒有回應，一小時後再試。
 - 它以每步 100 個頁面執行批量操作。在插件動作之中，它只擱置 `events` 插件中複製及刪除活動的動作。
-- 匯入每步最多作 25 項更改。使用者重複執行，直至沒有餘下項目。
+- 匯入每步最多作 25 項更改，並重複執行，直至沒有餘下項目。`MAX_IMPORT_CHANGES` 可更改數目。
 - 它把審計事件封存於 Cloudflare R2，每個區段最多 1000 個。
