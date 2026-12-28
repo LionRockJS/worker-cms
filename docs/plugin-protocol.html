@@ -1866,8 +1866,12 @@ with Yjs, through the messages <code>text-sync</code> and <code>text-update</cod
 <code>/assets/sections/</code>. Portable plugins should ship Liquid sections.</li>
 <li>Besides the records of the types in <code>submissionTypes</code> (<a href="#57-content-types">5.7</a>), it still imports every
 record with a negative <code>id</code>, whatever its type is.</li>
-<li>It lists <code>uuids</code> (<a href="#912-ids-and-uuids">9.12</a>), but it does not replace the ids in stored pointers yet, and it
-publishes pointers as they are stored.</li>
+<li>It lists <code>uuids</code> and replaces the ids in stored pointers (<a href="#912-ids-and-uuids">9.12</a>) from its timer, at most
+10 pages each time. When it has looked at every page, it starts again a day later. For a
+plugin that is disabled or does not answer, it cannot see <code>uuids: true</code>, so the page
+types of that plugin wait. A plugin that may use every type holds all of them. The
+host&#39;s log names the types and the plugins. It does not replace ids in older versions or
+in the trash.</li>
 </ul>
 </main>
 </div>

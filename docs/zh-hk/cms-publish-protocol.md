@@ -499,34 +499,38 @@ enc:1:<key version>:<base64url( iv | ciphertext | tag )>
 ]
 ```
 
-寫入頁面（第 8 及 9 節）。*此例子尚未屬於本協定。* `database` 之下仍顯示快照的 id，但資料庫會自行給予 id（第 8.2 節）。由發佈庫設定的時間，以及連結的 id，均已略去：
+寫入頁面（第 8 及 9 節）。上層頁面早已在資料庫中，即 `id` 為 31 的列。每個發佈庫自行給予 id，因此數字可以不同，但 `page_id` 及 `tag_id` 必須指向相同的列。若 CMS 在快照中保留自己的 id，這些 id 不得在發佈庫中出現。由發佈庫設定的時間，以及連結的 id，均已略去：
 
 ```json
 {
   "snapshot": {
     "page": {
-      "id": 1201, "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d", "name": "Spring Gala", "slug": "spring-gala",
+      "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d", "name": "Spring Gala", "slug": "spring-gala",
       "weight": 5, "start": "2026-04-01T09:00", "end": null, "timezone": "Asia/Hong_Kong", "page_type": "event",
-      "lect": "{\"_type\":\"event\",\"_pointers\":{\"venue\":\"88\"},\"title\":{\"en\":\"Gala\"}}",
-      "page_id": 1100, "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25", "creator": null, "editors": null
+      "lect": "{\"_type\":\"event\",\"_pointers\":{\"venue\":\"5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11\"},\"title\":{\"en\":\"Gala\"}}",
+      "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25"
     },
-    "tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "tag_id": 4, "tag_uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "weight": 1, "slug": "design", "name": "Design" }],
+    "tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "tag_uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "weight": 1, "slug": "design", "name": "Design" }],
     "tagCatalogue": [{
-      "id": 4, "uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "name": "Design", "slug": "design", "weight": 5,
-      "taxonomy_slug": "track", "parent_tag": null, "parent_uuid": null, "lect": "{\"name\":{\"fr\":\"Conception\"}}"
+      "uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "name": "Design", "slug": "design", "weight": 5,
+      "taxonomy_slug": "track", "parent_uuid": null, "lect": "{\"name\":{\"fr\":\"Conception\"}}"
     }],
     "publishedAt": "2026-04-02T10:30:00.000Z"
   },
   "database": {
     "pages": [{
-      "id": 1201, "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d", "name": "Spring Gala", "slug": "spring-gala",
+      "id": 31, "uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25", "name": "Season 2026", "slug": "season-2026",
+      "weight": 5, "start": null, "end": null, "timezone": null, "page_type": "season",
+      "lect": "{\"_type\":\"season\"}", "page_id": null, "parent_uuid": null, "creator": null, "editors": null
+    }, {
+      "id": 57, "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d", "name": "Spring Gala", "slug": "spring-gala",
       "weight": 5, "start": "2026-04-01T09:00", "end": null, "timezone": "Asia/Hong_Kong", "page_type": "event",
-      "lect": "{\"_type\":\"event\",\"_pointers\":{\"venue\":\"88\"},\"title\":{\"en\":\"Gala\"}}",
-      "page_id": 1100, "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25", "creator": null, "editors": null
+      "lect": "{\"_type\":\"event\",\"_pointers\":{\"venue\":\"5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11\"},\"title\":{\"en\":\"Gala\"}}",
+      "page_id": 31, "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25", "creator": null, "editors": null
     }],
-    "page_tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "page_id": 1201, "tag_id": 4, "weight": 1 }],
+    "page_tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "page_id": 57, "tag_id": 8, "weight": 1 }],
     "tags": [{
-      "id": 4, "uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "name": "Design", "slug": "design", "weight": 5,
+      "id": 8, "uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "name": "Design", "slug": "design", "weight": 5,
       "taxonomy_slug": "track", "parent_tag": null, "parent_uuid": null, "lect": "{\"name\":{\"fr\":\"Conception\"}}"
     }]
   },
@@ -534,8 +538,8 @@ enc:1:<key version>:<base64url( iv | ciphertext | tag )>
     "pages/0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d.json": {
       "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d", "name": "Spring Gala", "slug": "spring-gala",
       "weight": 5, "start": "2026-04-01T09:00", "end": null, "timezone": "Asia/Hong_Kong", "page_type": "event", "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25",
-      "lect": { "_type": "event", "_pointers": { "venue": "88" }, "title": { "en": "Gala" } },
-      "tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "tag_id": 4, "tag_uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "weight": 1, "slug": "design", "name": "Design", "taxonomy_slug": "track" }],
+      "lect": { "_type": "event", "_pointers": { "venue": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11" }, "title": { "en": "Gala" } },
+      "tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "tag_uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "weight": 1, "slug": "design", "name": "Design", "taxonomy_slug": "track" }],
       "published_at": "2026-04-02T10:30:00.000Z"
     },
     "index.json": {
@@ -548,17 +552,19 @@ enc:1:<key version>:<base64url( iv | ciphertext | tag )>
 }
 ```
 
-匯入提交內容（第 11 節）。基於相同原因，*此例子亦尚未屬於本協定*。`row` 是網站所插入的列。`draft` 是當頁面 1201 為草稿時，CMS 據此建立的頁面。其 `id` 是新的正數：
+匯入提交內容（第 11 節）。`row` 是網站為上述例子的頁面所插入的列。`draft` 是 CMS 據此建立的頁面。其上層頁面在草稿中有另一個 `id`，因此按 `parent_uuid` 尋找：
 
 ```json
 {
   "row": {
-    "id": -11657894412345, "name": "Ada Lovelace", "slug": "response-1201-1777629600000", "weight": 5,
-    "page_type": "rsvp_response", "lect": "{\"_type\":\"rsvp_response\",\"status\":\"confirmed\"}", "page_id": 1201
+    "name": "Ada Lovelace", "slug": "response-1777629600000", "page_type": "rsvp_response",
+    "lect": "{\"_type\":\"rsvp_response\",\"status\":\"confirmed\"}",
+    "page_id": 57, "parent_uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d"
   },
   "draft": {
-    "name": "Ada Lovelace", "slug": "response-1201-1777629600000", "weight": 5,
-    "page_type": "rsvp_response", "lect": "{\"_type\":\"rsvp_response\",\"status\":\"confirmed\"}", "page_id": 1201
+    "name": "Ada Lovelace", "slug": "response-1777629600000", "weight": 5, "page_type": "rsvp_response",
+    "lect": "{\"_type\":\"rsvp_response\",\"status\":\"confirmed\"}",
+    "parent_uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d"
   }
 }
 ```
@@ -635,7 +641,7 @@ enc:1:<key version>:<base64url( iv | ciphertext | tag )>
 它尚未遵從以下各點：
 
 - 無法查詢插件目標持有甚麼內容，因此插件目標所遺漏的撤回不會自動重複，而要等待管理員處理（第 6 節）。
-- 它仍可能傳送草稿的 id：頁面檔案中的 `tag_id`，以及沒有頁面使用該 id 的指標（第 4 及 9 節）。
+- 若指標持有的 id 沒有頁面使用，它會把指標原樣傳送，而不是傳送空字串（第 4 節）。
 - 除了提交內容類型的列外，它亦把每一列 `id` 為負數的列視為提交內容，不論其類型為何（第 11 節）。較舊的網站會寫入這樣的 `id`。
 - 它容許使用者建立及複製屬於提交內容類型的頁面，但不會發佈它們（第 11 節）。
 - 它未完全支援多個 CMS（第 8.3 節）。它只能發佈到一個資料庫。

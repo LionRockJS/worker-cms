@@ -2,8 +2,7 @@
 // plugin or an old version wrote it. That id means nothing in another database,
 // so the published copy gets the uuid (docs/cms-publish-protocol.md, 4).
 
-import { pageNames, type PageNames } from '../../core/db/uuid-refs';
-import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
+import { pageNames, type PageNames } from '../../db/uuid-refs';
 
 type StoredLect = string | null | undefined;
 
@@ -15,7 +14,11 @@ function eachPointer(value: unknown, visit: (pointers: Record<string, unknown>, 
   }
 }
 
-const parsePointers = (lect: StoredLect) => lect?.includes('"_pointers"') ? safeParseLect(lect) : null;
+/** The stored JSON as it is, so that only pointers are changed in it. */
+function parsePointers(lect: StoredLect): unknown {
+  if (!lect?.includes('"_pointers"')) return null;
+  try { return JSON.parse(lect); } catch { return null; }
+}
 
 /** The uuids behind the draft ids that the pointers of these lects hold. */
 export async function pointerNames(db: D1DatabaseClient, lects: StoredLect[]): Promise<PageNames> {
@@ -39,5 +42,5 @@ export function pointersToUuids(lect: string | null, names: PageNames): string |
     pointers[key] = uuid;
     changed = true;
   });
-  return changed ? stringifyLect(parsed!) : lect;
+  return changed ? JSON.stringify(parsed) : lect;
 }

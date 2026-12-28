@@ -646,34 +646,40 @@ Give it only to a site that must show such values.</li>
   { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;The end is checked first&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-06-01T00:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">&quot;2026-04-01T00:00&quot;</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;ended&quot;</i> },
   { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An unreadable bound is ignored&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;soon&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;live&quot;</i> }
 ]</code></pre></div>
-<p>Writing a page (<a href="#8-published-database">8</a>, <a href="#9-published-files">9</a>). <em>This example is not yet part of the protocol.</em> Under
-<code>database</code> it still shows the ids of the snapshot, but the database gives its own (<a href="#82-writing">8.2</a>).
-Times that the store sets are left out, as are the ids of links:</p>
+<p>Writing a page (<a href="#8-published-database">8</a>, <a href="#9-published-files">9</a>). The parent page was already in the database, as the row with the
+<code>id</code> 31. Each store gives its own ids, so the numbers may differ, but <code>page_id</code> and
+<code>tag_id</code> must lead to the same rows. When the CMS keeps ids of its own in the snapshot,
+they must not appear in the store. Times that the store sets are left out, as are the ids
+of links:</p>
 <div class="code"><pre tabindex="0"><code class="json">{
   <i class="k">&quot;snapshot&quot;</i>: {
     <i class="k">&quot;page&quot;</i>: {
-      <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
+      <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
       <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-04-01T09:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;Asia/Hong_Kong&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
-      <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;event\&quot;,\&quot;_pointers\&quot;:{\&quot;venue\&quot;:\&quot;88\&quot;},\&quot;title\&quot;:{\&quot;en\&quot;:\&quot;Gala\&quot;}}&quot;</i>,
-      <i class="k">&quot;page_id&quot;</i>: <i class="s">1100</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">&quot;5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25&quot;</i>, <i class="k">&quot;creator&quot;</i>: <i class="s">null</i>, <i class="k">&quot;editors&quot;</i>: <i class="s">null</i>
+      <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;event\&quot;,\&quot;_pointers\&quot;:{\&quot;venue\&quot;:\&quot;5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11\&quot;},\&quot;title\&quot;:{\&quot;en\&quot;:\&quot;Gala\&quot;}}&quot;</i>,
+      <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">&quot;5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25&quot;</i>
     },
-    <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;tag_uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i> }],
+    <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;tag_uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i> }],
     <i class="k">&quot;tagCatalogue&quot;</i>: [{
-      <i class="k">&quot;id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
-      <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;parent_tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">null</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;name\&quot;:{\&quot;fr\&quot;:\&quot;Conception\&quot;}}&quot;</i>
+      <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
+      <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">null</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;name\&quot;:{\&quot;fr\&quot;:\&quot;Conception\&quot;}}&quot;</i>
     }],
     <i class="k">&quot;publishedAt&quot;</i>: <i class="s">&quot;2026-04-02T10:30:00.000Z&quot;</i>
   },
   <i class="k">&quot;database&quot;</i>: {
     <i class="k">&quot;pages&quot;</i>: [{
-      <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
+      <i class="k">&quot;id&quot;</i>: <i class="s">31</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Season 2026&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;season-2026&quot;</i>,
+      <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>, <i class="k">&quot;start&quot;</i>: <i class="s">null</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;season&quot;</i>,
+      <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;season\&quot;}&quot;</i>, <i class="k">&quot;page_id&quot;</i>: <i class="s">null</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">null</i>, <i class="k">&quot;creator&quot;</i>: <i class="s">null</i>, <i class="k">&quot;editors&quot;</i>: <i class="s">null</i>
+    }, {
+      <i class="k">&quot;id&quot;</i>: <i class="s">57</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
       <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-04-01T09:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;Asia/Hong_Kong&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
-      <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;event\&quot;,\&quot;_pointers\&quot;:{\&quot;venue\&quot;:\&quot;88\&quot;},\&quot;title\&quot;:{\&quot;en\&quot;:\&quot;Gala\&quot;}}&quot;</i>,
-      <i class="k">&quot;page_id&quot;</i>: <i class="s">1100</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">&quot;5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25&quot;</i>, <i class="k">&quot;creator&quot;</i>: <i class="s">null</i>, <i class="k">&quot;editors&quot;</i>: <i class="s">null</i>
+      <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;event\&quot;,\&quot;_pointers\&quot;:{\&quot;venue\&quot;:\&quot;5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11\&quot;},\&quot;title\&quot;:{\&quot;en\&quot;:\&quot;Gala\&quot;}}&quot;</i>,
+      <i class="k">&quot;page_id&quot;</i>: <i class="s">31</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">&quot;5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25&quot;</i>, <i class="k">&quot;creator&quot;</i>: <i class="s">null</i>, <i class="k">&quot;editors&quot;</i>: <i class="s">null</i>
     }],
-    <i class="k">&quot;page_tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;page_id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i> }],
+    <i class="k">&quot;page_tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;page_id&quot;</i>: <i class="s">57</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">8</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i> }],
     <i class="k">&quot;tags&quot;</i>: [{
-      <i class="k">&quot;id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
+      <i class="k">&quot;id&quot;</i>: <i class="s">8</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
       <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;parent_tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">null</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;name\&quot;:{\&quot;fr\&quot;:\&quot;Conception\&quot;}}&quot;</i>
     }]
   },
@@ -681,8 +687,8 @@ Times that the store sets are left out, as are the ids of links:</p>
     <i class="k">&quot;pages/0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d.json&quot;</i>: {
       <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
       <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-04-01T09:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;Asia/Hong_Kong&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">&quot;5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25&quot;</i>,
-      <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;88&quot;</i> }, <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Gala&quot;</i> } },
-      <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;tag_uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i> }],
+      <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11&quot;</i> }, <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Gala&quot;</i> } },
+      <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;tag_uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i> }],
       <i class="k">&quot;published_at&quot;</i>: <i class="s">&quot;2026-04-02T10:30:00.000Z&quot;</i>
     },
     <i class="k">&quot;index.json&quot;</i>: {
@@ -693,17 +699,19 @@ Times that the store sets are left out, as are the ids of links:</p>
     }
   }
 }</code></pre></div>
-<p>Importing a submission (<a href="#11-submissions">11</a>). <em>This example is not yet part of the protocol</em> either, for the
-same reason. <code>row</code> is what the site inserts. <code>draft</code> is the page the CMS makes of it when
-page 1201 is a draft. Its <code>id</code> is new and positive:</p>
+<p>Importing a submission (<a href="#11-submissions">11</a>). <code>row</code> is what the site inserts for the page of the example
+above. <code>draft</code> is the page that the CMS makes of it. In the drafts its parent has another
+<code>id</code>, so it is found by <code>parent_uuid</code>:</p>
 <div class="code"><pre tabindex="0"><code class="json">{
   <i class="k">&quot;row&quot;</i>: {
-    <i class="k">&quot;id&quot;</i>: -<i class="s">11657894412345</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Ada Lovelace&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;response-1201-1777629600000&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
-    <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;rsvp_response&quot;</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;rsvp_response\&quot;,\&quot;status\&quot;:\&quot;confirmed\&quot;}&quot;</i>, <i class="k">&quot;page_id&quot;</i>: <i class="s">1201</i>
+    <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Ada Lovelace&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;response-1777629600000&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;rsvp_response&quot;</i>,
+    <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;rsvp_response\&quot;,\&quot;status\&quot;:\&quot;confirmed\&quot;}&quot;</i>,
+    <i class="k">&quot;page_id&quot;</i>: <i class="s">57</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>
   },
   <i class="k">&quot;draft&quot;</i>: {
-    <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Ada Lovelace&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;response-1201-1777629600000&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
-    <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;rsvp_response&quot;</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;rsvp_response\&quot;,\&quot;status\&quot;:\&quot;confirmed\&quot;}&quot;</i>, <i class="k">&quot;page_id&quot;</i>: <i class="s">1201</i>
+    <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Ada Lovelace&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;response-1777629600000&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;rsvp_response&quot;</i>,
+    <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;rsvp_response\&quot;,\&quot;status\&quot;:\&quot;confirmed\&quot;}&quot;</i>,
+    <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>
   }
 }</code></pre></div>
 <p>Encrypted values (<a href="#12-encrypted-values">12</a>). <code>publish_key</code> is the shared secret as base64url:</p>
@@ -780,8 +788,8 @@ store by hand is marked <code>pull-published</code> and treated the same way.</l
 <ul>
 <li>A plugin target cannot be asked what it holds, so a withdrawal that it missed is not
 repeated by itself, but waits for an administrator (<a href="#6-withdrawing">6</a>).</li>
-<li>It can still send an id of its drafts: as <code>tag_id</code> in a page file, and in a pointer
-when no page has that id (<a href="#4-the-snapshot">4</a>, <a href="#9-published-files">9</a>).</li>
+<li>It sends a pointer as it is when it holds an id that no page has, and not as an empty
+string (<a href="#4-the-snapshot">4</a>).</li>
 <li>Besides the rows of its submission types, it takes every row with a negative <code>id</code> for a
 submission, whatever its type is (<a href="#11-submissions">11</a>). Older sites write such an <code>id</code>.</li>
 <li>It lets users create and copy pages of a submission type, but it does not publish

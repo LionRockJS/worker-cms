@@ -45,7 +45,7 @@ only. The schema is owned here (`migrations/published/`).
 This database gives its own ids, and a row keeps its id for as long as it is
 there. They say nothing about the ids in `DB`, so everything that leads from one
 database to the other goes by `uuid`: `parent_uuid`, a tag's `uuid`, and the
-pointers in a lect, which publication turns into uuids (`pointers.ts`).
+pointers in a lect, which publication turns into uuids (`src/core/pages/lect/pointers.ts`).
 
 `page_id` and `parent_tag` are ids of this database. The publisher sets them from
 `parent_uuid` on a row that it writes and on the rows that were waiting for it as

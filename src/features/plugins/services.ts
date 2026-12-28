@@ -7,6 +7,7 @@ import { getPlugins, pluginById } from './registry';
 import { limitScopeTypes } from './limits';
 import { listPlugins } from './store';
 import { pluginConfigTransferSection } from './config-transfer';
+import { runPointerSweep } from './pointer-sweep';
 import type { PluginCreditDef, ResolvedPlugin } from './types';
 
 interface CreditContributorPayload {
@@ -20,6 +21,16 @@ interface CreditContributorPayload {
 export const pluginsServices: FeatureServiceEntry = {
   id: 'plugins',
   configTransferSections: [pluginConfigTransferSection],
+
+  async scheduled(env) {
+    // A failure here must not hold up the other features; it is retried next tick.
+    try {
+      return await runPointerSweep(env);
+    } catch (error) {
+      console.error('pointer sweep failed', error);
+      return null;
+    }
+  },
 
   async call(operation, env, input): Promise<unknown> {
     if (operation === 'credit-contributors') {

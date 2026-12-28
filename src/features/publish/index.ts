@@ -28,7 +28,7 @@ import { coreExtensions } from '../../core/extensions';
 import { maskLectContactFields } from '../../core/render/privacy';
 import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { pluginAdapter } from './plugin-adapter';
-import { pointerNames, pointersToUuids } from './pointers';
+import { pointerNames, pointersToUuids } from '../../core/pages/lect/pointers';
 import { r2Adapter } from './r2';
 import { isSubmissionMirror, submissionMirrorIds } from './submission-mirrors';
 import { publishedPageKeys, publishLectRules, publishProjector, sealedFields, type PublishLectRules, type SealedFields } from './projection';

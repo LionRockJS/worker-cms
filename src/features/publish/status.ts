@@ -5,7 +5,7 @@ import type { EditorPublicationState } from '../publication';
 import type { PageNames } from '../../core/db/uuid-refs';
 import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { getLiveLect, listLiveByTypes, liveMapForDraftPages } from './index';
-import { pointerNames, pointersToUuids } from './pointers';
+import { pointerNames, pointersToUuids } from '../../core/pages/lect/pointers';
 import { draftLectProjector } from './projection';
 
 /** Pointers are compared by uuid: a draft can hold ids, and so can a copy that

@@ -791,4 +791,5 @@ Merging (section 7). Each case merges `incoming` into `stored`:
 
 It does not yet follow these points:
 
-- Its editor writes ids into pointers (5.1).
+- Its editor writes ids into pointers (5.1). They become uuids later, see the plugin
+  protocol, [Appendix C](plugin-protocol.md#appendix-c-reference-host-notes).

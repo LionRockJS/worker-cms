@@ -1,6 +1,6 @@
 # Release plan: ids inside, uuids outside
 
-**Accepted for 0xCMS · 28 December 2026 · steps 1 to 5 are written and tested, but not deployed**
+**Accepted for 0xCMS · 28 December 2026 · steps 1 to 6 are written and tested, but not deployed. One part of step 6 is left**
 
 The protocols now say that an `id` is used only inside one database, and that everything
 outside names pages and tags by `uuid`: [core 4.4](cms-core-protocol.md#44-id-and-uuid),
@@ -251,14 +251,31 @@ published, restore the copy, import the submissions that came in since, and publ
 
 ## Step 6 · Clean up
 
-- Convert the ids in stored draft pointers, one page type at a time, once every plugin that
-  uses the type has `uuids: true`. `guest` has the most: events, check-in, ticket, Eventbrite
-  and event-action. This can wait, since both forms keep working.
-- Replace the two examples in publish protocol Appendix A that are marked "not yet part of
-  the protocol", in both languages, and their tests.
-- Remove the `id < 0` check from the import once every type that a site writes is on the
-  list. Rows that already have a negative `id` keep it, and are found by their type.
+- **Old drafts.** The timer of the CMS converts the ids in stored draft pointers
+  ([pointer-sweep.ts](../src/features/plugins/pointer-sweep.ts)): 10 pages each time, which
+  is about 2,900 a day with a timer of 5 minutes. A page type waits until every plugin that
+  may use it has `uuids: true`. Only the pointers change, in the page and in its newest
+  version, and `updated_at` stays. Each batch is in the audit log as `page.pointer-sweep`.
+  When it is done, it looks again once a day, because the editor still writes ids.
+- **Plugins.** Events, check-in, ticket, event-action, Eventbrite and import-export now have
+  `uuids: true`. Import-export may use every type, so without it nothing would be converted.
+- **Contacts** does not have it, because it does not read uuids yet. So `contact`,
+  `organization` and `email_quality` keep their ids. This does no harm.
+- **Examples.** The two examples in publish protocol Appendix A are now part of the protocol,
+  in both languages, with their tests. A page file no longer has `tag_id`.
+- **Left to do:** remove the `id < 0` check from the import, on each CMS once every type that
+  a site writes is on its list. Rows that already have a negative `id` keep it, and are
+  found by their type.
 - **Keep** the reading of old links and of ids in old versions.
+
+This starts by itself once this CMS and the plugins are deployed. The log line
+`draft pointers: … wait for uuids: true from …` names the plugins that hold it up.
+
+*Check:* on staging, look at a guest list, a check-in and a new RSVP answer before and after
+the guests are converted.
+*Roll back:* the ids do not come back. After this, do not go back to a CMS from before step 2
+or to plugins from before step 3, since they do not find uuids in pointers. To stop it before
+it starts, leave `uuids: true` out of one plugin that uses the type.
 
 ## Which sites
 

@@ -2221,5 +2221,9 @@ update cannot trigger it again.
   `/assets/sections/`. Portable plugins should ship Liquid sections.
 - Besides the records of the types in `submissionTypes` (5.7), it still imports every
   record with a negative `id`, whatever its type is.
-- It lists `uuids` (9.12), but it does not replace the ids in stored pointers yet, and it
-  publishes pointers as they are stored.
+- It lists `uuids` and replaces the ids in stored pointers (9.12) from its timer, at most
+  10 pages each time. When it has looked at every page, it starts again a day later. For a
+  plugin that is disabled or does not answer, it cannot see `uuids: true`, so the page
+  types of that plugin wait. A plugin that may use every type holds all of them. The
+  host's log names the types and the plugins. It does not replace ids in older versions or
+  in the trash.

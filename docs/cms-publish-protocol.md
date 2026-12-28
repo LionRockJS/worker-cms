@@ -638,36 +638,42 @@ Window (10.1). `now` is in UTC, and every page is published:
 ]
 ```
 
-Writing a page (8, 9). *This example is not yet part of the protocol.* Under
-`database` it still shows the ids of the snapshot, but the database gives its own (8.2).
-Times that the store sets are left out, as are the ids of links:
+Writing a page (8, 9). The parent page was already in the database, as the row with the
+`id` 31. Each store gives its own ids, so the numbers may differ, but `page_id` and
+`tag_id` must lead to the same rows. When the CMS keeps ids of its own in the snapshot,
+they must not appear in the store. Times that the store sets are left out, as are the ids
+of links:
 
 ```json
 {
   "snapshot": {
     "page": {
-      "id": 1201, "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d", "name": "Spring Gala", "slug": "spring-gala",
+      "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d", "name": "Spring Gala", "slug": "spring-gala",
       "weight": 5, "start": "2026-04-01T09:00", "end": null, "timezone": "Asia/Hong_Kong", "page_type": "event",
-      "lect": "{\"_type\":\"event\",\"_pointers\":{\"venue\":\"88\"},\"title\":{\"en\":\"Gala\"}}",
-      "page_id": 1100, "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25", "creator": null, "editors": null
+      "lect": "{\"_type\":\"event\",\"_pointers\":{\"venue\":\"5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11\"},\"title\":{\"en\":\"Gala\"}}",
+      "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25"
     },
-    "tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "tag_id": 4, "tag_uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "weight": 1, "slug": "design", "name": "Design" }],
+    "tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "tag_uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "weight": 1, "slug": "design", "name": "Design" }],
     "tagCatalogue": [{
-      "id": 4, "uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "name": "Design", "slug": "design", "weight": 5,
-      "taxonomy_slug": "track", "parent_tag": null, "parent_uuid": null, "lect": "{\"name\":{\"fr\":\"Conception\"}}"
+      "uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "name": "Design", "slug": "design", "weight": 5,
+      "taxonomy_slug": "track", "parent_uuid": null, "lect": "{\"name\":{\"fr\":\"Conception\"}}"
     }],
     "publishedAt": "2026-04-02T10:30:00.000Z"
   },
   "database": {
     "pages": [{
-      "id": 1201, "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d", "name": "Spring Gala", "slug": "spring-gala",
+      "id": 31, "uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25", "name": "Season 2026", "slug": "season-2026",
+      "weight": 5, "start": null, "end": null, "timezone": null, "page_type": "season",
+      "lect": "{\"_type\":\"season\"}", "page_id": null, "parent_uuid": null, "creator": null, "editors": null
+    }, {
+      "id": 57, "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d", "name": "Spring Gala", "slug": "spring-gala",
       "weight": 5, "start": "2026-04-01T09:00", "end": null, "timezone": "Asia/Hong_Kong", "page_type": "event",
-      "lect": "{\"_type\":\"event\",\"_pointers\":{\"venue\":\"88\"},\"title\":{\"en\":\"Gala\"}}",
-      "page_id": 1100, "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25", "creator": null, "editors": null
+      "lect": "{\"_type\":\"event\",\"_pointers\":{\"venue\":\"5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11\"},\"title\":{\"en\":\"Gala\"}}",
+      "page_id": 31, "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25", "creator": null, "editors": null
     }],
-    "page_tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "page_id": 1201, "tag_id": 4, "weight": 1 }],
+    "page_tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "page_id": 57, "tag_id": 8, "weight": 1 }],
     "tags": [{
-      "id": 4, "uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "name": "Design", "slug": "design", "weight": 5,
+      "id": 8, "uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "name": "Design", "slug": "design", "weight": 5,
       "taxonomy_slug": "track", "parent_tag": null, "parent_uuid": null, "lect": "{\"name\":{\"fr\":\"Conception\"}}"
     }]
   },
@@ -675,8 +681,8 @@ Times that the store sets are left out, as are the ids of links:
     "pages/0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d.json": {
       "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d", "name": "Spring Gala", "slug": "spring-gala",
       "weight": 5, "start": "2026-04-01T09:00", "end": null, "timezone": "Asia/Hong_Kong", "page_type": "event", "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25",
-      "lect": { "_type": "event", "_pointers": { "venue": "88" }, "title": { "en": "Gala" } },
-      "tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "tag_id": 4, "tag_uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "weight": 1, "slug": "design", "name": "Design", "taxonomy_slug": "track" }],
+      "lect": { "_type": "event", "_pointers": { "venue": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11" }, "title": { "en": "Gala" } },
+      "tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "tag_uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "weight": 1, "slug": "design", "name": "Design", "taxonomy_slug": "track" }],
       "published_at": "2026-04-02T10:30:00.000Z"
     },
     "index.json": {
@@ -689,19 +695,21 @@ Times that the store sets are left out, as are the ids of links:
 }
 ```
 
-Importing a submission (11). *This example is not yet part of the protocol* either, for the
-same reason. `row` is what the site inserts. `draft` is the page the CMS makes of it when
-page 1201 is a draft. Its `id` is new and positive:
+Importing a submission (11). `row` is what the site inserts for the page of the example
+above. `draft` is the page that the CMS makes of it. In the drafts its parent has another
+`id`, so it is found by `parent_uuid`:
 
 ```json
 {
   "row": {
-    "id": -11657894412345, "name": "Ada Lovelace", "slug": "response-1201-1777629600000", "weight": 5,
-    "page_type": "rsvp_response", "lect": "{\"_type\":\"rsvp_response\",\"status\":\"confirmed\"}", "page_id": 1201
+    "name": "Ada Lovelace", "slug": "response-1777629600000", "page_type": "rsvp_response",
+    "lect": "{\"_type\":\"rsvp_response\",\"status\":\"confirmed\"}",
+    "page_id": 57, "parent_uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d"
   },
   "draft": {
-    "name": "Ada Lovelace", "slug": "response-1201-1777629600000", "weight": 5,
-    "page_type": "rsvp_response", "lect": "{\"_type\":\"rsvp_response\",\"status\":\"confirmed\"}", "page_id": 1201
+    "name": "Ada Lovelace", "slug": "response-1777629600000", "weight": 5, "page_type": "rsvp_response",
+    "lect": "{\"_type\":\"rsvp_response\",\"status\":\"confirmed\"}",
+    "parent_uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d"
   }
 }
 ```
@@ -786,8 +794,8 @@ It does not yet follow these points:
 
 - A plugin target cannot be asked what it holds, so a withdrawal that it missed is not
   repeated by itself, but waits for an administrator (6).
-- It can still send an id of its drafts: as `tag_id` in a page file, and in a pointer
-  when no page has that id (4, 9).
+- It sends a pointer as it is when it holds an id that no page has, and not as an empty
+  string (4).
 - Besides the rows of its submission types, it takes every row with a negative `id` for a
   submission, whatever its type is (11). Older sites write such an `id`.
 - It lets users create and copy pages of a submission type, but it does not publish
