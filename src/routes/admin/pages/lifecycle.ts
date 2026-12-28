@@ -5,6 +5,7 @@ import { announcePageEvent } from '../../../core/pages/events';
 import type { Env, Variables } from '../../../types';
 import { requirePermission } from '../../../core/auth/access/guards';
 import { contextActor } from '../../../core/compliance/audit/envelope';
+import { pageIdParam } from '../../../core/db/uuid-refs';
 import { publication, requireTrashLifecycle } from '../../../features/services';
 
 export const pageLifecycleRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -12,7 +13,7 @@ export const pageLifecycleRoutes = new Hono<{ Bindings: Env; Variables: Variable
 // ── Delete page → move to TRASH (soft-delete) ────────────────────────────────
 
 pageLifecycleRoutes.post('/pages/:id/delete', requirePermission('content:delete'), async (c) => {
-  const pageId = parseInt(c.req.param('id'), 10);
+  const pageId = await pageIdParam(c);
 
   if (!await requestPageAllowed(c, pageId, 'write', true)) return c.notFound();
 

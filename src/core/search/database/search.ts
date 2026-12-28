@@ -9,6 +9,7 @@ import { strParam } from '../../http/forms';
 import { jsonSearchTerm } from '../chinese';
 import { textMatch } from '../text-match';
 import type { BlindSearch } from '../blind-index';
+import { uuidRefs } from '../../db/uuid-refs';
 import { countPageMetadata } from '../../pages/database/count-metadata';
 import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../extensions';
 
@@ -26,6 +27,12 @@ export interface AdvancedSearchResult {
 
 export interface AdvancedSearchIdRow {
   id: number;
+}
+
+/** A search may name its tags by id or uuid. */
+export async function withTagIds(db: D1DatabaseClient, criteria: AdvancedSearchCriterion[]): Promise<AdvancedSearchCriterion[]> {
+  const ref = await uuidRefs(db, 'tags', criteria.flatMap((criterion) => criterion.tags));
+  return criteria.map((criterion) => ({ ...criterion, tags: [...new Set(criterion.tags.map((tag) => String(ref(tag))))] }));
 }
 
 export type BlueprintPathKind = 'scalar' | 'localized' | 'pointer';

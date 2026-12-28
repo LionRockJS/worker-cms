@@ -8,6 +8,7 @@ import type { AppContext } from '../../../core/http/context';
 import type { ApiPage, PageInput, PluginAuth, PreparedCreate } from './types';
 import { forbiddenPageTypeBody } from './auth';
 import { asFiniteNumber, asPositiveSafeInteger, coerceLect, hasSubmittedValue } from './serialize';
+import { isUuid, uuidRefs } from '../../../core/db/uuid-refs';
 import { emitPluginHooks } from './hooks';
 import { blueprintToLect } from '../../../core/pages/lect/blueprint';
 import { mergeLects, stringifyLect } from '../../../core/pages/lect/storage';
@@ -91,6 +92,7 @@ export function prepareCreateInput(
 
   const id = asPositiveSafeInteger(input.id);
   if (hasSubmittedValue(input.id) && id === null) return { ok: false, status: 400, error: 'invalid_id' };
+  if (hasSubmittedValue(input.uuid) && !isUuid(input.uuid)) return { ok: false, status: 400, error: 'invalid_uuid' };
   const tags = [...new Set(tagIds(input.tags))];
   if (tags.length > 5000 || tags.some(id => !Number.isSafeInteger(id) || id <= 0)) return { ok: false, status: 400, error: 'invalid_tags' };
   const parentId = asPositiveSafeInteger(input.page_id);
@@ -100,6 +102,7 @@ export function prepareCreateInput(
     ok: true,
     input: {
       id,
+      uuid: isUuid(input.uuid) ? input.uuid : null,
       pageType,
       name,
       baseSlug,
@@ -146,6 +149,19 @@ export async function reservedPageIds(db: D1DatabaseClient, ids: number[]): Prom
   return out;
 }
 
+/** Which of these uuids name a page already, or named one that left a hold, a
+ *  classification or an access rule behind. */
+async function reservedPageUuids(db: D1DatabaseClient, uuids: string[]): Promise<Set<string>> {
+  if (!uuids.length) return new Set();
+  const trash = await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='trash_pages'").first();
+  const tables = [['pages', 'uuid'], ...(trash ? [['trash_pages', 'uuid']] : []),
+    ['page_sensitivity_floors', 'uuid'], ['page_access_policies', 'page_uuid'], ['record_holds', 'page_uuid']];
+  const rows = await db.prepare(`WITH asked AS (SELECT value AS uuid FROM json_each(?))
+    ${tables.map(([table, column]) => `SELECT ${column} AS uuid FROM ${table} WHERE ${column} IN (SELECT uuid FROM asked)`).join(' UNION ')}`)
+    .bind(JSON.stringify(uuids)).all<{ uuid: string }>();
+  return new Set(rows.results.map((row) => row.uuid));
+}
+
 /** Allocates a whole batch of page ids with one collision query in the normal
  * case, rather than spending one D1 subrequest per generated id. */
 export async function generatedPageIds(db: D1DatabaseClient, count: number, usedIds: Set<number>): Promise<number[]> {
@@ -184,8 +200,14 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   const preparedIndexes: number[] = [];
   const created: ApiPage[] = [];
   const errors: CreateItemError[] = [];
+  // An unknown uuid gets an id of its own here, so that an entry can name
+  // another entry of the same batch as its parent.
+  const pageRef = await uuidRefs(c.env.DB, 'pages', items.flatMap((item) => [item.page_id, item.uuid]));
+  const tagRef = await uuidRefs(c.env.DB, 'tags', items.flatMap((item) => Array.isArray(item.tags) ? item.tags : []));
   for (let i = 0; i < items.length; i++) {
-    const result = prepareCreateInput(c, { ...auth, allowedTypes: authority.allowed }, config, items[i]);
+    const result = prepareCreateInput(c, { ...auth, allowedTypes: authority.allowed }, config, {
+      ...items[i], page_id: pageRef(items[i].page_id), tags: Array.isArray(items[i].tags) ? (items[i].tags as unknown[]).map(tagRef) : items[i].tags,
+    });
     if (result.ok) {
       prepared.push(result.input);
       preparedIndexes.push(i);
@@ -199,6 +221,7 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   const reservedIds = await reservedPageIds(c.env.DB, requestedIds);
   const usedIds = new Set<number>(requestedIds);
   const seenRequestedIds = new Set<number>();
+  const usedUuids = await reservedPageUuids(c.env.DB, prepared.map((item) => item.uuid).filter(isUuid));
   const actualIdByRequestedId = new Map<number, number>();
   const finalized: PreparedCreate[] = [];
   const finalizedIndexes: number[] = [];
@@ -211,6 +234,14 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   let generatedIdIndex = 0;
   for (let i = 0; i < prepared.length; i++) {
     const item = prepared[i];
+    const generatedId = item.id === null ? generatedIds[generatedIdIndex++] : 0;
+    if (item.uuid !== null) {
+      if (usedUuids.has(item.uuid)) {
+        errors.push({ index: preparedIndexes[i], error: 'uuid_conflict', status: 409 });
+        continue;
+      }
+      usedUuids.add(item.uuid);
+    }
     if (item.id !== null) {
       if (reservedIds.has(item.id) || seenRequestedIds.has(item.id)) {
         errors.push({ index: preparedIndexes[i], error: 'id_conflict', status: 409 });
@@ -222,10 +253,12 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
       finalized.push(item);
       finalizedIndexes.push(preparedIndexes[i]);
       allocatedIds.push(item.id);
+      if (item.uuid !== null) actualIdByRequestedId.set(pageRef(item.uuid) as number, item.id);
       continue;
     }
 
-    const id = generatedIds[generatedIdIndex++];
+    const id = generatedId;
+    if (item.uuid !== null) actualIdByRequestedId.set(pageRef(item.uuid) as number, id);
     finalized.push(item);
     finalizedIndexes.push(preparedIndexes[i]);
     allocatedIds.push(id);
@@ -262,7 +295,7 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   if (!finalized.length) { await preparePluginPageCreates(c, authority, [], forbiddenTypes); return { ok: true, created, errors }; }
 
   const usedSlugs = await existingSlugSet(c.env.DB, finalized.map(item => item.baseSlug));
-  const plans = finalized.map((item,index) => ({ ...item, id: allocatedIds[index], uuid: crypto.randomUUID(), slug: allocateSlug(item.baseSlug, usedSlugs) }));
+  const plans = finalized.map((item,index) => ({ ...item, id: allocatedIds[index], uuid: item.uuid ?? crypto.randomUUID(), slug: allocateSlug(item.baseSlug, usedSlugs) }));
   const source = await preparePluginPageCreates(c, authority, plans, forbiddenTypes);
   if (source.violation) return { ok: false, status: 409, body: { error: 'limit_exceeded', violation: source.violation } };
   const typeCounts = new Map<string,number>();

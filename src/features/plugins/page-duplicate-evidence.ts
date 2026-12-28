@@ -1,3 +1,4 @@
+import { uuidRefs } from '../../core/db/uuid-refs';
 import { PAGE, TAG, LINK } from './page-evidence-columns';
 import { pluginPageFilter } from './acting-user';
 import type { AppContext } from '../../core/http/context';
@@ -82,10 +83,11 @@ async function duplicate(c:AppContext,auth:PluginAuth,authority:Authority,body:D
     await preparePluginPageCreates(c,authority,[],[pageType],{operationId,sources:[],check:()=>[],dataClass:authority.dataClass,detail:{}});
     return c.json(forbiddenPageTypeBody(auth,pageType),403);
   }
-  const sourceParent=asFiniteNumber(body.source_page_id),targetParent=asFiniteNumber(body.target_page_id);
+  const ref=await uuidRefs(c.env.DB,'pages',[body.source_page_id,body.target_page_id]);
+  const sourceParent=asFiniteNumber(ref(body.source_page_id)),targetParent=asFiniteNumber(ref(body.target_page_id));
   if((hasSubmittedValue(body.source_page_id)&&sourceParent===null)||(hasSubmittedValue(body.target_page_id)&&targetParent===null))return c.json({error:'invalid_page_id'},400);
   if((sourceParent!==null&&(!Number.isSafeInteger(sourceParent)||sourceParent<=0))||(targetParent!==null&&(!Number.isSafeInteger(targetParent)||targetParent<=0)))return c.json({error:'invalid_page_id'},400);
-  const selector=collectionWhere(sourceParent,typeof body.source_pointer_key==='string'?body.source_pointer_key.trim():'',typeof body.source_pointer_value==='string'?body.source_pointer_value:'');
+  const selector=await collectionWhere(c.env.DB,sourceParent,typeof body.source_pointer_key==='string'?body.source_pointer_key.trim():'',typeof body.source_pointer_value==='string'?body.source_pointer_value:'');
   if(!selector.ok)return c.json({error:selector.error},400);
   const parsedCursor=asFiniteNumber(body.cursor);
   if(hasSubmittedValue(body.cursor)&&parsedCursor===null)return c.json({error:'invalid_cursor'},400);

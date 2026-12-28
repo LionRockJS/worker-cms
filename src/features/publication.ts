@@ -99,7 +99,7 @@ export interface PublicationService {
   unpublishPagesFromTargets(env: Env, pages: Array<{ uuid: string; submission_origin?: number | boolean }>, actor?: AuditActor, beforeDispatch?: (uuids: string[]) => Promise<void>): Promise<BulkUnpublishOutcome>;
   publishTagToTargets(env: Env, tagId: number, actor?: AuditActor): Promise<PublishOutcome>;
   publishTagsToTargets(env: Env, tagIds?: number[], actor?: AuditActor): Promise<PublishOutcome & { count: number; refusedCount?: number }>;
-  removeTagFromTargets(env: Env, tagId: number, actor?: AuditActor): Promise<PublishOutcome>;
+  removeTagFromTargets(env: Env, tagId: number, actor?: AuditActor, scope?: undefined, uuid?: string): Promise<PublishOutcome>;
   isD1Live(env: Env, uuid: string): Promise<boolean>;
   annotateDraftPages(env: Env, pages: Page[], now?: Date): Promise<DraftPublicationRow[]>;
   editorPublicationState(env: Env, page: Page, versions: PromiseLike<{ results: PageVersion[] }>): Promise<EditorPublicationState>;
@@ -112,7 +112,9 @@ export interface PublicationService {
   dashboardStatusFilterLinks(routeBase: string, status: PagePublicationStatus | ''): DashboardStatusFilterLink[];
   renderLiveVersionBadge(t: UiTranslator): string;
   dashboardPublishedTags(c: AppContext, pageIds: number[]): Promise<Array<{ pageId: number; name: string }>>;
-  submissionMirrorIds(db: D1DatabaseClient, pageIds: number[]): Promise<Set<number>>;
+  submissionMirrorIds(env: Env, pageIds: number[]): Promise<Set<number>>;
+  /** Page types that sites write and this CMS only imports. */
+  submissionTypes(env: Env): Promise<Set<string>>;
   ingestSubmissions(env: Env, actor?: AuditActor, authority?: SubmissionIngestAuthority): Promise<{ scanned: number; created: number; more: boolean }>;
   eraseSubmissionSources(env: Env): Promise<number>;
   publishedCopies(env: Env, uuids: string[]): Promise<string[]>;

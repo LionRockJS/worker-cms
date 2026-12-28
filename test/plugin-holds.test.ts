@@ -83,7 +83,7 @@ describe('Plugin holds API', () => {
     const id = await page('form-1');
     const placed = await place([{ page_id: id, keep_until: '2033-06-30', reason: 'Completed form: 7-year retention' }]);
     expect(placed.status).toBe(200);
-    expect(await placed.json()).toEqual({ holds: [{ page_id: id, status: 'placed', keep_until: '2033-06-30' }] });
+    expect(await placed.json()).toEqual({ holds: [{ page_id: id, page_uuid: 'form-1', status: 'placed', keep_until: '2033-06-30' }] });
     expect(await holdOf('form-1')).toMatchObject({ placed_by: 42, placed_by_plugin: PLUGIN_ID, keep_until: '2033-06-30', released_at: null });
 
     expect((await (await place([{ page_id: id, keep_until: '2030-01-01', reason: 'Shorter' }])).json() as any).holds[0]).toMatchObject({ status: 'unchanged', keep_until: '2033-06-30' });
@@ -100,7 +100,7 @@ describe('Plugin holds API', () => {
     await env.DB.prepare('UPDATE record_holds SET keep_until = NULL WHERE page_uuid = ?').bind(uuid).run();
 
     const response = await place([{ page_id: id, keep_until: '2040-01-01', reason: 'Renewal' }]);
-    expect(await response.json()).toEqual({ holds: [{ page_id: id, status: 'unchanged' }] });
+    expect(await response.json()).toEqual({ holds: [{ page_id: id, page_uuid: uuid, status: 'unchanged' }] });
     expect(await holdOf(uuid)).toMatchObject({ keep_until: null, reason: 'Original', released_at: null });
     expect(await env.DB.prepare("SELECT COUNT(*) FROM audit_events WHERE action = 'hold.extend' AND target_id = ?")
       .bind(uuid).first('COUNT(*)')).toBe(0);
@@ -114,11 +114,11 @@ describe('Plugin holds API', () => {
     expect((await place([{ page_id: id, keep_until: original, reason: 'Original' }])).status).toBe(200);
     const response = await place([{ page_id: id, keep_until: requested, reason: 'Requested' }], async () => {
       const competing = await place([{ page_id: id, keep_until: competingDate, reason: 'Competing' }]);
-      expect(await competing.json()).toEqual({ holds: [{ page_id: id, status: 'extended', keep_until: competingDate }] });
+      expect(await competing.json()).toEqual({ holds: [{ page_id: id, page_uuid: uuid, status: 'extended', keep_until: competingDate }] });
     });
     const extended = requested > competingDate;
     const finalDate = extended ? requested : competingDate;
-    expect(await response.json()).toEqual({ holds: [{ page_id: id, status: extended ? 'extended' : 'unchanged', keep_until: finalDate }] });
+    expect(await response.json()).toEqual({ holds: [{ page_id: id, page_uuid: uuid, status: extended ? 'extended' : 'unchanged', keep_until: finalDate }] });
     expect(await holdOf(uuid)).toMatchObject({ keep_until: finalDate, reason: extended ? 'Requested' : 'Competing' });
     const events = await env.DB.prepare(`SELECT json_extract(detail, '$.keep_until_before') AS previous,
       json_extract(detail, '$.keep_until') AS next FROM audit_events

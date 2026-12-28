@@ -191,6 +191,7 @@ function isPluginManifest(value: unknown): value is PluginManifest {
     if (value[key] !== undefined && !['server-only', 'sandboxed-ui', 'trusted-ui'].includes(String(value[key]))) return false;
   }
   if (value.i18n !== undefined && typeof value.i18n !== 'boolean') return false;
+  if (value.uuids !== undefined && typeof value.uuids !== 'boolean') return false;
   if (value.capabilities !== undefined && (!Array.isArray(value.capabilities)
     || !value.capabilities.every(key => typeof key === 'string'))) return false;
   if (value.autoTenant !== undefined && typeof value.autoTenant !== 'boolean') return false;
@@ -235,7 +236,7 @@ function isPluginManifest(value: unknown): value is PluginManifest {
     for (const key of ['blueprint', 'blocks', 'blockLists', 'publishLect', 'taxonomies', 'taxonomyLists']) {
       if (contentTypes[key] !== undefined && !isRecord(contentTypes[key])) return false;
     }
-    for (const key of ['readTypes', 'writeTypes']) {
+    for (const key of ['readTypes', 'writeTypes', 'submissionTypes']) {
       if (contentTypes[key] !== undefined && !Array.isArray(contentTypes[key])) return false;
     }
     try { parseSensitiveFields(contentTypes.sensitiveFields); } catch { return false; }
@@ -388,6 +389,7 @@ export async function getPlugins(env: Env): Promise<Array<ResolvedPlugin & {
       contentTypes: manifest.contentTypes ? {
         ...manifest.contentTypes,
         blueprint,
+        submissionTypes: (manifest.contentTypes.submissionTypes ?? []).filter((type) => owned.has(type)),
         publishLect: Object.fromEntries(Object.entries(manifest.contentTypes.publishLect ?? {}).filter(([type]) => owned.has(type))),
         sensitiveFields: Object.fromEntries(Object.entries(manifest.contentTypes.sensitiveFields ?? {}).filter(([type]) => owned.has(type))),
       } : undefined,

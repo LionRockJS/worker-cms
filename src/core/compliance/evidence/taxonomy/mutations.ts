@@ -96,14 +96,15 @@ export async function saveTag(c:AppContext,values:TagValues,before?:Tag):Promise
   return row.id;
 }
 
-export async function deleteTag(c:AppContext,id:number):Promise<boolean> {
+/** Answers the uuid of the tag it deleted, which its published copies are known by. */
+export async function deleteTag(c:AppContext,id:number):Promise<string|undefined> {
   const mutation=await beginTaxonomyMutation(c,'tag:write');
-  let removedTag=false;
+  let removedTag:string|undefined;
   await mutation.commit(async (_rows,tools)=>{
     const s=await tools.source(taxonomySource({ids:[id],childrenOf:id}));
     const target=s.tagRows.find(t=>t.id===id);
     if(!target)return null;
-    removedTag=true;
+    removedTag=target.uuid;
     const children=s.tagRows.filter(t=>t.parent_tag===id).map(t=>t.id);
     const removed=s.links.filter(l=>l.tag_id===id);
     const removedTrash=s.trashLinks.filter(l=>l.tag_id===id);

@@ -130,8 +130,8 @@ it.each(['adapter', 'dashboard'])('refuses orphan source tag provenance through 
 it('carries explicit taxonomy provenance in newly published R2 objects', async () => {
   const page = (await env.DB.prepare('SELECT * FROM pages WHERE id = 9801').first<Page>())!;
   const snapshot: PublishSnapshot = { page, publishedAt: new Date().toISOString(),
-    tags: [{ uuid: 'link', tag_id: 9803, weight: 5, name: 'Private diagnosis', slug: 'diagnosis' }],
-    tagCatalogue: [{ id: 9803, uuid: 'tag', name: 'Private diagnosis', slug: 'diagnosis', weight: 5, taxonomy_slug: 'diagnosis', parent_tag: null, lect: null }],
+    tags: [{ uuid: 'link', tag_id: 9803, tag_uuid: 'tag', weight: 5, name: 'Private diagnosis', slug: 'diagnosis' }],
+    tagCatalogue: [{ id: 9803, uuid: 'tag', name: 'Private diagnosis', slug: 'diagnosis', weight: 5, taxonomy_slug: 'diagnosis', parent_tag: null, parent_uuid: null, lect: null }],
   };
   await r2Adapter(env.MEDIA_BUCKET!).publish(snapshot);
   const source = (await r2Adapter(env.MEDIA_BUCKET!).liveMap!([page.uuid])).get(page.uuid);

@@ -43,6 +43,7 @@ function pageRow(index: number, pageType: string): Page {
     page_type: pageType,
     lect: JSON.stringify({ name: { en: `Page ${id}` } }),
     page_id: null,
+    parent_uuid: null,
     creator: 1,
     editors: null,
   };

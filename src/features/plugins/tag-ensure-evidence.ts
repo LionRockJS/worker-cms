@@ -159,7 +159,7 @@ export async function ensurePluginTags(c:AppContext,authority:PluginPageMutation
   const ensured=targets.map(({taxonomy,name,uuid})=>{
    const row=rows.find(r=>r.uuid===uuid);
    if(typeof row?.id!=='number'||!Number.isSafeInteger(row.id)||row.id<=0)throw new Error('Tag result unavailable');
-   return {taxonomy,name,id:row.id};
+   return {taxonomy,name,id:row.id,uuid:String(uuid)};
   });
   await publication()?.publishTagsToTargets(c.env,[...new Set(ensured.map(t=>t.id))],authority.actor);
   recordTagReads('tag.ensure-result',ensured.map(tag=>({id:tag.id,taxonomy_slug:tag.taxonomy})),authority.actor);

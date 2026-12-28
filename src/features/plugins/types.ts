@@ -81,6 +81,11 @@ export interface PluginContentTypes {
    * wins. An invalid declaration rejects the manifest.
    */
   sensitiveFields?: SensitiveFieldsDeclaration;
+  /**
+   * Page types this plugin OWNS that public sites write into the published
+   * database. The CMS imports their pages and never publishes one.
+   */
+  submissionTypes?: string[];
   /** Taxonomy definitions keyed by slug; values are display names. */
   taxonomies?: Record<string, string>;
   taxonomyLists?: Record<string, string[]>;
@@ -156,6 +161,8 @@ export interface PluginManifest {
    * CMS does not probe that endpoint on plugins that are not i18n-ready.
    */
   i18n?: boolean;
+  /** The plugin accepts pointers that hold a uuid (docs/plugin-protocol.md, 9.12). */
+  uuids?: boolean;
   nav?: PluginNavItem[];
   contentTypes?: PluginContentTypes;
   fieldTypes?: PluginFieldType[];

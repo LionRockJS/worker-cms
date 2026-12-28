@@ -16,7 +16,9 @@ export async function readD1PageSource<T extends { uuid: string; page_type?: str
     identity: 'p.uuid, p.page_type',
     schedule: 'p.uuid, p.page_type, p.start, p.end, p.timezone',
     live: 'p.uuid, p.page_type, p.lect, p.weight, p.start, p.end, p.timezone',
-    submission: 'p.uuid, p.created_at, p.name, p.slug, p.weight, p.start, p.end, p.timezone, p.page_type, p.lect, p.page_id',
+    // A site may leave parent_uuid out; page_id is an id of this same database.
+    submission: `p.uuid, p.created_at, p.name, p.slug, p.weight, p.start, p.end, p.timezone, p.page_type, p.lect, p.page_id,
+      COALESCE(p.parent_uuid, (SELECT parent.uuid FROM pages parent WHERE parent.id = p.page_id)) AS parent_uuid`,
     full: 'p.*',
   }[projection];
   const result = await db.prepare(`SELECT ${columns},
@@ -62,8 +64,8 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
     publishedDb.prepare('DELETE FROM tags WHERE (id = ? OR slug = ?) AND uuid <> ?')
       .bind(tag.id, tag.slug, tag.uuid),
     publishedDb.prepare(
-      `INSERT INTO tags (id, uuid, name, slug, weight, taxonomy_slug, parent_tag, lect, last_operation_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO tags (id, uuid, name, slug, weight, taxonomy_slug, parent_tag, parent_uuid, lect, last_operation_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(uuid) DO UPDATE SET
          id = excluded.id,
          name = excluded.name,
@@ -71,6 +73,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
          weight = excluded.weight,
          taxonomy_slug = excluded.taxonomy_slug,
          parent_tag = excluded.parent_tag,
+         parent_uuid = excluded.parent_uuid,
          lect = excluded.lect,
          last_operation_id = excluded.last_operation_id`,
     ).bind(
@@ -81,6 +84,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
       tag.weight,
       tag.taxonomy_slug,
       tag.parent_tag,
+      tag.parent_uuid,
       tag.lect,
       operationId,
     ),
@@ -98,8 +102,8 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
   // The W4b R5 marker is written in the same statement as the content, so a
   // lookup that finds it knows that operation's content landed.
   const pageStatement = (page: PublishSnapshot['page'], operationId: string | null): D1PreparedStatement => publishedDb.prepare(
-    `INSERT INTO pages (id, uuid, name, slug, weight, start, end, timezone, page_type, lect, page_id, creator, editors, last_operation_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO pages (id, uuid, name, slug, weight, start, end, timezone, page_type, lect, page_id, parent_uuid, creator, editors, last_operation_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(uuid) DO UPDATE SET
        id = excluded.id,
        name = excluded.name,
@@ -111,6 +115,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
        page_type = excluded.page_type,
        lect = excluded.lect,
        page_id = excluded.page_id,
+       parent_uuid = excluded.parent_uuid,
        creator = excluded.creator,
        editors = excluded.editors,
        last_operation_id = excluded.last_operation_id`,
@@ -126,6 +131,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
     page.page_type,
     page.lect,
     page.page_id,
+    page.parent_uuid,
     page.creator,
     page.editors,
     operationId,
@@ -278,7 +284,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
         publishedDb.prepare('DELETE FROM tags WHERE id = ?').bind(tagId),
         // A child left pointing at the deleted parent would resolve to nothing;
         // DB.tags clears the same column under its ON DELETE SET NULL.
-        publishedDb.prepare('UPDATE tags SET parent_tag = NULL WHERE parent_tag = ?').bind(tagId),
+        publishedDb.prepare('UPDATE tags SET parent_tag = NULL, parent_uuid = NULL WHERE parent_tag = ?').bind(tagId),
       ]);
     },
 

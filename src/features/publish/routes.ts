@@ -1,5 +1,6 @@
 import { notice } from '../../core/http/notice';
 import { requestPageAllowed } from '../../core/auth/access/page-access';
+import { pageIdParam } from '../../core/db/uuid-refs';
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../types';
 import { announcePageEvent } from '../../core/pages/events';
@@ -14,6 +15,7 @@ import { contentMutationUnavailable } from '../../core/compliance/evidence/pages
 import { RegulatedWritesUnavailableError } from '../../core/compliance/regulated/writes';
 import { flushReadAudit, ReadAuditUnavailableError, recordTableReads } from '../../core/compliance/audit/access-log';
 import { isSubmissionMirror } from './submission-mirrors';
+import { changeSubmissionType } from './submission-types';
 import { captureAccessAuthorization } from '../../core/auth/access/access-authorization';
 import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
 import { classFor } from '../../core/compliance/classification/model';
@@ -242,7 +244,7 @@ publishRoutes.post('/settings/publication-operations/resolve-bulk', requirePermi
 // ── Publish (DRAFT → PUBLISHED) ───────────────────────────────────────────────
 
 publishRoutes.post('/pages/:id/publish', requirePermission('content:publish'), async (c) => {
-  const pageId = parseInt(c.req.param('id'), 10);
+  const pageId = await pageIdParam(c);
   if (!await requestPageAllowed(c, pageId, 'write', true)) return c.notFound();
   const backHref = safeAdminReturnPath(c.req.query('return_to'));
   const outcome = await publishPageToTargets(c.env, pageId, contextActor(c));
@@ -291,7 +293,7 @@ publishRoutes.post('/pages/pull/:uuid', requirePermission('content:write'), asyn
 // ── Unpublish (remove from published DB) ──────────────────────────────────────
 
 publishRoutes.post('/pages/:id/unpublish', requirePermission('content:publish'), async (c) => {
-  const pageId = parseInt(c.req.param('id'), 10);
+  const pageId = await pageIdParam(c);
   if (!await requestPageAllowed(c, pageId, 'write', true)) return c.notFound();
   const backHref = safeAdminReturnPath(c.req.query('return_to'));
 
@@ -300,7 +302,7 @@ publishRoutes.post('/pages/:id/unpublish', requirePermission('content:publish'),
     .first<{ uuid: string; name: string; slug: string; page_type: string | null }>();
   if (!page) return c.notFound();
 
-  const outcome = await unpublishPageFromTargets(c.env, page.uuid, await isSubmissionMirror(c.env.DB, pageId), contextActor(c));
+  const outcome = await unpublishPageFromTargets(c.env, page.uuid, await isSubmissionMirror(c.env, pageId), contextActor(c));
   if (outcome.refused) {
     return c.redirect(appendQuery(backHref, await notice(c, 'Submission pages cannot be unpublished — they mirror source data from the published database')));
   }
@@ -332,3 +334,10 @@ publishRoutes.post('/tags/sync-published', requirePermission('tag:write'), async
   const status = error ? await notice(c, error, 'error') : `synced=${outcome.count}`;
   return c.redirect(`/admin/tags?${status}`);
 });
+
+for (const operation of ['add', 'remove'] as const) {
+  publishRoutes.post(`/settings/submission-types/${operation}`, requirePermission('menu:manage'), requireAdminFormToken, async (c) => {
+    const type = String((await c.req.formData()).get('page_type') ?? '').trim();
+    return c.redirect(`/admin/settings/system?submission-types=${await changeSubmissionType(c, type, operation)}`, 303);
+  });
+}

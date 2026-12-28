@@ -311,6 +311,7 @@ All are OPTIONAL.
 | `fieldTypes` | `{ type }[]` | Editor field renderers, see 13.6 |
 | `editViews`, `newViews`, `readViews` | string[] | Page types whose view the plugin renders, see section 14 |
 | `i18n` | boolean | The plugin serves `locales/<code>.json` with its views |
+| `uuids` | boolean | The plugin accepts pointers that hold a `uuid`, see 9.12 |
 | `contentTypes` | object | Content declarations, see 5.7 |
 | `filePrefixes` | string[] | File storage areas, see 5.9 |
 | `limits` | object[] | Quotas, see 10.5 |
@@ -381,6 +382,7 @@ MUST refuse to serve the asset (`409`) until it is approved again.
 | `readTypes` | string[] | Delegated types to read. `"*"` asks for all |
 | `writeTypes` | string[] | Delegated types to read and write. `"*"` asks for all |
 | `publishLect` | `{ [type]: { keep?: string[], drop?: string[] } }` | Fields to publish or withhold |
+| `submissionTypes` | string[] | Owned types that public sites write, see below |
 | `sensitiveFields` | object | Fields to protect at rest, see below |
 
 Page-type slugs MUST match `^[a-z][a-z0-9_-]{0,63}$` and MUST NOT be
@@ -390,6 +392,12 @@ used as a page type in a request.
 `publishLect` applies to owned types only. When both lists are given, `keep`
 wins. With `keep`, `_type` and `_pointers` survive as well. No other key does, so a
 type that publishes its blocks MUST name `_blocks`.
+
+`submissionTypes` names owned types that a public site writes straight to the published
+store, such as answers to a form. The host imports these records (10.1) and never
+publishes pages of the type, see the publish protocol,
+[section 11](cms-publish-protocol.md#11-submissions). The type stays a submission type
+until an admin changes that, also when the plugin stops declaring it.
 
 `sensitiveFields` declares personal or health data in owned types:
 
@@ -501,7 +509,7 @@ another.
 - Two plugins MUST NOT hold equal or nested file prefixes.
 - Unregistering a plugin MUST remove its approvals and stored state. That includes
   the rules kept under 5.7, so the host no longer limits what is published for its
-  page types.
+  page types. Its submission types (5.7) are the exception and stay as they are.
 - An approval of weaker labels MUST cover only the declaration the admin was shown.
   If the manifest has changed since, the host MUST refuse it.
 - A plugin MUST NOT be able to submit a decision itself. Its pages share the host's
@@ -652,7 +660,7 @@ the two.
 
 `Page` in this document is the object in core protocol
 [section 4](cms-core-protocol.md#4-page). That section also covers slugs, the
-publication window and parents.
+publication window and parents. How calls name a page or a tag is in 9.12.
 
 ### 8.2 Lect
 
@@ -789,9 +797,9 @@ It answers the ids of up to 100 pages that hold the address, or an empty list:
 - `fields` names 1 to 8 labelled fields of class `pii` and kind `email` that allow
   exact search. The host MUST refuse any other field. Phone and identity numbers are
   short enough to try one after another.
-- The host MUST return ids only, lowest first, not which field matched. Pages read by
-  id stay masked. Several pages can hold one address, and the lowest id is not
-  always the oldest page. Which page to use is the plugin's choice.
+- The host MUST return only ids, lowest first, and their uuids (9.12), not which field
+  matched. Pages read by id stay masked. Several pages can hold one address, and the
+  lowest id is not always the oldest page. Which page to use is the plugin's choice.
 - The host MUST limit how many lookups a plugin can make. It SHOULD give each user
   confirmed from `x-acting-user-token` a separate allowance, so that traffic on a
   public page cannot use up theirs. It MUST log each lookup, without the address.
@@ -868,7 +876,8 @@ for example the approver named in a rule. Such a plugin requests `identity:email
 ## 9. Host API: core
 
 All paths are under `/__cms` and require the headers in 4.5. Reads need read
-scope for the page type and writes need write scope.
+scope for the page type and writes need write scope. Wherever a call has the id of a
+page or tag, its `uuid` can be used, see 9.12.
 
 | Method and path | Purpose |
 | --- | --- |
@@ -1014,23 +1023,24 @@ Answers `{ "page": Page }`. Here `tags` is a list of tag **ids**. Accepts
 ```ts
 {
   page_type: string,
-  id?: number, name?: string, slug?: string, lect?: object,
+  uuid?: string, id?: number, name?: string, slug?: string, lect?: object,
   weight?: number, start?: string, end?: string, timezone?: string,
-  page_id?: number, tags?: number[]
+  page_id?: string | number, tags?: (string | number)[]   // uuids or ids, see 9.12
 }
 ```
 
 Answers `201 { "page": Page }`. `weight` defaults to 5 and `name` to
-`Untitled <type>`. A plugin MAY choose `id` so that related pages can refer to
-each other before they exist.
+`Untitled <type>`. A plugin MAY choose `uuid`, a new random one, so that related pages can
+refer to each other before they exist. On a host that knows only ids (9.12) it chooses a
+number as `id` instead.
 
 | Status | `error` |
 | --- | --- |
-| 400 | `invalid_body`, `page_type_required`, `invalid_id`, `invalid_tags`, `invalid_page_id`, `parent_not_found`, `unknown_acting_user` |
+| 400 | `invalid_body`, `page_type_required`, `invalid_id`, `invalid_tags`, `invalid_page_id`, `parent_not_found`, `unknown_acting_user`, `invalid_uuid` |
 | 401 | `acting_token_required` (the page has a price, see 10.6) |
 | 402 | `insufficient_credits` |
 | 403 | `forbidden_page_type` |
-| 409 | `id_conflict`, `limit_exceeded` |
+| 409 | `id_conflict`, `uuid_conflict`, `limit_exceeded` |
 
 `insufficient_credits` includes the `credit` object described in 10.6.
 `limit_exceeded` includes a `violation` object: `{ pluginId, key, label,
@@ -1046,13 +1056,13 @@ pageType, scope, limit, current, attempted }`.
 
 Quota and credit checks apply to the whole batch: either all of it fits or
 nothing is created. Other problems are reported per item, so a `200` response can
-contain errors. Callers MUST inspect `errors`. An entry MAY use the requested
-`id` of another entry in the same batch as its `page_id`.
+contain errors. Callers MUST inspect `errors`. An entry MAY use the `uuid` or `id`
+that another entry in the same batch asks for as its `page_id`.
 
 ### 9.7 Updates
 
 `PUT` and `PATCH /pages/:id` are the same partial update. The body takes any of
-the fields in 9.5 except `id` and `page_type`, plus:
+the fields in 9.5 except `id`, `uuid` and `page_type`, plus:
 
 | Field | Meaning |
 | --- | --- |
@@ -1155,6 +1165,58 @@ to 200 characters (`400 invalid_taxonomy_name`). It answers
 approved capability `taxonomy:create`; otherwise the host answers
 `403 { "error": "forbidden_capability", "capability": "taxonomy:create" }`.
 
+### 9.12 Ids and uuids
+
+The `id` of a page or tag belongs inside the host's database, see core protocol
+[4.4](cms-core-protocol.md#44-id-and-uuid). Plugins name pages and tags by `uuid`. Ids came
+first, so version 1 supports both, and the examples in this document still show ids.
+
+This section is OPTIONAL for a host in version 1, and RECOMMENDED. A host that follows it
+lists `uuids` in `/protocol` (16.2). On any other host only ids work.
+
+**Requests.** Wherever a page or tag id is expected, in a path, a query, a header or a body,
+the host MUST accept the `uuid` in its place. In JSON, a uuid is a string and an id is a
+number. One list MAY hold both. This covers `:id`, `ids`, `page_id`, `parent_page_id`,
+`source_page_id`, `target_page_id`, `tags` and `tag_ids`, and also the host paths in 13.7
+and 13.9. The errors stay the same, such as `invalid_id`.
+
+**Answers.** Hosts MUST give the uuid next to every id of a page or tag that exists, in
+answers, hooks, snapshots and view requests:
+
+| Id | Uuid |
+| --- | --- |
+| `id` of a page or tag, `tagId` | `uuid` |
+| `page_id` of a `Page`, `parent_tag` of a tag | `parent_uuid` |
+| `page_id` anywhere else | `page_uuid` |
+| `tag_id` | `tag_uuid` |
+| `ids` (8.7) | `uuids`, in the same order |
+| `tags`, when it is a list of ids (9.4) | `tag_uuids`, in the same order |
+| `published` (10.1) | `published_uuids`, in the same order |
+
+**Pointers.** A plugin without `uuids: true` in its manifest (5.2) can still read and write
+pointers that hold an `id`, as a string. Therefore:
+
+- A `pointer_value` that is the `id` or `uuid` of a page MUST find the pointers in both
+  forms. The same applies to a quota with the scope `per_pointer` (10.5).
+- An id has only digits, and a uuid has hyphens. A plugin that reads pointers SHOULD accept
+  both.
+- A host SHOULD replace the ids in the `_pointers` of a page type by uuids once every
+  plugin that owns, reads or writes the type has `uuids: true`. It leaves an id that
+  matches no page as it is.
+- What the host publishes holds uuids in every case, see the publish protocol,
+  [section 4](cms-publish-protocol.md#4-the-snapshot).
+
+**Plugins.** On a host that lists `uuids`:
+
+- A new plugin MUST use uuids only, and ignore the ids that it gets.
+- An older plugin SHOULD replace the ids that it has stored: in its own storage, in state
+  (10.2), and in lect fields outside `_pointers`, which the host cannot recognize as ids.
+- A signed link SHOULD name pages by `uuid`. A plugin SHOULD go on accepting the links with
+  ids that it sent before.
+
+A `uuid` proves nothing about who sends it. Permission checks and signatures stay as they
+are.
+
 ## 10. Host API: optional modules
 
 ### 10.1 Publishing
@@ -1179,8 +1241,8 @@ the plugin that owns the type is away and its rules are not known (5.7), so it c
 work later. `failed_targets` names destinations that did not confirm. Others may
 have succeeded.
 
-`POST /ingest/submissions` asks the host to import records that a public site
-wrote straight to the published store. It requires the `submission` hook, or the
+`POST /ingest/submissions` asks the host to import the records of submission types (5.7)
+that a public site wrote straight to the published store. It requires the `submission` hook, or the
 host answers `403 submission_hook_required`. It answers
 `{ "ok": true, "scanned": 40, "created": 8, "more": true }`. Each call does a
 bounded amount of work. Repeat while `more` is true.
@@ -1473,15 +1535,15 @@ in the [CMS Publish Protocol](cms-publish-protocol.md).
 | `POST /__plugin/publish/page` | Snapshot | Yes |
 | `POST /__plugin/publish/remove` | `{ "uuid": "..." }` | Yes |
 | `POST /__plugin/publish/tags` | `{ "tags": Tag[] }` | No, `404` is ignored |
-| `POST /__plugin/publish/remove-tag` | `{ "tagId": 4 }` | No, `404` is ignored |
+| `POST /__plugin/publish/remove-tag` | `{ "tagId": 4, "uuid": "..." }` | No, `404` is ignored |
 
 ```json
 {
-  "page": { "id": 1201, "uuid": "...", "page_type": "event", "lect": "{\"date\":\"2026-05-01\"}" },
-  "tags": [{ "uuid": "link-uuid", "tag_id": 4, "weight": 0, "slug": "design", "name": "Design" }],
+  "page": { "id": 1201, "uuid": "...", "parent_uuid": null, "page_type": "event", "lect": "{\"date\":\"2026-05-01\"}" },
+  "tags": [{ "uuid": "link-uuid", "tag_id": 4, "tag_uuid": "tag-uuid", "weight": 0, "slug": "design", "name": "Design" }],
   "tagCatalogue": [{
     "id": 4, "uuid": "tag-uuid", "name": "Design", "slug": "design", "weight": 0,
-    "taxonomy_slug": "track", "parent_tag": null, "lect": null
+    "taxonomy_slug": "track", "parent_tag": null, "parent_uuid": null, "lect": null
   }],
   "publishedAt": "2026-04-02T10:30:00.000Z"
 }
@@ -1489,8 +1551,10 @@ in the [CMS Publish Protocol](cms-publish-protocol.md).
 
 - **`page.lect` is a JSON-encoded string or null here**, unlike the host API,
   where it is an object. The same applies to `lect` in a tag.
-- `tags` are the page's *links*. Their `uuid` identifies the link. `tagCatalogue`
-  holds the *tags* themselves.
+- `tags` are the page's *links*. Their `uuid` identifies the link, and `tag_uuid` the tag.
+  `tagCatalogue` holds the *tags* themselves.
+- A target MUST find and link pages and tags by `uuid`. The ids are for targets from before
+  9.12.
 - `page` MAY contain further host columns, such as `creator` and `editors`.
   Plugins MUST NOT republish columns they do not recognize.
 - The host MUST apply `publishLect` and `sensitiveFields` before sending, also when
@@ -1818,7 +1882,8 @@ Request body for `/__plugin/edit`:
   language: string, uiLocale: string, uiDirection: "ltr" | "rtl",
   pageType: string,
   page: {
-    id: number | "", name: string, slug: string, pageType: string,
+    id: number | "", uuid: string,  // both empty for a new page
+    name: string, slug: string, pageType: string,
     weight: number, start: string | null, end: string | null,
     timezone: string | null, editors: string | null,
     lect: string                  // JSON-encoded
@@ -1944,7 +2009,8 @@ version the plugin speaks. A missing field means 1.
 deployment can serve now. Names defined by this version:
 
 `core`, `enrollment`, `hooks`, `publishing`, `admin-ui`, `editor-views`, `state`,
-`sequences`, `files`, `limits`, `credits`, `audit-holds`.
+`sequences`, `files`, `limits`, `credits`, `audit-holds`, and `uuids` for hosts that follow
+9.12.
 
 - A host MUST list a module only if it implements it, and MUST always list
   `core`.
@@ -2081,6 +2147,7 @@ update cannot trigger it again.
 - [ ] Charges only users proven by an acting token (10.6), if it has credits
 - [ ] Refuses plugins that need an unsupported version and serves `/protocol` (16)
 - [ ] Implements every route in section 9 with the stated error codes
+- [ ] Accepts and gives uuids wherever it uses ids, if it lists `uuids` (9.12)
 - [ ] Follows the core protocol, including its test vectors (8)
 - [ ] Preserves stored values when a mask is written back (8.5)
 - [ ] Refuses filters and searches that would give away labelled fields (8.6)
@@ -2106,6 +2173,7 @@ update cannot trigger it again.
 - [ ] Returns `acting_token` when it serves a signed-in user (4.6)
 - [ ] Handles `forbidden_page_type` and missing modules clearly (3, 6.3)
 - [ ] Inspects per-item `errors` in `200` batch responses (9.6)
+- [ ] Names pages and tags by uuid on a host that lists `uuids` (9.12)
 - [ ] Ignores empty seeded items (8.3)
 - [ ] Treats write timeouts as unknown outcomes (15.3)
 - [ ] Uses only host paths and shared templates listed here (13.7, 13.8), and works without presence (13.9)
@@ -2151,3 +2219,7 @@ update cannot trigger it again.
   with Yjs, through the messages `text-sync` and `text-update`.
 - It also accepts compiled section templates listed in `assets` under
   `/assets/sections/`. Portable plugins should ship Liquid sections.
+- Besides the records of the types in `submissionTypes` (5.7), it still imports every
+  record with a negative `id`, whatever its type is.
+- It lists `uuids` (9.12), but it does not replace the ids in stored pointers yet, and it
+  publishes pointers as they are stored.

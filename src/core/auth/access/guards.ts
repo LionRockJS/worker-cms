@@ -5,6 +5,7 @@ import { recordAuthDenial } from '../../compliance/audit/denials';
 import type { AppContext } from '../../http/context';
 import { jsonError, wantsJsonResponse } from '../../http/error-response';
 import { profilesAvailable } from '../accounts/login-account';
+import { pageIdParam } from '../../db/uuid-refs';
 import { hasReadablePage, pageAllowed, pagePolicy } from './page-access';
 import { effectivePermissions, resolveRolePermissions, splitRoles } from './roles';
 import { readSyncGrant } from './sync-grant';
@@ -107,7 +108,7 @@ export const requirePageListing = createMiddleware<{ Bindings: Env; Variables: V
 export function requirePageSync(permission: 'content:read' | 'content:write') {
   return createMiddleware<{ Bindings: Env; Variables: Variables }>(async (c, next) => {
     const user = c.get('user');
-    const pageId = Number(c.req.param('pageId'));
+    const pageId = await pageIdParam(c, 'pageId');
     const legacy = effectivePermissions(await resolveRolePermissions(c.env), user.role).has(permission);
     if (await pageAllowed(c.env, user, pageId, permission === 'content:write' ? 'write' : 'read', legacy)) return next();
     const page = Number.isSafeInteger(pageId) && pageId > 0

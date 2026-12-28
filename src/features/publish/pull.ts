@@ -17,7 +17,7 @@ import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields'
 import { reindexAfterWrite } from '../../core/search/blind-index';
 
 const pageFields = ['uuid', 'created_at', 'updated_at', 'name', 'slug', 'weight', 'start', 'end', 'timezone',
-  'page_type', 'lect', 'page_id', 'creator', 'editors'] as const;
+  'page_type', 'lect', 'page_id', 'parent_uuid', 'creator', 'editors'] as const;
 const draftPageId = '(SELECT id FROM pages WHERE uuid = ?)';
 type PublishedLink = Pick<PageTag, 'uuid' | 'tag_id'> & { weight: number | null; taxonomy_slug: string | null };
 
@@ -47,12 +47,13 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
   }
 
   // Capture links and their taxonomy provenance in the same source snapshot.
-  const source = await publishedDb.prepare(`SELECT p.*, (SELECT json_group_array(json_object(
+  const source = await publishedDb.prepare(`SELECT p.*, COALESCE(p.parent_uuid,
+    (SELECT parent.uuid FROM pages parent WHERE parent.id = p.page_id)) AS known_parent, (SELECT json_group_array(json_object(
     'uuid', link.uuid, 'tag_id', link.tag_id, 'weight', link.weight, 'taxonomy_slug',
     CASE WHEN t.id IS NULL THEN NULL ELSE COALESCE(t.taxonomy_slug, 'default') END))
     FROM (SELECT uuid, tag_id, weight FROM page_tags WHERE page_id = p.id ORDER BY weight, id LIMIT 5001) link
     LEFT JOIN tags t ON t.id = link.tag_id) AS links_json FROM pages p WHERE p.uuid = ?`)
-    .bind(uuid).first<Page & { links_json: string }>();
+    .bind(uuid).first<Page & { links_json: string; known_parent: string | null }>();
   if (!source) return null;
   // A published copy may hold declared values in clear (published before they
   // were declared) or sealed for this same page; either way the draft stores
@@ -71,9 +72,12 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
   const tagWhere = 'id IN (SELECT value FROM json_each(?))';
   const tagFields = ['id', 'taxonomy_slug'];
   const parentFields = ['id', 'uuid'];
+  // The id only decides when the published row does not say who the parent is.
+  const parentWhere = `${source.known_parent ? 'uuid' : 'id'} = ? AND uuid <> ?`;
+  const parentArgs = [source.known_parent ?? source.page_id, uuid];
   const [tags, parent, floors] = await Promise.all([
     snapshot<{ id: number; taxonomy_slug: string | null }>(c, 'tags', tagFields, tagWhere, tagArgs),
-    snapshot<{ id: number; uuid: string }>(c, 'pages', parentFields, 'id = ? AND uuid <> ?', [source.page_id, uuid]),
+    snapshot<{ id: number; uuid: string }>(c, 'pages', parentFields, parentWhere, parentArgs),
     snapshot<{ level: number }>(c, 'page_sensitivity_floors', ['level'], 'uuid = ?', [uuid]),
   ]);
   const retained = floors[0]?.level;
@@ -88,7 +92,7 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
     'taxonomies', 'page_sensitivity_floors', 'audit_events'].map(table => classFor(policy, 'table', table))]);
 
   const parentId = parent[0]?.id ?? null;
-  const draft = { ...source, page_id: parentId };
+  const draft = { ...source, page_id: parentId, parent_uuid: parent[0]?.uuid ?? source.known_parent };
   const values = pageFields.map(field => draft[field]);
   const plannedLinks = links.map(({ uuid, tag_id, weight }) => ({ uuid, tag_id, weight }));
   const linkManifest = json(plannedLinks);
@@ -98,7 +102,7 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
   receiptClass, { policy });
 
   const localChecks = () => [
-    guard(c, 'pages', parentFields, parent, 'id = ? AND uuid <> ?', [source.page_id, uuid]),
+    guard(c, 'pages', parentFields, parent, parentWhere, parentArgs),
     guard(c, 'tags', tagFields, tags, tagWhere, tagArgs),
   ];
   const result = await db.batch([

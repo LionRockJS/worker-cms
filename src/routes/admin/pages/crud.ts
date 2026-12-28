@@ -40,6 +40,7 @@ import {
   parentPageOption,
   resolveParentPageId,
 } from '../../../core/pages/database/page-queries';
+import { isUuid, pageIdParam, uuidRefs } from '../../../core/db/uuid-refs';
 import { fetchEditorUsers, fetchUserName } from '../../../core/auth/accounts/database/user-display';
 import { renderPage } from '../../../core/render/chrome';
 import { MASK, isMasked, retainMaskedContacts, maskLectContactFields, maskPrivateValue, pageTypeHasPrivacyFields } from '../../../core/render/privacy';
@@ -84,6 +85,16 @@ function parseRawLect(text: string): string | null {
   }
 }
 
+/** Turns the uuids in a posted `page_id` and `tag_ids` into ids. */
+async function formRefs(c: AppContext, form: FormData): Promise<void> {
+  const parent = form.get('page_id'), tags = form.getAll('tag_ids');
+  if (isUuid(parent)) form.set('page_id', String((await uuidRefs(c.env.DB, 'pages', [parent]))(parent)));
+  if (!tags.some(isUuid)) return;
+  const ref = await uuidRefs(c.env.DB, 'tags', tags);
+  form.delete('tag_ids');
+  for (const tag of tags) form.append('tag_ids', String(ref(tag)));
+}
+
 // ── New page form ─────────────────────────────────────────────────────────────
 
 pageCrudRoutes.get('/pages/new', requirePermission('content:write'), async (c) => {
@@ -103,6 +114,7 @@ pageCrudRoutes.get('/pages/new', requirePermission('content:write'), async (c) =
     pageType,
     page: {
       id: '',
+      uuid: '',
       name: '',
       slug: '',
       pageType,
@@ -139,6 +151,7 @@ pageCrudRoutes.get('/pages/new', requirePermission('content:write'), async (c) =
 
 pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
   const form = await c.req.formData();
+  await formRefs(c, form);
   const canRaw = await canEditRawLect(c);
   if (!canRaw) form.delete('lect_json');
   const pageIdVal = nullableStr(form.get('page_id'));
@@ -199,7 +212,7 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
       backHref,
       language,
       pageType,
-      page: pluginPageFromForm(form, { id: '', name, slug, pageType }, lect, defaultTimezone(c)),
+      page: pluginPageFromForm(form, { id: '', uuid: '', name, slug, pageType }, lect, defaultTimezone(c)),
       errors,
     });
     if (pluginView) return pluginView;
@@ -263,14 +276,15 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
 });
 
 pageCrudRoutes.post('/pages/batch-weight', requirePermission('content:write'), async (c) => {
-  const body = await c.req.json<{ updates: { id: number; weight: number }[] }>();
+  const body = await c.req.json<{ updates: { id: number | string; weight: number }[] }>();
   const { updates } = body;
 
   if (!Array.isArray(updates)) return c.json({ error: 'Invalid input' }, 400);
+  const ref = await uuidRefs(c.env.DB, 'pages', updates.map((update) => update?.id));
 
   const weights: Array<{id:number;weight:number}> = [];
   for (const update of updates) {
-    const id = Number(update?.id);
+    const id = Number(ref(update?.id));
     const weight = Number(update?.weight);
     if (!Number.isSafeInteger(id) || id <= 0 || !Number.isFinite(weight)) return c.json({error:'Invalid input'},400);
     weights.push({id,weight});
@@ -391,7 +405,7 @@ async function openViewedLects(
 }
 
 pageCrudRoutes.get('/pages/:id/read', async (c) => {
-  const pageId = parseInt(c.req.param('id'), 10);
+  const pageId = await pageIdParam(c);
   const config = await resolveCmsConfig(c.env);
   const language = languageFromRequest(c, undefined, config);
   const requestedVersionId = parseInt(c.req.query('version') ?? '', 10);
@@ -424,6 +438,7 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
     pageType,
     page: {
       id: page.id,
+      uuid: page.uuid,
       name: page.name,
       slug: page.slug,
       pageType,
@@ -469,7 +484,7 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
   // must never receive an editable form (or its collaboration client). Keep the
   // complete query string so language, version previews, native views, and the
   // caller's return path survive the redirect.
-  const pageId = parseInt(c.req.param('id'), 10);
+  const pageId = await pageIdParam(c);
   const config = await resolveCmsConfig(c.env);
   const language = languageFromRequest(c, undefined, config);
   const requestedVersionId = parseInt(c.req.query('version') ?? '', 10);
@@ -507,6 +522,7 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
     pageType,
     page: {
       id: page.id,
+      uuid: page.uuid,
       name: page.name,
       slug: page.slug,
       pageType,
@@ -564,7 +580,7 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
 });
 
 pageCrudRoutes.post('/pages/:id/weight', requirePermission('content:write'), async (c) => {
-  const pageId = parseInt(c.req.param('id'), 10);
+  const pageId = await pageIdParam(c);
   const form = await c.req.formData();
   const weight = num(form.get('weight'));
   const returnPath = safeAdminReturnPath(form.get('return_to'));
@@ -578,9 +594,10 @@ pageCrudRoutes.post('/pages/:id/weight', requirePermission('content:write'), asy
 // ── Update page ───────────────────────────────────────────────────────────────
 
 pageCrudRoutes.post('/pages/:id', async (c) => {
-  const pageId = parseInt(c.req.param('id'), 10);
+  const pageId = await pageIdParam(c);
   if (!await requestPageAllowed(c, pageId, 'write')) return c.notFound();
   const form = await c.req.formData();
+  await formRefs(c, form);
   const canRaw = await canEditRawLect(c);
   if (!canRaw) form.delete('lect_json');
   const config = await resolveCmsConfig(c.env);
@@ -679,7 +696,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
       backHref,
       language,
       pageType,
-      page: pluginPageFromForm(form, { id: pageId, name, slug, pageType }, lect, page.timezone),
+      page: pluginPageFromForm(form, { id: pageId, uuid: page.uuid, name, slug, pageType }, lect, page.timezone),
       versions: viewed.versions,
       errors,
     });
@@ -717,6 +734,12 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
   }
 
   const pageTypeVal = nullableStr(form.get('page_type')) ?? page.page_type ?? 'default';
+  if (publishing && pageTypeVal !== (page.page_type ?? 'default')) {
+    const submissionTypes = await publishing.submissionTypes(c.env);
+    if (submissionTypes.has(pageTypeVal) || submissionTypes.has(page.page_type ?? '')) {
+      return c.text('The type of a page cannot be changed from or to a submission type', 409);
+    }
+  }
   const startVal = !canPublish || (!publishing && !form.has('start')) ? page.start : nullableStr(form.get('start'));
   const endVal = !canPublish || (!publishing && !form.has('end')) ? page.end : nullableStr(form.get('end'));
   const timezoneVal = !canPublish || (!publishing && !form.has('timezone')) ? page.timezone : nullableStr(form.get('timezone'));

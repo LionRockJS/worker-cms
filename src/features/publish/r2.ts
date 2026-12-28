@@ -98,8 +98,9 @@ export function r2Adapter(bucket: R2Bucket, prefix = ''): PublishAdapter {
       end: page.end,
       timezone: page.timezone,
       page_type: page.page_type,
+      parent_uuid: page.parent_uuid,
       lect: safeParseLect(page.lect),
-      tags: tags.map((tag) => ({ uuid: tag.uuid, tag_id: tag.tag_id, weight: tag.weight, slug: tag.slug, name: tag.name,
+      tags: tags.map((tag) => ({ uuid: tag.uuid, tag_id: tag.tag_id, tag_uuid: tag.tag_uuid, weight: tag.weight, slug: tag.slug, name: tag.name,
         taxonomy_slug: catalogue.get(tag.tag_id)?.taxonomy_slug })),
       published_at: publishedAt,
     };

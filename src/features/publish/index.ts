@@ -131,7 +131,7 @@ async function buildSnapshots(env: Env, pages: Page[], fields: SealedFields, rul
 const PAGE_ID_CHUNK = 90;
 
 /** The link fields publishing has always carried, without the tag row's own. */
-const tagLinksSql = (placeholders: string) => `SELECT pt.page_id, pt.uuid, pt.tag_id, pt.weight, t.slug, t.name
+const tagLinksSql = (placeholders: string) => `SELECT pt.page_id, pt.uuid, pt.tag_id, t.uuid AS tag_uuid, pt.weight, t.slug, t.name
      FROM page_tags pt
      LEFT JOIN tags t ON t.id = pt.tag_id
      WHERE pt.page_id IN (${placeholders})
@@ -156,10 +156,10 @@ async function readSnapshotTags(
 ): Promise<Map<number, SnapshotTags>> {
   type LinkRow = PublishSnapshotTag & {
     page_id: number;
-    tag_uuid: string | null;
     tag_weight: number | null;
     taxonomy_slug: string | null;
     parent_tag: number | null;
+    parent_uuid: string | null;
     lect: string | null;
   };
 
@@ -181,7 +181,7 @@ async function readSnapshotTags(
     try {
       rows = (await env.DB.prepare(
         `SELECT pt.page_id, pt.uuid, pt.tag_id, pt.weight, t.slug, t.name,
-                t.uuid AS tag_uuid, t.weight AS tag_weight, t.taxonomy_slug, t.parent_tag, t.lect
+                t.uuid AS tag_uuid, t.weight AS tag_weight, t.taxonomy_slug, t.parent_tag, t.parent_uuid, t.lect
          FROM page_tags pt
          LEFT JOIN tags t ON t.id = pt.tag_id
          WHERE pt.page_id IN (${placeholders})
@@ -196,8 +196,8 @@ async function readSnapshotTags(
       const links = await env.DB.prepare(tagLinksSql(placeholders))
         .bind(...chunk)
         .all<PublishSnapshotTag & { page_id: number }>();
-      for (const { page_id, uuid, tag_id, weight, slug, name } of links.results) {
-        entry(page_id).tags.push({ uuid, tag_id, weight, slug, name });
+      for (const { page_id, uuid, tag_id, tag_uuid, weight, slug, name } of links.results) {
+        entry(page_id).tags.push({ uuid, tag_id, tag_uuid, weight, slug, name });
       }
       continue;
     }
@@ -210,6 +210,7 @@ async function readSnapshotTags(
       target.tags.push({
         uuid: row.uuid,
         tag_id: row.tag_id,
+        tag_uuid: row.tag_uuid,
         weight: row.weight,
         slug: row.slug,
         name: row.name,
@@ -228,6 +229,7 @@ async function readSnapshotTags(
         weight: row.tag_weight,
         taxonomy_slug: row.taxonomy_slug,
         parent_tag: row.parent_tag,
+        parent_uuid: row.parent_uuid,
         lect: row.lect,
       }));
     }
@@ -257,7 +259,7 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
   if (regulatedWritesBlocked(env)) return refusal('writes_unavailable');
   const page = await env.DB.prepare('SELECT * FROM pages WHERE id = ?').bind(pageId).first<Page>();
   if (!page) return null;
-  if (await isSubmissionMirror(env.DB, pageId)) return refusal('submission');
+  if (await isSubmissionMirror(env, pageId)) return refusal('submission');
 
   const regulated = await regulatedPages(env, [page]);
   if (regulated.unavailable) return refusal('classification_unavailable');
@@ -312,7 +314,7 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
   const configured = scoped(await getPublishAdapters(env, fields), scope);
   if (!pages.length) return { targets: configured.map((adapter) => adapter.id), failures: [], published: [], refused: [], refusedRegulated: [] };
 
-  const mirrors = await submissionMirrorIds(env.DB, pages.map((page) => page.id));
+  const mirrors = await submissionMirrorIds(env, pages.map((page) => page.id));
   const candidates = pages.filter((page) => !mirrors.has(page.id));
 
   const regulated = await regulatedPages(env, candidates);
@@ -435,14 +437,14 @@ export async function unpublishPagesFromTargets(
 }
 
 /** Drops a deleted tag from targets that support it (best effort elsewhere). */
-export async function removeTagFromTargets(env: Env, tagId: number, actor?: AuditActor, scope?: OperationScope): Promise<PublishOutcome> {
+export async function removeTagFromTargets(env: Env, tagId: number, actor?: AuditActor, scope?: OperationScope, uuid?: string): Promise<PublishOutcome> {
   const adapters = scoped(await getPublishAdapters(env), scope).filter((adapter) => adapter.removeTag);
   const auditFailures = new Set<string>();
   let metadata: Promise<WithdrawalRead[]> | undefined;
   const outcome = await runOnAll(adapters, async (adapter) => {
     const intent = await auditWithdrawal(env, adapter, 'remove-tag', [String(tagId)], () => metadata ??= withdrawalReads(env, 'remove-tag', [String(tagId)]), actor, scope?.operationId);
     if (!intent.audited) auditFailures.add(adapter.id);
-    const recorded = await sendPublicationDelivery(env, intent.delivery, () => adapter.removeTag!(tagId, { operationId: intent.delivery.id }));
+    const recorded = await sendPublicationDelivery(env, intent.delivery, () => adapter.removeTag!(tagId, { operationId: intent.delivery.id }, uuid));
     if (!recorded) auditFailures.add(adapter.id);
   });
   return { ...outcome, ...(auditFailures.size ? { auditFailures: outcome.targets.filter(id => auditFailures.has(id)) } : {}) };
@@ -469,6 +471,7 @@ function toPublishedTag(row: Record<string, unknown>): PublishedTag {
     weight: typeof row.weight === 'number' ? row.weight : 5,
     taxonomy_slug: (row.taxonomy_slug as string | null) ?? null,
     parent_tag: (row.parent_tag as number | null) ?? null,
+    parent_uuid: (row.parent_uuid as string | null) ?? null,
     lect: (row.lect as string | null) ?? null,
   };
 }

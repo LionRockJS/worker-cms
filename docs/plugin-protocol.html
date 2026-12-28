@@ -130,7 +130,7 @@ features are in the <a href="cms-features-protocol.html">CMS Features Protocol</
 <li><a href="#6-registration-identity-and-approval"><span class="n">6.</span> Registration, identity and approval</a><ul><li><a href="#61-registration"><span class="n">6.1</span> Registration</a></li><li><a href="#62-identity"><span class="n">6.2</span> Identity</a></li><li><a href="#63-approvals"><span class="n">6.3</span> Approvals</a></li></ul></li>
 <li><a href="#7-tenant-enrollment"><span class="n">7.</span> Tenant enrollment</a><ul><li><a href="#71-sequence"><span class="n">7.1</span> Sequence</a></li><li><a href="#72-post-__plugintenantsenroll"><span class="n">7.2</span> <code>POST /__plugin/tenants/enroll</code></a></li><li><a href="#73-post-__cmstenantclaim"><span class="n">7.3</span> <code>POST /__cms/tenant/claim</code></a></li><li><a href="#74-rotation-revocation-and-settings"><span class="n">7.4</span> Rotation, revocation and settings</a></li></ul></li>
 <li><a href="#8-content-model"><span class="n">8.</span> Content model</a><ul><li><a href="#81-page"><span class="n">8.1</span> Page</a></li><li><a href="#82-lect"><span class="n">8.2</span> Lect</a></li><li><a href="#83-blueprint-entries"><span class="n">8.3</span> Blueprint entries</a></li><li><a href="#84-merge-rules"><span class="n">8.4</span> Merge rules</a></li><li><a href="#85-masked-values"><span class="n">8.5</span> Masked values</a></li><li><a href="#86-searching-labelled-fields"><span class="n">8.6</span> Searching labelled fields</a></li><li><a href="#87-looking-up-an-email-address"><span class="n">8.7</span> Looking up an email address</a></li><li><a href="#88-seeing-real-contact-details"><span class="n">8.8</span> Seeing real contact details</a></li><li><a href="#89-knowing-who-is-signed-in"><span class="n">8.9</span> Knowing who is signed in</a></li></ul></li>
-<li><a href="#9-host-api-core"><span class="n">9.</span> Host API: core</a><ul><li><a href="#91-get-pages"><span class="n">9.1</span> <code>GET /pages</code></a></li><li><a href="#92-post-pageslist-batch"><span class="n">9.2</span> <code>POST /pages/list-batch</code></a></li><li><a href="#93-post-pagessearch"><span class="n">9.3</span> <code>POST /pages/search</code></a></li><li><a href="#94-get-pagesid"><span class="n">9.4</span> <code>GET /pages/:id</code></a></li><li><a href="#95-post-pages"><span class="n">9.5</span> <code>POST /pages</code></a></li><li><a href="#96-post-pagesbatch"><span class="n">9.6</span> <code>POST /pages/batch</code></a></li><li><a href="#97-updates"><span class="n">9.7</span> Updates</a></li><li><a href="#98-post-pagesduplicate"><span class="n">9.8</span> <code>POST /pages/duplicate</code></a></li><li><a href="#99-deletion"><span class="n">9.9</span> Deletion</a></li><li><a href="#910-get-content-meta"><span class="n">9.10</span> <code>GET /content-meta</code></a></li><li><a href="#911-tags-and-taxonomies"><span class="n">9.11</span> Tags and taxonomies</a></li></ul></li>
+<li><a href="#9-host-api-core"><span class="n">9.</span> Host API: core</a><ul><li><a href="#91-get-pages"><span class="n">9.1</span> <code>GET /pages</code></a></li><li><a href="#92-post-pageslist-batch"><span class="n">9.2</span> <code>POST /pages/list-batch</code></a></li><li><a href="#93-post-pagessearch"><span class="n">9.3</span> <code>POST /pages/search</code></a></li><li><a href="#94-get-pagesid"><span class="n">9.4</span> <code>GET /pages/:id</code></a></li><li><a href="#95-post-pages"><span class="n">9.5</span> <code>POST /pages</code></a></li><li><a href="#96-post-pagesbatch"><span class="n">9.6</span> <code>POST /pages/batch</code></a></li><li><a href="#97-updates"><span class="n">9.7</span> Updates</a></li><li><a href="#98-post-pagesduplicate"><span class="n">9.8</span> <code>POST /pages/duplicate</code></a></li><li><a href="#99-deletion"><span class="n">9.9</span> Deletion</a></li><li><a href="#910-get-content-meta"><span class="n">9.10</span> <code>GET /content-meta</code></a></li><li><a href="#911-tags-and-taxonomies"><span class="n">9.11</span> Tags and taxonomies</a></li><li><a href="#912-ids-and-uuids"><span class="n">9.12</span> Ids and uuids</a></li></ul></li>
 <li><a href="#10-host-api-optional-modules"><span class="n">10.</span> Host API: optional modules</a><ul><li><a href="#101-publishing"><span class="n">10.1</span> Publishing</a></li><li><a href="#102-state"><span class="n">10.2</span> State</a></li><li><a href="#103-sequences"><span class="n">10.3</span> Sequences</a></li><li><a href="#104-files"><span class="n">10.4</span> Files</a></li><li><a href="#105-limits"><span class="n">10.5</span> Limits</a></li><li><a href="#106-credits"><span class="n">10.6</span> Credits</a></li><li><a href="#107-audit-and-holds"><span class="n">10.7</span> Audit and holds</a></li></ul></li>
 <li><a href="#11-lifecycle-hooks"><span class="n">11.</span> Lifecycle hooks</a></li>
 <li><a href="#12-publish-targets"><span class="n">12.</span> Publish targets</a><ul><li><a href="#121-what-a-target-receives"><span class="n">12.1</span> What a target receives</a></li></ul></li>
@@ -360,6 +360,7 @@ seconds is RECOMMENDED).</p>
 <tr><td data-l="Field"><code>fieldTypes</code></td><td data-l="Type"><code>{ type }[]</code></td><td data-l="Meaning">Editor field renderers, see <a href="#136-field-types">13.6</a></td></tr>
 <tr><td data-l="Field"><code>editViews</code>, <code>newViews</code>, <code>readViews</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Page types whose view the plugin renders, see section <a href="#14-editor-create-and-read-views">14</a></td></tr>
 <tr><td data-l="Field"><code>i18n</code></td><td data-l="Type">boolean</td><td data-l="Meaning">The plugin serves <code>locales/&lt;code&gt;.json</code> with its views</td></tr>
+<tr><td data-l="Field"><code>uuids</code></td><td data-l="Type">boolean</td><td data-l="Meaning">The plugin accepts pointers that hold a <code>uuid</code>, see <a href="#912-ids-and-uuids">9.12</a></td></tr>
 <tr><td data-l="Field"><code>contentTypes</code></td><td data-l="Type">object</td><td data-l="Meaning">Content declarations, see <a href="#57-content-types">5.7</a></td></tr>
 <tr><td data-l="Field"><code>filePrefixes</code></td><td data-l="Type">string[]</td><td data-l="Meaning">File storage areas, see <a href="#59-file-prefixes">5.9</a></td></tr>
 <tr><td data-l="Field"><code>limits</code></td><td data-l="Type">object[]</td><td data-l="Meaning">Quotas, see <a href="#105-limits">10.5</a></td></tr>
@@ -406,6 +407,7 @@ MUST refuse to serve the asset (<code>409</code>) until it is approved again.</p
 <tr><td data-l="Field"><code>readTypes</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Delegated types to read. <code>&quot;*&quot;</code> asks for all</td></tr>
 <tr><td data-l="Field"><code>writeTypes</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Delegated types to read and write. <code>&quot;*&quot;</code> asks for all</td></tr>
 <tr><td data-l="Field"><code>publishLect</code></td><td data-l="Type"><code>{ [type]: { keep?: string[], drop?: string[] } }</code></td><td data-l="Meaning">Fields to publish or withhold</td></tr>
+<tr><td data-l="Field"><code>submissionTypes</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Owned types that public sites write, see below</td></tr>
 <tr><td data-l="Field"><code>sensitiveFields</code></td><td data-l="Type">object</td><td data-l="Meaning">Fields to protect at rest, see below</td></tr></tbody></table></div>
 <p>Page-type slugs MUST match <code>^[a-z][a-z0-9_-]{0,63}$</code> and MUST NOT be
 <code>__proto__</code>, <code>prototype</code> or <code>constructor</code>. <code>&quot;*&quot;</code> is a scope only. It MUST NOT be
@@ -413,6 +415,11 @@ used as a page type in a request.</p>
 <p><code>publishLect</code> applies to owned types only. When both lists are given, <code>keep</code>
 wins. With <code>keep</code>, <code>_type</code> and <code>_pointers</code> survive as well. No other key does, so a
 type that publishes its blocks MUST name <code>_blocks</code>.</p>
+<p><code>submissionTypes</code> names owned types that a public site writes straight to the published
+store, such as answers to a form. The host imports these records (<a href="#101-publishing">10.1</a>) and never
+publishes pages of the type, see the publish protocol,
+<a href="cms-publish-protocol.html#11-submissions">section 11</a>. The type stays a submission type
+until an admin changes that, also when the plugin stops declaring it.</p>
 <p><code>sensitiveFields</code> declares personal or health data in owned types:</p>
 <div class="code"><pre tabindex="0"><code class="json">{
   <i class="k">&quot;guest&quot;</i>: {
@@ -500,7 +507,7 @@ another.</p>
 <li>Two plugins MUST NOT hold equal or nested file prefixes.</li>
 <li>Unregistering a plugin MUST remove its approvals and stored state. That includes
 the rules kept under 5.7, so the host no longer limits what is published for its
-page types.</li>
+page types. Its submission types (<a href="#57-content-types">5.7</a>) are the exception and stay as they are.</li>
 <li>An approval of weaker labels MUST cover only the declaration the admin was shown.
 If the manifest has changed since, the host MUST refuse it.</li>
 <li>A plugin MUST NOT be able to submit a decision itself. Its pages share the host&#39;s
@@ -608,7 +615,7 @@ the two.</p>
 <h3 id="81-page"><a href="#81-page"><span class="n">8.1</span> Page</a></h3>
 <p><code>Page</code> in this document is the object in core protocol
 <a href="cms-core-protocol.html#4-page">section 4</a>. That section also covers slugs, the
-publication window and parents.</p>
+publication window and parents. How calls name a page or a tag is in <a href="#912-ids-and-uuids">9.12</a>.</p>
 <h3 id="82-lect"><a href="#82-lect"><span class="n">8.2</span> Lect</a></h3>
 <p>The <code>lect</code> of a page is defined in core protocol
 <a href="cms-core-protocol.html#5-lect">section 5</a>: attributes, localized fields, pointers,
@@ -712,9 +719,9 @@ refuse the lookup until it can.</li>
 <li><code>fields</code> names 1 to 8 labelled fields of class <code>pii</code> and kind <code>email</code> that allow
 exact search. The host MUST refuse any other field. Phone and identity numbers are
 short enough to try one after another.</li>
-<li>The host MUST return ids only, lowest first, not which field matched. Pages read by
-id stay masked. Several pages can hold one address, and the lowest id is not
-always the oldest page. Which page to use is the plugin&#39;s choice.</li>
+<li>The host MUST return only ids, lowest first, and their uuids (<a href="#912-ids-and-uuids">9.12</a>), not which field
+matched. Pages read by id stay masked. Several pages can hold one address, and the
+lowest id is not always the oldest page. Which page to use is the plugin&#39;s choice.</li>
 <li>The host MUST limit how many lookups a plugin can make. It SHOULD give each user
 confirmed from <code>x-acting-user-token</code> a separate allowance, so that traffic on a
 public page cannot use up theirs. It MUST log each lookup, without the address.</li>
@@ -785,7 +792,8 @@ plugin that knows the address can ask which pages hold it, with <code>field_key<
 </ul>
 <h2 id="9-host-api-core"><a href="#9-host-api-core"><span class="n">9.</span> Host API: core</a></h2>
 <p>All paths are under <code>/__cms</code> and require the headers in <a href="#45-plugin-to-host-requests">4.5</a>. Reads need read
-scope for the page type and writes need write scope.</p>
+scope for the page type and writes need write scope. Wherever a call has the id of a
+page or tag, its <code>uuid</code> can be used, see <a href="#912-ids-and-uuids">9.12</a>.</p>
 <div class="scroll"><table class="pair"><thead><tr><th>Method and path</th><th>Purpose</th></tr></thead>
 <tbody><tr><td data-l="Method and path"><code>GET /protocol</code></td><td data-l="Purpose">Version and modules, see <a href="#162-the-host-states-its-version">16.2</a></td></tr>
 <tr><td data-l="Method and path"><code>GET /pages</code></td><td data-l="Purpose">List pages of one type</td></tr>
@@ -900,19 +908,20 @@ it. It MAY send <code>&quot;sealed&quot;: false</code> to leave them out.</p>
 <h3 id="95-post-pages"><a href="#95-post-pages"><span class="n">9.5</span> <code>POST /pages</code></a></h3>
 <div class="code"><pre tabindex="0"><code class="ts">{
   page_type: string,
-  id?: number, name?: string, slug?: string, lect?: object,
+  uuid?: string, id?: number, name?: string, slug?: string, lect?: object,
   weight?: number, start?: string, end?: string, timezone?: string,
-  page_id?: number, tags?: number[]
+  page_id?: string | number, tags?: (string | number)[]   <i class="c">// uuids or ids, see 9.12</i>
 }</code></pre></div>
 <p>Answers <code>201 { &quot;page&quot;: Page }</code>. <code>weight</code> defaults to 5 and <code>name</code> to
-<code>Untitled &lt;type&gt;</code>. A plugin MAY choose <code>id</code> so that related pages can refer to
-each other before they exist.</p>
+<code>Untitled &lt;type&gt;</code>. A plugin MAY choose <code>uuid</code>, a new random one, so that related pages can
+refer to each other before they exist. On a host that knows only ids (<a href="#912-ids-and-uuids">9.12</a>) it chooses a
+number as <code>id</code> instead.</p>
 <div class="scroll"><table class="pair"><thead><tr><th>Status</th><th><code>error</code></th></tr></thead>
-<tbody><tr><td data-l="Status">400</td><td data-l="error"><code>invalid_body</code>, <code>page_type_required</code>, <code>invalid_id</code>, <code>invalid_tags</code>, <code>invalid_page_id</code>, <code>parent_not_found</code>, <code>unknown_acting_user</code></td></tr>
+<tbody><tr><td data-l="Status">400</td><td data-l="error"><code>invalid_body</code>, <code>page_type_required</code>, <code>invalid_id</code>, <code>invalid_tags</code>, <code>invalid_page_id</code>, <code>parent_not_found</code>, <code>unknown_acting_user</code>, <code>invalid_uuid</code></td></tr>
 <tr><td data-l="Status">401</td><td data-l="error"><code>acting_token_required</code> (the page has a price, see <a href="#106-credits">10.6</a>)</td></tr>
 <tr><td data-l="Status">402</td><td data-l="error"><code>insufficient_credits</code></td></tr>
 <tr><td data-l="Status">403</td><td data-l="error"><code>forbidden_page_type</code></td></tr>
-<tr><td data-l="Status">409</td><td data-l="error"><code>id_conflict</code>, <code>limit_exceeded</code></td></tr></tbody></table></div>
+<tr><td data-l="Status">409</td><td data-l="error"><code>id_conflict</code>, <code>uuid_conflict</code>, <code>limit_exceeded</code></td></tr></tbody></table></div>
 <p><code>insufficient_credits</code> includes the <code>credit</code> object described in <a href="#106-credits">10.6</a>.
 <code>limit_exceeded</code> includes a <code>violation</code> object: <code>{ pluginId, key, label, pageType, scope, limit, current, attempted }</code>.</p>
 <h3 id="96-post-pagesbatch"><a href="#96-post-pagesbatch"><span class="n">9.6</span> <code>POST /pages/batch</code></a></h3>
@@ -920,11 +929,11 @@ each other before they exist.</p>
 <div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;created&quot;</i>: [], <i class="k">&quot;errors&quot;</i>: [{ <i class="k">&quot;index&quot;</i>: <i class="s">3</i>, <i class="k">&quot;error&quot;</i>: <i class="s">&quot;parent_not_found&quot;</i> }], <i class="k">&quot;count&quot;</i>: <i class="s">0</i> }</code></pre></div>
 <p>Quota and credit checks apply to the whole batch: either all of it fits or
 nothing is created. Other problems are reported per item, so a <code>200</code> response can
-contain errors. Callers MUST inspect <code>errors</code>. An entry MAY use the requested
-<code>id</code> of another entry in the same batch as its <code>page_id</code>.</p>
+contain errors. Callers MUST inspect <code>errors</code>. An entry MAY use the <code>uuid</code> or <code>id</code>
+that another entry in the same batch asks for as its <code>page_id</code>.</p>
 <h3 id="97-updates"><a href="#97-updates"><span class="n">9.7</span> Updates</a></h3>
 <p><code>PUT</code> and <code>PATCH /pages/:id</code> are the same partial update. The body takes any of
-the fields in <a href="#95-post-pages">9.5</a> except <code>id</code> and <code>page_type</code>, plus:</p>
+the fields in <a href="#95-post-pages">9.5</a> except <code>id</code>, <code>uuid</code> and <code>page_type</code>, plus:</p>
 <div class="scroll"><table class="pair"><thead><tr><th>Field</th><th>Meaning</th></tr></thead>
 <tbody><tr><td data-l="Field"><code>lect</code></td><td data-l="Meaning">Merged by the rules in <a href="#84-merge-rules">8.4</a></td></tr>
 <tr><td data-l="Field"><code>tags</code></td><td data-l="Meaning">Replaces the page&#39;s tags</td></tr>
@@ -1002,6 +1011,50 @@ to 200 characters (<code>400 invalid_taxonomy_name</code>). It answers
 <code>{ &quot;taxonomies&quot;: [{ name, slug }] }</code>. It needs the
 approved capability <code>taxonomy:create</code>; otherwise the host answers
 <code>403 { &quot;error&quot;: &quot;forbidden_capability&quot;, &quot;capability&quot;: &quot;taxonomy:create&quot; }</code>.</p>
+<h3 id="912-ids-and-uuids"><a href="#912-ids-and-uuids"><span class="n">9.12</span> Ids and uuids</a></h3>
+<p>The <code>id</code> of a page or tag belongs inside the host&#39;s database, see core protocol
+<a href="cms-core-protocol.html#44-id-and-uuid">4.4</a>. Plugins name pages and tags by <code>uuid</code>. Ids came
+first, so version 1 supports both, and the examples in this document still show ids.</p>
+<p>This section is OPTIONAL for a host in version 1, and RECOMMENDED. A host that follows it
+lists <code>uuids</code> in <code>/protocol</code> (<a href="#162-the-host-states-its-version">16.2</a>). On any other host only ids work.</p>
+<p><strong>Requests.</strong> Wherever a page or tag id is expected, in a path, a query, a header or a body,
+the host MUST accept the <code>uuid</code> in its place. In JSON, a uuid is a string and an id is a
+number. One list MAY hold both. This covers <code>:id</code>, <code>ids</code>, <code>page_id</code>, <code>parent_page_id</code>,
+<code>source_page_id</code>, <code>target_page_id</code>, <code>tags</code> and <code>tag_ids</code>, and also the host paths in <a href="#137-host-pages-and-actions">13.7</a>
+and 13.9. The errors stay the same, such as <code>invalid_id</code>.</p>
+<p><strong>Answers.</strong> Hosts MUST give the uuid next to every id of a page or tag that exists, in
+answers, hooks, snapshots and view requests:</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Id</th><th>Uuid</th></tr></thead>
+<tbody><tr><td data-l="Id"><code>id</code> of a page or tag, <code>tagId</code></td><td data-l="Uuid"><code>uuid</code></td></tr>
+<tr><td data-l="Id"><code>page_id</code> of a <code>Page</code>, <code>parent_tag</code> of a tag</td><td data-l="Uuid"><code>parent_uuid</code></td></tr>
+<tr><td data-l="Id"><code>page_id</code> anywhere else</td><td data-l="Uuid"><code>page_uuid</code></td></tr>
+<tr><td data-l="Id"><code>tag_id</code></td><td data-l="Uuid"><code>tag_uuid</code></td></tr>
+<tr><td data-l="Id"><code>ids</code> (<a href="#87-looking-up-an-email-address">8.7</a>)</td><td data-l="Uuid"><code>uuids</code>, in the same order</td></tr>
+<tr><td data-l="Id"><code>tags</code>, when it is a list of ids (<a href="#94-get-pagesid">9.4</a>)</td><td data-l="Uuid"><code>tag_uuids</code>, in the same order</td></tr>
+<tr><td data-l="Id"><code>published</code> (<a href="#101-publishing">10.1</a>)</td><td data-l="Uuid"><code>published_uuids</code>, in the same order</td></tr></tbody></table></div>
+<p><strong>Pointers.</strong> A plugin without <code>uuids: true</code> in its manifest (<a href="#52-behavior-fields">5.2</a>) can still read and write
+pointers that hold an <code>id</code>, as a string. Therefore:</p>
+<ul>
+<li>A <code>pointer_value</code> that is the <code>id</code> or <code>uuid</code> of a page MUST find the pointers in both
+forms. The same applies to a quota with the scope <code>per_pointer</code> (<a href="#105-limits">10.5</a>).</li>
+<li>An id has only digits, and a uuid has hyphens. A plugin that reads pointers SHOULD accept
+both.</li>
+<li>A host SHOULD replace the ids in the <code>_pointers</code> of a page type by uuids once every
+plugin that owns, reads or writes the type has <code>uuids: true</code>. It leaves an id that
+matches no page as it is.</li>
+<li>What the host publishes holds uuids in every case, see the publish protocol,
+<a href="cms-publish-protocol.html#4-the-snapshot">section 4</a>.</li>
+</ul>
+<p><strong>Plugins.</strong> On a host that lists <code>uuids</code>:</p>
+<ul>
+<li>A new plugin MUST use uuids only, and ignore the ids that it gets.</li>
+<li>An older plugin SHOULD replace the ids that it has stored: in its own storage, in state
+(<a href="#102-state">10.2</a>), and in lect fields outside <code>_pointers</code>, which the host cannot recognize as ids.</li>
+<li>A signed link SHOULD name pages by <code>uuid</code>. A plugin SHOULD go on accepting the links with
+ids that it sent before.</li>
+</ul>
+<p>A <code>uuid</code> proves nothing about who sends it. Permission checks and signatures stay as they
+are.</p>
 <h2 id="10-host-api-optional-modules"><a href="#10-host-api-optional-modules"><span class="n">10.</span> Host API: optional modules</a></h2>
 <h3 id="101-publishing"><a href="#101-publishing"><span class="n">10.1</span> Publishing</a></h3>
 <p><code>POST /pages/publish</code> makes drafts public, so it needs the approved capability
@@ -1019,8 +1072,8 @@ approved capability <code>taxonomy:create</code>; otherwise the host answers
 the plugin that owns the type is away and its rules are not known (<a href="#57-content-types">5.7</a>), so it can
 work later. <code>failed_targets</code> names destinations that did not confirm. Others may
 have succeeded.</p>
-<p><code>POST /ingest/submissions</code> asks the host to import records that a public site
-wrote straight to the published store. It requires the <code>submission</code> hook, or the
+<p><code>POST /ingest/submissions</code> asks the host to import the records of submission types (<a href="#57-content-types">5.7</a>)
+that a public site wrote straight to the published store. It requires the <code>submission</code> hook, or the
 host answers <code>403 submission_hook_required</code>. It answers
 <code>{ &quot;ok&quot;: true, &quot;scanned&quot;: 40, &quot;created&quot;: 8, &quot;more&quot;: true }</code>. Each call does a
 bounded amount of work. Repeat while <code>more</code> is true.</p>
@@ -1236,21 +1289,23 @@ in the <a href="cms-publish-protocol.html">CMS Publish Protocol</a>.</p>
 <tbody><tr><td data-l="Request"><code>POST /__plugin/publish/page</code></td><td data-l="Body">Snapshot</td><td data-l="Required">Yes</td></tr>
 <tr><td data-l="Request"><code>POST /__plugin/publish/remove</code></td><td data-l="Body"><code>{ &quot;uuid&quot;: &quot;...&quot; }</code></td><td data-l="Required">Yes</td></tr>
 <tr><td data-l="Request"><code>POST /__plugin/publish/tags</code></td><td data-l="Body"><code>{ &quot;tags&quot;: Tag[] }</code></td><td data-l="Required">No, <code>404</code> is ignored</td></tr>
-<tr><td data-l="Request"><code>POST /__plugin/publish/remove-tag</code></td><td data-l="Body"><code>{ &quot;tagId&quot;: 4 }</code></td><td data-l="Required">No, <code>404</code> is ignored</td></tr></tbody></table></div>
+<tr><td data-l="Request"><code>POST /__plugin/publish/remove-tag</code></td><td data-l="Body"><code>{ &quot;tagId&quot;: 4, &quot;uuid&quot;: &quot;...&quot; }</code></td><td data-l="Required">No, <code>404</code> is ignored</td></tr></tbody></table></div>
 <div class="code"><pre tabindex="0"><code class="json">{
-  <i class="k">&quot;page&quot;</i>: { <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;...&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;date\&quot;:\&quot;2026-05-01\&quot;}&quot;</i> },
-  <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;link-uuid&quot;</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i> }],
+  <i class="k">&quot;page&quot;</i>: { <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;...&quot;</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">null</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;date\&quot;:\&quot;2026-05-01\&quot;}&quot;</i> },
+  <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;link-uuid&quot;</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;tag_uuid&quot;</i>: <i class="s">&quot;tag-uuid&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i> }],
   <i class="k">&quot;tagCatalogue&quot;</i>: [{
     <i class="k">&quot;id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;tag-uuid&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">0</i>,
-    <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;parent_tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">null</i>
+    <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;parent_tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">null</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">null</i>
   }],
   <i class="k">&quot;publishedAt&quot;</i>: <i class="s">&quot;2026-04-02T10:30:00.000Z&quot;</i>
 }</code></pre></div>
 <ul>
 <li><strong><code>page.lect</code> is a JSON-encoded string or null here</strong>, unlike the host API,
 where it is an object. The same applies to <code>lect</code> in a tag.</li>
-<li><code>tags</code> are the page&#39;s <em>links</em>. Their <code>uuid</code> identifies the link. <code>tagCatalogue</code>
-holds the <em>tags</em> themselves.</li>
+<li><code>tags</code> are the page&#39;s <em>links</em>. Their <code>uuid</code> identifies the link, and <code>tag_uuid</code> the tag.
+<code>tagCatalogue</code> holds the <em>tags</em> themselves.</li>
+<li>A target MUST find and link pages and tags by <code>uuid</code>. The ids are for targets from before
+9.12.</li>
 <li><code>page</code> MAY contain further host columns, such as <code>creator</code> and <code>editors</code>.
 Plugins MUST NOT republish columns they do not recognize.</li>
 <li>The host MUST apply <code>publishLect</code> and <code>sensitiveFields</code> before sending, also when
@@ -1514,7 +1569,8 @@ page types. These calls require granted <code>trusted-ui</code>.</p>
   language: string, uiLocale: string, uiDirection: <i class="s">&quot;ltr&quot;</i> | <i class="s">&quot;rtl&quot;</i>,
   pageType: string,
   page: {
-    id: number | <i class="s">&quot;&quot;</i>, name: string, slug: string, pageType: string,
+    id: number | <i class="s">&quot;&quot;</i>, uuid: string,  <i class="c">// both empty for a new page</i>
+    name: string, slug: string, pageType: string,
     weight: number, start: string | <i class="s">null</i>, end: string | <i class="s">null</i>,
     timezone: string | <i class="s">null</i>, editors: string | <i class="s">null</i>,
     lect: string                  <i class="c">// JSON-encoded</i>
@@ -1608,7 +1664,8 @@ even if the host also supports newer ones.</li>
 <p><code>version</code> is the highest version the host supports. <code>modules</code> lists what this
 deployment can serve now. Names defined by this version:</p>
 <p><code>core</code>, <code>enrollment</code>, <code>hooks</code>, <code>publishing</code>, <code>admin-ui</code>, <code>editor-views</code>, <code>state</code>,
-<code>sequences</code>, <code>files</code>, <code>limits</code>, <code>credits</code>, <code>audit-holds</code>.</p>
+<code>sequences</code>, <code>files</code>, <code>limits</code>, <code>credits</code>, <code>audit-holds</code>, and <code>uuids</code> for hosts that follow
+9.12.</p>
 <ul>
 <li>A host MUST list a module only if it implements it, and MUST always list
 <code>core</code>.</li>
@@ -1736,6 +1793,7 @@ update cannot trigger it again.</p>
 <li class="check">Charges only users proven by an acting token (<a href="#106-credits">10.6</a>), if it has credits</li>
 <li class="check">Refuses plugins that need an unsupported version and serves <code>/protocol</code> (<a href="#16-versioning-and-extension">16</a>)</li>
 <li class="check">Implements every route in section <a href="#9-host-api-core">9</a> with the stated error codes</li>
+<li class="check">Accepts and gives uuids wherever it uses ids, if it lists <code>uuids</code> (<a href="#912-ids-and-uuids">9.12</a>)</li>
 <li class="check">Follows the core protocol, including its test vectors (<a href="#8-content-model">8</a>)</li>
 <li class="check">Preserves stored values when a mask is written back (<a href="#85-masked-values">8.5</a>)</li>
 <li class="check">Refuses filters and searches that would give away labelled fields (<a href="#86-searching-labelled-fields">8.6</a>)</li>
@@ -1761,6 +1819,7 @@ update cannot trigger it again.</p>
 <li class="check">Returns <code>acting_token</code> when it serves a signed-in user (<a href="#46-acting-for-a-user">4.6</a>)</li>
 <li class="check">Handles <code>forbidden_page_type</code> and missing modules clearly (<a href="#3-conformance">3</a>, <a href="#63-approvals">6.3</a>)</li>
 <li class="check">Inspects per-item <code>errors</code> in <code>200</code> batch responses (<a href="#96-post-pagesbatch">9.6</a>)</li>
+<li class="check">Names pages and tags by uuid on a host that lists <code>uuids</code> (<a href="#912-ids-and-uuids">9.12</a>)</li>
 <li class="check">Ignores empty seeded items (<a href="#83-blueprint-entries">8.3</a>)</li>
 <li class="check">Treats write timeouts as unknown outcomes (<a href="#153-retries">15.3</a>)</li>
 <li class="check">Uses only host paths and shared templates listed here (<a href="#137-host-pages-and-actions">13.7</a>, <a href="#138-shared-assets-and-templates">13.8</a>), and works without presence (<a href="#139-presence-and-live-editing">13.9</a>)</li>
@@ -1805,6 +1864,10 @@ admin home. It signs its notices for the user they were written for.</li>
 with Yjs, through the messages <code>text-sync</code> and <code>text-update</code>.</li>
 <li>It also accepts compiled section templates listed in <code>assets</code> under
 <code>/assets/sections/</code>. Portable plugins should ship Liquid sections.</li>
+<li>Besides the records of the types in <code>submissionTypes</code> (<a href="#57-content-types">5.7</a>), it still imports every
+record with a negative <code>id</code>, whatever its type is.</li>
+<li>It lists <code>uuids</code> (<a href="#912-ids-and-uuids">9.12</a>), but it does not replace the ids in stored pointers yet, and it
+publishes pointers as they are stored.</li>
 </ul>
 </main>
 </div>

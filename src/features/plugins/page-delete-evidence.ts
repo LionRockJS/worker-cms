@@ -15,6 +15,7 @@ import { PageLifecycleUnavailableError } from '../../core/pages/trash-lifecycle'
 import { pageTypeScopeAllows } from './page-types';
 import { forbiddenPageTypeBody } from './api/auth';
 import { collectionWhere, asPositiveSafeInteger } from './api/serialize';
+import { uuidRefs } from '../../core/db/uuid-refs';
 import { emitPluginHooks } from './api/hooks';
 import { publication, trashLifecycle } from '../services';
 
@@ -38,17 +39,19 @@ export async function deletePluginPages(c:AppContext,auth:PluginAuth,authority:P
    const body=input as Record<string,unknown>;
    declared=typeof body.page_type==='string'?body.page_type.trim():'';
    if(!declared)return c.json({error:'page_type_required'},400);
-   const parent=body.parent_page_id===undefined||body.parent_page_id===null?null:asPositiveSafeInteger(body.parent_page_id);
+   const parentRef=(await uuidRefs(c.env.DB,'pages',[body.parent_page_id]))(body.parent_page_id);
+   const parent=parentRef===undefined||parentRef===null?null:asPositiveSafeInteger(parentRef);
    if(body.parent_page_id!==undefined&&body.parent_page_id!==null&&parent===null)return c.json({error:'invalid_page_id'},400);
-   const selector=collectionWhere(parent,typeof body.pointer_key==='string'?body.pointer_key.trim():'',typeof body.pointer_value==='string'?body.pointer_value:'');
+   const selector=await collectionWhere(c.env.DB,parent,typeof body.pointer_key==='string'?body.pointer_key.trim():'',typeof body.pointer_value==='string'?body.pointer_value:'');
    if(!selector.ok)return c.json({error:selector.error},400);
    where=`${selector.sql} AND page_type=?`;args=[...selector.params,declared] as Array<string|number|null>;
   }else{
    const raw=mode==='single'?[input]:(input&&typeof input==='object'&&!Array.isArray(input)&&(input as {ids?:unknown}).ids);
    if(!Array.isArray(raw))return c.json({error:'invalid_body'},400);
    if(raw.length>100)return c.json({error:'batch_too_large',max:100},413);
-   if(raw.some(id=>(mode==='batch'&&typeof id!=='number')||asPositiveSafeInteger(id)===null))return c.json({error:'invalid_id'},400);
-   const ids=[...new Set(raw.map(id=>asPositiveSafeInteger(id)!))];where='id IN (SELECT value FROM json_each(?))';args=[json(ids)];
+   const ref=await uuidRefs(c.env.DB,'pages',raw),refs=raw.map(ref);
+   if(refs.some(id=>(mode==='batch'&&typeof id!=='number')||asPositiveSafeInteger(id)===null))return c.json({error:'invalid_id'},400);
+   const ids=[...new Set(refs.map(id=>asPositiveSafeInteger(id)!))];where='id IN (SELECT value FROM json_each(?))';args=[json(ids)];
   }
   where = `(${where}) AND ${pluginPageFilter(c, 'uuid', 'write')}`;
   const count=await c.env.DB.prepare(`SELECT COUNT(*) n FROM pages WHERE ${where}`).bind(...args).first<{n:number}>();
@@ -103,7 +106,7 @@ export async function deletePluginPages(c:AppContext,auth:PluginAuth,authority:P
    if(mode==='single')await publication()?.unpublishPageFromTargets(c.env,result.pages[0].uuid,!!result.pages[0].submission_origin,authority.actor);
    else if(mode==='batch')await publication()?.unpublishPagesFromTargets(c.env,result.pages,authority.actor).catch(()=>{});
   }
-  return mode==='single'?c.json({ok:true,id:Number(targets[0].id)}):c.json(mode==='batch'?{ok:true,trashed:acknowledged}:{trashed:acknowledged,done:total===acknowledged});
+  return mode==='single'?c.json({ok:true,id:Number(targets[0].id),uuid:targets[0].uuid}):c.json(mode==='batch'?{ok:true,trashed:acknowledged}:{trashed:acknowledged,done:total===acknowledged});
  }catch(error){
   const unknown=inFlight&&!(error instanceof PageLifecycleUnavailableError && error.rollbackKnown);
   // Best effort error evidence cannot turn an unknown commit into a rollback.

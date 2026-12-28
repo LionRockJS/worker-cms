@@ -15,6 +15,7 @@ export interface ApiPage {
   end: string | null;
   timezone: string | null;
   page_id: number | null;
+  parent_uuid: string | null;
   created_at: string;
   updated_at: string;
   lect: Lect;
@@ -26,6 +27,7 @@ export interface ApiPage {
 
 export interface ApiPageTag {
   id: number;
+  uuid: string;
   name: string;
   taxonomy: string;
   taxonomy_slug: string;
@@ -33,11 +35,13 @@ export interface ApiPageTag {
 
 export interface ApiPageResourceTag {
   id: number;
+  uuid: string;
   slug: string;
   name: string;
   weight: number;
   taxonomy_slug: string;
   parent_tag: number | null;
+  parent_uuid: string | null;
   created_at: string;
   updated_at: string;
   lect: Lect;
@@ -66,6 +70,8 @@ export interface PluginAuth {
 
 export interface PageInput {
   id?: unknown;
+  /** Create only: a uuid the caller chose. */
+  uuid?: unknown;
   page_type?: unknown;
   name?: unknown;
   slug?: unknown;
@@ -100,6 +106,7 @@ export interface PageListBatchInput {
 
 export interface PreparedCreate {
   id: number | null;
+  uuid: string | null;
   pageType: string;
   name: string;
   baseSlug: string;

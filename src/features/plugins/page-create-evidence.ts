@@ -15,7 +15,7 @@ import { auditBackgroundReads, flushReadAudit } from '../../core/compliance/audi
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/db/snapshot-id';
-import { createCandidate, limitsForPageType, scopeGroups, countLimitUsage, type LimitViolation, type NormalizedLimitDef } from './limits';
+import { candidatePageNames, limitGroupSql, createCandidate, limitsForPageType, scopeGroups, countLimitUsage, type LimitViolation, type NormalizedLimitDef } from './limits';
 import { pageTypeScopeAllows } from './page-types';
 import { REGISTRY, IDENTITY, noteActingUser } from './evidence-common';
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
@@ -124,6 +124,9 @@ export async function preparePluginPageCreates(c:AppContext,authority:Authority,
         ...selected.map(plan=>abortIf(c.env,'EXISTS(SELECT 1 FROM pages WHERE slug=?)',[plan.slug]))];
     };
     const quotas:Quota[]=[];
+    // A pointer may also name a page that this request creates.
+    const names=await candidatePageNames(c.env.DB,plans.map(p=>createCandidate(p.pageType,p.parentId,p.lect)));
+    for(const plan of plans)names.set(String(plan.id),plan.uuid);
     const typeFloors=new Map<string,number>();
     const typeFloorSql="SELECT COALESCE(MAX(f.level),0) level FROM pages p JOIN page_sensitivity_floors f ON f.uuid=p.uuid WHERE p.page_type=?"+(copy?' AND p.uuid NOT IN (SELECT value FROM json_each(?))':'');
     const typeFloorArgs=(type:string)=>copy?[type,json(plans.map(p=>p.uuid))]:[type];
@@ -134,11 +137,9 @@ export async function preparePluginPageCreates(c:AppContext,authority:Authority,
       for(const limit of await limitsForPageType(c.env,type)){
         if(limit.value===null)continue;
         if(!Number.isSafeInteger(limit.value)||limit.value<0)throw new Error('Unsafe quota');
-        for(const [scopeValue,attempted] of scopeGroups(limit.def,candidates)){
-          let sql='p.page_type=?';const args:Array<string|number|null>=[type];
-          if(limit.def.scope==='per_parent'){sql+=' AND p.page_id=?';args.push(scopeValue);}
-          else if(limit.def.scope==='per_pointer'){sql+=' AND CAST(json_extract(p.lect,?) AS TEXT)=?';args.push(`$._pointers.${limit.def.pointerKey}`,String(scopeValue??''));}
-          const current=await countLimitUsage(c.env.DB,limit.def,scopeValue);
+        for(const [scopeValue,attempted] of scopeGroups(limit.def,candidates,names)){
+          const {sql,params:args}=limitGroupSql(limit.def,scopeValue,names);
+          const current=await countLimitUsage(c.env.DB,limit.def,scopeValue,names);
           if(!Number.isSafeInteger(current)||current<0)throw new Error('Unsafe quota count');
           quotas.push({definition:limit.def,scopeValue,sql,args,attempted,current,limit:limit.value,violation:{pluginId:limit.pluginId,key:limit.def.key,label:limit.def.label,pageType:type,scope:limit.def.scope,limit:limit.value,current,attempted}});
         }
@@ -165,7 +166,7 @@ export async function preparePluginPageCreates(c:AppContext,authority:Authority,
     const floorAdmission=()=>[...typeFloors].map(([type,level])=>abortIf(c.env,`(${typeFloorSql})<>?`,[...typeFloorArgs(type),level]));
     const admission=(selected=plans)=>[...absent(selected),...floorAdmission()];
     const quotaAdmission=(selected=plans)=>quotas.map(q=>{
-      const attempted=scopeGroups(q.definition,selected.filter(p=>p.pageType===q.violation.pageType).map(p=>createCandidate(p.pageType,p.parentId,p.lect))).get(q.scopeValue)??0;
+      const attempted=scopeGroups(q.definition,selected.filter(p=>p.pageType===q.violation.pageType).map(p=>createCandidate(p.pageType,p.parentId,p.lect)),names).get(q.scopeValue)??0;
       return abortIf(c.env,`(SELECT COUNT(*) FROM pages p WHERE ${q.sql})+?>?`,[...q.args,attempted,q.limit]);
     });
     const violation=quotas.find(q=>q.current+q.attempted>q.limit);
@@ -242,9 +243,12 @@ export async function commitPluginPageCreates(c: AppContext, source: PluginPageC
       weight: plan.weight, start: plan.start, end: plan.end, timezone: plan.timezone, page_id: plan.parentId,
       creator: null, editors: null, created_at: null, updated_at: null,
     }));
+    // A trigger fills parent_uuid, except for a parent that this batch inserts later.
+    const batchUuids = new Map(plans.map(plan => [plan.id, plan.uuid]));
     const leadingWrites: PlannedWrite[] = pages.map(page => ({
-      sql: 'INSERT INTO pages(id,uuid,name,slug,page_type,lect,weight,start,end,timezone,page_id,creator,editors) VALUES (?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)',
-      args: [page.id, page.uuid, page.name, page.slug, page.page_type, page.lect, page.weight, page.start, page.end, page.timezone, page.page_id],
+      sql: 'INSERT INTO pages(id,uuid,name,slug,page_type,lect,weight,start,end,timezone,page_id,parent_uuid,creator,editors) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)',
+      args: [page.id, page.uuid, page.name, page.slug, page.page_type, page.lect, page.weight, page.start, page.end, page.timezone, page.page_id,
+        page.page_id === null ? null : batchUuids.get(page.page_id) ?? null],
     }));
     const links: Row[] = [];
     const versions: Array<{ uuid: string; page_id: number; lect: string }> = [];

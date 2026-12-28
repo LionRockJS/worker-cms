@@ -115,7 +115,7 @@ that feeds existing sites, or a site that works with any CMS, in any language.</
 <li><a href="#5-publishing"><span class="n">5.</span> Publishing</a><ul><li><a href="#51-what-cannot-be-published"><span class="n">5.1</span> What cannot be published</a></li><li><a href="#52-carrying-it-out"><span class="n">5.2</span> Carrying it out</a></li><li><a href="#53-trying-again"><span class="n">5.3</span> Trying again</a></li></ul></li>
 <li><a href="#6-withdrawing"><span class="n">6.</span> Withdrawing</a></li>
 <li><a href="#7-tags"><span class="n">7.</span> Tags</a></li>
-<li><a href="#8-published-database"><span class="n">8.</span> Published database</a><ul><li><a href="#81-tables"><span class="n">8.1</span> Tables</a></li><li><a href="#82-writing"><span class="n">8.2</span> Writing</a></li></ul></li>
+<li><a href="#8-published-database"><span class="n">8.</span> Published database</a><ul><li><a href="#81-tables"><span class="n">8.1</span> Tables</a></li><li><a href="#82-writing"><span class="n">8.2</span> Writing</a></li><li><a href="#83-several-cmss"><span class="n">8.3</span> Several CMSs</a></li></ul></li>
 <li><a href="#9-published-files"><span class="n">9.</span> Published files</a></li>
 <li><a href="#10-reading"><span class="n">10.</span> Reading</a><ul><li><a href="#101-which-pages-to-show"><span class="n">10.1</span> Which pages to show</a></li><li><a href="#102-finding-pages"><span class="n">10.2</span> Finding pages</a></li><li><a href="#103-showing-content"><span class="n">10.3</span> Showing content</a></li><li><a href="#104-caching"><span class="n">10.4</span> Caching</a></li></ul></li>
 <li><a href="#11-submissions"><span class="n">11.</span> Submissions</a><ul><li><a href="#111-writing-a-submission"><span class="n">11.1</span> Writing a submission</a></li><li><a href="#112-what-a-site-must-check"><span class="n">11.2</span> What a site must check</a></li><li><a href="#113-importing"><span class="n">11.3</span> Importing</a></li><li><a href="#114-afterwards"><span class="n">11.4</span> Afterwards</a></li></ul></li>
@@ -157,7 +157,7 @@ only when, they appear in capitals.</p>
 </ul>
 <h2 id="3-conformance"><a href="#3-conformance"><span class="n">3.</span> Conformance</a></h2>
 <div class="scroll"><table class="stack"><thead><tr><th>Role</th><th>Follows</th><th>OPTIONAL parts</th></tr></thead>
-<tbody><tr><td data-l="Role">CMS</td><td data-l="Follows">4 to 7, and 8 or 9</td><td data-l="OPTIONAL parts">The other store form, submissions (<a href="#11-submissions">11</a>), encrypted values (<a href="#12-encrypted-values">12</a>)</td></tr>
+<tbody><tr><td data-l="Role">CMS</td><td data-l="Follows">4 to 7, and 8 or 9</td><td data-l="OPTIONAL parts">The other store form, several CMSs (<a href="#83-several-cmss">8.3</a>), submissions (<a href="#11-submissions">11</a>), encrypted values (<a href="#12-encrypted-values">12</a>)</td></tr>
 <tr><td data-l="Role">Site that reads</td><td data-l="Follows">8 or 9, and 10</td><td data-l="OPTIONAL parts">Encrypted values (<a href="#12-encrypted-values">12</a>)</td></tr>
 <tr><td data-l="Role">Site that writes</td><td data-l="Follows">8 and 11</td><td data-l="OPTIONAL parts"></td></tr></tbody></table></div>
 <ul>
@@ -176,8 +176,12 @@ moment. The JSON form and its fields are in the plugin protocol,
 <tr><td data-l="Part"><code>tagCatalogue</code></td><td data-l="Content">Each tag behind those links once, in full</td></tr>
 <tr><td data-l="Part"><code>publishedAt</code></td><td data-l="Content">Time of publishing, in ISO 8601 UTC</td></tr></tbody></table></div>
 <ul>
-<li><code>id</code> and <code>uuid</code> MUST be those of the draft. Pointers, parents and tag links are ids,
-so they work in the store only when the ids agree.</li>
+<li>Pages and tags are named by <code>uuid</code>, see the core protocol,
+<a href="cms-core-protocol.html#44-id-and-uuid">4.4</a>. Each entry of <code>tags</code> has the <code>uuid</code> of the
+link and, in <code>tag_uuid</code>, that of the tag.</li>
+<li>Pointers MUST hold uuids. When a plugin left an id in the draft, see the plugin protocol,
+<a href="plugin-protocol.html#912-ids-and-uuids">9.12</a>, the CMS MUST send the page&#39;s <code>uuid</code>
+instead, or an empty string when no page has that id.</li>
 <li>Page access limits, versions and other data about editing MUST NOT be sent.</li>
 <li>All targets of one publication MUST get the same snapshot, apart from what the
 plugin protocol hides from a single plugin,
@@ -209,7 +213,7 @@ approval. A save MUST NOT publish, except for a type listed in a plugin&#39;s
 <h3 id="51-what-cannot-be-published"><a href="#51-what-cannot-be-published"><span class="n">5.1</span> What cannot be published</a></h3>
 <p>A CMS MUST refuse the whole page, and send nothing to any target, when:</p>
 <ul>
-<li>it is an imported submission (<a href="#113-importing">11.3</a>), because its original is already in the store;</li>
+<li>its page type is a submission type (<a href="#11-submissions">11</a>), because the original is already in the store;</li>
 <li>the rules of its page type are not known (<a href="#41-reducing-the-lect">4.1</a>); or</li>
 <li>its type or one of its tags is classified as health data, if the CMS has such a
 classification, or that classification cannot be read.</li>
@@ -262,30 +266,30 @@ withdrawn.</li>
 still have a copy. A CMS MUST NOT purge such a page and forget about it: it has to keep
 the <code>uuid</code> and repeat the withdrawal until it succeeds.</p>
 <h2 id="7-tags"><a href="#7-tags"><span class="n">7.</span> Tags</a></h2>
-<p>A store holds its own list of tags, with the ids of the CMS. A site needs it to turn
-a link into a name.</p>
+<p>A store holds its own list of tags. A site needs it to turn a link into a name.</p>
 <div class="scroll"><table class="pair"><thead><tr><th>Change in the CMS</th><th>Change in the store</th></tr></thead>
 <tbody><tr><td data-l="Change in the CMS">A page is published</td><td data-l="Change in the store">The tags in <code>tagCatalogue</code> are added or replaced, before the links</td></tr>
 <tr><td data-l="Change in the CMS">A tag is created or changed</td><td data-l="Change in the store">That tag is added or replaced</td></tr>
 <tr><td data-l="Change in the CMS">A taxonomy&#39;s slug changes, or it is deleted</td><td data-l="Change in the store">All its tags are replaced</td></tr>
-<tr><td data-l="Change in the CMS">A tag is deleted</td><td data-l="Change in the store">The tag and its links are removed, and <code>parent_tag</code> becomes null on its children</td></tr></tbody></table></div>
+<tr><td data-l="Change in the CMS">A tag is deleted</td><td data-l="Change in the store">The tag and its links are removed, and <code>parent_tag</code> and <code>parent_uuid</code> become null on its children</td></tr></tbody></table></div>
 <ul>
 <li>Changes to tags SHOULD reach the store at once. They do not need a page to be
 published again.</li>
 <li>Taxonomies are not published. <code>taxonomy_slug</code> on a tag is the key to group by.</li>
-<li>A tag can arrive before its parent.</li>
+<li>A tag can arrive before its parent. It is linked when the parent arrives (<a href="#82-writing">8.2</a>).</li>
 <li>A CMS SHOULD offer to send all tags again, for a store that missed some.</li>
 </ul>
 <p>Files hold tags inside each page, so there a renamed tag stays as it was until the
 page is published again.</p>
 <h2 id="8-published-database"><a href="#8-published-database"><span class="n">8.</span> Published database</a></h2>
 <p>The names below are part of this protocol, since sites query the tables directly.</p>
-<p>One database belongs to exactly one CMS. Two CMSs would mix up their ids, and each
-would import the pages of the other as submissions (<a href="#113-importing">11.3</a>).</p>
+<p>Exactly one CMS publishes into a database. Two CMSs would import the same submissions,
+and each would take the pages of the other for copies left behind (<a href="#113-importing">11.3</a>). How to connect
+several CMSs is in <a href="#83-several-cmss">8.3</a>.</p>
 <h3 id="81-tables"><a href="#81-tables"><span class="n">8.1</span> Tables</a></h3>
 <p><code>pages</code>:</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Column</th><th>Type</th><th>Content</th></tr></thead>
-<tbody><tr><td data-l="Column"><code>id</code></td><td data-l="Type">64-bit integer, unique</td><td data-l="Content">Id of the draft. Negative for a submission</td></tr>
+<tbody><tr><td data-l="Column"><code>id</code></td><td data-l="Type">64-bit integer, unique</td><td data-l="Content">Given by this database. It says nothing about the <code>id</code> in the CMS</td></tr>
 <tr><td data-l="Column"><code>uuid</code></td><td data-l="Type">text, unique</td><td data-l="Content"><code>uuid</code> of the page</td></tr>
 <tr><td data-l="Column"><code>created_at</code></td><td data-l="Type">text</td><td data-l="Content">When the row was first written</td></tr>
 <tr><td data-l="Column"><code>updated_at</code></td><td data-l="Type">text</td><td data-l="Content">When the row was last written</td></tr>
@@ -294,8 +298,9 @@ would import the pages of the other as submissions (<a href="#113-importing">11.
 <tr><td data-l="Column"><code>start</code>, <code>end</code>, <code>timezone</code></td><td data-l="Type">text or null</td><td data-l="Content">Publication window</td></tr>
 <tr><td data-l="Column"><code>page_type</code></td><td data-l="Type">text or null</td><td data-l="Content">Null means <code>default</code></td></tr>
 <tr><td data-l="Column"><code>lect</code></td><td data-l="Type">text or null</td><td data-l="Content">The reduced lect, encoded as JSON</td></tr>
-<tr><td data-l="Column"><code>page_id</code></td><td data-l="Type">64-bit integer or null</td><td data-l="Content">Parent page id</td></tr>
-<tr><td data-l="Column"><code>creator</code>, <code>editors</code></td><td data-l="Type">integer, text, or null</td><td data-l="Content">For the CMS only. It MAY leave them null</td></tr></tbody></table></div>
+<tr><td data-l="Column"><code>page_id</code></td><td data-l="Type">64-bit integer or null</td><td data-l="Content"><code>id</code> of the parent in this table, see <a href="#82-writing">8.2</a></td></tr>
+<tr><td data-l="Column"><code>parent_uuid</code></td><td data-l="Type">text or null</td><td data-l="Content"><code>uuid</code> of the parent page, also when it is not in the store</td></tr>
+<tr><td data-l="Column"><code>creator</code>, <code>editors</code></td><td data-l="Type">integer, text, or null</td><td data-l="Content">User ids of one CMS, which mean nothing elsewhere. A CMS SHOULD leave them null</td></tr></tbody></table></div>
 <p><code>page_tags</code>:</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Column</th><th>Type</th><th>Content</th></tr></thead>
 <tbody><tr><td data-l="Column"><code>id</code></td><td data-l="Type">64-bit integer, unique</td><td data-l="Content">Chosen by the store</td></tr>
@@ -306,15 +311,17 @@ would import the pages of the other as submissions (<a href="#113-importing">11.
 <tr><td data-l="Column"><code>created_at</code>, <code>updated_at</code></td><td data-l="Type">text</td><td data-l="Content">As in <code>pages</code></td></tr></tbody></table></div>
 <p><code>tags</code>:</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Column</th><th>Type</th><th>Content</th></tr></thead>
-<tbody><tr><td data-l="Column"><code>id</code></td><td data-l="Type">64-bit integer, unique</td><td data-l="Content">Id of the tag in the CMS</td></tr>
+<tbody><tr><td data-l="Column"><code>id</code></td><td data-l="Type">64-bit integer, unique</td><td data-l="Content">Given by this database</td></tr>
 <tr><td data-l="Column"><code>uuid</code>, <code>slug</code></td><td data-l="Type">text, unique</td><td data-l="Content">As in the CMS</td></tr>
-<tr><td data-l="Column"><code>name</code>, <code>weight</code>, <code>taxonomy_slug</code>, <code>parent_tag</code>, <code>lect</code></td><td data-l="Type">as in the core protocol, <a href="cms-core-protocol.html#9-tags-and-taxonomies">section 9</a></td><td data-l="Content"><code>lect</code> is text, encoded as JSON</td></tr>
+<tr><td data-l="Column"><code>parent_tag</code></td><td data-l="Type">64-bit integer or null</td><td data-l="Content"><code>id</code> of the parent in this table, see <a href="#82-writing">8.2</a></td></tr>
+<tr><td data-l="Column"><code>parent_uuid</code></td><td data-l="Type">text or null</td><td data-l="Content"><code>uuid</code> of the parent tag</td></tr>
+<tr><td data-l="Column"><code>name</code>, <code>weight</code>, <code>taxonomy_slug</code>, <code>lect</code></td><td data-l="Type">as in the core protocol, <a href="cms-core-protocol.html#9-tags-and-taxonomies">section 9</a></td><td data-l="Content"><code>lect</code> is text, encoded as JSON</td></tr>
 <tr><td data-l="Column"><code>created_at</code>, <code>updated_at</code></td><td data-l="Type">text</td><td data-l="Content">As in <code>pages</code></td></tr></tbody></table></div>
 <p><code>published_page_keys</code> exists only with encrypted values, see <a href="#122-the-keys">12.2</a>.</p>
 <ul>
 <li><code>created_at</code> and <code>updated_at</code> are UTC, written as <code>2026-04-02 10:30:00</code>.</li>
-<li>The database MUST fill in <code>uuid</code>, <code>created_at</code> and <code>updated_at</code> when an insert leaves
-them out. Sites that write submissions rely on it.</li>
+<li>The database MUST fill in <code>id</code>, <code>uuid</code>, <code>created_at</code> and <code>updated_at</code> when an insert
+leaves them out. Sites that write submissions rely on it.</li>
 <li>A database MAY have more columns and tables. A site MUST name the columns it reads
 and MUST NOT depend on others.</li>
 </ul>
@@ -323,9 +330,51 @@ and MUST NOT depend on others.</li>
 <li>The CMS MUST write the tags of a page before its links, so that no link points to
 nothing.</li>
 <li>The CMS MUST write a page, its links and its keys in one transaction.</li>
-<li>The CMS MUST NOT change or remove a row it did not write. The exceptions are in
-<a href="#113-importing">11.3</a> and 11.4.</li>
+<li>The CMS MUST NOT change or remove a row it did not write. The exceptions are
+below and in <a href="#113-importing">11.3</a> and 11.4.</li>
+<li>The CMS MUST find the row of a page or tag by <code>uuid</code>. A row that exists keeps its <code>id</code>,
+and a new one gets its <code>id</code> from the database.</li>
+<li><code>page_id</code> is the <code>id</code> of the row that <code>parent_uuid</code> names, or null when there is none.
+When the CMS adds a page, it MUST set <code>page_id</code> on the rows that name it as their
+parent, and when it removes the page, back to null. This includes rows that it did not
+write. <code>parent_tag</code> works the same way.</li>
+<li>A tag with another <code>uuid</code> can already have the <code>slug</code> of the tag. The CMS MUST then count
+the target as failed (<a href="#52-carrying-it-out">5.2</a>) and tell the user which two tags are in conflict. A page
+whose tag cannot be written MUST NOT be written either.</li>
+<li>In a leaf (<a href="#83-several-cmss">8.3</a>) every tag comes from the CMS, so there it MAY replace the tag that is in
+the way.</li>
 <li>The CMS alone creates and changes the tables. A site MUST NOT.</li>
+</ul>
+<h3 id="83-several-cmss"><a href="#83-several-cmss"><span class="n">8.3</span> Several CMSs</a></h3>
+<p><em>OPTIONAL.</em> A CMS can publish into several databases. Each of them is one of these:</p>
+<ul>
+<li>a <strong>leaf</strong>, which sites use; or</li>
+<li>the <strong>working database</strong> of another CMS, which holds its drafts. That CMS publishes into
+databases of its own.</li>
+</ul>
+<p>As only one CMS publishes into a database, the CMSs and databases form a tree. It can have
+any number of branches and levels, and a leaf can be on any level:</p>
+<div class="code"><pre tabindex="0"><code>                         +--------+
+                    +--&gt; | Leaf 1 | &lt;--&gt; Site 1
+  +-------+         |    +--------+
+  | CMS A | &lt;-------+
+  +-------+         |    +------------------+       +--------+
+                    +--&gt; | Working database | &lt;---&gt; | Leaf 2 | &lt;--&gt; Site 2
+                         | of CMS B         |       +--------+
+                         +------------------+</code></pre></div>
+<p>Pages go from left to right, and submissions from right to left, one database at a time.
+This is why both share one table: there is no second table to keep in step.</p>
+<ul>
+<li>Each database gives its own ids, so the CMSs have nothing to agree on. They share only
+uuids, see the core protocol, <a href="cms-core-protocol.html#44-id-and-uuid">4.4</a>.</li>
+<li>Two CMSs can use the same slug for a tag. This is the one conflict that is left (<a href="#82-writing">8.2</a>).</li>
+<li>Sites MUST use only leaves. A working database holds drafts that nobody published.</li>
+<li>To CMS B, a page that CMS A published is a draft like any other. Its slug can be the same
+as that of another draft, and both stay. CMS B decides whether to publish it further.</li>
+<li>In the working database of CMS B, CMS A also finds the drafts of CMS B. It MUST leave
+them alone, except that it imports the submissions among them (<a href="#113-importing">11.3</a>).</li>
+<li>A submission goes up from its leaf to every CMS above it. It never goes to another
+branch.</li>
 </ul>
 <h2 id="9-published-files"><a href="#9-published-files"><span class="n">9.</span> Published files</a></h2>
 <p>The second form is a set of JSON files, for a site without a database:</p>
@@ -333,17 +382,16 @@ nothing.</li>
 <tbody><tr><td data-l="File"><code>pages/&lt;uuid&gt;.json</code></td><td data-l="Content">One page</td></tr>
 <tr><td data-l="File"><code>index.json</code></td><td data-l="Content">A list of all pages</td></tr></tbody></table></div>
 <p>A page file has <code>uuid</code>, <code>name</code>, <code>slug</code>, <code>weight</code>, <code>start</code>, <code>end</code>, <code>timezone</code>,
-<code>page_type</code>, <code>lect</code>, <code>tags</code> and <code>published_at</code>. Here <code>lect</code> is an object, not text.
-Each entry of <code>tags</code> has the link&#39;s <code>uuid</code>, <code>tag_id</code> and <code>weight</code> and the tag&#39;s
-<code>slug</code>, <code>name</code> and <code>taxonomy_slug</code>.</p>
+<code>page_type</code>, <code>parent_uuid</code>, <code>lect</code>, <code>tags</code> and <code>published_at</code>. Here <code>lect</code> is an object,
+not text. Each entry of <code>tags</code> has the link&#39;s <code>uuid</code>, <code>tag_uuid</code> and <code>weight</code> and the
+tag&#39;s <code>slug</code>, <code>name</code> and <code>taxonomy_slug</code>.</p>
 <p>The index is <code>{ &quot;generated_at&quot;: &quot;...&quot;, &quot;pages&quot;: [...] }</code>. An entry has <code>uuid</code>, <code>name</code>,
 <code>slug</code>, <code>page_type</code>, <code>weight</code> and <code>published_at</code>. Its order has no meaning.</p>
 <ul>
 <li>The CMS MUST write the page file before the index. To withdraw a page it MUST remove
 the file before the entry.</li>
 <li>A site MUST treat a listed page without a file as withdrawn.</li>
-<li>The files carry no page <code>id</code> and no <code>page_id</code>. A site cannot follow pointers and
-parents in this form. A site that needs them reads the database.</li>
+<li>The files carry no page <code>id</code>. A pointer or parent leads to <code>pages/&lt;uuid&gt;.json</code>.</li>
 <li>The window of a page is in its file and not in the index, so a site MUST read the
 file before it shows a page from the index.</li>
 </ul>
@@ -368,9 +416,11 @@ because a draft can be renamed and give its old slug to another page before eith
 is published again. Take the one that was written last.</li>
 <li><strong>Lists.</strong> Order by <code>weight</code>, then by <code>name</code>. Pages of a tag are ordered by the
 weight of the link first.</li>
-<li><strong>Parents and pointers.</strong> Both hold page ids. The page behind an id can be a draft,
-withdrawn, outside its window, or of a type the site does not show. All of these
-count as no page.</li>
+<li><strong>Parents and pointers.</strong> <code>page_id</code> leads to the parent, and <code>parent_uuid</code> names it. A
+pointer holds a <code>uuid</code>. The page behind it can be a draft, withdrawn, outside its
+window, or of a type the site does not show. All of these count as no page.</li>
+<li><strong>Links to one page.</strong> An address or a signed link MUST name a page by <code>slug</code> or <code>uuid</code>,
+not by <code>id</code>. A <code>uuid</code> alone does not prove that a visitor may see the page.</li>
 <li><strong>Tags.</strong> <code>tag_id</code> can point to no tag, and <code>parent_tag</code> to no parent. A site MUST
 NOT drop a page because of it.</li>
 </ul>
@@ -391,28 +441,45 @@ the cache on a <code>publish</code> and <code>unpublish</code> event.</p>
 <h2 id="11-submissions"><a href="#11-submissions"><span class="n">11.</span> Submissions</a></h2>
 <p>A site can accept input, such as an answer to an invitation, without calling the CMS.
 It writes a row into the published database, and the CMS imports it later.</p>
+<p>A submission has a page type that is kept for submissions, a <strong>submission type</strong>. The CMS
+has a list of these types. A plugin adds types that it owns with <code>submissionTypes</code>, see the
+plugin protocol, <a href="plugin-protocol.html#57-content-types">5.7</a>, and an administrator can add
+others.</p>
+<ul>
+<li>Every row of a submission type is a submission, and no other row is one.</li>
+<li>The CMS MUST NOT publish a page of a submission type, whoever made the page. It MUST NOT
+change the type of a page from or to a submission type.</li>
+<li>A type of which the CMS has published pages MUST NOT be added before they are withdrawn.</li>
+<li>A type stays on the list until an administrator takes it off, also when its plugin is
+away or removed.</li>
+<li>With several CMSs (<a href="#83-several-cmss">8.3</a>), every CMS above the leaf needs the type on its own list.
+Submissions go no further up than the first CMS that lacks it. A CMS SHOULD NOT let
+users create or copy pages of the type, since the CMS above it would import them too.</li>
+</ul>
 <h3 id="111-writing-a-submission"><a href="#111-writing-a-submission"><span class="n">11.1</span> Writing a submission</a></h3>
 <p>A submission is one new row in <code>pages</code>:</p>
 <div class="scroll"><table class="pair"><thead><tr><th>Column</th><th>Value</th></tr></thead>
-<tbody><tr><td data-l="Column"><code>id</code></td><td data-l="Value">A <strong>negative</strong> integer, at least −(2^53 − 1). Random enough not to repeat</td></tr>
+<tbody><tr><td data-l="Column"><code>id</code></td><td data-l="Value">Left out. The database gives it</td></tr>
 <tr><td data-l="Column"><code>uuid</code></td><td data-l="Value">A new random one, or left out</td></tr>
 <tr><td data-l="Column"><code>created_at</code></td><td data-l="Value">Left out, or the current time. The import follows this order</td></tr>
 <tr><td data-l="Column"><code>name</code></td><td data-l="Value">A short label for editors, not empty</td></tr>
 <tr><td data-l="Column"><code>slug</code></td><td data-l="Value">Matches <code>^[a-z0-9-]+$</code></td></tr>
-<tr><td data-l="Column"><code>page_type</code></td><td data-l="Value">A type kept for submissions. It MUST NOT be a type that a site shows</td></tr>
+<tr><td data-l="Column"><code>page_type</code></td><td data-l="Value">A submission type. It MUST NOT be a type that a site shows</td></tr>
 <tr><td data-l="Column"><code>lect</code></td><td data-l="Value">A valid lect, encoded as JSON</td></tr>
-<tr><td data-l="Column"><code>page_id</code></td><td data-l="Value">The published page it belongs to, or null</td></tr></tbody></table></div>
+<tr><td data-l="Column"><code>page_id</code></td><td data-l="Value"><code>id</code> of the published page it belongs to, or null</td></tr>
+<tr><td data-l="Column"><code>parent_uuid</code></td><td data-l="Value"><code>uuid</code> of that page, or null</td></tr></tbody></table></div>
 <ul>
 <li>The site MUST only insert. It MUST NOT change or delete a row, not even its own. A
 correction is a new submission.</li>
 <li>It MUST NOT write to other tables.</li>
-<li>It MUST take <code>page_id</code> from a page it found in the store, never from the visitor
-without a check.</li>
-<li>An insert that fails because the <code>id</code> exists SHOULD be tried again with another id.</li>
+<li>It MUST take <code>page_id</code> and <code>parent_uuid</code> from a page it found in the store, never from
+the visitor without a check.</li>
+<li>An insert that fails because the <code>id</code> exists SHOULD be tried again.</li>
 <li>It MAY read its own submissions, for example to show an earlier answer. It MUST
 expect labelled fields to be missing or encrypted after the import (<a href="#113-importing">11.3</a>).</li>
 </ul>
-<p>Negative ids keep submissions apart from pages. The CMS uses only positive ones.</p>
+<p>The draft that the CMS makes of it has an <code>id</code> of its own (<a href="#113-importing">11.3</a>). For every CMS above,
+<code>page_type</code> tells that the row is a submission, and <code>uuid</code> that it is the same one.</p>
 <h3 id="112-what-a-site-must-check"><a href="#112-what-a-site-must-check"><span class="n">11.2</span> What a site must check</a></h3>
 <p>The CMS trusts nothing in a submission, but the site is the only one that sees the
 visitor. It MUST check there that the request is allowed, for example by a signed link,
@@ -420,24 +487,32 @@ and it SHOULD limit size, number and rate.</p>
 <h3 id="113-importing"><a href="#113-importing"><span class="n">11.3</span> Importing</a></h3>
 <p>A CMS imports submissions regularly, and when a plugin asks for it, see the plugin
 protocol, <a href="plugin-protocol.html#101-publishing">10.1</a>.</p>
-<p>For each row with a negative id whose <code>uuid</code> it does not know:</p>
+<p>It reads the rows of its submission types in every database that it publishes into. For
+each one whose <code>uuid</code> the CMS does not know:</p>
 <ol>
-<li>Create a draft with the same <code>uuid</code>, a new positive <code>id</code>, and the row&#39;s <code>name</code>,
+<li>Create a draft with the same <code>uuid</code>, an <code>id</code> of its own, and the row&#39;s <code>name</code>,
 <code>slug</code>, window, <code>page_type</code>, <code>weight</code>, <code>lect</code> and <code>created_at</code>. A slug that is taken
 gets a number, see the core protocol, <a href="cms-core-protocol.html#41-slug">4.1</a>.</li>
-<li>Keep <code>page_id</code> if it is the id of a draft. Otherwise set it to null.</li>
-<li>Add a first version that marks the draft as an imported submission for good. The
-mark MUST survive edits, trash and restore.</li>
+<li>Keep <code>parent_uuid</code>, and set <code>page_id</code> to the <code>id</code> of the draft that it names, or to null
+when there is none.</li>
+<li>Add a first version.</li>
 <li>Announce <code>submission</code>, and not <code>create</code>.</li>
 </ol>
 <ul>
 <li>An import MUST be safe to repeat. The <code>uuid</code> tells whether a row was imported.</li>
 <li>A <code>uuid</code> in trash, or one that was erased (<a href="#114-afterwards">11.4</a>), MUST NOT be imported again.</li>
-<li>The CMS SHOULD NOT import a row with a positive id. That is a published copy whose
-page is gone, and it should be withdrawn (section <a href="#6-withdrawing">6</a>).</li>
+<li>A submission that passed through another CMS can arrive after others and still have an
+earlier <code>created_at</code>. The import MUST find it as well.</li>
+<li>When a type is added to the list, the import MUST also find the rows of that type that
+were written before.</li>
+<li>The CMS MUST NOT import a row of any other type. Such a row without a draft can be a
+copy whose page is gone, a submission whose type is missing from the list, or a draft of
+another CMS (<a href="#83-several-cmss">8.3</a>). The CMS MUST NOT withdraw it unless it knows that it published it. In
+a leaf it SHOULD show the types of these rows to an administrator.</li>
 <li>The row stays in the store as it was written. The one exception is a type with
 privacy labels: once the draft is stored, the CMS MUST replace the row&#39;s lect with
-the reduced one (<a href="#41-reducing-the-lect">4.1</a>). Until then the store holds what the visitor sent.</li>
+the reduced one (<a href="#41-reducing-the-lect">4.1</a>). Until then the store holds what the visitor sent. This does not
+apply to a draft of another CMS (<a href="#83-several-cmss">8.3</a>).</li>
 </ul>
 <h3 id="114-afterwards"><a href="#114-afterwards"><span class="n">11.4</span> Afterwards</a></h3>
 <p>An imported submission can be edited and deleted like any draft. It cannot be published
@@ -447,6 +522,8 @@ or withdrawn.</p>
 <li>Purging it MUST delete the row as well. The CMS MUST remember the <code>uuid</code> before it
 tries, repeat until it succeeds, and never import that <code>uuid</code> again, not even from a
 store that was restored from a backup.</li>
+<li>When the row is a draft of another CMS (<a href="#83-several-cmss">8.3</a>), the CMS MUST NOT delete it. A request to
+erase it has to be carried out in every CMS between the leaf and the root.</li>
 </ul>
 <h2 id="12-encrypted-values"><a href="#12-encrypted-values"><span class="n">12.</span> Encrypted values</a></h2>
 <p><em>OPTIONAL.</em> A page type whose <code>sensitiveFields</code> says <code>&quot;publish&quot;: &quot;ciphertext&quot;</code> sends its
@@ -519,9 +596,9 @@ Give it only to a site that must show such values.</li>
   },
   {
     <i class="k">&quot;case&quot;</i>: <i class="s">&quot;keep leaves the named keys, _type and _pointers&quot;</i>,
-    <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;event&quot;</i>: <i class="s">&quot;7&quot;</i> }, <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;text&quot;</i>, <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i> }], <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Ada&quot;</i> }, <i class="k">&quot;phone&quot;</i>: <i class="s">&quot;555&quot;</i> },
+    <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;event&quot;</i>: <i class="s">&quot;5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11&quot;</i> }, <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;text&quot;</i>, <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i> }], <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Ada&quot;</i> }, <i class="k">&quot;phone&quot;</i>: <i class="s">&quot;555&quot;</i> },
     <i class="k">&quot;publishLect&quot;</i>: { <i class="k">&quot;keep&quot;</i>: [<i class="s">&quot;name&quot;</i>] },
-    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;event&quot;</i>: <i class="s">&quot;7&quot;</i> }, <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Ada&quot;</i> } }
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;guest&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;event&quot;</i>: <i class="s">&quot;5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11&quot;</i> }, <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Ada&quot;</i> } }
   },
   {
     <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An empty keep leaves no content&quot;</i>,
@@ -569,19 +646,21 @@ Give it only to a site that must show such values.</li>
   { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;The end is checked first&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-06-01T00:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">&quot;2026-04-01T00:00&quot;</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;ended&quot;</i> },
   { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An unreadable bound is ignored&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;soon&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;live&quot;</i> }
 ]</code></pre></div>
-<p>Writing a page (<a href="#8-published-database">8</a>, <a href="#9-published-files">9</a>). Times that the store sets are left out, as are the ids of links:</p>
+<p>Writing a page (<a href="#8-published-database">8</a>, <a href="#9-published-files">9</a>). <em>This example is not yet part of the protocol.</em> It shows what
+Worker CMS does today, with ids in place of uuids, see Appendix C. Times that the store
+sets are left out, as are the ids of links:</p>
 <div class="code"><pre tabindex="0"><code class="json">{
   <i class="k">&quot;snapshot&quot;</i>: {
     <i class="k">&quot;page&quot;</i>: {
       <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
       <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-04-01T09:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;Asia/Hong_Kong&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
       <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;event\&quot;,\&quot;_pointers\&quot;:{\&quot;venue\&quot;:\&quot;88\&quot;},\&quot;title\&quot;:{\&quot;en\&quot;:\&quot;Gala\&quot;}}&quot;</i>,
-      <i class="k">&quot;page_id&quot;</i>: <i class="s">1100</i>, <i class="k">&quot;creator&quot;</i>: <i class="s">null</i>, <i class="k">&quot;editors&quot;</i>: <i class="s">null</i>
+      <i class="k">&quot;page_id&quot;</i>: <i class="s">1100</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">&quot;5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25&quot;</i>, <i class="k">&quot;creator&quot;</i>: <i class="s">null</i>, <i class="k">&quot;editors&quot;</i>: <i class="s">null</i>
     },
-    <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i> }],
+    <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;tag_uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i> }],
     <i class="k">&quot;tagCatalogue&quot;</i>: [{
       <i class="k">&quot;id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
-      <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;parent_tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;name\&quot;:{\&quot;fr\&quot;:\&quot;Conception\&quot;}}&quot;</i>
+      <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;parent_tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">null</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;name\&quot;:{\&quot;fr\&quot;:\&quot;Conception\&quot;}}&quot;</i>
     }],
     <i class="k">&quot;publishedAt&quot;</i>: <i class="s">&quot;2026-04-02T10:30:00.000Z&quot;</i>
   },
@@ -590,20 +669,20 @@ Give it only to a site that must show such values.</li>
       <i class="k">&quot;id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
       <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-04-01T09:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;Asia/Hong_Kong&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
       <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;_type\&quot;:\&quot;event\&quot;,\&quot;_pointers\&quot;:{\&quot;venue\&quot;:\&quot;88\&quot;},\&quot;title\&quot;:{\&quot;en\&quot;:\&quot;Gala\&quot;}}&quot;</i>,
-      <i class="k">&quot;page_id&quot;</i>: <i class="s">1100</i>, <i class="k">&quot;creator&quot;</i>: <i class="s">null</i>, <i class="k">&quot;editors&quot;</i>: <i class="s">null</i>
+      <i class="k">&quot;page_id&quot;</i>: <i class="s">1100</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">&quot;5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25&quot;</i>, <i class="k">&quot;creator&quot;</i>: <i class="s">null</i>, <i class="k">&quot;editors&quot;</i>: <i class="s">null</i>
     }],
     <i class="k">&quot;page_tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;page_id&quot;</i>: <i class="s">1201</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i> }],
     <i class="k">&quot;tags&quot;</i>: [{
       <i class="k">&quot;id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
-      <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;parent_tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;name\&quot;:{\&quot;fr\&quot;:\&quot;Conception\&quot;}}&quot;</i>
+      <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i>, <i class="k">&quot;parent_tag&quot;</i>: <i class="s">null</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">null</i>, <i class="k">&quot;lect&quot;</i>: <i class="s">&quot;{\&quot;name\&quot;:{\&quot;fr\&quot;:\&quot;Conception\&quot;}}&quot;</i>
     }]
   },
   <i class="k">&quot;files&quot;</i>: {
     <i class="k">&quot;pages/0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d.json&quot;</i>: {
       <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;spring-gala&quot;</i>,
-      <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-04-01T09:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;Asia/Hong_Kong&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
+      <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-04-01T09:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">&quot;Asia/Hong_Kong&quot;</i>, <i class="k">&quot;page_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">&quot;5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25&quot;</i>,
       <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;88&quot;</i> }, <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Gala&quot;</i> } },
-      <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i> }],
+      <i class="k">&quot;tags&quot;</i>: [{ <i class="k">&quot;uuid&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;tag_id&quot;</i>: <i class="s">4</i>, <i class="k">&quot;tag_uuid&quot;</i>: <i class="s">&quot;9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">1</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;design&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Design&quot;</i>, <i class="k">&quot;taxonomy_slug&quot;</i>: <i class="s">&quot;track&quot;</i> }],
       <i class="k">&quot;published_at&quot;</i>: <i class="s">&quot;2026-04-02T10:30:00.000Z&quot;</i>
     },
     <i class="k">&quot;index.json&quot;</i>: {
@@ -614,8 +693,9 @@ Give it only to a site that must show such values.</li>
     }
   }
 }</code></pre></div>
-<p>Importing a submission (<a href="#11-submissions">11</a>). <code>row</code> is what the site inserts. <code>draft</code> is the page the CMS
-makes of it when page 1201 is a draft. Its <code>id</code> is new and positive:</p>
+<p>Importing a submission (<a href="#11-submissions">11</a>). <em>This example is not yet part of the protocol</em> either, for the
+same reason. <code>row</code> is what the site inserts. <code>draft</code> is the page the CMS makes of it when
+page 1201 is a draft. Its <code>id</code> is new and positive:</p>
 <div class="code"><pre tabindex="0"><code class="json">{
   <i class="k">&quot;row&quot;</i>: {
     <i class="k">&quot;id&quot;</i>: -<i class="s">11657894412345</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;Ada Lovelace&quot;</i>, <i class="k">&quot;slug&quot;</i>: <i class="s">&quot;response-1201-1777629600000&quot;</i>, <i class="k">&quot;weight&quot;</i>: <i class="s">5</i>,
@@ -640,7 +720,7 @@ makes of it when page 1201 is a draft. Its <code>id</code> is new and positive:<
 <h2 id="appendix-b-implementation-checklists"><a href="#appendix-b-implementation-checklists"><span class="n">Appendix B:</span> implementation checklists</a></h2>
 <p><strong>CMS</strong></p>
 <ul>
-<li class="check">Keeps the draft&#39;s ids for pages and tags (<a href="#4-the-snapshot">4</a>, <a href="#7-tags">7</a>)</li>
+<li class="check">Sends uuids in pointers, parents and tag links (<a href="#4-the-snapshot">4</a>)</li>
 <li class="check">Reduces the lect as in the test vectors, privacy labels last (<a href="#41-reducing-the-lect">4.1</a>)</li>
 <li class="check">Refuses submissions and types whose rules are not known (<a href="#51-what-cannot-be-published">5.1</a>)</li>
 <li class="check">Reports failed targets, and a page that no target may receive (<a href="#52-carrying-it-out">5.2</a>)</li>
@@ -650,7 +730,14 @@ makes of it when page 1201 is a draft. Its <code>id</code> is new and positive:<
 <li class="check">Sends changed and deleted tags at once (<a href="#7-tags">7</a>)</li>
 <li class="check">Writes tags before links, and a page with its links in one transaction (<a href="#82-writing">8.2</a>)</li>
 <li class="check">Writes a page file before the index (<a href="#9-published-files">9</a>)</li>
+<li class="check">Finds rows by <code>uuid</code> and never changes their <code>id</code> (<a href="#82-writing">8.2</a>)</li>
+<li class="check">Links pages and tags to a parent that arrives later (<a href="#82-writing">8.2</a>)</li>
+<li class="check">Refuses a taken tag slug (<a href="#82-writing">8.2</a>)</li>
+<li class="check">Leaves the drafts of another CMS alone (<a href="#83-several-cmss">8.3</a>)</li>
+<li class="check">Imports from every database it publishes into (<a href="#113-importing">11.3</a>)</li>
+<li class="check">Keeps a list of submission types, and never publishes pages of them (<a href="#11-submissions">11</a>)</li>
 <li class="check">Imports each submission once, under its <code>uuid</code> (<a href="#113-importing">11.3</a>)</li>
+<li class="check">Shows an administrator the rows of unknown types, and does not remove them (<a href="#113-importing">11.3</a>)</li>
 <li class="check">Replaces labelled values in the store after an import (<a href="#113-importing">11.3</a>)</li>
 <li class="check">Deletes the row of a purged submission and never imports it again (<a href="#114-afterwards">11.4</a>)</li>
 <li class="check">Sends keys only to the database (<a href="#122-the-keys">12.2</a>)</li>
@@ -659,15 +746,17 @@ makes of it when page 1201 is a draft. Its <code>id</code> is new and positive:<
 <ul>
 <li class="check">Shows only page types on its own list (<a href="#101-which-pages-to-show">10.1</a>)</li>
 <li class="check">Checks the window on each read (<a href="#101-which-pages-to-show">10.1</a>)</li>
-<li class="check">Copes with shared slugs and with ids that lead nowhere (<a href="#102-finding-pages">10.2</a>)</li>
+<li class="check">Uses only a leaf, never the working database of a CMS (<a href="#83-several-cmss">8.3</a>)</li>
+<li class="check">Names pages by <code>slug</code> or <code>uuid</code> in addresses and signed links (<a href="#102-finding-pages">10.2</a>)</li>
+<li class="check">Copes with shared slugs and with links that lead nowhere (<a href="#102-finding-pages">10.2</a>)</li>
 <li class="check">Escapes content, and adds the CMS&#39;s origin to media paths (<a href="#103-showing-content">10.3</a>)</li>
 <li class="check">Keeps caches short (<a href="#104-caching">10.4</a>)</li>
 <li class="check">Never shows an encrypted value (<a href="#12-encrypted-values">12</a>)</li>
 </ul>
 <p><strong>Site that writes</strong></p>
 <ul>
-<li class="check">Only inserts, only into <code>pages</code>, with a negative id (<a href="#111-writing-a-submission">11.1</a>)</li>
-<li class="check">Uses a page type that no site shows (<a href="#111-writing-a-submission">11.1</a>)</li>
+<li class="check">Only inserts, only into <code>pages</code>, and leaves out <code>id</code> (<a href="#111-writing-a-submission">11.1</a>)</li>
+<li class="check">Uses a submission type, which no site shows (<a href="#111-writing-a-submission">11.1</a>)</li>
 <li class="check">Checks the visitor and limits input (<a href="#112-what-a-site-must-check">11.2</a>)</li>
 </ul>
 <h2 id="appendix-c-reference-cms-notes"><a href="#appendix-c-reference-cms-notes"><span class="n">Appendix C:</span> reference CMS notes</a></h2>
@@ -687,8 +776,22 @@ The next publication of that page adds it again.</li>
 The version action <code>ingest-submission</code> marks them. A page that a user pulls from the
 store by hand is marked <code>pull-published</code> and treated the same way.</li>
 </ul>
-<p>It does not yet follow one point: a plugin target cannot be asked what it holds, so a
-withdrawal that it missed is not repeated by itself, but waits for an administrator (<a href="#6-withdrawing">6</a>).</p>
+<p>It does not yet follow these points:</p>
+<ul>
+<li>A plugin target cannot be asked what it holds, so a withdrawal that it missed is not
+repeated by itself, but waits for an administrator (<a href="#6-withdrawing">6</a>).</li>
+<li>It still uses ids outside its own database. A row in the store gets the <code>id</code> of the
+draft, and <code>page_id</code> and <code>parent_tag</code> are those of the draft too. Pointers are sent
+as they are stored (<a href="#4-the-snapshot">4</a>, <a href="#81-tables">8.1</a>, <a href="#9-published-files">9</a>).</li>
+<li>Besides the rows of its submission types, it takes every row with a negative <code>id</code> for a
+submission, whatever its type is (<a href="#11-submissions">11</a>). Older sites write such an <code>id</code>.</li>
+<li>It lets users create and copy pages of a submission type, but it does not publish
+them (<a href="#11-submissions">11</a>).</li>
+<li>It copies <code>creator</code> and <code>editors</code> (<a href="#81-tables">8.1</a>).</li>
+<li>It does not support several CMSs (<a href="#83-several-cmss">8.3</a>). It publishes into one database only.</li>
+<li>It replaces a tag that has the same id or slug in every database, also in one that is
+the working database of another CMS (<a href="#82-writing">8.2</a>). The tag of that CMS is then lost.</li>
+</ul>
 </main>
 </div>
 <script>{

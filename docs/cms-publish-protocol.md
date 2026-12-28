@@ -73,7 +73,7 @@ This document does not cover:
 
 | Role | Follows | OPTIONAL parts |
 | --- | --- | --- |
-| CMS | 4 to 7, and 8 or 9 | The other store form, submissions (11), encrypted values (12) |
+| CMS | 4 to 7, and 8 or 9 | The other store form, several CMSs (8.3), submissions (11), encrypted values (12) |
 | Site that reads | 8 or 9, and 10 | Encrypted values (12) |
 | Site that writes | 8 and 11 | |
 
@@ -95,8 +95,12 @@ moment. The JSON form and its fields are in the plugin protocol,
 | `tagCatalogue` | Each tag behind those links once, in full |
 | `publishedAt` | Time of publishing, in ISO 8601 UTC |
 
-- `id` and `uuid` MUST be those of the draft. Pointers, parents and tag links are ids,
-  so they work in the store only when the ids agree.
+- Pages and tags are named by `uuid`, see the core protocol,
+  [4.4](cms-core-protocol.md#44-id-and-uuid). Each entry of `tags` has the `uuid` of the
+  link and, in `tag_uuid`, that of the tag.
+- Pointers MUST hold uuids. When a plugin left an id in the draft, see the plugin protocol,
+  [9.12](plugin-protocol.md#912-ids-and-uuids), the CMS MUST send the page's `uuid`
+  instead, or an empty string when no page has that id.
 - Page access limits, versions and other data about editing MUST NOT be sent.
 - All targets of one publication MUST get the same snapshot, apart from what the
   plugin protocol hides from a single plugin,
@@ -135,7 +139,7 @@ approval. A save MUST NOT publish, except for a type listed in a plugin's
 
 A CMS MUST refuse the whole page, and send nothing to any target, when:
 
-- it is an imported submission (11.3), because its original is already in the store;
+- its page type is a submission type (11), because the original is already in the store;
 - the rules of its page type are not known (4.1); or
 - its type or one of its tags is classified as health data, if the CMS has such a
   classification, or that classification cannot be read.
@@ -193,20 +197,19 @@ the `uuid` and repeat the withdrawal until it succeeds.
 
 ## 7. Tags
 
-A store holds its own list of tags, with the ids of the CMS. A site needs it to turn
-a link into a name.
+A store holds its own list of tags. A site needs it to turn a link into a name.
 
 | Change in the CMS | Change in the store |
 | --- | --- |
 | A page is published | The tags in `tagCatalogue` are added or replaced, before the links |
 | A tag is created or changed | That tag is added or replaced |
 | A taxonomy's slug changes, or it is deleted | All its tags are replaced |
-| A tag is deleted | The tag and its links are removed, and `parent_tag` becomes null on its children |
+| A tag is deleted | The tag and its links are removed, and `parent_tag` and `parent_uuid` become null on its children |
 
 - Changes to tags SHOULD reach the store at once. They do not need a page to be
   published again.
 - Taxonomies are not published. `taxonomy_slug` on a tag is the key to group by.
-- A tag can arrive before its parent.
+- A tag can arrive before its parent. It is linked when the parent arrives (8.2).
 - A CMS SHOULD offer to send all tags again, for a store that missed some.
 
 Files hold tags inside each page, so there a renamed tag stays as it was until the
@@ -216,8 +219,9 @@ page is published again.
 
 The names below are part of this protocol, since sites query the tables directly.
 
-One database belongs to exactly one CMS. Two CMSs would mix up their ids, and each
-would import the pages of the other as submissions (11.3).
+Exactly one CMS publishes into a database. Two CMSs would import the same submissions,
+and each would take the pages of the other for copies left behind (11.3). How to connect
+several CMSs is in 8.3.
 
 ### 8.1 Tables
 
@@ -225,7 +229,7 @@ would import the pages of the other as submissions (11.3).
 
 | Column | Type | Content |
 | --- | --- | --- |
-| `id` | 64-bit integer, unique | Id of the draft. Negative for a submission |
+| `id` | 64-bit integer, unique | Given by this database. It says nothing about the `id` in the CMS |
 | `uuid` | text, unique | `uuid` of the page |
 | `created_at` | text | When the row was first written |
 | `updated_at` | text | When the row was last written |
@@ -234,8 +238,9 @@ would import the pages of the other as submissions (11.3).
 | `start`, `end`, `timezone` | text or null | Publication window |
 | `page_type` | text or null | Null means `default` |
 | `lect` | text or null | The reduced lect, encoded as JSON |
-| `page_id` | 64-bit integer or null | Parent page id |
-| `creator`, `editors` | integer, text, or null | For the CMS only. It MAY leave them null |
+| `page_id` | 64-bit integer or null | `id` of the parent in this table, see 8.2 |
+| `parent_uuid` | text or null | `uuid` of the parent page, also when it is not in the store |
+| `creator`, `editors` | integer, text, or null | User ids of one CMS, which mean nothing elsewhere. A CMS SHOULD leave them null |
 
 `page_tags`:
 
@@ -252,16 +257,18 @@ would import the pages of the other as submissions (11.3).
 
 | Column | Type | Content |
 | --- | --- | --- |
-| `id` | 64-bit integer, unique | Id of the tag in the CMS |
+| `id` | 64-bit integer, unique | Given by this database |
 | `uuid`, `slug` | text, unique | As in the CMS |
-| `name`, `weight`, `taxonomy_slug`, `parent_tag`, `lect` | as in the core protocol, [section 9](cms-core-protocol.md#9-tags-and-taxonomies) | `lect` is text, encoded as JSON |
+| `parent_tag` | 64-bit integer or null | `id` of the parent in this table, see 8.2 |
+| `parent_uuid` | text or null | `uuid` of the parent tag |
+| `name`, `weight`, `taxonomy_slug`, `lect` | as in the core protocol, [section 9](cms-core-protocol.md#9-tags-and-taxonomies) | `lect` is text, encoded as JSON |
 | `created_at`, `updated_at` | text | As in `pages` |
 
 `published_page_keys` exists only with encrypted values, see 12.2.
 
 - `created_at` and `updated_at` are UTC, written as `2026-04-02 10:30:00`.
-- The database MUST fill in `uuid`, `created_at` and `updated_at` when an insert leaves
-  them out. Sites that write submissions rely on it.
+- The database MUST fill in `id`, `uuid`, `created_at` and `updated_at` when an insert
+  leaves them out. Sites that write submissions rely on it.
 - A database MAY have more columns and tables. A site MUST name the columns it reads
   and MUST NOT depend on others.
 
@@ -270,9 +277,56 @@ would import the pages of the other as submissions (11.3).
 - The CMS MUST write the tags of a page before its links, so that no link points to
   nothing.
 - The CMS MUST write a page, its links and its keys in one transaction.
-- The CMS MUST NOT change or remove a row it did not write. The exceptions are in
-  11.3 and 11.4.
+- The CMS MUST NOT change or remove a row it did not write. The exceptions are
+  below and in 11.3 and 11.4.
+- The CMS MUST find the row of a page or tag by `uuid`. A row that exists keeps its `id`,
+  and a new one gets its `id` from the database.
+- `page_id` is the `id` of the row that `parent_uuid` names, or null when there is none.
+  When the CMS adds a page, it MUST set `page_id` on the rows that name it as their
+  parent, and when it removes the page, back to null. This includes rows that it did not
+  write. `parent_tag` works the same way.
+- A tag with another `uuid` can already have the `slug` of the tag. The CMS MUST then count
+  the target as failed (5.2) and tell the user which two tags are in conflict. A page
+  whose tag cannot be written MUST NOT be written either.
+- In a leaf (8.3) every tag comes from the CMS, so there it MAY replace the tag that is in
+  the way.
 - The CMS alone creates and changes the tables. A site MUST NOT.
+
+### 8.3 Several CMSs
+
+*OPTIONAL.* A CMS can publish into several databases. Each of them is one of these:
+
+- a **leaf**, which sites use; or
+- the **working database** of another CMS, which holds its drafts. That CMS publishes into
+  databases of its own.
+
+As only one CMS publishes into a database, the CMSs and databases form a tree. It can have
+any number of branches and levels, and a leaf can be on any level:
+
+```
+                         +--------+
+                    +--> | Leaf 1 | <--> Site 1
+  +-------+         |    +--------+
+  | CMS A | <-------+
+  +-------+         |    +------------------+       +--------+
+                    +--> | Working database | <---> | Leaf 2 | <--> Site 2
+                         | of CMS B         |       +--------+
+                         +------------------+
+```
+
+Pages go from left to right, and submissions from right to left, one database at a time.
+This is why both share one table: there is no second table to keep in step.
+
+- Each database gives its own ids, so the CMSs have nothing to agree on. They share only
+  uuids, see the core protocol, [4.4](cms-core-protocol.md#44-id-and-uuid).
+- Two CMSs can use the same slug for a tag. This is the one conflict that is left (8.2).
+- Sites MUST use only leaves. A working database holds drafts that nobody published.
+- To CMS B, a page that CMS A published is a draft like any other. Its slug can be the same
+  as that of another draft, and both stay. CMS B decides whether to publish it further.
+- In the working database of CMS B, CMS A also finds the drafts of CMS B. It MUST leave
+  them alone, except that it imports the submissions among them (11.3).
+- A submission goes up from its leaf to every CMS above it. It never goes to another
+  branch.
 
 ## 9. Published files
 
@@ -284,9 +338,9 @@ The second form is a set of JSON files, for a site without a database:
 | `index.json` | A list of all pages |
 
 A page file has `uuid`, `name`, `slug`, `weight`, `start`, `end`, `timezone`,
-`page_type`, `lect`, `tags` and `published_at`. Here `lect` is an object, not text.
-Each entry of `tags` has the link's `uuid`, `tag_id` and `weight` and the tag's
-`slug`, `name` and `taxonomy_slug`.
+`page_type`, `parent_uuid`, `lect`, `tags` and `published_at`. Here `lect` is an object,
+not text. Each entry of `tags` has the link's `uuid`, `tag_uuid` and `weight` and the
+tag's `slug`, `name` and `taxonomy_slug`.
 
 The index is `{ "generated_at": "...", "pages": [...] }`. An entry has `uuid`, `name`,
 `slug`, `page_type`, `weight` and `published_at`. Its order has no meaning.
@@ -294,8 +348,7 @@ The index is `{ "generated_at": "...", "pages": [...] }`. An entry has `uuid`, `
 - The CMS MUST write the page file before the index. To withdraw a page it MUST remove
   the file before the entry.
 - A site MUST treat a listed page without a file as withdrawn.
-- The files carry no page `id` and no `page_id`. A site cannot follow pointers and
-  parents in this form. A site that needs them reads the database.
+- The files carry no page `id`. A pointer or parent leads to `pages/<uuid>.json`.
 - The window of a page is in its file and not in the index, so a site MUST read the
   file before it shows a page from the index.
 
@@ -322,9 +375,11 @@ only one kind of site shows behind a signed link, such as the guests of an event
   is published again. Take the one that was written last.
 - **Lists.** Order by `weight`, then by `name`. Pages of a tag are ordered by the
   weight of the link first.
-- **Parents and pointers.** Both hold page ids. The page behind an id can be a draft,
-  withdrawn, outside its window, or of a type the site does not show. All of these
-  count as no page.
+- **Parents and pointers.** `page_id` leads to the parent, and `parent_uuid` names it. A
+  pointer holds a `uuid`. The page behind it can be a draft, withdrawn, outside its
+  window, or of a type the site does not show. All of these count as no page.
+- **Links to one page.** An address or a signed link MUST name a page by `slug` or `uuid`,
+  not by `id`. A `uuid` alone does not prove that a visitor may see the page.
 - **Tags.** `tag_id` can point to no tag, and `parent_tag` to no parent. A site MUST
   NOT drop a page because of it.
 
@@ -349,31 +404,48 @@ the cache on a `publish` and `unpublish` event.
 A site can accept input, such as an answer to an invitation, without calling the CMS.
 It writes a row into the published database, and the CMS imports it later.
 
+A submission has a page type that is kept for submissions, a **submission type**. The CMS
+has a list of these types. A plugin adds types that it owns with `submissionTypes`, see the
+plugin protocol, [5.7](plugin-protocol.md#57-content-types), and an administrator can add
+others.
+
+- Every row of a submission type is a submission, and no other row is one.
+- The CMS MUST NOT publish a page of a submission type, whoever made the page. It MUST NOT
+  change the type of a page from or to a submission type.
+- A type of which the CMS has published pages MUST NOT be added before they are withdrawn.
+- A type stays on the list until an administrator takes it off, also when its plugin is
+  away or removed.
+- With several CMSs (8.3), every CMS above the leaf needs the type on its own list.
+  Submissions go no further up than the first CMS that lacks it. A CMS SHOULD NOT let
+  users create or copy pages of the type, since the CMS above it would import them too.
+
 ### 11.1 Writing a submission
 
 A submission is one new row in `pages`:
 
 | Column | Value |
 | --- | --- |
-| `id` | A **negative** integer, at least −(2^53 − 1). Random enough not to repeat |
+| `id` | Left out. The database gives it |
 | `uuid` | A new random one, or left out |
 | `created_at` | Left out, or the current time. The import follows this order |
 | `name` | A short label for editors, not empty |
 | `slug` | Matches `^[a-z0-9-]+$` |
-| `page_type` | A type kept for submissions. It MUST NOT be a type that a site shows |
+| `page_type` | A submission type. It MUST NOT be a type that a site shows |
 | `lect` | A valid lect, encoded as JSON |
-| `page_id` | The published page it belongs to, or null |
+| `page_id` | `id` of the published page it belongs to, or null |
+| `parent_uuid` | `uuid` of that page, or null |
 
 - The site MUST only insert. It MUST NOT change or delete a row, not even its own. A
   correction is a new submission.
 - It MUST NOT write to other tables.
-- It MUST take `page_id` from a page it found in the store, never from the visitor
-  without a check.
-- An insert that fails because the `id` exists SHOULD be tried again with another id.
+- It MUST take `page_id` and `parent_uuid` from a page it found in the store, never from
+  the visitor without a check.
+- An insert that fails because the `id` exists SHOULD be tried again.
 - It MAY read its own submissions, for example to show an earlier answer. It MUST
   expect labelled fields to be missing or encrypted after the import (11.3).
 
-Negative ids keep submissions apart from pages. The CMS uses only positive ones.
+The draft that the CMS makes of it has an `id` of its own (11.3). For every CMS above,
+`page_type` tells that the row is a submission, and `uuid` that it is the same one.
 
 ### 11.2 What a site must check
 
@@ -386,23 +458,31 @@ and it SHOULD limit size, number and rate.
 A CMS imports submissions regularly, and when a plugin asks for it, see the plugin
 protocol, [10.1](plugin-protocol.md#101-publishing).
 
-For each row with a negative id whose `uuid` it does not know:
+It reads the rows of its submission types in every database that it publishes into. For
+each one whose `uuid` the CMS does not know:
 
-1. Create a draft with the same `uuid`, a new positive `id`, and the row's `name`,
+1. Create a draft with the same `uuid`, an `id` of its own, and the row's `name`,
    `slug`, window, `page_type`, `weight`, `lect` and `created_at`. A slug that is taken
    gets a number, see the core protocol, [4.1](cms-core-protocol.md#41-slug).
-2. Keep `page_id` if it is the id of a draft. Otherwise set it to null.
-3. Add a first version that marks the draft as an imported submission for good. The
-   mark MUST survive edits, trash and restore.
+2. Keep `parent_uuid`, and set `page_id` to the `id` of the draft that it names, or to null
+   when there is none.
+3. Add a first version.
 4. Announce `submission`, and not `create`.
 
 - An import MUST be safe to repeat. The `uuid` tells whether a row was imported.
 - A `uuid` in trash, or one that was erased (11.4), MUST NOT be imported again.
-- The CMS SHOULD NOT import a row with a positive id. That is a published copy whose
-  page is gone, and it should be withdrawn (section 6).
+- A submission that passed through another CMS can arrive after others and still have an
+  earlier `created_at`. The import MUST find it as well.
+- When a type is added to the list, the import MUST also find the rows of that type that
+  were written before.
+- The CMS MUST NOT import a row of any other type. Such a row without a draft can be a
+  copy whose page is gone, a submission whose type is missing from the list, or a draft of
+  another CMS (8.3). The CMS MUST NOT withdraw it unless it knows that it published it. In
+  a leaf it SHOULD show the types of these rows to an administrator.
 - The row stays in the store as it was written. The one exception is a type with
   privacy labels: once the draft is stored, the CMS MUST replace the row's lect with
-  the reduced one (4.1). Until then the store holds what the visitor sent.
+  the reduced one (4.1). Until then the store holds what the visitor sent. This does not
+  apply to a draft of another CMS (8.3).
 
 ### 11.4 Afterwards
 
@@ -413,6 +493,8 @@ or withdrawn.
 - Purging it MUST delete the row as well. The CMS MUST remember the `uuid` before it
   tries, repeat until it succeeds, and never import that `uuid` again, not even from a
   store that was restored from a backup.
+- When the row is a draft of another CMS (8.3), the CMS MUST NOT delete it. A request to
+  erase it has to be carried out in every CMS between the leaf and the root.
 
 ## 12. Encrypted values
 
@@ -500,9 +582,9 @@ Reducing the lect (4.1):
   },
   {
     "case": "keep leaves the named keys, _type and _pointers",
-    "lect": { "_type": "guest", "_pointers": { "event": "7" }, "_blocks": [{ "_type": "text", "_weight": 0 }], "name": { "en": "Ada" }, "phone": "555" },
+    "lect": { "_type": "guest", "_pointers": { "event": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11" }, "_blocks": [{ "_type": "text", "_weight": 0 }], "name": { "en": "Ada" }, "phone": "555" },
     "publishLect": { "keep": ["name"] },
-    "result": { "_type": "guest", "_pointers": { "event": "7" }, "name": { "en": "Ada" } }
+    "result": { "_type": "guest", "_pointers": { "event": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11" }, "name": { "en": "Ada" } }
   },
   {
     "case": "An empty keep leaves no content",
@@ -556,7 +638,9 @@ Window (10.1). `now` is in UTC, and every page is published:
 ]
 ```
 
-Writing a page (8, 9). Times that the store sets are left out, as are the ids of links:
+Writing a page (8, 9). *This example is not yet part of the protocol.* It shows what
+Worker CMS does today, with ids in place of uuids, see Appendix C. Times that the store
+sets are left out, as are the ids of links:
 
 ```json
 {
@@ -565,12 +649,12 @@ Writing a page (8, 9). Times that the store sets are left out, as are the ids of
       "id": 1201, "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d", "name": "Spring Gala", "slug": "spring-gala",
       "weight": 5, "start": "2026-04-01T09:00", "end": null, "timezone": "Asia/Hong_Kong", "page_type": "event",
       "lect": "{\"_type\":\"event\",\"_pointers\":{\"venue\":\"88\"},\"title\":{\"en\":\"Gala\"}}",
-      "page_id": 1100, "creator": null, "editors": null
+      "page_id": 1100, "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25", "creator": null, "editors": null
     },
-    "tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "tag_id": 4, "weight": 1, "slug": "design", "name": "Design" }],
+    "tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "tag_id": 4, "tag_uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "weight": 1, "slug": "design", "name": "Design" }],
     "tagCatalogue": [{
       "id": 4, "uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "name": "Design", "slug": "design", "weight": 5,
-      "taxonomy_slug": "track", "parent_tag": null, "lect": "{\"name\":{\"fr\":\"Conception\"}}"
+      "taxonomy_slug": "track", "parent_tag": null, "parent_uuid": null, "lect": "{\"name\":{\"fr\":\"Conception\"}}"
     }],
     "publishedAt": "2026-04-02T10:30:00.000Z"
   },
@@ -579,20 +663,20 @@ Writing a page (8, 9). Times that the store sets are left out, as are the ids of
       "id": 1201, "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d", "name": "Spring Gala", "slug": "spring-gala",
       "weight": 5, "start": "2026-04-01T09:00", "end": null, "timezone": "Asia/Hong_Kong", "page_type": "event",
       "lect": "{\"_type\":\"event\",\"_pointers\":{\"venue\":\"88\"},\"title\":{\"en\":\"Gala\"}}",
-      "page_id": 1100, "creator": null, "editors": null
+      "page_id": 1100, "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25", "creator": null, "editors": null
     }],
     "page_tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "page_id": 1201, "tag_id": 4, "weight": 1 }],
     "tags": [{
       "id": 4, "uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "name": "Design", "slug": "design", "weight": 5,
-      "taxonomy_slug": "track", "parent_tag": null, "lect": "{\"name\":{\"fr\":\"Conception\"}}"
+      "taxonomy_slug": "track", "parent_tag": null, "parent_uuid": null, "lect": "{\"name\":{\"fr\":\"Conception\"}}"
     }]
   },
   "files": {
     "pages/0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d.json": {
       "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d", "name": "Spring Gala", "slug": "spring-gala",
-      "weight": 5, "start": "2026-04-01T09:00", "end": null, "timezone": "Asia/Hong_Kong", "page_type": "event",
+      "weight": 5, "start": "2026-04-01T09:00", "end": null, "timezone": "Asia/Hong_Kong", "page_type": "event", "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25",
       "lect": { "_type": "event", "_pointers": { "venue": "88" }, "title": { "en": "Gala" } },
-      "tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "tag_id": 4, "weight": 1, "slug": "design", "name": "Design", "taxonomy_slug": "track" }],
+      "tags": [{ "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "tag_id": 4, "tag_uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817", "weight": 1, "slug": "design", "name": "Design", "taxonomy_slug": "track" }],
       "published_at": "2026-04-02T10:30:00.000Z"
     },
     "index.json": {
@@ -605,8 +689,9 @@ Writing a page (8, 9). Times that the store sets are left out, as are the ids of
 }
 ```
 
-Importing a submission (11). `row` is what the site inserts. `draft` is the page the CMS
-makes of it when page 1201 is a draft. Its `id` is new and positive:
+Importing a submission (11). *This example is not yet part of the protocol* either, for the
+same reason. `row` is what the site inserts. `draft` is the page the CMS makes of it when
+page 1201 is a draft. Its `id` is new and positive:
 
 ```json
 {
@@ -640,7 +725,7 @@ Encrypted values (12). `publish_key` is the shared secret as base64url:
 
 **CMS**
 
-- [ ] Keeps the draft's ids for pages and tags (4, 7)
+- [ ] Sends uuids in pointers, parents and tag links (4)
 - [ ] Reduces the lect as in the test vectors, privacy labels last (4.1)
 - [ ] Refuses submissions and types whose rules are not known (5.1)
 - [ ] Reports failed targets, and a page that no target may receive (5.2)
@@ -650,7 +735,14 @@ Encrypted values (12). `publish_key` is the shared secret as base64url:
 - [ ] Sends changed and deleted tags at once (7)
 - [ ] Writes tags before links, and a page with its links in one transaction (8.2)
 - [ ] Writes a page file before the index (9)
+- [ ] Finds rows by `uuid` and never changes their `id` (8.2)
+- [ ] Links pages and tags to a parent that arrives later (8.2)
+- [ ] Refuses a taken tag slug (8.2)
+- [ ] Leaves the drafts of another CMS alone (8.3)
+- [ ] Imports from every database it publishes into (11.3)
+- [ ] Keeps a list of submission types, and never publishes pages of them (11)
 - [ ] Imports each submission once, under its `uuid` (11.3)
+- [ ] Shows an administrator the rows of unknown types, and does not remove them (11.3)
 - [ ] Replaces labelled values in the store after an import (11.3)
 - [ ] Deletes the row of a purged submission and never imports it again (11.4)
 - [ ] Sends keys only to the database (12.2)
@@ -659,15 +751,17 @@ Encrypted values (12). `publish_key` is the shared secret as base64url:
 
 - [ ] Shows only page types on its own list (10.1)
 - [ ] Checks the window on each read (10.1)
-- [ ] Copes with shared slugs and with ids that lead nowhere (10.2)
+- [ ] Uses only a leaf, never the working database of a CMS (8.3)
+- [ ] Names pages by `slug` or `uuid` in addresses and signed links (10.2)
+- [ ] Copes with shared slugs and with links that lead nowhere (10.2)
 - [ ] Escapes content, and adds the CMS's origin to media paths (10.3)
 - [ ] Keeps caches short (10.4)
 - [ ] Never shows an encrypted value (12)
 
 **Site that writes**
 
-- [ ] Only inserts, only into `pages`, with a negative id (11.1)
-- [ ] Uses a page type that no site shows (11.1)
+- [ ] Only inserts, only into `pages`, and leaves out `id` (11.1)
+- [ ] Uses a submission type, which no site shows (11.1)
 - [ ] Checks the visitor and limits input (11.2)
 
 ## Appendix C: reference CMS notes
@@ -688,5 +782,18 @@ Encrypted values (12). `publish_key` is the shared secret as base64url:
   The version action `ingest-submission` marks them. A page that a user pulls from the
   store by hand is marked `pull-published` and treated the same way.
 
-It does not yet follow one point: a plugin target cannot be asked what it holds, so a
-withdrawal that it missed is not repeated by itself, but waits for an administrator (6).
+It does not yet follow these points:
+
+- A plugin target cannot be asked what it holds, so a withdrawal that it missed is not
+  repeated by itself, but waits for an administrator (6).
+- It still uses ids outside its own database. A row in the store gets the `id` of the
+  draft, and `page_id` and `parent_tag` are those of the draft too. Pointers are sent
+  as they are stored (4, 8.1, 9).
+- Besides the rows of its submission types, it takes every row with a negative `id` for a
+  submission, whatever its type is (11). Older sites write such an `id`.
+- It lets users create and copy pages of a submission type, but it does not publish
+  them (11).
+- It copies `creator` and `editors` (8.1).
+- It does not support several CMSs (8.3). It publishes into one database only.
+- It replaces a tag that has the same id or slug in every database, also in one that is
+  the working database of another CMS (8.2). The tag of that CMS is then lost.

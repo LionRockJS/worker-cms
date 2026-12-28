@@ -16,6 +16,8 @@ export type PagePublicationStatus = 'draft' | 'scheduled' | 'live' | 'ended';
 export interface PublishSnapshotTag {
   uuid: string;
   tag_id: number;
+  /** The tag's own uuid; `uuid` is the link's. Null when the tag is gone. */
+  tag_uuid: string | null;
   weight: number;
   slug: string | null;
   name: string | null;
@@ -33,6 +35,7 @@ export interface PublishedTag {
   weight: number;
   taxonomy_slug: string | null;
   parent_tag: number | null;
+  parent_uuid: string | null;
   lect: string | null;
 }
 
@@ -118,7 +121,7 @@ export interface PublishAdapter {
   /** Optional: drop a deleted tag from published content — its links, and the
    *  catalogue row for targets that keep one. Targets that can't do this
    *  cheaply may omit it — stale tags clear on the next publish. */
-  removeTag?(tagId: number, context?: PublishContext): Promise<void>;
+  removeTag?(tagId: number, context?: PublishContext, uuid?: string): Promise<void>;
 
   /** Optional (W4b R5): the operation that last wrote each published page
    *  (by uuid) or tag (by id). A missing key means the item is absent; null

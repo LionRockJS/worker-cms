@@ -269,6 +269,7 @@
 | `fieldTypes` | `{ type }[]` | 編輯器的欄位顯示方式，見 13.6 |
 | `editViews`、`newViews`、`readViews` | string[] | 由插件顯示其檢視的頁面類型，見第 14 節 |
 | `i18n` | boolean | 插件連同其檢視提供 `locales/<code>.json` |
+| `uuids` | boolean | 插件接受載有 `uuid` 的指標，見 9.12 |
 | `contentTypes` | object | 內容宣告，見 5.7 |
 | `filePrefixes` | string[] | 檔案儲存範圍，見 5.9 |
 | `limits` | object[] | 配額，見 10.5 |
@@ -325,11 +326,14 @@
 | `readTypes` | string[] | 要讀取的委託類型。`"*"` 要求全部 |
 | `writeTypes` | string[] | 要讀取及寫入的委託類型。`"*"` 要求全部 |
 | `publishLect` | `{ [type]: { keep?: string[], drop?: string[] } }` | 要發佈或扣起的欄位 |
+| `submissionTypes` | string[] | 由公開網站寫入的自有類型，見下文 |
 | `sensitiveFields` | object | 儲存時要保護的欄位，見下文 |
 
 頁面類型的 slug **必須**符合 `^[a-z][a-z0-9_-]{0,63}$`，並且**不得**為 `__proto__`、`prototype` 或 `constructor`。`"*"` 只是一個範圍。它**不得**在請求中用作頁面類型。
 
 `publishLect` 只適用於自有類型。如兩份清單都有，以 `keep` 為準。使用 `keep` 時，`_type` 及 `_pointers` 亦會保留。其他鍵則不會，因此要發佈區塊的類型**必須**列出 `_blocks`。
+
+`submissionTypes` 列出由公開網站直接寫入發佈庫的自有類型，例如表格答案。主機會匯入這些記錄（10.1），並且永不發佈該類型的頁面，見發佈協定[第 11 節](cms-publish-protocol.md#11-提交內容)。該類型會一直是提交內容類型，直至管理員更改為止，即使插件不再宣告它亦然。
 
 `sensitiveFields` 宣告自有類型中的個人或健康資料：
 
@@ -415,7 +419,7 @@ Manifest 的 `id` 只是提供該網址的一方的聲稱。主機**必須**：
 - 批准或宣告任何一項被移除時，存取**必須**停止。
 - 插件**不得**重新定義屬於主機或另一插件的類型。
 - 兩個插件**不得**持有相同或互相包含的檔案前綴。
-- 取消註冊插件時，**必須**移除其批准及已儲存的狀態。這包括按 5.7 保存的規則，因此主機不再限制其頁面類型發佈的內容。
+- 取消註冊插件時，**必須**移除其批准及已儲存的狀態。這包括按 5.7 保存的規則，因此主機不再限制其頁面類型發佈的內容。其提交內容類型（5.7）則屬例外，會維持不變。
 - 對放寬標示的批准，**必須**只涵蓋管理員所看到的宣告。如 manifest 其後有所改變，主機**必須**拒絕該批准。
 - 插件**不得**能夠自行提交決定。它的頁面與主機共用 origin，因此其 HTML 中的表單會帶著管理員的工作階段到達，並通過同源檢查。主機**必須**要求證明請求來自它自己的批准頁面，例如與工作階段綁定的 token，並且**不得**把該 token 放在任何顯示插件 HTML 的頁面上。這適用於所有註冊、批准或設定插件的路由。
 
@@ -528,7 +532,7 @@ Admin        Host                                  Plugin
 
 ### 8.1 頁面
 
-本文件中的 `Page` 即核心協定[第 4 節](cms-core-protocol.md#4-頁面)的物件。該節亦涵蓋 slug、發佈時段及上層頁面。
+本文件中的 `Page` 即核心協定[第 4 節](cms-core-protocol.md#4-頁面)的物件。該節亦涵蓋 slug、發佈時段及上層頁面。呼叫如何識別頁面或標籤，載於 9.12。
 
 ### 8.2 Lect
 
@@ -620,7 +624,7 @@ Blueprint 的條目，以及主機如何據此為新頁面填入初始內容，�
 - 主機**必須**配對整個地址，不分大小寫。它**不得**接受地址的一部分、模式、範圍或多個值。
 - 主機亦**必須**配對在欄位標示之前已儲存的地址，否則在能夠做到之前須拒絕查找。
 - `fields` 列出 1 至 8 個已標示欄位，類別為 `pii`、種類為 `email`，並容許完全相符的搜尋。主機**必須**拒絕任何其他欄位。電話號碼及身分證明號碼很短，足以逐一嘗試。
-- 主機**必須**只回傳 id，由小至大排列，而不說明哪個欄位相符。以 id 讀取的頁面仍然遮蔽。多個頁面可能載有同一地址，而最小的 id 不一定是最舊的頁面。使用哪個頁面由插件選擇。
+- 主機**必須**只回傳 id（由小至大排列）及其 uuid（9.12），而不說明哪個欄位相符。以 id 讀取的頁面仍然遮蔽。多個頁面可能載有同一地址，而最小的 id 不一定是最舊的頁面。使用哪個頁面由插件選擇。
 - 主機**必須**限制一個插件可進行多少次查找。它**應**給予每個經 `x-acting-user-token` 確認的使用者獨立的額度，使公開頁面的流量不會用盡他們的額度。它**必須**記錄每次查找，但不記錄地址。
 
 該回應仍會透露一些資料：獲批准的插件可檢查某地址是否有記錄，並可在限額內猜測地址。主機**應**在管理員批准之處說明這一點。插件**不得**向身分不明的訪客顯示結果。
@@ -658,7 +662,7 @@ Blueprint 的條目，以及主機如何據此為新頁面填入初始內容，�
 
 ## 9. 主機 API：核心
 
-所有路徑都在 `/__cms` 之下，並需要 4.5 的標頭。讀取需要該頁面類型的讀取範圍，寫入則需要寫入範圍。
+所有路徑都在 `/__cms` 之下，並需要 4.5 的標頭。讀取需要該頁面類型的讀取範圍，寫入則需要寫入範圍。呼叫中凡有頁面或標籤的 id，都可改用其 `uuid`，見 9.12。
 
 | 方法及路徑 | 用途 |
 | --- | --- |
@@ -784,21 +788,21 @@ Blueprint 的條目，以及主機如何據此為新頁面填入初始內容，�
 ```ts
 {
   page_type: string,
-  id?: number, name?: string, slug?: string, lect?: object,
+  uuid?: string, id?: number, name?: string, slug?: string, lect?: object,
   weight?: number, start?: string, end?: string, timezone?: string,
-  page_id?: number, tags?: number[]
+  page_id?: string | number, tags?: (string | number)[]   // uuid 或 id，見 9.12
 }
 ```
 
-回應 `201 { "page": Page }`。`weight` 預設為 5，`name` 預設為 `Untitled <type>`。插件**可**自行選定 `id`，讓相關頁面在建立之前便可互相引用。
+回應 `201 { "page": Page }`。`weight` 預設為 5，`name` 預設為 `Untitled <type>`。插件**可**自行選定 `uuid`（新的隨機值），讓相關頁面在建立之前便可互相引用。在只認識 id 的主機上（9.12），它改為選定一個數字作為 `id`。
 
 | 狀態碼 | `error` |
 | --- | --- |
-| 400 | `invalid_body`、`page_type_required`、`invalid_id`、`invalid_tags`、`invalid_page_id`、`parent_not_found`、`unknown_acting_user` |
+| 400 | `invalid_body`、`page_type_required`、`invalid_id`、`invalid_tags`、`invalid_page_id`、`parent_not_found`、`unknown_acting_user`、`invalid_uuid` |
 | 401 | `acting_token_required`（該頁面須付費，見 10.6） |
 | 402 | `insufficient_credits` |
 | 403 | `forbidden_page_type` |
-| 409 | `id_conflict`、`limit_exceeded` |
+| 409 | `id_conflict`、`uuid_conflict`、`limit_exceeded` |
 
 `insufficient_credits` 包含 10.6 所述的 `credit` 物件。`limit_exceeded` 包含 `violation` 物件：`{ pluginId, key, label, pageType, scope, limit, current, attempted }`。
 
@@ -810,11 +814,11 @@ Blueprint 的條目，以及主機如何據此為新頁面填入初始內容，�
 { "created": [], "errors": [{ "index": 3, "error": "parent_not_found" }], "count": 0 }
 ```
 
-配額及點數檢查適用於整批：要麼全部符合，要麼一個也不建立。其他問題按項目回報，因此 `200` 回應可能載有錯誤。呼叫者**必須**查看 `errors`。條目**可**以同一批中另一條目所要求的 `id` 作為其 `page_id`。
+配額及點數檢查適用於整批：要麼全部符合，要麼一個也不建立。其他問題按項目回報，因此 `200` 回應可能載有錯誤。呼叫者**必須**查看 `errors`。條目**可**以同一批中另一條目所要求的 `uuid` 或 `id` 作為其 `page_id`。
 
 ### 9.7 更新
 
-`PUT` 及 `PATCH /pages/:id` 是相同的部分更新。主體接受 9.5 中除 `id` 及 `page_type` 以外的任何欄位，另加：
+`PUT` 及 `PATCH /pages/:id` 是相同的部分更新。主體接受 9.5 中除 `id`、`uuid` 及 `page_type` 以外的任何欄位，另加：
 
 | 欄位 | 意思 |
 | --- | --- |
@@ -890,6 +894,41 @@ Blueprint 的條目，以及主機如何據此為新頁面填入初始內容，�
 
 `POST /taxonomies/ensure` 接收 `{ "names": ["Track"] }`，最多 100 個名稱，每個最長 200 個字元（`400 invalid_taxonomy_name`）。它回應 `{ "taxonomies": [{ name, slug }] }`。它需要已批准的能力 `taxonomy:create`；否則主機回應 `403 { "error": "forbidden_capability", "capability": "taxonomy:create" }`。
 
+### 9.12 Id 與 uuid
+
+頁面或標籤的 `id` 只屬於主機的資料庫內部，見核心協定[第 4.4 節](cms-core-protocol.md#44-id-與-uuid)。插件以 `uuid` 識別頁面及標籤。由於先有 id，版本 1 兩者都支援，而本文件的例子仍顯示 id。
+
+在版本 1，本節對主機屬**選用**，並**建議**遵從。遵從本節的主機在 `/protocol`（16.2）列出 `uuids`。在其他主機上，只有 id 有效。
+
+**請求。** 凡路徑、查詢、標頭或主體中需要頁面或標籤的 id，主機**必須**同樣接受其 `uuid`。在 JSON 中，uuid 是文字，id 是數字。同一清單**可**兩者兼有。這涵蓋 `:id`、`ids`、`page_id`、`parent_page_id`、`source_page_id`、`target_page_id`、`tags` 及 `tag_ids`，以及 13.7 及 13.9 的主機路徑。錯誤維持不變，例如 `invalid_id`。
+
+**回應。** 在回應、hook、快照及檢視請求中，凡有已存在的頁面或標籤的 id，主機**必須**在旁邊提供 uuid：
+
+| Id | Uuid |
+| --- | --- |
+| 頁面或標籤的 `id`、`tagId` | `uuid` |
+| `Page` 的 `page_id`、標籤的 `parent_tag` | `parent_uuid` |
+| 其他地方的 `page_id` | `page_uuid` |
+| `tag_id` | `tag_uuid` |
+| `ids`（8.7） | `uuids`，次序相同 |
+| `tags`，當它是 id 清單時（9.4） | `tag_uuids`，次序相同 |
+| `published`（10.1） | `published_uuids`，次序相同 |
+
+**指標。** manifest 中沒有 `uuids: true`（5.2）的插件，仍可讀取及寫入載有 `id`（以字串表示）的指標。因此：
+
+- 如 `pointer_value` 是某頁面的 `id` 或 `uuid`，**必須**找出兩種形式的指標。這同樣適用於範圍為 `per_pointer` 的配額（10.5）。
+- id 只有數字，uuid 則帶有連字號。讀取指標的插件**應**兩者都接受。
+- 當擁有、讀取或寫入某頁面類型的每個插件都有 `uuids: true` 時，主機**應**把該類型 `_pointers` 內的 id 換成 uuid。找不到對應頁面的 id 維持不變。
+- 主機所發佈的內容在任何情況下都載有 uuid，見發佈協定[第 4 節](cms-publish-protocol.md#4-快照)。
+
+**插件。** 在列出 `uuids` 的主機上：
+
+- 新插件**必須**只使用 uuid，並忽略所收到的 id。
+- 較舊的插件**應**更換已儲存的 id：在自己的儲存空間、在狀態（10.2），以及在 `_pointers` 以外的 lect 欄位，因為主機無法認出這些欄位中的 id。
+- 簽署連結**應**以 `uuid` 識別頁面。插件**應**繼續接受以前寄出、載有 id 的連結。
+
+`uuid` 不能證明傳送者是誰。權限檢查及簽署維持不變。
+
 ## 10. 主機 API：選用模組
 
 ### 10.1 發佈
@@ -906,7 +945,7 @@ Blueprint 的條目，以及主機如何據此為新頁面填入初始內容，�
 
 項目錯誤：`invalid_id`、`duplicate_id`、`not_found`、`forbidden_page_type`、`no_publish_targets`、`publish_failed`、`submission_publish_refused`、`regulated_publish_refused`、`publish_rules_unavailable`。最後一項表示擁有該類型的插件不在線，而其規則不明（5.7），因此稍後可能成功。`failed_targets` 列出沒有確認的目的地。其他目的地可能已成功。
 
-`POST /ingest/submissions` 要求主機匯入公開網站直接寫入發佈庫的記錄。它需要 `submission` hook，否則主機回應 `403 submission_hook_required`。它回應 `{ "ok": true, "scanned": 40, "created": 8, "more": true }`。每次呼叫只做有限的工作。當 `more` 為 true 時請重複呼叫。
+`POST /ingest/submissions` 要求主機匯入公開網站直接寫入發佈庫、屬於提交內容類型（5.7）的記錄。它需要 `submission` hook，否則主機回應 `403 submission_hook_required`。它回應 `{ "ok": true, "scanned": 40, "created": 8, "more": true }`。每次呼叫只做有限的工作。當 `more` 為 true 時請重複呼叫。
 
 ### 10.2 狀態
 
@@ -1125,22 +1164,23 @@ Blueprint 的條目，以及主機如何據此為新頁面填入初始內容，�
 | `POST /__plugin/publish/page` | 快照 | 是 |
 | `POST /__plugin/publish/remove` | `{ "uuid": "..." }` | 是 |
 | `POST /__plugin/publish/tags` | `{ "tags": Tag[] }` | 否，`404` 會被忽略 |
-| `POST /__plugin/publish/remove-tag` | `{ "tagId": 4 }` | 否，`404` 會被忽略 |
+| `POST /__plugin/publish/remove-tag` | `{ "tagId": 4, "uuid": "..." }` | 否，`404` 會被忽略 |
 
 ```json
 {
-  "page": { "id": 1201, "uuid": "...", "page_type": "event", "lect": "{\"date\":\"2026-05-01\"}" },
-  "tags": [{ "uuid": "link-uuid", "tag_id": 4, "weight": 0, "slug": "design", "name": "Design" }],
+  "page": { "id": 1201, "uuid": "...", "parent_uuid": null, "page_type": "event", "lect": "{\"date\":\"2026-05-01\"}" },
+  "tags": [{ "uuid": "link-uuid", "tag_id": 4, "tag_uuid": "tag-uuid", "weight": 0, "slug": "design", "name": "Design" }],
   "tagCatalogue": [{
     "id": 4, "uuid": "tag-uuid", "name": "Design", "slug": "design", "weight": 0,
-    "taxonomy_slug": "track", "parent_tag": null, "lect": null
+    "taxonomy_slug": "track", "parent_tag": null, "parent_uuid": null, "lect": null
   }],
   "publishedAt": "2026-04-02T10:30:00.000Z"
 }
 ```
 
 - **此處的 `page.lect` 是以 JSON 編碼的文字或 null**，與主機 API 不同，後者是物件。標籤中的 `lect` 亦然。
-- `tags` 是頁面的「連結」。其 `uuid` 識別該連結。`tagCatalogue` 則載有「標籤」本身。
+- `tags` 是頁面的「連結」。其 `uuid` 識別該連結，`tag_uuid` 則識別標籤。`tagCatalogue` 載有「標籤」本身。
+- 目標**必須**以 `uuid` 尋找及連結頁面與標籤。id 只供早於 9.12 的目標使用。
 - `page` **可**載有主機的其他欄，例如 `creator` 及 `editors`。插件**不得**重新發佈它不認識的欄。
 - 主機在傳送前**必須**套用 `publishLect` 及 `sensitiveFields`，即使無法連接宣告它們的插件亦然（5.7）。
 - 操作**必須**具冪等性。相同的 `x-cms-operation-id` 表示同一操作。`publish/page` 按 `uuid` 新增或更新，而移除未知的 `uuid` 亦視為成功。
@@ -1363,7 +1403,8 @@ JSON 範本按次序列出各 section：
   language: string, uiLocale: string, uiDirection: "ltr" | "rtl",
   pageType: string,
   page: {
-    id: number | "", name: string, slug: string, pageType: string,
+    id: number | "", uuid: string,  // 新頁面的兩者均為空白
+    name: string, slug: string, pageType: string,
     weight: number, start: string | null, end: string | null,
     timezone: string | null, editors: string | null,
     lect: string                  // 以 JSON 編碼
@@ -1465,7 +1506,7 @@ Manifest 欄位 `protocolVersion` 是正整數，指明插件所用的協定版�
 
 `version` 是主機支援的最高版本。`modules` 列出此部署目前可提供的模組。此版本定義的名稱有：
 
-`core`、`enrollment`、`hooks`、`publishing`、`admin-ui`、`editor-views`、`state`、`sequences`、`files`、`limits`、`credits`、`audit-holds`。
+`core`、`enrollment`、`hooks`、`publishing`、`admin-ui`、`editor-views`、`state`、`sequences`、`files`、`limits`、`credits`、`audit-holds`，以及供遵從 9.12 的主機使用的 `uuids`。
 
 - 主機**必須**只列出已實作的模組，並且**必須**一律列出 `core`。
 - 已列出的模組仍可能需要批准。例如 `files` 並沒有說明此插件可使用哪些前綴。
@@ -1571,6 +1612,7 @@ export default {
 - [ ] 如有點數功能，只向經 acting token 證明的使用者收費（10.6）
 - [ ] 拒絕需要不受支援版本的插件，並提供 `/protocol`（16）
 - [ ] 以所述的錯誤代碼實作第 9 節的所有路由
+- [ ] 如列出 `uuids`，凡使用 id 之處都接受並提供 uuid（9.12）
 - [ ] 遵從核心協定，包括其測試向量（8）
 - [ ] 寫回遮蔽值時保留已儲存的值（8.5）
 - [ ] 拒絕會洩露已標示欄位的篩選及搜尋（8.6）
@@ -1596,6 +1638,7 @@ export default {
 - [ ] 為已登入使用者服務時送回 `acting_token`（4.6）
 - [ ] 清楚處理 `forbidden_page_type` 及缺少的模組（3, 6.3）
 - [ ] 查看 `200` 批量回應中每個項目的 `errors`（9.6）
+- [ ] 在列出 `uuids` 的主機上，以 uuid 識別頁面及標籤（9.12）
 - [ ] 忽略初始填入的空項目（8.3）
 - [ ] 把寫入逾時視為結果不明（15.3）
 - [ ] 只使用此處所列的主機路徑及共用範本（13.7, 13.8），並且沒有在線狀態時仍可運作（13.9）
@@ -1622,3 +1665,5 @@ export default {
 - 其樣式表以 Tailwind 建立，只包含其自身畫面所用的 class。
 - 在線狀態條目（13.9）如 10 分鐘沒有續期便會終止。長文字以 Yjs 經 `text-sync` 及 `text-update` 訊息合併。
 - 它亦接受列於 `assets`、位於 `/assets/sections/` 之下的已編譯 section 範本。可移植的插件應提供 Liquid section。
+- 除了 `submissionTypes`（5.7）所列類型的記錄外，它仍會匯入每項 `id` 為負數的記錄，不論其類型為何。
+- 它列出 `uuids`（9.12），但尚未替換已儲存指標內的 id，並按儲存時的樣子發佈指標。

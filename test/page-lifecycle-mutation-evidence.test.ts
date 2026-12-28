@@ -113,6 +113,22 @@ it('gives a restored page a free slug when a draft took its own',async()=>{
   expect(new URL(response.headers.get('Location')!,'https://cms.example.com').searchParams.get('flash')).toContain('with a new slug');
   expect(await env.DB.prepare('SELECT slug FROM pages WHERE id=11020').first()).toEqual({slug:'private-slug-11020-3'});
 });
+it('keeps the parent uuid through trash and restore, also when the parent is not back yet',async()=>{
+  const uuids=async(table:string)=>(await env.DB.prepare(`SELECT id,page_id,parent_uuid FROM ${table} WHERE id IN (11010,11011) ORDER BY id`).all()).results;
+  await mutatePageLifecycle(env,user,'trash',{ids:[11010,11011]});
+  expect(await uuids('trash_pages')).toEqual([{id:11010,page_id:null,parent_uuid:null},{id:11011,page_id:11010,parent_uuid:'draft-uuid-11010'}]);
+  await mutatePageLifecycle(env,user,'restore',{ids:[11011]});
+  expect(await uuids('pages')).toEqual([{id:11011,page_id:null,parent_uuid:'draft-uuid-11010'}]);
+  await mutatePageLifecycle(env,user,'restore',{ids:[11010]});
+  expect(await uuids('pages')).toEqual([{id:11010,page_id:null,parent_uuid:null},{id:11011,page_id:11010,parent_uuid:'draft-uuid-11010'}]);
+});
+it('finds a restored page its parent by uuid when the parent has another id now',async()=>{
+  await mutatePageLifecycle(env,user,'trash',{ids:[11011]});
+  await env.DB.batch([env.DB.prepare('DELETE FROM pages WHERE id=11010'),
+    env.DB.prepare("INSERT INTO pages(id,uuid,name,slug,page_type,lect) VALUES (11010,'someone-else','Other','other','article','{}'),(11200,'draft-uuid-11010','Same','same','article','{}')")]);
+  await mutatePageLifecycle(env,user,'restore',{ids:[11011]});
+  expect(await env.DB.prepare('SELECT page_id,parent_uuid FROM pages WHERE id=11011').first()).toEqual({page_id:11200,parent_uuid:'draft-uuid-11010'});
+});
 it('keeps slugs unique within one bulk restore',async()=>{
   await env.DB.prepare("UPDATE trash_pages SET slug=CASE id WHEN 11022 THEN 'same-2' ELSE 'same' END").run();
   expect((await call('restoreBulk')).status).toBe(302);

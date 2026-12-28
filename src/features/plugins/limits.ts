@@ -27,6 +27,7 @@ import { getPlugins } from './registry';
 import { listPageTypeApprovals } from './page-types';
 import { getSetting, saveSetting } from '../../core/settings/database/store';
 import { safeParseLect } from '../../core/pages/lect/storage';
+import { pageNames, pointerForms, type PageNames } from '../../core/db/uuid-refs';
 import { countPageMetadata } from '../../core/pages/database/count-metadata';
 
 /** Cap on manifest-declared limits honored per plugin. */
@@ -203,27 +204,42 @@ export async function limitsForPageType(env: Env, pageType: string): Promise<Eff
   return out;
 }
 
+/** WHERE fragment for the pages in one scope group, on the alias `p`. A stored
+ *  pointer may hold the id or the uuid of a page: both count. */
+export function limitGroupSql(def: NormalizedLimitDef, scopeValue: string | number | null, names: PageNames): { sql: string; params: Array<string | number | null> } {
+  let sql = 'p.page_type = ?';
+  const params: Array<string | number | null> = [def.pageType];
+  if (def.scope === 'per_parent') {
+    sql += ' AND p.page_id = ?';
+    params.push(scopeValue);
+  } else if (def.scope === 'per_pointer') {
+    sql += ' AND CAST(json_extract(p.lect, ?) AS TEXT) IN (SELECT value FROM json_each(?))';
+    params.push(`$._pointers.${def.pointerKey}`, JSON.stringify(pointerForms([String(scopeValue ?? '')], names)));
+  }
+  return { sql, params };
+}
+
 /** Counts existing pages the limit's scope group already holds. */
 export async function countLimitUsage(
   db: D1DatabaseClient,
   def: NormalizedLimitDef,
   scopeValue: string | number | null,
+  names?: PageNames,
 ): Promise<number> {
-  let sql = 'p.page_type = ?';
-  const params: unknown[] = [def.pageType];
-  if (def.scope === 'per_parent') {
-    sql += ' AND p.page_id = ?';
-    params.push(scopeValue);
-  } else if (def.scope === 'per_pointer') {
-    sql += ' AND CAST(json_extract(p.lect, ?) AS TEXT) = ?';
-    params.push(`$._pointers.${def.pointerKey}`, String(scopeValue ?? ''));
-  }
+  const { sql, params } = limitGroupSql(def, scopeValue,
+    names ?? await pageNames(db, def.scope === 'per_pointer' ? [String(scopeValue ?? '')] : []));
   return countPageMetadata(db, sql, params, { types: def.pageType ? [def.pageType] : undefined, action: 'page.limit-usage' });
 }
 
+/** The pages that the candidates' pointers name. */
+export function candidatePageNames(db: D1DatabaseClient, candidates: CreateCandidate[]): Promise<PageNames> {
+  return pageNames(db, candidates.flatMap((candidate) => Object.values(candidate.pointers)));
+}
+
 /** Groups candidates by the scope value a limit counts over. Candidates a
- *  scoped limit can't see (no parent / no pointer) are exempt from it. */
-export function scopeGroups(def: NormalizedLimitDef, candidates: CreateCandidate[]): Map<string | number | null, number> {
+ *  scoped limit can't see (no parent / no pointer) are exempt from it. A page
+ *  is one group, whether a pointer names it by id or uuid. */
+export function scopeGroups(def: NormalizedLimitDef, candidates: CreateCandidate[], names: PageNames): Map<string | number | null, number> {
   const groups = new Map<string | number | null, number>();
   for (const candidate of candidates) {
     let scopeValue: string | number | null = null;
@@ -233,7 +249,7 @@ export function scopeGroups(def: NormalizedLimitDef, candidates: CreateCandidate
     } else if (def.scope === 'per_pointer') {
       const pointer = candidate.pointers[def.pointerKey ?? ''];
       if (!pointer) continue;
-      scopeValue = pointer;
+      scopeValue = names.get(pointer) ?? pointer;
     }
     groups.set(scopeValue, (groups.get(scopeValue) ?? 0) + 1);
   }
@@ -258,10 +274,12 @@ export async function checkCreateLimits(env: Env, candidates: CreateCandidate[])
 
   for (const [pageType, typeCandidates] of byType) {
     const limits = await limitsForPageType(env, pageType);
+    if (!limits.length) continue;
+    const names = await candidatePageNames(env.DB, typeCandidates);
     for (const limit of limits) {
       if (limit.value === null) continue;
-      for (const [scopeValue, attempted] of scopeGroups(limit.def, typeCandidates)) {
-        const current = await countLimitUsage(env.DB, limit.def, scopeValue);
+      for (const [scopeValue, attempted] of scopeGroups(limit.def, typeCandidates, names)) {
+        const current = await countLimitUsage(env.DB, limit.def, scopeValue, names);
         if (current + attempted > limit.value) {
           return {
             pluginId: limit.pluginId,

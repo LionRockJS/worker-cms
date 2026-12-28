@@ -206,8 +206,9 @@ tagsRoutes.post('/tags/:id', requirePermission('tag:write'), async (c) => {
 
 tagsRoutes.post('/tags/:id/delete', requirePermission('tag:write'), async (c) => {
   const id = parseInt(c.req.param('id'), 10);
-  try{await deleteTag(c,id);}catch(error){return contentMutationUnavailable(c,error);}
-  await publication()?.removeTagFromTargets(c.env,id,contextActor(c));
+  let uuid: string | undefined;
+  try{uuid=await deleteTag(c,id);}catch(error){return contentMutationUnavailable(c,error);}
+  await publication()?.removeTagFromTargets(c.env,id,contextActor(c),undefined,uuid);
   return c.redirect('/admin/tags');
 });
 

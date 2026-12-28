@@ -509,6 +509,7 @@ describe('Plugin API create / read / list / update / delete', () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({
         published: [event.page.id, guest.page.id],
+        published_uuids: [event.page.uuid, guest.page.uuid],
         errors: [],
         count: 2,
       });
@@ -536,7 +537,8 @@ describe('Plugin API create / read / list / update / delete', () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({
         published: [],
-        errors: [{ index: 0, id: contactId, error: 'forbidden_page_type', page_type: 'contact' }],
+        published_uuids: [],
+        errors: [{ index: 0, id: contactId, uuid: contactUuid, error: 'forbidden_page_type', page_type: 'contact' }],
         count: 0,
       });
       expect(await env.PUBLISHED_DB.prepare('SELECT id FROM pages WHERE uuid = ?').bind(contactUuid).first()).toBeNull();
@@ -587,7 +589,8 @@ describe('Plugin API create / read / list / update / delete', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       published: [],
-      errors: [{ index: 0, id: created.page.id, error: 'submission_publish_refused' }],
+      published_uuids: [],
+      errors: [{ index: 0, id: created.page.id, uuid: created.page.uuid, error: 'submission_publish_refused' }],
       count: 0,
     });
     expect(await env.PUBLISHED_DB.prepare('SELECT id FROM pages WHERE uuid = ?').bind(created.page.uuid).first()).toBeNull();
@@ -929,8 +932,8 @@ describe('Plugin API create / read / list / update / delete', () => {
     // The route inlines the JSON path as a literal for exactly this reason —
     // a bound parameter in the indexed expression would force a table scan.
     const plan = await env.DB.prepare(
-      "EXPLAIN QUERY PLAN SELECT * FROM pages WHERE page_type = ? AND json_extract(lect, '$._pointers.mail_list') = ? ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
-    ).bind('guest', '12', 500, 0).all<{ detail: string }>();
+      "EXPLAIN QUERY PLAN SELECT * FROM pages WHERE page_type = ? AND json_extract(lect, '$._pointers.mail_list') IN (SELECT value FROM json_each(?)) ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
+    ).bind('guest', '["12","13"]', 500, 0).all<{ detail: string }>();
     const details = plan.results.map((row) => row.detail).join('\n');
     expect(details).toContain('idx_pages_pointer_mail_list');
     expect(details).not.toContain('SCAN pages');
@@ -1645,7 +1648,7 @@ describe('Plugin API content-meta, tag ensure, and lookup projections', () => {
     await env.DB.prepare("INSERT INTO taxonomies(name,slug) VALUES ('Topic','topic')").run();
     await env.DB.prepare("INSERT INTO tags(name,slug,taxonomy_slug) VALUES ('Sport','sport-tag','topic')").run();
     const body = await (await cmsApi('GET', '/__cms/content-meta?types=guest&tags=topic')).json() as { tags: unknown[] };
-    expect(body.tags).toEqual([{ id: expect.any(Number), name: 'Sport', taxonomy_slug: 'topic' }]);
+    expect(body.tags).toEqual([{ id: expect.any(Number), uuid: expect.any(String), name: 'Sport', taxonomy_slug: 'topic' }]);
     expect(await (await cmsApi('GET', '/__cms/content-meta?types=guest')).json()).not.toHaveProperty('tags');
   });
 
@@ -1799,7 +1802,7 @@ describe('Plugin API content-meta, tag ensure, and lookup projections', () => {
     const body = await response.json() as { pages: Array<{ slug: string; tags?: Array<{ name: string; taxonomy: string }> }>; total: number };
     expect(body.pages.map((page) => page.slug).sort()).toEqual(['lookup-one', 'lookup-two']);
     const withTag = body.pages.find((page) => page.slug === 'lookup-one');
-    expect(withTag?.tags).toEqual([{ id: tagId, name: 'News', taxonomy: 'Topic', taxonomy_slug: 'topic' }]);
+    expect(withTag?.tags).toEqual([{ id: tagId, uuid: expect.any(String), name: 'News', taxonomy: 'Topic', taxonomy_slug: 'topic' }]);
     expect(body.pages.find((page) => page.slug === 'lookup-two')?.tags).toEqual([]);
   });
 

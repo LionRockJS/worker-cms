@@ -3,6 +3,7 @@
 // core/search/database/search because plugins and jobs share them.
 
 import type { Tag, Taxonomy } from '../../types';
+import { isUuid } from '../../core/db/uuid-refs';
 import { num, strParam } from '../../core/http/forms';
 import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../core/search/database/search';
 
@@ -22,7 +23,7 @@ export function parseAdvancedSearchCriteria(url: string): AdvancedSearchCriterio
     const tags = params.getAll(`tags${index}`)
       .flatMap((value) => value.split(','))
       .map((tag) => tag.trim())
-      .filter((tag) => /^\d+$/.test(tag));
+      .filter((tag) => /^\d+$/.test(tag) || isUuid(tag));
 
     if (term || tags.length) {
       criteria.push({

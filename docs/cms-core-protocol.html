@@ -113,7 +113,7 @@ over HTTPS, is in the companion documents.</p>
 <li><a href="#1-conventions"><span class="n">1.</span> Conventions</a></li>
 <li><a href="#2-scope"><span class="n">2.</span> Scope</a></li>
 <li><a href="#3-conformance"><span class="n">3.</span> Conformance</a></li>
-<li><a href="#4-page"><span class="n">4.</span> Page</a><ul><li><a href="#41-slug"><span class="n">4.1</span> Slug</a></li><li><a href="#42-publication-window"><span class="n">4.2</span> Publication window</a></li><li><a href="#43-parent"><span class="n">4.3</span> Parent</a></li></ul></li>
+<li><a href="#4-page"><span class="n">4.</span> Page</a><ul><li><a href="#41-slug"><span class="n">4.1</span> Slug</a></li><li><a href="#42-publication-window"><span class="n">4.2</span> Publication window</a></li><li><a href="#43-parent"><span class="n">4.3</span> Parent</a></li><li><a href="#44-id-and-uuid"><span class="n">4.4</span> Id and uuid</a></li></ul></li>
 <li><a href="#5-lect"><span class="n">5.</span> Lect</a><ul><li><a href="#51-rules-for-stored-content"><span class="n">5.1</span> Rules for stored content</a></li><li><a href="#52-reserved-keys"><span class="n">5.2</span> Reserved keys</a></li><li><a href="#53-reading"><span class="n">5.3</span> Reading</a></li></ul></li>
 <li><a href="#6-blueprints"><span class="n">6.</span> Blueprints</a><ul><li><a href="#61-entries"><span class="n">6.1</span> Entries</a></li><li><a href="#62-seeding"><span class="n">6.2</span> Seeding</a></li><li><a href="#63-blocks"><span class="n">6.3</span> Blocks</a></li></ul></li>
 <li><a href="#7-merging"><span class="n">7.</span> Merging</a></li>
@@ -183,19 +183,21 @@ document alone does not make plugins work.</p>
   <i class="k">&quot;end&quot;</i>: <i class="s">null</i>,
   <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>,
   <i class="k">&quot;page_id&quot;</i>: <i class="s">null</i>,
+  <i class="k">&quot;parent_uuid&quot;</i>: <i class="s">null</i>,
   <i class="k">&quot;created_at&quot;</i>: <i class="s">&quot;2026-04-01 09:00:00&quot;</i>,
   <i class="k">&quot;updated_at&quot;</i>: <i class="s">&quot;2026-04-02 10:30:00&quot;</i>,
   <i class="k">&quot;lect&quot;</i>: { <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i> }
 }</code></pre></div>
 <div class="scroll"><table class="pair"><thead><tr><th>Field</th><th>Meaning</th></tr></thead>
-<tbody><tr><td data-l="Field"><code>id</code></td><td data-l="Meaning">Positive integer, at most 2^53 − 1. Unique among this CMS&#39;s drafts</td></tr>
-<tr><td data-l="Field"><code>uuid</code></td><td data-l="Meaning">Stable across draft, trash and published copies. Use it for external references</td></tr>
+<tbody><tr><td data-l="Field"><code>id</code></td><td data-l="Meaning">Positive integer, at most 2^53 − 1. Only for use inside this CMS&#39;s own database, see <a href="#44-id-and-uuid">4.4</a></td></tr>
+<tr><td data-l="Field"><code>uuid</code></td><td data-l="Meaning">Names the page everywhere else. Stable across draft, trash and published copies, see <a href="#44-id-and-uuid">4.4</a></td></tr>
 <tr><td data-l="Field"><code>page_type</code></td><td data-l="Meaning">Slug of the page type, see <a href="#83-names">8.3</a>. <code>default</code> when none is given</td></tr>
 <tr><td data-l="Field"><code>name</code></td><td data-l="Meaning">Name shown to editors. REQUIRED and not empty</td></tr>
 <tr><td data-l="Field"><code>slug</code></td><td data-l="Meaning">See 4.1</td></tr>
 <tr><td data-l="Field"><code>weight</code></td><td data-l="Meaning">Number, default 5. Sort order, lower first</td></tr>
 <tr><td data-l="Field"><code>start</code>, <code>end</code>, <code>timezone</code></td><td data-l="Meaning">Publication window, see <a href="#42-publication-window">4.2</a></td></tr>
-<tr><td data-l="Field"><code>page_id</code></td><td data-l="Meaning">Parent page id, or null, see <a href="#43-parent">4.3</a></td></tr>
+<tr><td data-l="Field"><code>page_id</code></td><td data-l="Meaning"><code>id</code> of the parent page, or null, see <a href="#43-parent">4.3</a></td></tr>
+<tr><td data-l="Field"><code>parent_uuid</code></td><td data-l="Meaning"><code>uuid</code> of the parent page, or null, see <a href="#43-parent">4.3</a></td></tr>
 <tr><td data-l="Field"><code>created_at</code>, <code>updated_at</code></td><td data-l="Meaning">Set by the CMS</td></tr>
 <tr><td data-l="Field"><code>lect</code></td><td data-l="Meaning">Structured content, see section <a href="#5-lect">5</a></td></tr></tbody></table></div>
 <p>The page&#39;s <code>name</code> is for editors and lists. A title for visitors belongs in the
@@ -227,15 +229,43 @@ When it is missing or not known, the time is read as UTC.</p>
 <p>A bound that is null or cannot be read is ignored. The window does not publish
 anything by itself. A site that shows published pages MUST check it on each read.</p>
 <h3 id="43-parent"><a href="#43-parent"><span class="n">4.3</span> Parent</a></h3>
-<p><code>page_id</code> links a page to its parent in the same CMS. A CMS MUST refuse, or store
-as null, a parent that does not exist when the page is saved. The parent can go
-away later, so a reader MUST treat an id that matches no page as no parent.</p>
+<p><code>parent_uuid</code> names the parent of a page. <code>page_id</code> is the <code>id</code> of that parent in this
+database, so that the CMS finds the children of a page quickly.</p>
+<ul>
+<li>When a page is saved, a CMS MUST refuse, or store as null, a parent that does not exist.</li>
+<li>A page from another CMS can arrive before its parent, see the publish protocol,
+<a href="cms-publish-protocol.html#83-several-cmss">8.3</a>. It then keeps <code>parent_uuid</code>, and
+<code>page_id</code> is null.</li>
+<li>When a page is created, restored or arrives, the CMS MUST set <code>page_id</code> on the pages
+that name it in <code>parent_uuid</code>.</li>
+<li>The parent can go away later, so a reader MUST treat an id or a uuid that matches no
+page as no parent.</li>
+</ul>
+<h3 id="44-id-and-uuid"><a href="#44-id-and-uuid"><span class="n">4.4</span> Id and uuid</a></h3>
+<p>Every page and every tag has two names:</p>
+<div class="scroll"><table class="stack"><thead><tr><th></th><th><code>id</code></th><th><code>uuid</code></th></tr></thead>
+<tbody><tr><td data-l="">Given by</td><td data-l="id">The database, when the row is added</td><td data-l="uuid">Whoever creates the page or tag</td></tr>
+<tr><td data-l="">Unique</td><td data-l="id">In one table of one database</td><td data-l="uuid">Everywhere</td></tr>
+<tr><td data-l="">Used for</td><td data-l="id">Links inside that database, such as <code>page_id</code> and tag links</td><td data-l="uuid">Everything outside it</td></tr></tbody></table></div>
+<ul>
+<li>The same page can have another <code>id</code> in each database, and the same <code>id</code> can be another
+page there. An <code>id</code> MUST NOT be carried from one database to another.</li>
+<li>Published copies, other CMSs, plugins, sites, pointers and links in emails are outside.
+They MUST name pages and tags by <code>uuid</code>. Only plugins can still use ids, see the plugin
+protocol, <a href="plugin-protocol.html#912-ids-and-uuids">9.12</a>.</li>
+<li>A page that goes to another database is found there by <code>uuid</code>. The row keeps the <code>id</code>
+that it has there, and its links are looked up by <code>uuid</code>.</li>
+<li>A <code>uuid</code> is written in lower case. A new one SHOULD be random (version 4). One that is
+based on time (version 7) tells when the page was made.</li>
+<li>A <code>uuid</code> is a name and not a secret. It MUST NOT take the place of a permission check or
+a signature.</li>
+</ul>
 <h2 id="5-lect"><a href="#5-lect"><span class="n">5.</span> Lect</a></h2>
 <p>A lect is a flat JSON object:</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Content</th><th>Form</th><th>Example</th></tr></thead>
 <tbody><tr><td data-l="Content">Attribute</td><td data-l="Form">Top-level scalar</td><td data-l="Example"><code>&quot;date&quot;: &quot;2026-05-01&quot;</code></td></tr>
 <tr><td data-l="Content">Localized field</td><td data-l="Form">Object keyed by language</td><td data-l="Example"><code>&quot;title&quot;: { &quot;en&quot;: &quot;Gala&quot;, &quot;fr&quot;: &quot;Gala&quot; }</code></td></tr>
-<tr><td data-l="Content">Pointer</td><td data-l="Form">Id <strong>as a string</strong> under <code>_pointers</code></td><td data-l="Example"><code>&quot;_pointers&quot;: { &quot;venue&quot;: &quot;88&quot; }</code></td></tr>
+<tr><td data-l="Content">Pointer</td><td data-l="Form"><code>uuid</code> of a page under <code>_pointers</code></td><td data-l="Example"><code>&quot;_pointers&quot;: { &quot;venue&quot;: &quot;5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11&quot; }</code></td></tr>
 <tr><td data-l="Content">Repeatable</td><td data-l="Form">Array of objects</td><td data-l="Example"><code>&quot;speakers&quot;: [{ &quot;_weight&quot;: 0, &quot;name&quot;: { &quot;en&quot;: &quot;A&quot; } }]</code></td></tr>
 <tr><td data-l="Content">Block</td><td data-l="Form">Entry in <code>_blocks</code></td><td data-l="Example"><code>{ &quot;_type&quot;: &quot;text&quot;, &quot;_id&quot;: &quot;...&quot;, &quot;_weight&quot;: 0 }</code></td></tr>
 <tr><td data-l="Content">Embedded tags</td><td data-l="Form"><code>_tags</code></td><td data-l="Example">Defined by the CMS</td></tr></tbody></table></div>
@@ -243,9 +273,9 @@ away later, so a reader MUST treat an id that matches no page as no parent.</p>
 localized fields, <code>_pointers</code> and repeatables of their own.</p>
 <h3 id="51-rules-for-stored-content"><a href="#51-rules-for-stored-content"><span class="n">5.1</span> Rules for stored content</a></h3>
 <ul>
-<li>Pointer values MUST be written as strings. Filters compare pointers as text, so
-a CMS is not required to match the number <code>88</code> when asked for <code>88</code>. Readers
-SHOULD accept both forms.</li>
+<li>A pointer MUST be written as the <code>uuid</code> of a page, a string in lower case. A plugin can
+still leave an id in a draft, see the plugin protocol,
+<a href="plugin-protocol.html#912-ids-and-uuids">9.12</a>.</li>
 <li>Array members MUST be objects. A CMS drops scalar members.</li>
 <li>The keys <code>__proto__</code>, <code>prototype</code> and <code>constructor</code> MUST be removed at every
 level, in every programming language.</li>
@@ -384,21 +414,24 @@ blueprint until the type is back.</p>
 <h2 id="9-tags-and-taxonomies"><a href="#9-tags-and-taxonomies"><span class="n">9.</span> Tags and taxonomies</a></h2>
 <p>A taxonomy has a <code>name</code> and a <code>slug</code>. Both are unique.</p>
 <div class="scroll"><table class="pair"><thead><tr><th>Tag field</th><th>Meaning</th></tr></thead>
-<tbody><tr><td data-l="Tag field"><code>id</code></td><td data-l="Meaning">Positive integer, unique among this CMS&#39;s tags</td></tr>
-<tr><td data-l="Tag field"><code>uuid</code></td><td data-l="Meaning">Stable across CMS and published copies</td></tr>
+<tbody><tr><td data-l="Tag field"><code>id</code></td><td data-l="Meaning">Positive integer. Only for use inside this CMS&#39;s own database, see <a href="#44-id-and-uuid">4.4</a></td></tr>
+<tr><td data-l="Tag field"><code>uuid</code></td><td data-l="Meaning">Names the tag everywhere else. Stable across CMS and published copies</td></tr>
 <tr><td data-l="Tag field"><code>name</code></td><td data-l="Meaning">Name shown to editors. REQUIRED</td></tr>
 <tr><td data-l="Tag field"><code>slug</code></td><td data-l="Meaning">Unique among all tags, in every taxonomy</td></tr>
 <tr><td data-l="Tag field"><code>weight</code></td><td data-l="Meaning">Number, default 5. Sort order, lower first, then by name</td></tr>
 <tr><td data-l="Tag field"><code>taxonomy_slug</code></td><td data-l="Meaning">The taxonomy, or null</td></tr>
-<tr><td data-l="Tag field"><code>parent_tag</code></td><td data-l="Meaning">Id of the parent tag, or null</td></tr>
+<tr><td data-l="Tag field"><code>parent_tag</code></td><td data-l="Meaning"><code>id</code> of the parent tag, or null</td></tr>
+<tr><td data-l="Tag field"><code>parent_uuid</code></td><td data-l="Meaning"><code>uuid</code> of the parent tag, or null</td></tr>
 <tr><td data-l="Tag field"><code>lect</code></td><td data-l="Meaning">Structured content. <code>name</code> holds the translated names</td></tr></tbody></table></div>
 <ul>
-<li>Pages refer to tags by id. Tags refer to their taxonomy by slug.</li>
+<li>Inside a database, pages refer to tags by <code>id</code>. Outside, tags are named by <code>uuid</code> (<a href="#44-id-and-uuid">4.4</a>).</li>
+<li>Tags refer to their taxonomy by slug.</li>
+<li><code>parent_tag</code> and <code>parent_uuid</code> work like the parent of a page (<a href="#43-parent">4.3</a>).</li>
 <li>A CMS MUST refuse a parent that would make a loop.</li>
 <li>Changing a taxonomy&#39;s slug MUST move its tags along.</li>
 <li>Deleting a taxonomy MUST keep its tags and set their <code>taxonomy_slug</code> to null.</li>
 <li>Deleting a tag MUST remove it from every page, in drafts and in trash, and set
-<code>parent_tag</code> to null on its children.</li>
+<code>parent_tag</code> and <code>parent_uuid</code> to null on its children.</li>
 <li>The tags of a page are not part of its lect.</li>
 </ul>
 <h2 id="10-languages"><a href="#10-languages"><span class="n">10.</span> Languages</a></h2>
@@ -524,8 +557,8 @@ withdrawal MUST NOT bring the page back, and the CMS SHOULD report it.</li>
 <p>Restoring moves a page back to drafts.</p>
 <ul>
 <li>It MUST keep its <code>uuid</code>, versions and tag links. It MUST get its old <code>id</code> back, so
-that the pointers and parents of other pages work again.</li>
-<li>If its parent is not a draft at that time, <code>page_id</code> becomes null.</li>
+that links inside the database work again.</li>
+<li>If its parent is not a draft at that time, <code>page_id</code> becomes null. <code>parent_uuid</code> stays.</li>
 <li>If another draft took its slug in the meantime, it gets a new one by the rule in
 <a href="#41-slug">4.1</a>, and the CMS SHOULD tell the user.</li>
 <li>It is not published again.</li>
@@ -565,7 +598,7 @@ change the behavior of a JavaScript program, and content moves between systems,
 so every CMS removes them.</li>
 <li><strong>Output.</strong> A lect is not safe HTML. Whoever displays it MUST escape it, or
 sanitize it where rich text is allowed.</li>
-<li><strong>Pointers and parents.</strong> An id in a lect proves nothing. A CMS MUST check that a
+<li><strong>Pointers and parents.</strong> An id or a uuid in a lect proves nothing. A CMS MUST check that a
 user may read the page behind it before it shows its name.</li>
 <li><strong>Roles.</strong> Role names are labels for navigation and defaults. A CMS MUST check
 permissions on every request, and MUST NOT rely on a hidden menu item.</li>
@@ -611,9 +644,9 @@ with an error, not shorten the content.</li>
   },
   {
     <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Pointers merge&quot;</i>,
-    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;88&quot;</i>, <i class="k">&quot;host&quot;</i>: <i class="s">&quot;12&quot;</i> } },
-    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;90&quot;</i> } },
-    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;90&quot;</i>, <i class="k">&quot;host&quot;</i>: <i class="s">&quot;12&quot;</i> } }
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11&quot;</i>, <i class="k">&quot;host&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i> } },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i> } },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;host&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i> } }
   },
   {
     <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An array takes the incoming length, and its items merge by index&quot;</i>,
@@ -674,6 +707,9 @@ with an error, not shorten the content.</li>
 <p><strong>CMS</strong></p>
 <ul>
 <li class="check">Gives every page an integer id and a uuid that never changes (<a href="#4-page">4</a>)</li>
+<li class="check">Names pages and tags by uuid outside its own database (<a href="#44-id-and-uuid">4.4</a>)</li>
+<li class="check">Links a page to a parent that arrives later (<a href="#43-parent">4.3</a>)</li>
+<li class="check">Writes pointers as uuids (<a href="#51-rules-for-stored-content">5.1</a>)</li>
 <li class="check">Makes taken slugs unique instead of refusing them (<a href="#41-slug">4.1</a>)</li>
 <li class="check">Works out the status from the window and its time zone (<a href="#42-publication-window">4.2</a>)</li>
 <li class="check">Removes unsafe keys and scalar array members, and keeps unknown fields (<a href="#51-rules-for-stored-content">5.1</a>)</li>
@@ -695,7 +731,7 @@ with an error, not shorten the content.</li>
 <li class="check">Sorts items and blocks by <code>_weight</code> (<a href="#53-reading">5.3</a>)</li>
 <li class="check">Falls back to the default language only when the key is missing (<a href="#53-reading">5.3</a>)</li>
 <li class="check">Ignores empty seeded items (<a href="#62-seeding">6.2</a>)</li>
-<li class="check">Accepts pointers as strings or numbers (<a href="#51-rules-for-stored-content">5.1</a>), and pointers to missing pages (<a href="#43-parent">4.3</a>)</li>
+<li class="check">Accepts pointers and parents that lead to no page (<a href="#43-parent">4.3</a>)</li>
 <li class="check">Checks the publication window on each read (<a href="#42-publication-window">4.2</a>)</li>
 <li class="check">Escapes content on output (<a href="#14-security-considerations">14</a>)</li>
 </ul>
@@ -716,6 +752,12 @@ regulated data. They are in <code>src/types.ts</code>.</li>
 <li>It also reads an older content shape with the keys <code>attributes</code>, <code>pointers</code>,
 <code>values</code>, <code>items</code>, <code>blocks</code> and <code>tags</code>, and converts it. It takes a lect for that
 shape when it has no other keys and at least one of these besides <code>items</code>.</li>
+</ul>
+<p>It does not yet follow these points:</p>
+<ul>
+<li>Its editor writes ids into pointers (<a href="#51-rules-for-stored-content">5.1</a>).</li>
+<li>In what it publishes it still uses the ids of its drafts. The publish protocol
+lists this in its Appendix C.</li>
 </ul>
 </main>
 </div>

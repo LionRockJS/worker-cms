@@ -128,6 +128,9 @@ export interface Page {
    */
   lect: string | null;
   page_id: number | null;
+  /** The parent's uuid, which other databases know it by. Kept in step by the
+   *  triggers in migrations/0025_parent_uuid.sql. */
+  parent_uuid: string | null;
   /** Original draft parent id retained while a child page sits in trash. */
   source_page_id?: number | null;
   creator: number | null;
@@ -166,6 +169,8 @@ export interface Tag {
   weight: number;
   taxonomy_slug: string | null;
   parent_tag: number | null;
+  /** See Page.parent_uuid. */
+  parent_uuid: string | null;
   lect: string | null;
   /** W4b R5: see Page.last_operation_id. */
   last_operation_id?: string | null;

@@ -9,6 +9,7 @@ import { authenticatePlugin } from '../api/auth';
 import { emitPluginHooks } from '../api/hooks';
 import { pluginReadActor as apiActor } from '../api/read-audit';
 import { asPositiveSafeInteger } from '../api/serialize';
+import { isUuid, uuidRefs } from '../../../core/db/uuid-refs';
 import type { HookPage } from '../hooks';
 import { pageTypeScopeAllows } from '../page-types';
 import { approvedCapabilities, capabilityRequested, PUBLISH_TRIGGER } from '../capabilities';
@@ -40,10 +41,11 @@ pluginPublishRoutes.post('/pages/publish', async (c) => {
   if (rawIds.length > MAX_BATCH) return c.json({ error: 'batch_too_large', max: MAX_BATCH }, 413);
 
   const candidates: Array<{ index: number; id: number }> = [];
-  const errors: Array<{ index: number; id?: number; error: string; page_type?: string; failed_targets?: string[] }> = [];
+  const errors: Array<{ index: number; id?: number; uuid?: string; error: string; page_type?: string; failed_targets?: string[] }> = [];
   const seenIds = new Set<number>();
+  const ref = await uuidRefs(c.env.DB, 'pages', rawIds);
   for (let index = 0; index < rawIds.length; index++) {
-    const id = asPositiveSafeInteger(rawIds[index]);
+    const id = asPositiveSafeInteger(ref(rawIds[index]));
     if (id === null) {
       errors.push({ index, error: 'invalid_id' });
       continue;
@@ -69,12 +71,14 @@ pluginPublishRoutes.post('/pages/publish', async (c) => {
   for (const candidate of candidates) {
     const page = pageById.get(candidate.id);
     if (!page) {
-      errors.push({ index: candidate.index, id: candidate.id, error: 'not_found' });
+      // A uuid that names no page has no id to answer with.
+      const asked = rawIds[candidate.index];
+      errors.push({ index: candidate.index, ...(isUuid(asked) ? { uuid: asked } : { id: candidate.id }), error: 'not_found' });
       continue;
     }
     const pageType = page.page_type ?? '';
     if (!pageTypeScopeAllows(auth.allowedTypes, pageType)) {
-      errors.push({ index: candidate.index, id: candidate.id, error: 'forbidden_page_type', page_type: pageType });
+      errors.push({ index: candidate.index, id: candidate.id, uuid: page.uuid, error: 'forbidden_page_type', page_type: pageType });
       continue;
     }
     publishable.push({ index: candidate.index, page });
@@ -96,19 +100,21 @@ pluginPublishRoutes.post('/pages/publish', async (c) => {
   const unknownRules = new Set(outcome.refusedRules?.map((page) => page.id));
 
   const published: number[] = [];
+  const publishedUuids: string[] = [];
   const hookPages: HookPage[] = [];
   for (const item of publishable) {
     if (refusedIds.has(item.page.id)) {
       errors.push({
         index: item.index,
         id: item.page.id,
+        uuid: item.page.uuid,
         error: regulatedIds.has(item.page.id) ? 'regulated_publish_refused'
           : unknownRules.has(item.page.id) ? 'publish_rules_unavailable' : 'submission_publish_refused',
       });
       continue;
     }
     if (!outcome.targets.length || !outcome.published.some((page) => page.id === item.page.id)) {
-      errors.push({ index: item.index, id: item.page.id, error: 'no_publish_targets' });
+      errors.push({ index: item.index, id: item.page.id, uuid: item.page.uuid, error: 'no_publish_targets' });
       continue;
     }
 
@@ -126,17 +132,19 @@ pluginPublishRoutes.post('/pages/publish', async (c) => {
       errors.push({
         index: item.index,
         id: item.page.id,
+        uuid: item.page.uuid,
         error: 'publish_failed',
         failed_targets: outcome.failures,
       });
       continue;
     }
     published.push(item.page.id);
+    publishedUuids.push(item.page.uuid);
   }
 
   emitPluginHooks(c, 'publish', hookPages, auth.pluginId);
   errors.sort((a, b) => a.index - b.index);
-  return c.json({ published, errors, count: published.length });
+  return c.json({ published, published_uuids: publishedUuids, errors, count: published.length });
 });
 
 // Pull live-only submissions into private records in a bounded, idempotent batch.

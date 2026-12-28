@@ -38,6 +38,7 @@ import { resolveDataClasses } from '../../../core/compliance/classification/reso
 import { pageSensitivityFloors } from '../../../core/compliance/classification/sensitivity-floors';
 import { auditUnavailable } from '../../../core/compliance/audit/access-log';
 import { inventoried } from '../../../core/compliance/regulated/profile';
+import { uuidRefs, withPageIds } from '../../../core/db/uuid-refs';
 import { authenticatePlugin } from './auth';
 import { pluginReadActor } from './read-audit';
 import { noteActingUser } from '../evidence-common';
@@ -109,7 +110,7 @@ async function readPages(c: AppContext, ids: number[]): Promise<PageRow[]> {
 auditApiRoutes.post('/audit/events', async (c) => {
   const auth = await authenticatePlugin(c);
   if (auth instanceof Response) return auth;
-  const parsed = readAuditEvents(await c.req.json().catch(() => null));
+  const parsed = readAuditEvents(await withPageIds(c.env.DB, await c.req.json().catch(() => null), 'events'));
   if (!parsed.ok) return c.json({ error: parsed.error, ...(parsed.index >= 0 ? { index: parsed.index } : { max: MAX_AUDIT_EVENTS }) }, 400);
 
   const policy = await resolveDataClasses(c.env, true);
@@ -158,7 +159,8 @@ auditApiRoutes.post('/audit/events', async (c) => {
 auditApiRoutes.get('/audit/events', async (c) => {
   const auth = await authenticatePlugin(c);
   if (auth instanceof Response) return auth;
-  const pageId = Number(c.req.query('page_id'));
+  const pageRef = c.req.query('page_id');
+  const pageId = Number((await uuidRefs(c.env.DB, 'pages', [pageRef]))(pageRef));
   if (!Number.isSafeInteger(pageId) || pageId <= 0) return c.json({ error: 'invalid_page_id' }, 400);
   const limit = Math.min(MAX_READ, Math.max(1, Math.floor(Number(c.req.query('limit')) || 50)));
   const before = Math.floor(Number(c.req.query('before')) || 0);

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Env, Variables, Page } from '../../types';
 import type { AppContext } from '../../core/http/context';
+import { pageIdParam } from '../../core/db/uuid-refs';
 import { requirePageSync } from '../../core/auth/access/guards';
 import { recordPageReads } from '../../core/compliance/audit/access-log';
 import { regulatedPages } from '../../core/compliance/regulated/pages';
@@ -26,7 +27,7 @@ collaborationRoutes.get('/api/sync/:pageId', requirePageSync('content:write'), a
     return c.text('Expected WebSocket upgrade', 426);
   }
 
-  const pageId = parseInt(c.req.param('pageId'), 10);
+  const pageId = await pageIdParam(c, 'pageId');
   if (!Number.isFinite(pageId) || pageId <= 0) return c.text('Invalid page ID', 400);
   const page = await c.env.DB.prepare('SELECT * FROM pages WHERE id = ?').bind(pageId).first<Page>();
   if (!page) return c.text('Page not found', 404);
@@ -58,7 +59,7 @@ collaborationRoutes.get('/api/sync/:pageId', requirePageSync('content:write'), a
 // ── Presence ─────────────────────────────────────────────────────────────────
 
 collaborationRoutes.post('/api/presence/:pageId', requirePageSync('content:write'), async (c) => {
-  const pageId = parseInt(c.req.param('pageId'), 10);
+  const pageId = await pageIdParam(c, 'pageId');
   if (!Number.isFinite(pageId) || pageId <= 0) return c.json({ error: 'invalid_page_id' }, 400);
   if (!(await draftPageExists(c, pageId))) return c.json({ error: 'page_not_found' }, 404);
 
@@ -94,7 +95,7 @@ collaborationRoutes.post('/api/presence/:pageId', requirePageSync('content:write
 });
 
 collaborationRoutes.get('/api/presence/:pageId', requirePageSync('content:read'), async (c) => {
-  const pageId = parseInt(c.req.param('pageId'), 10);
+  const pageId = await pageIdParam(c, 'pageId');
   if (!Number.isFinite(pageId) || pageId <= 0) return c.json({ error: 'invalid_page_id' }, 400);
   const page = await c.env.DB.prepare('SELECT id, page_type FROM pages WHERE id = ?').bind(pageId).first<{ id: number; page_type: string }>();
   if (!page) return c.json({ error: 'page_not_found' }, 404);
@@ -106,7 +107,7 @@ collaborationRoutes.get('/api/presence/:pageId', requirePageSync('content:read')
 });
 
 collaborationRoutes.delete('/api/presence/:pageId', requirePageSync('content:write'), async (c) => {
-  const pageId = parseInt(c.req.param('pageId'), 10);
+  const pageId = await pageIdParam(c, 'pageId');
   if (!Number.isFinite(pageId) || pageId <= 0) return c.json({ error: 'invalid_page_id' }, 400);
   if (!(await draftPageExists(c, pageId))) return c.json({ error: 'page_not_found' }, 404);
 

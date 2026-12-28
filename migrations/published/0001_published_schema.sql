@@ -42,6 +42,8 @@ CREATE TABLE IF NOT EXISTS pages(
     -- column idempotently, so it lives only in the numbered migration). It names
     -- the external operation that last wrote this row's content into this
     -- database from outside it; local edits never set it. Same in both databases.
+    -- parent_uuid TEXT (uuid of the parent, valid in every database) is added the
+    -- same way, by migrations/published/0005_parent_uuid.sql.
 );
 
 CREATE TABLE IF NOT EXISTS page_tags(
@@ -82,6 +84,7 @@ CREATE TABLE IF NOT EXISTS tags(
     parent_tag INTEGER,
     lect TEXT
     -- W4b R5: last_operation_id TEXT is added by migrations/published/0004_operation_markers.sql; see pages.
+    -- parent_uuid TEXT is added by migrations/published/0005_parent_uuid.sql; see pages.
 );
 
 CREATE INDEX IF NOT EXISTS idx_pages_page_type_name ON pages(page_type, name);

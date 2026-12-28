@@ -28,6 +28,7 @@ protocolApiRoutes.get('/protocol', async (c) => {
       'limits',
       ...(featureInstalled('credits') ? ['credits'] : []),
       'audit-holds',
+      'uuids',
     ],
   });
 });

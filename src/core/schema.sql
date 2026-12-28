@@ -136,6 +136,7 @@ CREATE TABLE IF NOT EXISTS tags(
     parent_tag INTEGER REFERENCES tags(id) ON DELETE SET NULL,
     lect TEXT
     -- W4b R5: last_operation_id TEXT is added by migrations/0016_external_operations.sql; see pages.
+    -- parent_uuid TEXT is added by migrations/0025_parent_uuid.sql; see pages.
 );
 
 -- 6. Pages (the draft/working copy)
@@ -184,6 +185,8 @@ CREATE TABLE IF NOT EXISTS pages(
     -- column idempotently, so it lives only in the numbered migration). It names
     -- the external operation that last wrote this row's content into this
     -- database from outside it; local edits never set it. Same in both databases.
+    -- parent_uuid TEXT (uuid of the parent, valid outside this database) is added
+    -- the same way, by migrations/0025_parent_uuid.sql with the triggers that keep it.
 );
 
 -- 7. Page Versions – supports version browsing and snapshots

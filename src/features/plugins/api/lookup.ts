@@ -4,7 +4,7 @@
 // permitted user (sensitive-search.ts), yet some have to recognize a person by
 // an address they were given: a public form has no signed-in user at all. This
 // answers that one question, for a plugin an administrator approved for it. It
-// takes one whole address, matches it exactly and returns page ids only.
+// takes one whole address, matches it exactly and returns page ids and uuids only.
 // Sealed values are matched in the blind index. A page stored before its field
 // was labelled holds the address in clear, with no index rows, until the sweep
 // reaches it, so clear values are compared too. It covers email fields alone: phone and id numbers are short
@@ -83,7 +83,7 @@ export async function lookupPages(c: AppContext): Promise<Response> {
   ).bind(pageType, ...matches.flatMap((match) => match.params), MAX_IDS).all<PageRow>()).results : [];
   const results = [...new Map([...found, ...indexed].map((row) => [row.id, row])).values()].sort((a, b) => a.id - b.id).slice(0, MAX_IDS);
   recordPageReads('page.lookup', results, { actor });
-  return c.json({ ids: results.map((row) => row.id) });
+  return c.json({ ids: results.map((row) => row.id), uuids: results.map((row) => row.uuid) });
 }
 
 /** Pages holding `address` in clear in one of these fields. SQL finds the whole value anywhere in the lect; the field is checked here. */

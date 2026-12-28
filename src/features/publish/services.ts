@@ -16,6 +16,7 @@ import { renderLiveVersionBadge } from './version-badge';
 import { ingestSubmissions } from './submission-ingest';
 import { eraseSubmissionSources, publishedCopies } from './submission-erasure';
 import { submissionMirrorIds } from './submission-mirrors';
+import { submissionTypes, submissionTypeSettings } from './submission-types';
 import { reconcileOperations } from './operations';
 
 export const publishServices: FeatureServiceEntry = {
@@ -41,10 +42,12 @@ export const publishServices: FeatureServiceEntry = {
     eraseSubmissionSources,
     publishedCopies,
     submissionMirrorIds,
+    submissionTypes,
     async isD1Live(env, uuid) {
       return !!await env.PUBLISHED_DB?.prepare('SELECT 1 FROM pages WHERE uuid = ?').bind(uuid).first();
     },
   },
+  adminScreenProps: async (c, target) => target.screen === 'system-settings' ? submissionTypeSettings(c) : {},
   async scheduled(env) {
     const result = await ingestSubmissions(env);
     if (result.scanned) console.log('submission ingest:', JSON.stringify(result));

@@ -171,6 +171,7 @@ settingsRoutes.get('/settings/system', async (c) => {
   ].sort(byWeight);
   return renderPage(c, systemSettingsPage, {
     hasI18nFeature: featureInstalled('i18n'),
+    featureProps,
     appName: branding.appName,
     appIcon: branding.appIcon,
     primaryColor: branding.primaryColor,

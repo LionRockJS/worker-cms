@@ -2,6 +2,7 @@
 // coercing the loosely-typed JSON they send back into something safe to store.
 
 import type { Page } from '../../../types';
+import { isUuid, pageNames, pointerForms } from '../../../core/db/uuid-refs';
 import type { ApiPage, ApiPageTag, AdvancedSearchInput, PluginAuth } from './types';
 import { MASK, maskLectContactFields, maskPrivateValue } from '../../../core/render/privacy';
 import { safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
@@ -55,6 +56,7 @@ export function serializePage(page: Page): ApiPage {
     end: page.end,
     timezone: page.timezone,
     page_id: page.page_id,
+    parent_uuid: page.parent_uuid,
     created_at: page.created_at,
     updated_at: page.updated_at,
     lect: safeParseLect(page.lect),
@@ -64,7 +66,7 @@ export function serializePage(page: Page): ApiPage {
 /** Columns GET /pages may project via `fields=` — exactly the serializePage set. */
 export const LISTABLE_PAGE_FIELDS = new Set([
   'id', 'uuid', 'page_type', 'name', 'slug', 'weight', 'start', 'end', 'timezone',
-  'page_id', 'created_at', 'updated_at', 'lect',
+  'page_id', 'parent_uuid', 'created_at', 'updated_at', 'lect',
 ]);
 
 /** serializePage restricted to the projected columns; lect still parses to an object. */
@@ -118,11 +120,12 @@ export function versionAction(value: unknown, fallback: string): string {
  * parent page id. The pointer is preferred because parent (`page_id`) is not
  * guaranteed to track the reference. Exactly one selector must be supplied.
  */
-export function collectionWhere(
+export async function collectionWhere(
+  db: D1DatabaseClient,
   parentId: number | null,
   pointerKey: string,
   pointerValue: string,
-): { ok: true; sql: string; params: unknown[] } | { ok: false; error: string } {
+): Promise<{ ok: true; sql: string; params: unknown[] } | { ok: false; error: string }> {
   const hasParent = parentId !== null;
   const hasPointer = pointerKey !== '' || pointerValue !== '';
   if (hasParent && hasPointer) return { ok: false, error: 'ambiguous_selector' };
@@ -131,7 +134,8 @@ export function collectionWhere(
     if (!pointerKey || !pointerValue) return { ok: false, error: 'pointer_key_and_value_required_together' };
     if (!/^[a-z0-9_-]+$/i.test(pointerKey)) return { ok: false, error: 'invalid_pointer_key' };
     // json_extract path is parameterised below; the key is validated above.
-    return { ok: true, sql: 'json_extract(lect, ?) = ?', params: [`$._pointers.${pointerKey}`, pointerValue] };
+    const forms = pointerForms([pointerValue], await pageNames(db, [pointerValue]));
+    return { ok: true, sql: 'json_extract(lect, ?) IN (SELECT value FROM json_each(?))', params: [`$._pointers.${pointerKey}`, JSON.stringify(forms)] };
   }
   return { ok: true, sql: 'page_id = ?', params: [parentId] };
 }
@@ -150,7 +154,7 @@ export function searchTags(value: unknown): string[] {
     : typeof value === 'string'
       ? value.split(',')
       : [];
-  return Array.from(new Set(raw.map((tag) => tag.trim()).filter((tag) => /^\d+$/.test(tag))));
+  return Array.from(new Set(raw.map((tag) => tag.trim()).filter((tag) => /^\d+$/.test(tag) || isUuid(tag))));
 }
 
 export function parseApiSearchCriteria(value: unknown): AdvancedSearchCriterion[] | null {
@@ -191,18 +195,18 @@ export async function pageTagsByPageId(db: D1DatabaseClient, pageIds: number[]):
   // One JSON-array bind instead of a placeholder per id: a full 500-row page
   // would otherwise exceed D1's 100-bound-parameters-per-query limit.
   const rows = await db.prepare(
-    `SELECT dpt.page_id, t.id, t.name, tt.name AS taxonomy, tt.slug AS taxonomy_slug
+    `SELECT dpt.page_id, t.id, t.uuid, t.name, tt.name AS taxonomy, tt.slug AS taxonomy_slug
      FROM page_tags dpt
      JOIN tags t ON t.id = dpt.tag_id
      LEFT JOIN taxonomies tt ON tt.slug = t.taxonomy_slug
      WHERE dpt.page_id IN (SELECT value FROM json_each(?))`,
   )
     .bind(JSON.stringify(pageIds))
-    .all<{ page_id: number; id: number; name: string; taxonomy: string | null; taxonomy_slug: string | null }>();
+    .all<{ page_id: number; id: number; uuid: string; name: string; taxonomy: string | null; taxonomy_slug: string | null }>();
   for (const row of rows.results) {
     if (!row.taxonomy) continue;
     const tags = result.get(row.page_id) ?? [];
-    tags.push({ id: row.id, name: row.name, taxonomy: row.taxonomy, taxonomy_slug: row.taxonomy_slug ?? '' });
+    tags.push({ id: row.id, uuid: row.uuid, name: row.name, taxonomy: row.taxonomy, taxonomy_slug: row.taxonomy_slug ?? '' });
     result.set(row.page_id, tags);
   }
   return result;

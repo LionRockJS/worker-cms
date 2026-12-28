@@ -84,14 +84,14 @@ const d1Rules = [
   { destination: 'd1', scope: 'page', key: 'story', shape: {
     page: { id: 'number', uuid: 'string', created_at: 'string', updated_at: 'string', page_type: 'string',
       name: 'string', slug: 'string', weight: 'number', start: nullableText, end: nullableText,
-      timezone: nullableText, page_id: nullableNumber, creator: nullableNumber, editors: nullableText,
+      timezone: nullableText, page_id: nullableNumber, parent_uuid: nullableText, creator: nullableNumber, editors: nullableText,
       lect: { body: 'string' } },
-    tags: [{ uuid: 'string', tag_id: 'number', weight: 'number', slug: nullableText, name: nullableText }],
+    tags: [{ uuid: 'string', tag_id: 'number', tag_uuid: 'string', weight: 'number', slug: nullableText, name: nullableText }],
     publishedAt: 'string',
   } },
   { destination: 'd1', scope: 'taxonomy', key: 'category', shape: {
     id: 'number', uuid: 'string', name: 'string', slug: 'string', weight: 'number',
-    taxonomy_slug: nullableText, parent_tag: nullableNumber, lect: 'null',
+    taxonomy_slug: nullableText, parent_tag: nullableNumber, parent_uuid: nullableText, lect: 'null',
   } },
 ];
 

@@ -8,7 +8,7 @@
 //   /__plugin/publish/page        full PublishSnapshot
 //   /__plugin/publish/remove      { uuid }
 //   /__plugin/publish/tags        { tags: PublishedTag[] }
-//   /__plugin/publish/remove-tag  { tagId }
+//   /__plugin/publish/remove-tag  { tagId, uuid }
 //
 // Each call carries x-cms-operation-id (W4b R5): the same id on a retry of the
 // same operation, so a plugin can treat it as idempotent.
@@ -49,8 +49,8 @@ export function pluginAdapter(plugin: PublishPluginTarget): PublishAdapter {
       await post(plugin, 'tags', { tags }, context, true);
     },
 
-    async removeTag(tagId: number, context?: PublishContext): Promise<void> {
-      await post(plugin, 'remove-tag', { tagId }, context, true);
+    async removeTag(tagId: number, context?: PublishContext, uuid?: string): Promise<void> {
+      await post(plugin, 'remove-tag', { tagId, uuid }, context, true);
     },
   };
 }

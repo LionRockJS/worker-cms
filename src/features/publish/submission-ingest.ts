@@ -11,6 +11,7 @@ import type { MutationGroup, PlannedWrite } from '../../core/compliance/evidence
 import { NEXT_SNAPSHOT_ID_SQL } from '../../core/db/snapshot-id';
 import { freeDraftSlugs } from '../../core/pages/database/page-queries';
 import { readD1PageSource } from './d1';
+import { submissionTypes } from './submission-types';
 import { liveSourceReads } from './read-audit';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
@@ -19,11 +20,11 @@ import { publishedPageKeys, publishProjector } from './projection';
 // ============================================================
 // Generic submission ingest — published DB → draft pages.
 //
-// Public Workers write submissions into the published D1 with a negative id;
-// the CMS publishes only positive ones. Any negative row without a draft of the
-// same uuid is a new submission, regardless of its page type or which public
-// Worker created it. A positive row without a draft is a published copy left
-// behind, never a submission. This module mirrors those rows into draft so they are versioned,
+// Public Workers write submissions into the published D1. A row is one when its
+// page type is a submission type (submission-types.ts), or when its id is
+// negative, which is how sites marked them before that list existed. One without
+// a draft of the same uuid is new. Any other row without a draft is a published
+// copy left behind. This module mirrors new rows into draft so they are versioned,
 // auditable, and visible to plugins; creating the draft copy fires the
 // dedicated `submission` lifecycle hook.
 //
@@ -66,6 +67,8 @@ interface LiveSubmissionRow {
   page_type: string | null;
   lect: string | null;
   page_id: number | null;
+  /** The parent's uuid, looked up in the published database when the site left it out. */
+  parent_uuid: string | null;
 }
 
 export interface IngestResult {
@@ -82,6 +85,9 @@ interface Cursor {
   uuid: string;
   /** When the pass that left this cursor reached the end of the published DB. */
   passed_at?: string;
+  /** The submission types it was reached with. Another list starts a new pass,
+   *  which finds the older rows of an added type. */
+  types?: string;
 }
 
 function parseCursor(raw: string | null): Cursor {
@@ -92,6 +98,7 @@ function parseCursor(raw: string | null): Cursor {
       created_at: typeof parsed.created_at === 'string' ? parsed.created_at : '',
       uuid: typeof parsed.uuid === 'string' ? parsed.uuid : '',
       ...(typeof parsed.passed_at === 'string' ? { passed_at: parsed.passed_at } : {}),
+      ...(typeof parsed.types === 'string' ? { types: parsed.types } : {}),
     };
   } catch {
     return { created_at: '', uuid: '' };
@@ -99,11 +106,13 @@ function parseCursor(raw: string | null): Cursor {
 }
 
 const CURSOR_FIELDS = ['key', 'value', 'created_at', 'updated_at'];
-const PAGE_FIELDS = ['uuid', 'created_at', 'name', 'slug', 'weight', 'start', 'end', 'timezone', 'page_type', 'lect', 'page_id'] as const;
+const PAGE_FIELDS = ['uuid', 'created_at', 'name', 'slug', 'weight', 'start', 'end', 'timezone', 'page_type', 'lect', 'page_id', 'parent_uuid'] as const;
 const IDENTITY_FIELDS = ['id', 'uuid', 'page_type'];
 type DraftIdentity = { id: number; uuid: string; page_type: string | null };
 const UUID_SET = 'uuid IN (SELECT value FROM json_each(?))';
-const ID_SET = 'id IN (SELECT value FROM json_each(?))';
+const PARENT_SET = `${UUID_SET} OR id IN (SELECT value FROM json_each(?))`;
+/** The parent as the transaction sees it: it can be imported in the same run. */
+const PARENT_ID = '(SELECT id FROM pages WHERE uuid = ?)';
 
 export async function ingestSubmissions(
   env: Env,
@@ -120,9 +129,11 @@ export async function ingestSubmissions(
   if (!policy.ok) throw new Error('Submission classification unavailable');
   const cursorArgs = [CURSOR_SETTING_KEY];
   const cursorRows = await snapshot<{ value: string; created_at: string }>(context, 'settings', CURSOR_FIELDS, 'key=?', cursorArgs);
-  const cursor = parseCursor(cursorRows[0]?.value ?? null);
+  const types = json([...await submissionTypes(env)].sort());
+  const saved = parseCursor(cursorRows[0]?.value ?? null);
+  const cursor: Cursor = saved.types === types ? saved : { created_at: '', uuid: '', types };
   const source = await readD1PageSource<LiveSubmissionRow>(env.PUBLISHED_DB, 'submission',
-    'p.id < 0 AND (p.created_at > ? OR (p.created_at = ? AND p.uuid > ?))', [cursor.created_at, cursor.created_at, cursor.uuid, SCAN_LIMIT],
+    '(p.id < 0 OR p.page_type IN (SELECT value FROM json_each(?))) AND (p.created_at > ? OR (p.created_at = ? AND p.uuid > ?))', [types, cursor.created_at, cursor.created_at, cursor.uuid, SCAN_LIMIT],
     'ORDER BY p.created_at ASC, p.uuid ASC LIMIT ?');
   const sourceRows = source.rows;
   let nextCursor: Cursor | undefined;
@@ -131,7 +142,7 @@ export async function ingestSubmissions(
     if (!Number.isFinite(passedAt)) {
       nextCursor = { ...cursor, passed_at: new Date().toISOString() };
     } else if (Date.now() - passedAt >= REPASS_MS) {
-      nextCursor = { created_at: '', uuid: '' };
+      nextCursor = { created_at: '', uuid: '', types };
       result.more = true;
     }
   }
@@ -143,13 +154,18 @@ export async function ingestSubmissions(
   }
 
   const uuidArgs = [json(sourceRows.map(row => row.uuid))];
-  const parentArgs = [json([...new Set(sourceRows.flatMap(row => row.page_id === null ? [] : [row.page_id]))])];
+  // Until step 5 of docs/uuid-release-plan.md both databases have the same ids,
+  // so a parent that is no longer published can still be found by its id.
+  const parentArgs = [
+    json([...new Set(sourceRows.flatMap(row => row.parent_uuid ?? []))]),
+    json([...new Set(sourceRows.flatMap(row => row.parent_uuid === null ? row.page_id ?? [] : []))]),
+  ];
   const hasTrash = !!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='trash_pages'").first();
   const [, draftRows, erasureRows, parentRows, trashRows] = await db.batch<{ snapshot: string }>([
     classificationPolicyGuard(env, policy),
     snapshotStatement(context, 'pages', IDENTITY_FIELDS, UUID_SET, uuidArgs),
     snapshotStatement(context, 'submission_erasures', ['uuid'], UUID_SET, uuidArgs),
-    snapshotStatement(context, 'pages', IDENTITY_FIELDS, ID_SET, parentArgs),
+    snapshotStatement(context, 'pages', IDENTITY_FIELDS, PARENT_SET, parentArgs),
     ...(hasTrash ? [snapshotStatement(context, 'trash_pages', IDENTITY_FIELDS, UUID_SET, uuidArgs)] : []),
   ]);
   const drafts = snapshotRows<DraftIdentity>(IDENTITY_FIELDS, draftRows.results[0]);
@@ -160,13 +176,13 @@ export async function ingestSubmissions(
   const floors = await snapshot<{ uuid: string; level: number }>(context, 'page_sensitivity_floors', ['uuid', 'level'], UUID_SET, floorArgs);
   if (floors.some(floor => floor.level !== 1 && floor.level !== 2)) throw new Error('Invalid submission floor');
   const blocked = new Set([...drafts, ...erased, ...trashed].map(row => row.uuid));
-  const parentIds = new Set(parents.map(row => row.id));
   const plans: Array<LiveSubmissionRow & { versionUuid: string }> = [];
   for (const row of sourceRows) {
     if (plans.length >= MAX_CREATES_PER_RUN) break;
     result.scanned++;
     if (!blocked.has(row.uuid)) {
-      plans.push({ ...row, page_id: row.page_id !== null && parentIds.has(row.page_id) ? row.page_id : null, versionUuid: crypto.randomUUID() });
+      const parent = parents.find(page => row.parent_uuid === null ? page.id === row.page_id : page.uuid === row.parent_uuid);
+      plans.push({ ...row, page_id: parent?.id ?? null, parent_uuid: parent?.uuid ?? row.parent_uuid, versionUuid: crypto.randomUUID() });
     }
   }
   // The visitor's site cannot know which slugs the drafts have.
@@ -181,7 +197,7 @@ export async function ingestSubmissions(
     const last = sourceRows[result.scanned - 1];
     result.more = result.scanned < sourceRows.length || sourceRows.length === SCAN_LIMIT;
     const passedAt = cursor.passed_at ?? (result.more ? undefined : new Date().toISOString());
-    nextCursor = { created_at: last.created_at, uuid: last.uuid, ...(passedAt ? { passed_at: passedAt } : {}) };
+    nextCursor = { created_at: last.created_at, uuid: last.uuid, types, ...(passedAt ? { passed_at: passedAt } : {}) };
   }
 
   const reads = await liveSourceReads(env, { id: 'd1' }, source.provenance, actor, 'submission.ingest-read');
@@ -214,8 +230,9 @@ export async function ingestSubmissions(
 
   const clock = await db.prepare('SELECT CURRENT_TIMESTAMP AS now').first<{ now: string }>();
   if (!clock) throw new Error('Submission clock unavailable');
+  const plannedArgs = [json(plans.map(plan => plan.uuid))];
   const stateChecks = () => [
-    guard(context, 'pages', IDENTITY_FIELDS, parents, ID_SET, parentArgs),
+    guard(context, 'pages', IDENTITY_FIELDS, parents, `(${PARENT_SET}) AND uuid NOT IN (SELECT value FROM json_each(?))`, [...parentArgs, ...plannedArgs]),
     guard(context, 'submission_erasures', ['uuid'], erased, UUID_SET, uuidArgs),
     abortIf(env, "(SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='trash_pages')<>?", [hasTrash ? 1 : 0]),
     ...(hasTrash ? [guard(context, 'trash_pages', IDENTITY_FIELDS, trashed, UUID_SET, uuidArgs)] : []),
@@ -241,8 +258,8 @@ export async function ingestSubmissions(
 
   for (const plan of plans) {
     leadingWrites.push({
-      sql: `INSERT INTO pages (${PAGE_FIELDS.join(',')}) VALUES (${PAGE_FIELDS.map(() => '?').join(',')})`,
-      args: PAGE_FIELDS.map(field => plan[field]),
+      sql: `INSERT INTO pages (${PAGE_FIELDS.join(',')}) VALUES (${PAGE_FIELDS.map(field => field === 'page_id' ? PARENT_ID : '?').join(',')})`,
+      args: PAGE_FIELDS.map(field => plan[field === 'page_id' ? 'parent_uuid' : field]),
     }, {
       sql: `INSERT INTO page_versions (id,uuid,page_id,lect,action)
         VALUES (${NEXT_SNAPSHOT_ID_SQL},?,(SELECT id FROM pages WHERE uuid=?),?,'ingest-submission')`,
@@ -260,7 +277,7 @@ export async function ingestSubmissions(
   const detail = { ...authority?.detail, operation_id: operationId, source: 'published_d1' };
   const groups: MutationGroup[] = plans.map(plan => ({ evidence: { dataClass, entry: {
     action: 'submission.ingest', entityType: 'page', entityId: plan.uuid,
-    detail: { ...detail, version_uuid: plan.versionUuid, parent_id: plan.page_id },
+    detail: { ...detail, version_uuid: plan.versionUuid, parent_id: plan.page_id, parent_uuid: plan.parent_uuid },
   } } }));
   groups.push({ evidence: { dataClass, entry: {
     action: 'submission.ingest.batch', entityType: 'submission_ingest_operation', entityId: operationId,
@@ -273,7 +290,6 @@ export async function ingestSubmissions(
     },
   } } });
 
-  const plannedArgs = [json(plans.map(plan => plan.uuid))];
   const expect = [
     ...stateChecks(),
     guard(context, 'pages', IDENTITY_FIELDS, drafts, `${UUID_SET} AND uuid NOT IN (SELECT value FROM json_each(?))`, [...uuidArgs, ...plannedArgs]),
@@ -284,14 +300,14 @@ export async function ingestSubmissions(
   ];
   for (const plan of plans) {
     expect.push(abortIf(env, `NOT EXISTS(SELECT 1 FROM pages
-        WHERE ${PAGE_FIELDS.map(field => `${field} IS ?`).join(' AND ')}
+        WHERE ${PAGE_FIELDS.map(field => `${field} IS ${field === 'page_id' ? PARENT_ID : '?'}`).join(' AND ')}
         AND creator IS NULL AND editors IS NULL AND updated_at BETWEEN ? AND CURRENT_TIMESTAMP)
       OR (SELECT COUNT(*) FROM page_versions WHERE page_id=(SELECT id FROM pages WHERE uuid=?))<>1
       OR NOT EXISTS(SELECT 1 FROM page_versions JOIN pages ON pages.id=page_versions.page_id
         WHERE pages.uuid=? AND page_versions.uuid=? AND page_versions.lect IS ? AND action='ingest-submission'
         AND typeof(page_versions.id)='integer' AND page_versions.id BETWEEN 1 AND 9007199254740991
         AND page_versions.created_at BETWEEN ? AND CURRENT_TIMESTAMP AND page_versions.updated_at BETWEEN ? AND CURRENT_TIMESTAMP)`,
-    [...PAGE_FIELDS.map(field => plan[field]), clock.now, plan.uuid, plan.uuid, plan.versionUuid, plan.lect, clock.now, clock.now]));
+    [...PAGE_FIELDS.map(field => plan[field === 'page_id' ? 'parent_uuid' : field]), clock.now, plan.uuid, plan.uuid, plan.versionUuid, plan.lect, clock.now, clock.now]));
   }
   const mutation = await beginSystemAuditedMutation(env, { snapshot: {}, classify: [] }, {
     actor, policy, check: () => authority?.check() ?? [],

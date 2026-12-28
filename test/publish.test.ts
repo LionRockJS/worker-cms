@@ -31,6 +31,7 @@ const PAGE: Page = {
   page_type: 'default',
   lect: JSON.stringify({ name: { en: 'Hello' } }),
   page_id: null,
+  parent_uuid: null,
   creator: 1,
   editors: null,
 };
@@ -43,13 +44,14 @@ const NEWS_TAG: PublishedTag = {
   weight: 3,
   taxonomy_slug: 'category',
   parent_tag: null,
+  parent_uuid: null,
   lect: JSON.stringify({ name: { en: 'News' } }),
 };
 
 function snapshotFor(page: Page): PublishSnapshot {
   return {
     page,
-    tags: [{ uuid: 'tag-link-uuid', tag_id: 42, weight: 1, slug: 'news', name: 'News' }],
+    tags: [{ uuid: 'tag-link-uuid', tag_id: 42, tag_uuid: NEWS_TAG.uuid, weight: 1, slug: 'news', name: 'News' }],
     tagCatalogue: [NEWS_TAG],
     publishedAt: '2026-06-12T00:00:00.000Z',
   };
@@ -196,7 +198,7 @@ describe('d1 adapter', () => {
   it('removeTag drops the catalogue row, its links, and any child pointer', async () => {
     const adapter = d1Adapter(env.PUBLISHED_DB);
     await adapter.publish(snapshotFor(PAGE));
-    await adapter.publishTags!([NEWS_TAG, { ...NEWS_TAG, id: 43, uuid: 'child-tag-uuid', slug: 'sports', parent_tag: 42 }]);
+    await adapter.publishTags!([NEWS_TAG, { ...NEWS_TAG, id: 43, uuid: 'child-tag-uuid', slug: 'sports', parent_tag: 42, parent_uuid: NEWS_TAG.uuid }]);
 
     await adapter.removeTag!(42);
 
@@ -204,8 +206,20 @@ describe('d1 adapter', () => {
       .toEqual({ n: 0 });
     expect(await env.PUBLISHED_DB.prepare('SELECT COUNT(*) AS n FROM tags WHERE id = 42').first<{ n: number }>())
       .toEqual({ n: 0 });
-    expect(await env.PUBLISHED_DB.prepare('SELECT parent_tag FROM tags WHERE id = 43').first<{ parent_tag: number | null }>())
-      .toEqual({ parent_tag: null });
+    expect(await env.PUBLISHED_DB.prepare('SELECT parent_tag, parent_uuid FROM tags WHERE id = 43').first())
+      .toEqual({ parent_tag: null, parent_uuid: null });
+  });
+
+  it('publishes the uuid of a parent page and a parent tag', async () => {
+    const adapter = d1Adapter(env.PUBLISHED_DB);
+    await adapter.publishTags!([NEWS_TAG, { ...NEWS_TAG, id: 43, uuid: 'child-tag-uuid', slug: 'sports', parent_tag: 42, parent_uuid: NEWS_TAG.uuid }]);
+    expect(await env.PUBLISHED_DB.prepare('SELECT parent_uuid FROM tags WHERE id = 43').first()).toEqual({ parent_uuid: NEWS_TAG.uuid });
+
+    await adapter.publish(snapshotFor({ ...PAGE, page_id: 77, parent_uuid: 'parent-page-uuid' }));
+    const live = () => env.PUBLISHED_DB.prepare('SELECT page_id, parent_uuid FROM pages WHERE uuid = ?').bind(PAGE.uuid).first();
+    expect(await live()).toEqual({ page_id: 77, parent_uuid: 'parent-page-uuid' });
+    await adapter.publish(snapshotFor(PAGE));
+    expect(await live()).toEqual({ page_id: null, parent_uuid: null });
   });
 
   it('unpublishMany removes several live pages and their tags in one pass', async () => {
@@ -213,7 +227,7 @@ describe('d1 adapter', () => {
     const second: Page = { ...PAGE, id: PAGE.id + 5, uuid: 'ffffffff-bbbb-4ccc-8ddd-eeeeeeeeeeee', slug: 'hello-2' };
     const secondSnapshot: PublishSnapshot = {
       page: second,
-      tags: [{ uuid: 'tag-link-uuid-2', tag_id: 42, weight: 1, slug: 'news', name: 'News' }],
+      tags: [{ uuid: 'tag-link-uuid-2', tag_id: 42, tag_uuid: NEWS_TAG.uuid, weight: 1, slug: 'news', name: 'News' }],
       tagCatalogue: [NEWS_TAG],
       publishedAt: '2026-06-12T00:00:00.000Z',
     };
@@ -288,7 +302,7 @@ describe('r2 adapter', () => {
     const document = (await object!.json()) as Record<string, unknown>;
     expect(document.slug).toBe('hello');
     expect(document.lect).toEqual({ name: { en: 'Hello' } });
-    expect(document.tags).toEqual([{ uuid: 'tag-link-uuid', tag_id: 42, weight: 1, slug: 'news', name: 'News', taxonomy_slug: 'category' }]);
+    expect(document.tags).toEqual([{ uuid: 'tag-link-uuid', tag_id: 42, tag_uuid: NEWS_TAG.uuid, weight: 1, slug: 'news', name: 'News', taxonomy_slug: 'category' }]);
 
     const index = await env.MEDIA_BUCKET!.get('publish-test/index.json');
     const parsedIndex = (await index!.json()) as { pages: Array<{ uuid: string; page_type: string | null }> };

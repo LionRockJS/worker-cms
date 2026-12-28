@@ -190,7 +190,7 @@ export async function applyBulkPageAction(
     updated += outcome.published.length;
     refused += pages.length - outcome.published.length;
   } else {
-    const mirrors = await publishing.submissionMirrorIds(env.DB, pages.map((page) => page.id));
+    const mirrors = await publishing.submissionMirrorIds(env, pages.map((page) => page.id));
     const outcome = await publishing.unpublishPagesFromTargets(
       env,
       pages.map((page) => ({ uuid: page.uuid, submission_origin: mirrors.has(page.id) ? 1 : 0 })),

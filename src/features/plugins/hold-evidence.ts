@@ -21,7 +21,7 @@ export const MAX_HOLDS = 100;
 export interface HoldInput { page_id: number; keep_until: string; reason: string }
 export type HoldOutcome = 'placed' | 'extended' | 'unchanged' | 'held_by_other' | 'not_found' | 'forbidden_page_type';
 
-type HoldResult = { page_id: number; status: HoldOutcome; keep_until?: string };
+type HoldResult = { page_id: number; page_uuid?: string; status: HoldOutcome; keep_until?: string };
 
 /** Parses `{ holds: [...] }`; null when the body is malformed. */
 export function readHoldInputs(body: unknown): HoldInput[] | null {
@@ -69,14 +69,14 @@ async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
   for (const hold of holds) {
     const page = pages.find((entry) => entry.id === hold.page_id);
     if (!page) { results.push({ page_id: hold.page_id, status: 'not_found' }); continue; }
-    if (!pageTypeScopeAllows(auth.allowedTypes, page.page_type ?? '')) { results.push({ page_id: hold.page_id, status: 'forbidden_page_type' }); continue; }
+    if (!pageTypeScopeAllows(auth.allowedTypes, page.page_type ?? '')) { results.push({ page_id: hold.page_id, page_uuid: page.uuid, status: 'forbidden_page_type' }); continue; }
     const current = existing.find((entry) => entry.page_uuid === page.uuid);
     const detail: Record<string, unknown> = { plugin_id: pluginId, page_id: page.id, reason: hold.reason, keep_until: hold.keep_until, principal: 'credential_authenticated_plugin' };
     noteActingUser(c, detail);
-    if (current && current.placed_by_plugin !== pluginId) { results.push({ page_id: hold.page_id, status: 'held_by_other', keep_until: current.keep_until ?? undefined }); continue; }
+    if (current && current.placed_by_plugin !== pluginId) { results.push({ page_id: hold.page_id, page_uuid: page.uuid, status: 'held_by_other', keep_until: current.keep_until ?? undefined }); continue; }
     if (current) {
       if (current.keep_until === null || current.keep_until >= hold.keep_until) {
-        results.push({ page_id: hold.page_id, status: 'unchanged', keep_until: current.keep_until ?? undefined });
+        results.push({ page_id: hold.page_id, page_uuid: page.uuid, status: 'unchanged', keep_until: current.keep_until ?? undefined });
         continue;
       }
       extensions.push({ id: current.id, keep_until: current.keep_until });
@@ -92,7 +92,7 @@ async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
           detail: { ...detail, hold_id: current.id, keep_until_before: current.keep_until },
         } },
       });
-      results.push({ page_id: hold.page_id, status: 'extended', keep_until: hold.keep_until });
+      results.push({ page_id: hold.page_id, page_uuid: page.uuid, status: 'extended', keep_until: hold.keep_until });
       continue;
     }
     // An expired hold still holds the page's one unreleased slot: close it first.
@@ -107,7 +107,7 @@ async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
       ],
       evidence: { dataClass, entry: { action: 'hold.place', entityType: 'page', entityId: page.uuid, detail } },
     });
-    results.push({ page_id: hold.page_id, status: 'placed', keep_until: hold.keep_until });
+    results.push({ page_id: hold.page_id, page_uuid: page.uuid, status: 'placed', keep_until: hold.keep_until });
   }
   if (!groups.length) return results;
   const mutation = await beginServiceAuditedMutation(c, { classify: [], snapshot: {} }, authority);

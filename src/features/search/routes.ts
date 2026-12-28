@@ -27,6 +27,7 @@ import {
   advancedSearchOperator,
   advancedSearchSelectedPageType,
   advancedSearchTargetPageTypes,
+  withTagIds,
 } from '../../core/search/database/search';
 import { parseAdvancedSearchCriteria } from './query';
 
@@ -119,7 +120,7 @@ async function bulkAdvancedSearch(
     return c.redirect(appendQuery(returnTo, await notice(c, 'Search and replacement text must be 5000 characters or fewer')));
   }
   let pageTypes: string[] = [];
-  const criteria = parseAdvancedSearchCriteria(c.req.url);
+  const criteria = await withTagIds(c.env.DB, parseAdvancedSearchCriteria(c.req.url));
   const operator = advancedSearchOperator(c.req.query('operator'));
   const isDashboardBulk = c.req.query('dashboard') === '1';
   const status = isDashboardBulk

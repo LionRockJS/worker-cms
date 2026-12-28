@@ -24,5 +24,22 @@
     "sections_editor.until": "Until:",
     "sections_tags.sync_published": "Sync published",
     "sections_tags.sync_published_help": "Copy every tag to the published database so live pages can resolve them."
+  },
+  "settings": {
+    "submission_types": {
+      "title": "Submission types",
+      "help": "Page types that your sites write and this CMS only imports. Pages of these types are never published.",
+      "none": "No submission types yet.",
+      "page_type": "Page type",
+      "add": "Add type",
+      "remove": "Remove type",
+      "from_plugin": "from a plugin",
+      "refused": "A plugin asks for these types, but this CMS has published pages of them:",
+      "unknown": "Published pages of these types are not imported and have no draft here:",
+      "saved": "Submission types saved.",
+      "invalid": "This is not a valid page type.",
+      "published": "This CMS has published pages of this type, so it cannot be a submission type.",
+      "declared": "A plugin uses this submission type, so it cannot be removed here."
+    }
   }
 }

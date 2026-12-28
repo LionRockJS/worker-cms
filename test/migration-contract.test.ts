@@ -35,7 +35,7 @@ describe('flattened migration contract', () => {
       '0001_initial_schema.sql', '0008_page_access.sql', '0013_user_sign_ins.sql', '0014_page_keys.sql', '0015_page_blind_tokens.sql',
       '0016_external_operations.sql', '0017_plugin_approval_proposals.sql', '0018_security_reports.sql', '0019_login_accounts.sql',
       '0020_session_pin_verification.sql',
-      '0022_family_page_policy.sql', '0023_pending_users.sql', '0024_plugin_type_rules.sql',
+      '0022_family_page_policy.sql', '0023_pending_users.sql', '0024_plugin_type_rules.sql', '0025_parent_uuid.sql',
     ]);
     expect(names[0]).toBe('0001_initial_schema.sql');
     // The published database has no feature switches, so an additive file there
@@ -45,7 +45,7 @@ describe('flattened migration contract', () => {
     // src/features/publish/published.sql) is what fresh installs get. A published
     // database that has not applied that table needs it created by hand.
     expect(env.TEST_PUBLISHED_MIGRATIONS.map((migration) => migration.name))
-      .toEqual(['0001_published_schema.sql', '0003_published_page_keys.sql', '0004_operation_markers.sql']);
+      .toEqual(['0001_published_schema.sql', '0003_published_page_keys.sql', '0004_operation_markers.sql', '0005_parent_uuid.sql']);
   });
 
   it('creates the complete private schema without transitional tables', async () => {

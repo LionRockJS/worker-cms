@@ -88,16 +88,20 @@ beforeEach(async () => {
 });
 afterEach(() => { clearConfigCache(); clearManifestCache(); __clearInjectedFetchers(); });
 
+/** The answer for these pages: each id with the uuid of its page. */
+const found = async (...ids: number[]) => ({ ids, uuids: await Promise.all(ids.map(async (id) =>
+  (await env.DB.prepare('SELECT uuid FROM pages WHERE id = ?').bind(id).first<{ uuid: string }>())!.uuid)) });
+
 it('finds the page holding exactly this address, and nothing for an unknown one', async () => {
   expect(await decide('approve')).toBe(302);
   for (const value of ['jane@example.com', ' JANE@example.com ', 'j.work@example.net']) {
-    expect(await lookup(value), value).toEqual({ status: 200, body: { ids: [jane] } });
+    expect(await lookup(value), value).toEqual({ status: 200, body: await found(jane) });
   }
   for (const value of ['stranger@example.com', 'jane', 'ane@example.com', 'jane@example.', '@example.com', '%', 'info@example.net']) {
-    expect(await lookup(value), value).toEqual({ status: 200, body: { ids: [] } });
+    expect(await lookup(value), value).toEqual({ status: 200, body: await found() });
   }
   // Only in the fields asked for: Boss's assistant is not Boss.
-  expect((await lookup('jane@example.com', { fields: ['assistant[*].email'] })).body).toEqual({ ids: [boss] });
+  expect((await lookup('jane@example.com', { fields: ['assistant[*].email'] })).body).toEqual(await found(boss));
 });
 
 describe('contacts stored before their email was labelled', () => {
@@ -112,12 +116,12 @@ describe('contacts stored before their email was labelled', () => {
 
   it('finds an unsealed one, ignoring case, and still finds it once the sweep has sealed it', async () => {
     const old = await unsealed('Old', { email: [{ email: 'Old@Example.com ' }] });
-    for (const value of ['old@example.com', 'OLD@example.com']) expect((await lookup(value)).body, value).toEqual({ ids: [old] });
+    for (const value of ['old@example.com', 'OLD@example.com']) expect((await lookup(value)).body, value).toEqual(await found(old));
     // Finding it does not show it.
     expect((await api('reader', 'GET', `/pages/${old}`)).body.page.lect.email[0].email).toBe('***');
     while (await runSealedFieldSweep(keyed));
     expect(await stored(old)).toContain('enc:1:');
-    expect((await lookup('old@example.com')).body).toEqual({ ids: [old] });
+    expect((await lookup('old@example.com')).body).toEqual(await found(old));
   });
 
   it('finds sealed and unsealed ones together, each once, lowest id first', async () => {
@@ -126,7 +130,7 @@ describe('contacts stored before their email was labelled', () => {
     const half = JSON.parse(await stored(jane));
     half.position.push({ email: 'jane@example.com' });
     await env.DB.prepare('UPDATE pages SET lect = ? WHERE id = ?').bind(JSON.stringify(half), jane).run();
-    expect((await lookup('jane@example.com')).body).toEqual({ ids: [jane, old].sort((a, b) => a - b) });
+    expect((await lookup('jane@example.com')).body).toEqual(await found(...[jane, old].sort((a, b) => a - b)));
   });
 
   it('does not match a near miss, or the address in a field not asked for', async () => {
@@ -135,8 +139,8 @@ describe('contacts stored before their email was labelled', () => {
     await unsealed('Sentence', { email: [{ email: 'Old <old@example.com>' }] });
     await unsealed('Elsewhere', { note: 'old@example.com', position: [{ general_email: 'old@example.com' }] });
     const helper = await unsealed('Helper', { assistant: [{ email: 'old@example.com' }] });
-    for (const value of ['old@example.com', 'old', '@', '%@example.com', '"']) expect((await lookup(value)).body, value).toEqual({ ids: [] });
-    expect((await lookup('old@example.com', { fields: ['assistant[*].email'] })).body).toEqual({ ids: [helper] });
+    for (const value of ['old@example.com', 'old', '@', '%@example.com', '"']) expect((await lookup(value)).body, value).toEqual(await found());
+    expect((await lookup('old@example.com', { fields: ['assistant[*].email'] })).body).toEqual(await found(helper));
   });
 });
 
@@ -187,7 +191,7 @@ it('is audited without the address, and capped apart for the plugin and each use
   const before = (await audits()).length;
   await lookup('jane@example.com');
   // The user has no pii:reveal: a lookup answers them, a search does not.
-  expect((await lookup('jane@example.com', {}, token)).body).toEqual({ ids: [jane] });
+  expect((await lookup('jane@example.com', {}, token)).body).toEqual(await found(jane));
   expect((await api('reader', 'POST', '/pages/search', { page_type: 'person', criteria: [{ term: 'jane@example.com', path: 'email[*].email' }] }, token)).status).toBe(403);
   await lookup('stranger@example.com', {}, token);
   const rows = await audits();
@@ -199,7 +203,7 @@ it('is audited without the address, and capped apart for the plugin and each use
   expect(await lookup('jane@example.com')).toEqual({ status: 429, body: { error: 'lookup_limited' } });
   // Naming a user without proof does not open their allowance; a signed-in one keeps theirs.
   expect((await lookup('jane@example.com', {}, { 'x-acting-user-id': String(VIEWER) })).status).toBe(429);
-  expect(await lookup('jane@example.com', {}, token)).toEqual({ status: 200, body: { ids: [jane] } });
+  expect(await lookup('jane@example.com', {}, token)).toEqual({ status: 200, body: await found(jane) });
   await env.DB.prepare("UPDATE settings SET value = json_set(value, '$.hour', '2000-01-01T00') WHERE key LIKE 'plugin.email-lookup.%'").run();
   expect((await lookup('jane@example.com')).status).toBe(200);
 });

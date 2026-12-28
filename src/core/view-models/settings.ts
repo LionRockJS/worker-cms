@@ -62,6 +62,8 @@ export interface SystemSettingsIconOption {
 
 export async function systemSettingsPage(views: Fetcher, opts: BaseTemplateProps & {
   hasI18nFeature?: boolean;
+  /** Props for the sections that features add to this screen. */
+  featureProps?: Record<string, unknown>;
   appName: string;
   appIcon: string;
   primaryColor: string;
@@ -84,6 +86,7 @@ export async function systemSettingsPage(views: Fetcher, opts: BaseTemplateProps
   errorKey?: string;
 }): Promise<string> {
   const body = await renderView(views, '/templates/menu-settings.json', {
+    ...opts.featureProps,
     hasI18nFeature: !!opts.hasI18nFeature,
     appName: opts.appName,
     appIcon: opts.appIcon,

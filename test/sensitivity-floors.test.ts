@@ -170,6 +170,22 @@ it.each(['pull', 'ingest'])('preserves actual published-only taxonomy sensitivit
   expect((await publishPageToTargets(env, page!.id, actor))?.refused).toBe(true);
 });
 
+it('pulls a page under the draft with the uuid of its published parent', async () => {
+  await env.DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (7040, 'unrelated-draft', 'Unrelated', 'unrelated-draft', 'article', '{}'), (7041, 'pulled-parent', 'Parent', 'pulled-parent', 'article', '{}')").run();
+  // The published parent has the id of the unrelated draft; the second child names a parent nobody has.
+  await env.PUBLISHED_DB.prepare(`INSERT INTO pages (id, uuid, name, slug, page_type, lect, page_id, parent_uuid) VALUES
+    (7040, 'pulled-parent', 'Parent', 'pulled-parent', 'article', '{}', NULL, NULL), (-7031, 'pulled-child', 'Child', 'pulled-child', 'article', '{}', 7040, NULL),
+    (-7032, 'pulled-orphan', 'Orphan', 'pulled-orphan', 'article', '{}', 7040, 'elsewhere')`).run();
+  try {
+    for (const uuid of ['pulled-child', 'pulled-orphan']) expect((await admin(`/pages/pull/${uuid}`, new URLSearchParams())).status).toBe(302);
+    expect((await env.DB.prepare("SELECT uuid, page_id, parent_uuid FROM pages WHERE uuid IN ('pulled-child', 'pulled-orphan') ORDER BY uuid").all()).results)
+      .toEqual([{ uuid: 'pulled-child', page_id: 7041, parent_uuid: 'pulled-parent' }, { uuid: 'pulled-orphan', page_id: null, parent_uuid: 'elsewhere' }]);
+  } finally {
+    await env.PUBLISHED_DB.prepare("DELETE FROM pages WHERE uuid LIKE 'pulled-%'").run();
+    await env.DB.prepare("DELETE FROM pages WHERE uuid LIKE 'pulled-%' OR uuid = 'unrelated-draft'").run();
+  }
+});
+
 async function registerCopyPlugin() {
   await env.DB.prepare("INSERT INTO plugins (label, url, enabled, secret) VALUES ('Floor copy', 'https://floor-copy.local', 1, 'floor-copy-secret')").run();
   __injectPluginFetcher('https://floor-copy.local', { fetch: async (input: RequestInfo | URL) => {

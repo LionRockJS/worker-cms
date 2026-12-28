@@ -111,6 +111,10 @@ registerCoreExtensions({
     return (await typeRules(env)).sensitiveFields;
   },
 
+  async submissionTypes(env: Env): Promise<string[]> {
+    return (await getPlugins(env)).flatMap((plugin) => plugin.manifest.contentTypes?.submissionTypes ?? []);
+  },
+
   async notifyPageEvent(env, user: JWTPayload | undefined, event, pages, actor): Promise<void> {
     await deliverHooks(env, user, event, pages, actor);
   },
