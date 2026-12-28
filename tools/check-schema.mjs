@@ -14,7 +14,8 @@
 //   node tools/check-schema.mjs --file <schema.sql> [--db private|published]
 // --file checks a schema dump instead, e.g. `wrangler d1 export --no-data`.
 // Exit 1 when a table, column, index, view or trigger the code expects is
-// missing or different. Objects only the database has are reported, not fatal.
+// missing or different. Objects only the database has, and the upgrade drill's
+// KNOWN_DIFFERENCES, are reported, not fatal.
 // A remote check names its target explicitly and is recorded in
 // .audit/privileged-utilities.jsonl (tools/privileged-utility.mjs; A.8.18).
 // ============================================================
@@ -24,7 +25,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describeTarget, resolveTarget, withUtilityRecord } from './privileged-utility.mjs';
-import { DATABASES, applyFile, compare, filesNow, freshDatabase, isNumbered, snapshot } from './check-upgrade-path.mjs';
+import { DATABASES, KNOWN_DIFFERENCES, applyFile, compare, filesNow, freshDatabase, isNumbered, snapshot } from './check-upgrade-path.mjs';
 
 const rootDir = fileURLToPath(new URL('..', import.meta.url));
 const BINDINGS = { DB: 'private', PUBLISHED_DB: 'published' };
@@ -59,7 +60,8 @@ export function d1Databases(configText) {
   });
 }
 
-/** Differences from a fresh install: `problems` break the code, `extra` is only in the database. */
+/** Differences from a fresh install: `problems` break the code, `known` ones are
+ *  accepted by the upgrade drill too, `extra` is only in the database. */
 export function checkSchema(kind, schemaSql) {
   const deployed = freshDatabase();
   applyFile(deployed, 'deployed schema', schemaSql);
@@ -69,8 +71,11 @@ export function checkSchema(kind, schemaSql) {
     applyFile(fresh, `${dir}/${name}`, readFileSync(path.join(rootDir, dir, name), 'utf8'));
   }
   const { errors, warnings } = compare(snapshot(deployed), snapshot(fresh), 'in the database');
+  const known = KNOWN_DIFFERENCES[kind];
+  const isKnown = (error) => known.has(error.replace('in the database', 'after upgrade'));
   return {
-    problems: errors.filter((error) => !error.includes('exists only')),
+    problems: errors.filter((error) => !error.includes('exists only') && !isKnown(error)),
+    known: errors.filter(isKnown),
     extra: errors.filter((error) => error.includes('exists only')),
     warnings,
   };
@@ -83,9 +88,10 @@ function remoteSchema(args, database) {
   return rows.map((row) => `${row.sql};`).join('\n');
 }
 
-function report(label, { problems, extra, warnings }) {
+function report(label, { problems, known, extra, warnings }) {
   console.log(`\n[${label}] ${problems.length ? `${problems.length} problem(s): the code needs what is missing` : 'matches this clone\'s baseline'}`);
   for (const problem of problems) console.log(`  MISSING/DIFFERENT ${problem}`);
+  for (const difference of known) console.log(`  KNOWN ${difference}`);
   for (const item of extra) console.log(`  EXTRA ${item}`);
   for (const warning of warnings) console.log(`  REVIEW ${warning}`);
   return problems.length > 0;

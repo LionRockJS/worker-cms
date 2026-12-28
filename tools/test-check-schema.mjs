@@ -32,6 +32,16 @@ test('a database built from the baseline matches; a missing column fails and an 
   assert.deepEqual(result.extra, ['table live_pages exists only in the database']);
 });
 
+test('the legacy users constraints that the upgrade drill accepts do not fail', () => {
+  const fresh = baseline('migrations');
+  const legacy = fresh.replace('    oauth_id TEXT UNIQUE,', '    oauth_id TEXT UNIQUE NOT NULL,')
+    .replace('CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);', '');
+  assert.equal(legacy.length, fresh.length + ' NOT NULL'.length - 'CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);'.length);
+  const result = checkSchema('private', legacy);
+  assert.deepEqual(result.problems, []);
+  assert.equal(result.known.length, 2);
+});
+
 test('deploy hands its wrangler config to the schema check', () => {
   assert.deepEqual(configArgs(['-c', 'wrangler.production.toml', '--dry-run']), ['-c', 'wrangler.production.toml']);
   assert.deepEqual(configArgs(['--config=wrangler.eventuai.toml']), ['-c', 'wrangler.eventuai.toml']);

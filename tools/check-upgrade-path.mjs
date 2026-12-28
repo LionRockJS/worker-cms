@@ -42,7 +42,7 @@ const DATABASES = {
 // Differences a numbered migration deliberately does not close, matched
 // exactly so any other drift on the same objects still fails. Each is
 // resolved another way, named in its reason.
-const KNOWN_DIFFERENCES = {
+export const KNOWN_DIFFERENCES = {
   private: new Map([
     // docs/sub-account-plan.md: a fresh database lets family members share an
     // email and have no OAuth ID; an older one keeps both constraints (its
