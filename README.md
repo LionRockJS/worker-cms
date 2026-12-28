@@ -1809,10 +1809,10 @@ deletion remove the page from every target the same way. See
 [Publish targets](#publish-targets).
 
 The default `d1` target upserts the snapshot into `PUBLISHED_DB.pages` by
-`uuid`, preserving the draft page's numeric `id`, and replaces its `page_tags`
-links; un-publish deletes both. The same write also upserts the tags that page
-uses into `PUBLISHED_DB.tags`, under the CMS's own tag ids — a published
-`page_tags.tag_id` only resolves because both databases agree on the id. Tag
+`uuid` and replaces its `page_tags` links; un-publish deletes both. The same
+write also upserts the tags that page uses into `PUBLISHED_DB.tags`, by `uuid`
+too. The published database gives its rows ids of their own: an id is never the
+one of the draft, and must not be carried from one database to the other. Tag
 edits push on their own too, so a rename reaches readers without republishing
 every page that carries the tag, and a tag delete removes the catalogue row
 along with its links.

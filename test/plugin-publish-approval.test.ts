@@ -38,7 +38,7 @@ const trigger = () => worker.fetch(new Request('http://localhost/__cms/pages/pub
 beforeEach(async () => {
   clearManifestCache(); __clearInjectedFetchers(); sent = [];
   await env.DB.batch(['plugins', 'page_tags', 'tags', 'pages', 'data_classes'].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
-  await env.PUBLISHED_DB.prepare('DELETE FROM pages').run();
+  await env.PUBLISHED_DB.batch(['pages', 'tags'].map((table) => env.PUBLISHED_DB.prepare(`DELETE FROM ${table}`)));
   await env.DB.batch([
     env.DB.prepare("INSERT INTO tags (id, name, slug, lect) VALUES (7320, 'News', 'news', ?)").bind(JSON.stringify({ contact_email: 'desk@example.com' })),
     ...[[7311, 'story'], [7312, 'person']].map(([id, type]) => env.DB.prepare(

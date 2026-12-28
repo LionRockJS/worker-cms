@@ -507,7 +507,7 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
   { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;The end is checked first&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-06-01T00:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">&quot;2026-04-01T00:00&quot;</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;ended&quot;</i> },
   { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An unreadable bound is ignored&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;soon&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;live&quot;</i> }
 ]</code></pre></div>
-<p>寫入頁面（第 <a href="#8-已發佈資料庫">8</a> 及 <a href="#9-已發佈檔案">9</a> 節）。<em>此例子尚未屬於本協定。</em> 它顯示 Worker CMS 目前的做法，以 id 代替 uuid，見附錄 C。由發佈庫設定的時間，以及連結的 id，均已略去：</p>
+<p>寫入頁面（第 <a href="#8-已發佈資料庫">8</a> 及 <a href="#9-已發佈檔案">9</a> 節）。<em>此例子尚未屬於本協定。</em> <code>database</code> 之下仍顯示快照的 id，但資料庫會自行給予 id（第 <a href="#82-寫入">8.2</a> 節）。由發佈庫設定的時間，以及連結的 id，均已略去：</p>
 <div class="code"><pre tabindex="0"><code class="json">{
   <i class="k">&quot;snapshot&quot;</i>: {
     <i class="k">&quot;page&quot;</i>: {
@@ -629,12 +629,10 @@ h1,h2,h3,.arch b{letter-spacing:0}em{font-style:normal}
 <p>它尚未遵從以下各點：</p>
 <ul>
 <li>無法查詢插件目標持有甚麼內容，因此插件目標所遺漏的撤回不會自動重複，而要等待管理員處理（第 <a href="#6-撤回">6</a> 節）。</li>
-<li>它仍在自己的資料庫以外使用 id。發佈庫的列採用草稿的 <code>id</code>，而 <code>page_id</code> 及 <code>parent_tag</code> 亦與草稿相同。指標則按儲存時的樣子傳送（第 <a href="#4-快照">4</a>、<a href="#81-資料表">8.1</a> 及 <a href="#9-已發佈檔案">9</a> 節）。</li>
+<li>它仍可能傳送草稿的 id：頁面檔案中的 <code>tag_id</code>，以及沒有頁面使用該 id 的指標（第 <a href="#4-快照">4</a> 及 <a href="#9-已發佈檔案">9</a> 節）。</li>
 <li>除了提交內容類型的列外，它亦把每一列 <code>id</code> 為負數的列視為提交內容，不論其類型為何（第 <a href="#11-提交內容">11</a> 節）。較舊的網站會寫入這樣的 <code>id</code>。</li>
 <li>它容許使用者建立及複製屬於提交內容類型的頁面，但不會發佈它們（第 <a href="#11-提交內容">11</a> 節）。</li>
-<li>它會複製 <code>creator</code> 及 <code>editors</code>（第 <a href="#81-資料表">8.1</a> 節）。</li>
-<li>它不支援多個 CMS（第 <a href="#83-多個-cms">8.3</a> 節）。它只能發佈到一個資料庫。</li>
-<li>在任何資料庫中，它都會取代 id 或 slug 相同的標籤，即使該資料庫是另一個 CMS 的工作資料庫（第 <a href="#82-寫入">8.2</a> 節）。該 CMS 的標籤便會遺失。</li>
+<li>它未完全支援多個 CMS（第 <a href="#83-多個-cms">8.3</a> 節）。它只能發佈到一個資料庫。</li>
 </ul>
 </main>
 </div>

@@ -13,7 +13,7 @@ export interface ExternalOperation {
   id: string;
   kind: string;
   destination: string;
-  /** Page UUIDs or tag ids, never content. */
+  /** Page or tag uuids, never content. Older tag operations hold draft ids. */
   targets: string[];
   actor: { userId: string | null; via: string | null };
   dataClass: string;

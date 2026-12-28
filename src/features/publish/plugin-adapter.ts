@@ -49,7 +49,7 @@ export function pluginAdapter(plugin: PublishPluginTarget): PublishAdapter {
       await post(plugin, 'tags', { tags }, context, true);
     },
 
-    async removeTag(tagId: number, context?: PublishContext, uuid?: string): Promise<void> {
+    async removeTag(tagId: number | null, context?: PublishContext, uuid?: string): Promise<void> {
       await post(plugin, 'remove-tag', { tagId, uuid }, context, true);
     },
   };

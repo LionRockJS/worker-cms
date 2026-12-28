@@ -9,6 +9,7 @@ let cookie='';let counter=0;
 const fault='taxonomy_evidence_fault';
 beforeEach(async()=>{
   await env.DB.prepare(`DROP TRIGGER IF EXISTS ${fault}`).run();
+  await env.PUBLISHED_DB.prepare('DELETE FROM tags').run();
   for(const table of ['audit_events','data_classes','page_tags','page_versions','pages','trash_page_tags','trash_page_versions','trash_pages','tags','taxonomies','sessions','user_oauth_identities','users','roles','role_permissions'])await env.DB.prepare(`DELETE FROM ${table}`).run();
   cookie=`access_token=${await signJWT({sub:'10000',name:'Private Operator',email:'private-actor@example.invalid',role:'admin',type:'access',exp:Math.floor(Date.now()/1000)+900},env.JWT_SECRET)}`;
   await env.DB.prepare("INSERT INTO taxonomies(id,uuid,name,slug) VALUES (10010,'tax-uuid-old','Private Old Taxonomy','old'),(10011,'tax-uuid-next','Private Next Taxonomy','next')").run();
@@ -100,9 +101,9 @@ it('permits orphaning into an equally protected default taxonomy',async()=>{awai
 it('records exact live/trash removals and child-parent changes on tag deletion',async()=>{
   expect((await call('tagDelete')).status).toBe(302);const detail=JSON.parse(String((await events())[0].detail));expect(detail.removed_live_links).toHaveLength(1);expect(detail.removed_trash_links).toHaveLength(1);expect(detail.cleared_child_ids).toEqual([10021]);expect(await env.DB.prepare('SELECT parent_tag FROM tags WHERE id=10021').first()).toEqual({parent_tag:null});
 });
-it('uses the generated tag id for publication and its UUID for local evidence',async()=>{
+it('uses the UUID of a new tag for publication and for local evidence',async()=>{
   expect((await call('tagCreate')).status).toBe(302);const tag=await env.DB.prepare("SELECT id,uuid FROM tags WHERE slug='created'").first<{id:number;uuid:string}>();expect(tag!.id).toBeGreaterThan(10000);expect((await events())[0].target_id).toBe(tag!.uuid);
-  expect(await env.PUBLISHED_DB.prepare('SELECT id FROM tags WHERE id=?').bind(tag!.id).first()).toEqual({id:tag!.id});
+  expect(await env.PUBLISHED_DB.prepare('SELECT slug FROM tags WHERE uuid=?').bind(tag!.uuid).first()).toEqual({slug:'created'});
 });
 it('keeps UUID-floor classification after deleting the final live and trash tag links',async()=>{
   await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('page-uuid-live',2),('page-uuid-trash',2)").run();expect((await call('tagDelete')).status).toBe(302);expect((await events())[0].data_class).toBe('phi');expect((await env.DB.prepare('SELECT level FROM page_sensitivity_floors').all()).results).toHaveLength(2);
@@ -160,8 +161,9 @@ it('does not create an invalid empty policy key when editing a classified taxono
 
 it('allows repeated withdrawal after an uncertain local delete without inventing a second mutation',async()=>{
   expect((await call('tagDelete',{DB:race(async()=>{},true)})).status).toBe(503);expect(await events()).toHaveLength(1);
-  let calls=0;const published={withSession:()=>published,prepare:(sql:string)=>{calls++;return env.PUBLISHED_DB.prepare(sql);},batch:env.PUBLISHED_DB.batch.bind(env.PUBLISHED_DB)};
-  expect((await call('tagDelete',{PUBLISHED_DB:published as Env['PUBLISHED_DB']})).status).toBe(302);expect(calls).toBeGreaterThan(0);expect(await events()).toHaveLength(1);
+  await env.PUBLISHED_DB.prepare("INSERT INTO tags(id,uuid,name,slug) VALUES (5,'tag-uuid-target','Private Target','private-target'),(10020,'tag-uuid-foreign','Foreign','foreign')").run();
+  expect((await call('tagDelete')).status).toBe(302);expect(await events()).toHaveLength(1);
+  expect((await env.PUBLISHED_DB.prepare('SELECT uuid FROM tags').all()).results).toEqual([{uuid:'tag-uuid-foreign'}]);
 });
 
 it('guards the edited body while avoiding unrelated body snapshots',async()=>{

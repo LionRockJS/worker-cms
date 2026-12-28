@@ -186,6 +186,7 @@ export async function applyBulkPageAction(
       userId: user.sub, roles: user.role, sessionSid: user.sid ?? null, via: null,
     }, context.job?.authorizePublication);
     outcome.failures.forEach((target) => failedTargets.add(target));
+    if (outcome.conflict) failedTargets.add(outcome.conflict);
     succeeded.push(...outcome.published);
     updated += outcome.published.length;
     refused += pages.length - outcome.published.length;

@@ -33,6 +33,9 @@ export interface PublishOutcome {
   targets: string[];
   /** Target ids whose publish/unpublish threw. */
   failures: string[];
+  /** Two tags with one slug: why the target that keeps a tag catalogue is in
+   *  `failures`. Names both tags, for the user. */
+  conflict?: string;
   /** Containment proceeded with incomplete audit evidence for these targets. */
   auditFailures?: string[];
   /**
@@ -52,6 +55,8 @@ export interface PublishOutcome {
 export interface BulkPublishOutcome {
   targets: string[];
   failures: string[];
+  /** See PublishOutcome. */
+  conflict?: string;
   /** Pages handed to a target, in input order. A page no target may receive is
    *  in neither this list nor `refused`. */
   published: Page[];
@@ -99,7 +104,7 @@ export interface PublicationService {
   unpublishPagesFromTargets(env: Env, pages: Array<{ uuid: string; submission_origin?: number | boolean }>, actor?: AuditActor, beforeDispatch?: (uuids: string[]) => Promise<void>): Promise<BulkUnpublishOutcome>;
   publishTagToTargets(env: Env, tagId: number, actor?: AuditActor): Promise<PublishOutcome>;
   publishTagsToTargets(env: Env, tagIds?: number[], actor?: AuditActor): Promise<PublishOutcome & { count: number; refusedCount?: number }>;
-  removeTagFromTargets(env: Env, tagId: number, actor?: AuditActor, scope?: undefined, uuid?: string): Promise<PublishOutcome>;
+  removeTagFromTargets(env: Env, tagId: number | null, actor?: AuditActor, scope?: undefined, uuid?: string): Promise<PublishOutcome>;
   isD1Live(env: Env, uuid: string): Promise<boolean>;
   annotateDraftPages(env: Env, pages: Page[], now?: Date): Promise<DraftPublicationRow[]>;
   editorPublicationState(env: Env, page: Page, versions: PromiseLike<{ results: PageVersion[] }>): Promise<EditorPublicationState>;

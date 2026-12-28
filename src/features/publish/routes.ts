@@ -9,7 +9,7 @@ import { requirePermission } from '../../core/auth/access/guards';
 import { requireAdminFormToken } from '../../core/http/admin-form-token';
 import { contextActor } from '../../core/compliance/audit/envelope';
 import { logAudit } from '../../core/compliance/audit/writers';
-import { publishFlash, publishPageToTargets, publishTagsToTargets, unpublishPageFromTargets } from './index';
+import { describeFailures, publishFlash, publishPageToTargets, publishTagsToTargets, unpublishPageFromTargets } from './index';
 import { pullPublishedPageToDraft } from './pull';
 import { contentMutationUnavailable } from '../../core/compliance/evidence/pages/draft-content';
 import { RegulatedWritesUnavailableError } from '../../core/compliance/regulated/writes';
@@ -330,7 +330,7 @@ publishRoutes.post('/tags/sync-published', requirePermission('tag:write'), async
   const error = outcome.refusedReason === 'writes_unavailable' ? 'Publication is unavailable while regulated writes are contained'
     : outcome.refusedReason === 'classification_unavailable' ? 'Tag classification unavailable'
     : outcome.refusedCount ? `${outcome.refusedCount} regulated tags withheld`
-    : outcome.failures.join(',');
+    : describeFailures(outcome);
   const status = error ? await notice(c, error, 'error') : `synced=${outcome.count}`;
   return c.redirect(`/admin/tags?${status}`);
 });

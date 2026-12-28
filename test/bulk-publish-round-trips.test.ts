@@ -76,7 +76,7 @@ async function cleanup(): Promise<void> {
   await env.PUBLISHED_DB.prepare(`DELETE FROM pages WHERE slug LIKE '${SLUG_PREFIX}%'`).run();
   await env.DB.prepare(`DELETE FROM pages WHERE slug LIKE '${SLUG_PREFIX}%'`).run();
   await env.DB.prepare('DELETE FROM tags WHERE id = 7401').run();
-  await env.PUBLISHED_DB.prepare('DELETE FROM tags WHERE id = 7401').run();
+  await env.PUBLISHED_DB.prepare("DELETE FROM tags WHERE slug = 'bulk-shared'").run();
 }
 
 beforeEach(async () => {
@@ -156,21 +156,19 @@ describe('bulk publish results', () => {
       const live = await env.PUBLISHED_DB.prepare('SELECT * FROM pages WHERE uuid = ?')
         .bind(page.uuid)
         .first<Page>();
-      expect(live?.id).toBe(page.id);
       expect(live?.name).toBe(page.name);
       expect(live?.lect).toBe(page.lect);
 
-      const links = await env.PUBLISHED_DB.prepare('SELECT tag_id FROM page_tags WHERE page_id = ?')
-        .bind(page.id)
-        .all<{ tag_id: number }>();
-      expect(links.results.map((row) => row.tag_id)).toEqual([7401]);
+      const links = await env.PUBLISHED_DB.prepare('SELECT t.slug FROM page_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.page_id = ?')
+        .bind(live!.id)
+        .all<{ slug: string }>();
+      expect(links.results).toEqual([{ slug: 'bulk-shared' }]);
     }
 
     // The catalogue row every one of those links points at is written once,
-    // not once per page, and carries the CMS's own id.
-    const catalogue = await env.PUBLISHED_DB.prepare('SELECT id, name, slug FROM tags WHERE id = 7401')
-      .all<{ id: number; name: string; slug: string }>();
-    expect(catalogue.results).toEqual([{ id: 7401, name: 'Shared', slug: 'bulk-shared' }]);
+    // not once per page.
+    const catalogue = await env.PUBLISHED_DB.prepare("SELECT name FROM tags WHERE slug = 'bulk-shared'").all();
+    expect(catalogue.results).toEqual([{ name: 'Shared' }]);
   });
 
   it('republishing a slice replaces links rather than duplicating them', async () => {
@@ -183,8 +181,8 @@ describe('bulk publish results', () => {
     await publishPagesToTargets(env as unknown as Env, pages);
 
     const links = await env.PUBLISHED_DB.prepare(
-      `SELECT COUNT(*) AS n FROM page_tags WHERE page_id IN (${pages.map(() => '?').join(',')})`,
-    ).bind(...pages.map((page) => page.id)).first<{ n: number }>();
+      `SELECT COUNT(*) AS n FROM page_tags WHERE page_id IN (SELECT id FROM pages WHERE uuid IN (${pages.map(() => '?').join(',')}))`,
+    ).bind(...pages.map((page) => page.uuid)).first<{ n: number }>();
     expect(links?.n).toBe(3);
   });
 

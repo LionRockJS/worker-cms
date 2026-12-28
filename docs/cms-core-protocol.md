@@ -792,5 +792,3 @@ Merging (section 7). Each case merges `incoming` into `stored`:
 It does not yet follow these points:
 
 - Its editor writes ids into pointers (5.1).
-- In what it publishes it still uses the ids of its drafts. The publish protocol
-  lists this in its Appendix C.

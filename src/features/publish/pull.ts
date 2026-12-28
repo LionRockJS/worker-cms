@@ -19,7 +19,7 @@ import { reindexAfterWrite } from '../../core/search/blind-index';
 const pageFields = ['uuid', 'created_at', 'updated_at', 'name', 'slug', 'weight', 'start', 'end', 'timezone',
   'page_type', 'lect', 'page_id', 'parent_uuid', 'creator', 'editors'] as const;
 const draftPageId = '(SELECT id FROM pages WHERE uuid = ?)';
-type PublishedLink = Pick<PageTag, 'uuid' | 'tag_id'> & { weight: number | null; taxonomy_slug: string | null };
+type PublishedLink = Pick<PageTag, 'uuid'> & { tag_uuid: string | null; weight: number | null; taxonomy_slug: string | null };
 
 type PullResult = { page: Page; created: true } | { page: Pick<Page, 'id'>; created: false };
 
@@ -49,7 +49,7 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
   // Capture links and their taxonomy provenance in the same source snapshot.
   const source = await publishedDb.prepare(`SELECT p.*, COALESCE(p.parent_uuid,
     (SELECT parent.uuid FROM pages parent WHERE parent.id = p.page_id)) AS known_parent, (SELECT json_group_array(json_object(
-    'uuid', link.uuid, 'tag_id', link.tag_id, 'weight', link.weight, 'taxonomy_slug',
+    'uuid', link.uuid, 'tag_uuid', t.uuid, 'weight', link.weight, 'taxonomy_slug',
     CASE WHEN t.id IS NULL THEN NULL ELSE COALESCE(t.taxonomy_slug, 'default') END))
     FROM (SELECT uuid, tag_id, weight FROM page_tags WHERE page_id = p.id ORDER BY weight, id LIMIT 5001) link
     LEFT JOIN tags t ON t.id = link.tag_id) AS links_json FROM pages p WHERE p.uuid = ?`)
@@ -60,7 +60,7 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
   // them sealed.
   source.lect = await (await LectFieldCrypto.forEnv(env)).seal({ pageType: source.page_type, pageUuid: uuid, lect: source.lect });
   const links = JSON.parse(source.links_json) as PublishedLink[];
-  if (links.length > 5000 || links.some(link => !Number.isSafeInteger(link.tag_id))) throw new Error('Published links require review');
+  if (links.length > 5000) throw new Error('Published links require review');
   const taxonomySlugs = links.every(link => link.taxonomy_slug)
     ? [...new Set(links.map(link => link.taxonomy_slug!))] : undefined;
   const reads = await liveSourceReads(env, { id: 'd1' }, [
@@ -68,15 +68,14 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
   ], actor, 'page.pull-read');
   const evidence = await auditBackgroundReads(env, reads, actor, { exact: true });
 
-  const tagArgs = [json([...new Set(links.map(link => link.tag_id))])];
-  const tagWhere = 'id IN (SELECT value FROM json_each(?))';
-  const tagFields = ['id', 'taxonomy_slug'];
+  const tagArgs = [json([...new Set(links.map(link => link.tag_uuid))])];
+  const tagWhere = 'uuid IN (SELECT value FROM json_each(?))';
+  const tagFields = ['id', 'uuid', 'taxonomy_slug'];
   const parentFields = ['id', 'uuid'];
-  // The id only decides when the published row does not say who the parent is.
-  const parentWhere = `${source.known_parent ? 'uuid' : 'id'} = ? AND uuid <> ?`;
-  const parentArgs = [source.known_parent ?? source.page_id, uuid];
+  const parentWhere = 'uuid = ? AND uuid <> ?';
+  const parentArgs = [source.known_parent, uuid];
   const [tags, parent, floors] = await Promise.all([
-    snapshot<{ id: number; taxonomy_slug: string | null }>(c, 'tags', tagFields, tagWhere, tagArgs),
+    snapshot<{ id: number; uuid: string; taxonomy_slug: string | null }>(c, 'tags', tagFields, tagWhere, tagArgs),
     snapshot<{ id: number; uuid: string }>(c, 'pages', parentFields, parentWhere, parentArgs),
     snapshot<{ level: number }>(c, 'page_sensitivity_floors', ['level'], 'uuid = ?', [uuid]),
   ]);
@@ -94,7 +93,12 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
   const parentId = parent[0]?.id ?? null;
   const draft = { ...source, page_id: parentId, parent_uuid: parent[0]?.uuid ?? source.known_parent };
   const values = pageFields.map(field => draft[field]);
-  const plannedLinks = links.map(({ uuid, tag_id, weight }) => ({ uuid, tag_id, weight }));
+  // A tag that these drafts do not have, such as one of another CMS, is left out.
+  const tagIds = new Map(tags.map(tag => [tag.uuid, tag.id]));
+  const plannedLinks = links.flatMap(({ uuid, tag_uuid, weight }) => {
+    const tag_id = tagIds.get(tag_uuid ?? '');
+    return tag_id === undefined ? [] : [{ uuid, tag_id, weight }];
+  });
   const linkManifest = json(plannedLinks);
   const versionUuid = crypto.randomUUID();
   const receipt = mutationAuditEvidence(c, { action: 'page.pull', entityType: 'page', entityId: uuid,

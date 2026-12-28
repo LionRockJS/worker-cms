@@ -122,7 +122,10 @@ export async function deleteTag(c:AppContext,id:number):Promise<string|undefined
         s.taxRows,s.links.filter(l=>l.tag_id!==id),s.trashLinks.filter(l=>l.tag_id!==id)),
     };
   });
-  return removedTag;
+  // Asked again after an answer that was lost: the tag is gone, and its uuid,
+  // which withdraws the published copy, is only in the evidence of that delete.
+  return removedTag??(await c.env.DB.prepare(`SELECT target_id FROM audit_events
+    WHERE action='tag.delete' AND outcome='success' AND json_extract(detail,'$.tag_id')=? ORDER BY seq DESC LIMIT 1`).bind(id).first<{target_id:string}>())?.target_id;
 }
 
 export async function saveTaxonomy(c:AppContext,values:Pick<Taxonomy,'name'|'slug'>,before?:Taxonomy):Promise<number[]> {

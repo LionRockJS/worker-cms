@@ -15,6 +15,7 @@ const PLUGIN_SECRET = 'test-plugin-secret-value';
 const CURSOR_KEY = 'submissions.ingest.cursor';
 
 const GUEST_ID = 77001;
+const LIVE_GUEST_ID = 41;
 const EVENT_ID = 77002;
 
 interface LiveSubmissionSeed {
@@ -119,13 +120,15 @@ afterEach(async () => {
 describe('ingestSubmissions', () => {
   it('pulls a live-only page of any type into draft as a submission', async () => {
     await registerHookPlugin();
-    await seedDraftPage(GUEST_ID, 'guest');
+    // The guest has another id among the drafts. An older site writes only the published one.
+    await seedDraftPage(GUEST_ID, 'guest', 'facade01-0001-4001-8001-0000000000aa');
+    await env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type) VALUES (?, 'facade01-0001-4001-8001-0000000000aa', 'Guest', 'guest', 'guest')").bind(LIVE_GUEST_ID).run();
     await seedLiveSubmission({
       id: -100001,
       uuid: 'facade01-0001-4001-8001-000000000001',
       created_at: '2026-07-07 10:00:00',
       page_type: 'contact_request',
-      page_id: GUEST_ID,
+      page_id: LIVE_GUEST_ID,
       lect: { _type: 'contact_request', status: 'new', message: 'Hello' },
     });
 

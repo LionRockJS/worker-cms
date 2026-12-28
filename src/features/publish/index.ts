@@ -23,11 +23,12 @@ import type {
   PublishedTag,
 } from '../../contracts/publish';
 import type { PublishOutcome, BulkPublishOutcome, BulkUnpublishOutcome, PublishRefusal } from '../publication';
-import { d1Adapter } from './d1';
+import { d1Adapter, TagSlugConflictError } from './d1';
 import { coreExtensions } from '../../core/extensions';
 import { maskLectContactFields } from '../../core/render/privacy';
 import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { pluginAdapter } from './plugin-adapter';
+import { pointerNames, pointersToUuids } from './pointers';
 import { r2Adapter } from './r2';
 import { isSubmissionMirror, submissionMirrorIds } from './submission-mirrors';
 import { publishedPageKeys, publishLectRules, publishProjector, sealedFields, type PublishLectRules, type SealedFields } from './projection';
@@ -118,10 +119,13 @@ async function buildSnapshots(env: Env, pages: Page[], fields: SealedFields, rul
   const lects = await crypto.sealMany(clear.map((page) => ({ pageType: page.page_type, pageUuid: page.uuid, lect: page.lect })));
   const sealed = new Map(clear.map((page, index) => [page.id, lects[index]]));
 
+  const projected = pages.map((page) => project({ page_type: page.page_type, lect: sealed.get(page.id) ?? page.lect }));
+  const names = await pointerNames(env.DB, projected);
+
   // The W4b R5 marker is bookkeeping for this database, not content: it never
   // travels, so approved snapshot shapes stay as they are.
-  return pages.map(({ last_operation_id: _marker, ...page }) => ({
-    page: { ...page, lect: project({ page_type: page.page_type, lect: sealed.get(page.id) ?? page.lect }) },
+  return pages.map(({ last_operation_id: _marker, ...page }, index) => ({
+    page: { ...page, lect: pointersToUuids(projected[index], names) },
     ...(tagsByPage.get(page.id) ?? { tags: [], tagCatalogue: [] }),
     publishedAt,
   }));
@@ -146,7 +150,7 @@ interface SnapshotTags {
  * Tag links per page, plus the catalogue rows behind them so a target that
  * stores tags separately can upsert the pair in one publish. Both come from one
  * read: `tags` is the link list every target already receives, `tagCatalogue`
- * is the distinct tag rows, keyed by the same ids `DB.tags` uses.
+ * is the distinct tag rows.
  *
  * Pages with no tags are absent from the map; callers default them to empty.
  */
@@ -190,8 +194,8 @@ async function readSnapshotTags(
     } catch (error) {
       // A tags table predating weight / taxonomy_slug / parent_tag / lect — the
       // legacy shape the tags admin probes for — cannot answer that query at all.
-      // Publish the links it has always published; the catalogue for those tags
-      // then arrives on the next tag edit or from Admin → Tags → Sync published.
+      // Send the links alone. A target that keeps a catalogue needs the tags
+      // from a tag edit or from Admin → Tags → Sync published first.
       console.error('Publish: tag catalogue unavailable for this schema', error);
       const links = await env.DB.prepare(tagLinksSql(placeholders))
         .bind(...chunk)
@@ -238,6 +242,13 @@ async function readSnapshotTags(
   return byPage;
 }
 
+/** The message for the user when a target refused a tag's slug. */
+const slugConflict = (results: PromiseSettledResult<unknown>[]): { conflict?: string } => {
+  const error = results.flatMap((result) => result.status === 'rejected' ? [result.reason] : [])
+    .find((reason) => reason instanceof TagSlugConflictError);
+  return error ? { conflict: error.message } : {};
+};
+
 async function runOnAll(
   adapters: PublishAdapter[],
   run: (adapter: PublishAdapter) => Promise<void>,
@@ -250,7 +261,7 @@ async function runOnAll(
       console.error(`Publish target ${adapters[index].id} failed:`, result.reason);
     }
   });
-  return { targets: adapters.map((adapter) => adapter.id), failures };
+  return { targets: adapters.map((adapter) => adapter.id), failures, ...slugConflict(results) };
 }
 
 /** Publishes a draft page to every configured target. Null when a missing draft
@@ -359,7 +370,7 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
 
   // A page no approved target takes was not published anywhere.
   const published = publishable.filter((page) => adapters.some((adapter) => takes(adapter, page)));
-  return { targets, failures, published, ...refusals };
+  return { targets, failures, published, ...refusals, ...slugConflict(results) };
 }
 
 /**
@@ -437,12 +448,13 @@ export async function unpublishPagesFromTargets(
 }
 
 /** Drops a deleted tag from targets that support it (best effort elsewhere). */
-export async function removeTagFromTargets(env: Env, tagId: number, actor?: AuditActor, scope?: OperationScope, uuid?: string): Promise<PublishOutcome> {
+export async function removeTagFromTargets(env: Env, tagId: number | null, actor?: AuditActor, scope?: OperationScope, uuid?: string): Promise<PublishOutcome> {
   const adapters = scoped(await getPublishAdapters(env), scope).filter((adapter) => adapter.removeTag);
   const auditFailures = new Set<string>();
+  const target = [uuid ?? String(tagId)];
   let metadata: Promise<WithdrawalRead[]> | undefined;
   const outcome = await runOnAll(adapters, async (adapter) => {
-    const intent = await auditWithdrawal(env, adapter, 'remove-tag', [String(tagId)], () => metadata ??= withdrawalReads(env, 'remove-tag', [String(tagId)]), actor, scope?.operationId);
+    const intent = await auditWithdrawal(env, adapter, 'remove-tag', target, () => metadata ??= withdrawalReads(env, 'remove-tag', target), actor, scope?.operationId);
     if (!intent.audited) auditFailures.add(adapter.id);
     const recorded = await sendPublicationDelivery(env, intent.delivery, () => adapter.removeTag!(tagId, { operationId: intent.delivery.id }, uuid));
     if (!recorded) auditFailures.add(adapter.id);
@@ -586,7 +598,7 @@ export async function listLiveByTypes(env: Env, pageTypes: string[], actor?: Aud
 /** Human-readable flash fragment for a partially failed publish. */
 export function describeFailures(outcome: PublishOutcome): string | null {
   if (!outcome.failures.length) return null;
-  return outcome.failures.join(', ');
+  return outcome.failures.join(', ') + (outcome.conflict ? ` (${outcome.conflict})` : '');
 }
 
 /** Flash after an individual publish request. */
@@ -607,5 +619,6 @@ export function publishFlash(outcome: PublishOutcome): string {
   if (outcome.refused) return 'Submission pages cannot be published — they mirror source data from the published database';
   const failed = describeFailures(outcome);
   if (!failed) return 'Page published successfully';
+  if (outcome.conflict && outcome.failures.length === outcome.targets.length) return `Page not published: ${outcome.conflict}`;
   return `Page published, but these targets failed: ${failed}`;
 }

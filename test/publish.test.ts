@@ -6,7 +6,9 @@ import { pluginAdapter } from '../src/features/publish/plugin-adapter';
 import {
   getPublishAdapters,
   liveMapForDraftPages,
+  publishFlash,
   publishPageToTargets,
+  publishPagesToTargets,
   publishTagToTargets,
   publishTagsToTargets,
   unpublishPageFromTargets,
@@ -36,6 +38,10 @@ const PAGE: Page = {
   editors: null,
 };
 
+/** The id that the published database gave to a page or tag. */
+const liveId = async (table: 'pages' | 'tags', uuid: string) =>
+  (await env.PUBLISHED_DB.prepare(`SELECT id FROM ${table} WHERE uuid = ?`).bind(uuid).first<{ id: number }>())?.id;
+
 const NEWS_TAG: PublishedTag = {
   id: 42,
   uuid: 'cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee',
@@ -63,7 +69,7 @@ async function cleanup(): Promise<void> {
   await env.DB.prepare('DELETE FROM page_tags WHERE page_id = ?').bind(PAGE.id).run();
   await env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(PAGE.id).run();
   await env.DB.prepare('DELETE FROM tags WHERE id IN (42, 43)').run();
-  await env.PUBLISHED_DB.prepare('DELETE FROM tags WHERE id IN (42, 43)').run();
+  await env.PUBLISHED_DB.prepare('DELETE FROM tags').run();
   const live = await env.PUBLISHED_DB.prepare('SELECT id FROM pages WHERE uuid = ?')
     .bind(PAGE.uuid)
     .first<{ id: number }>();
@@ -90,8 +96,9 @@ describe('d1 adapter', () => {
     const live = await env.PUBLISHED_DB.prepare('SELECT * FROM pages WHERE uuid = ?')
       .bind(PAGE.uuid)
       .first<Page>();
-    expect(live?.id).toBe(PAGE.id);
+    expect(live?.id).not.toBe(PAGE.id);
     expect(live?.name).toBe('Hello');
+    expect(live).toMatchObject({ creator: null, editors: null });
     expect(live?.lect).toBe(PAGE.lect);
 
     const liveTags = await env.PUBLISHED_DB.prepare(
@@ -99,8 +106,7 @@ describe('d1 adapter', () => {
     )
       .bind(PAGE.uuid)
       .all<{ page_id: number; tag_id: number }>();
-    expect(liveTags.results.map((row) => row.tag_id)).toEqual([42]);
-    expect(liveTags.results.map((row) => row.page_id)).toEqual([PAGE.id]);
+    expect(liveTags.results).toEqual([{ page_id: live!.id, tag_id: await liveId('tags', NEWS_TAG.uuid) }]);
 
     expect(await adapter.getLiveLect!(PAGE.uuid)).toBe(PAGE.lect);
     const map = await adapter.liveMap!([PAGE.uuid]);
@@ -108,8 +114,8 @@ describe('d1 adapter', () => {
     const byType = await adapter.listLiveByTypes!(['default']);
     expect(byType.some((row) => row.uuid === PAGE.uuid)).toBe(true);
 
-    await adapter.removeTag!(42);
-    const afterRemove = await env.PUBLISHED_DB.prepare('SELECT COUNT(*) AS n FROM page_tags WHERE tag_id = 42')
+    await adapter.removeTag!(42, undefined, NEWS_TAG.uuid);
+    const afterRemove = await env.PUBLISHED_DB.prepare('SELECT COUNT(*) AS n FROM page_tags')
       .first<{ n: number }>();
     expect(afterRemove?.n).toBe(0);
 
@@ -117,21 +123,21 @@ describe('d1 adapter', () => {
     expect(await adapter.getLiveLect!(PAGE.uuid)).toBeNull();
   });
 
-  it('writes the catalogue rows a published page needs, under the CMS ids', async () => {
+  it('writes the catalogue rows a published page needs', async () => {
     const adapter = d1Adapter(env.PUBLISHED_DB);
     await adapter.publish(snapshotFor(PAGE));
 
-    // The link is only resolvable if the id agrees on both sides, so join the
-    // way a public reader would rather than reading the tag row directly.
+    // Join the way a public reader would rather than reading the tag row directly.
     const resolved = await env.PUBLISHED_DB.prepare(
-      `SELECT t.id, t.uuid, t.name, t.slug FROM page_tags pt
+      `SELECT t.uuid, t.name, t.slug FROM page_tags pt
        JOIN tags t ON t.id = pt.tag_id
-       WHERE pt.page_id = ?`,
+       JOIN pages p ON p.id = pt.page_id
+       WHERE p.uuid = ?`,
     )
-      .bind(PAGE.id)
-      .all<{ id: number; uuid: string; name: string; slug: string }>();
+      .bind(PAGE.uuid)
+      .all<{ uuid: string; name: string; slug: string }>();
     expect(resolved.results).toEqual([
-      { id: NEWS_TAG.id, uuid: NEWS_TAG.uuid, name: 'News', slug: 'news' },
+      { uuid: NEWS_TAG.uuid, name: 'News', slug: 'news' },
     ]);
   });
 
@@ -144,9 +150,8 @@ describe('d1 adapter', () => {
       tagCatalogue: [{ ...NEWS_TAG, name: 'Newsroom' }],
     });
 
-    expect(await env.PUBLISHED_DB.prepare('SELECT id, name FROM tags WHERE uuid = ?')
-      .bind(NEWS_TAG.uuid)
-      .first<{ id: number; name: string }>()).toEqual({ id: 42, name: 'Newsroom' });
+    expect((await env.PUBLISHED_DB.prepare('SELECT uuid, name FROM tags').all()).results)
+      .toEqual([{ uuid: NEWS_TAG.uuid, name: 'Newsroom' }]);
   });
 
   it('publishes an untagged page without touching the catalogue', async () => {
@@ -156,7 +161,7 @@ describe('d1 adapter', () => {
     expect(await env.PUBLISHED_DB.prepare('SELECT name FROM pages WHERE uuid = ?')
       .bind(PAGE.uuid)
       .first<{ name: string }>()).toEqual({ name: 'Hello' });
-    expect(await env.PUBLISHED_DB.prepare('SELECT COUNT(*) AS n FROM tags WHERE id = 42')
+    expect(await env.PUBLISHED_DB.prepare('SELECT COUNT(*) AS n FROM tags')
       .first<{ n: number }>()).toEqual({ n: 0 });
   });
 
@@ -165,9 +170,9 @@ describe('d1 adapter', () => {
     await adapter.publishTags!([NEWS_TAG]);
 
     const joined = await env.PUBLISHED_DB.prepare(
-      `SELECT t.name, t.slug, t.taxonomy_slug, t.weight, t.lect FROM tags t WHERE t.id = ?`,
+      `SELECT t.name, t.slug, t.taxonomy_slug, t.weight, t.lect FROM tags t WHERE t.uuid = ?`,
     )
-      .bind(42)
+      .bind(NEWS_TAG.uuid)
       .first<{ name: string; slug: string; taxonomy_slug: string; weight: number; lect: string }>();
     expect(joined).toEqual({
       name: 'News', slug: 'news', taxonomy_slug: 'category', weight: 3, lect: '{"name":{"en":"News"}}',
@@ -175,51 +180,58 @@ describe('d1 adapter', () => {
 
     // A rename reaches readers without republishing the pages carrying the tag.
     await adapter.publishTags!([{ ...NEWS_TAG, name: 'Newsroom', slug: 'newsroom' }]);
-    const renamed = await env.PUBLISHED_DB.prepare('SELECT name, slug FROM tags WHERE id = ?')
-      .bind(42)
+    const renamed = await env.PUBLISHED_DB.prepare('SELECT name, slug FROM tags')
       .all<{ name: string; slug: string }>();
     expect(renamed.results).toEqual([{ name: 'Newsroom', slug: 'newsroom' }]);
   });
 
-  it('sweeps a stale catalogue row holding the same id or slug under another uuid', async () => {
+  it('stops when another tag has the slug, names both and deletes nothing', async () => {
     const adapter = d1Adapter(env.PUBLISHED_DB);
-    await adapter.publishTags!([{ ...NEWS_TAG, id: 43, uuid: 'stale-tag-uuid', slug: 'news' }]);
+    const other = { ...NEWS_TAG, uuid: 'dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee', name: 'Actualités' };
+    await adapter.publishTags!([other]);
+    const before = (await env.PUBLISHED_DB.prepare('SELECT * FROM tags').all()).results;
 
-    // Same slug, different uuid: without the sweep the upsert would trip the
-    // slug unique constraint instead of replacing the stale mirror.
-    await adapter.publishTags!([NEWS_TAG]);
+    await expect(adapter.publish(snapshotFor(PAGE)))
+      .rejects.toThrow(`the tag "News" (${NEWS_TAG.uuid}) has the slug "news", which the published tag "Actualités" (${other.uuid}) already uses`);
+    await expect(adapter.publishTags!([{ ...NEWS_TAG, slug: 'free' }, { ...NEWS_TAG, uuid: 'third-tag', slug: 'news' }])).rejects.toThrow('third-tag');
+    expect((await env.PUBLISHED_DB.prepare('SELECT * FROM tags').all()).results).toEqual(before);
+    expect(await liveId('pages', PAGE.uuid)).toBeUndefined();
+  });
 
-    const rows = await env.PUBLISHED_DB.prepare('SELECT id, uuid FROM tags WHERE slug = ?')
-      .bind('news')
-      .all<{ id: number; uuid: string }>();
-    expect(rows.results).toEqual([{ id: 42, uuid: NEWS_TAG.uuid }]);
+  it('lets two tags of one publication swap their slugs', async () => {
+    const adapter = d1Adapter(env.PUBLISHED_DB);
+    const sports = { ...NEWS_TAG, id: 43, uuid: 'child-tag-uuid', name: 'Sports', slug: 'sports' };
+    await adapter.publishTags!([NEWS_TAG, sports]);
+    await adapter.publishTags!([{ ...NEWS_TAG, slug: 'sports' }, { ...sports, slug: 'news' }]);
+    expect((await env.PUBLISHED_DB.prepare('SELECT name, slug FROM tags ORDER BY name').all()).results)
+      .toEqual([{ name: 'News', slug: 'sports' }, { name: 'Sports', slug: 'news' }]);
   });
 
   it('removeTag drops the catalogue row, its links, and any child pointer', async () => {
     const adapter = d1Adapter(env.PUBLISHED_DB);
-    await adapter.publish(snapshotFor(PAGE));
-    await adapter.publishTags!([NEWS_TAG, { ...NEWS_TAG, id: 43, uuid: 'child-tag-uuid', slug: 'sports', parent_tag: 42, parent_uuid: NEWS_TAG.uuid }]);
-
-    await adapter.removeTag!(42);
-
-    expect(await env.PUBLISHED_DB.prepare('SELECT COUNT(*) AS n FROM page_tags WHERE tag_id = 42').first<{ n: number }>())
-      .toEqual({ n: 0 });
-    expect(await env.PUBLISHED_DB.prepare('SELECT COUNT(*) AS n FROM tags WHERE id = 42').first<{ n: number }>())
-      .toEqual({ n: 0 });
-    expect(await env.PUBLISHED_DB.prepare('SELECT parent_tag, parent_uuid FROM tags WHERE id = 43').first())
-      .toEqual({ parent_tag: null, parent_uuid: null });
+    const child = { ...NEWS_TAG, id: 43, uuid: 'child-tag-uuid', slug: 'sports', parent_tag: 42, parent_uuid: NEWS_TAG.uuid };
+    const remaining = async () => [
+      (await env.PUBLISHED_DB.prepare('SELECT COUNT(*) AS n FROM page_tags').first<{ n: number }>())!.n,
+      (await env.PUBLISHED_DB.prepare('SELECT uuid, parent_tag, parent_uuid FROM tags').all()).results,
+    ];
+    for (const legacy of [false, true]) {
+      await adapter.publish(snapshotFor(PAGE));
+      await adapter.publishTags!([child]);
+      // A removal stored by an older release knows only the id in this database.
+      if (legacy) await adapter.removeTag!(await liveId('tags', NEWS_TAG.uuid) as number);
+      else await adapter.removeTag!(42, undefined, NEWS_TAG.uuid);
+      expect(await remaining()).toEqual([0, [{ uuid: child.uuid, parent_tag: null, parent_uuid: null }]]);
+    }
   });
 
-  it('publishes the uuid of a parent page and a parent tag', async () => {
+  it('links a parent tag by the ids of this database, whichever arrives first', async () => {
     const adapter = d1Adapter(env.PUBLISHED_DB);
-    await adapter.publishTags!([NEWS_TAG, { ...NEWS_TAG, id: 43, uuid: 'child-tag-uuid', slug: 'sports', parent_tag: 42, parent_uuid: NEWS_TAG.uuid }]);
-    expect(await env.PUBLISHED_DB.prepare('SELECT parent_uuid FROM tags WHERE id = 43').first()).toEqual({ parent_uuid: NEWS_TAG.uuid });
-
-    await adapter.publish(snapshotFor({ ...PAGE, page_id: 77, parent_uuid: 'parent-page-uuid' }));
-    const live = () => env.PUBLISHED_DB.prepare('SELECT page_id, parent_uuid FROM pages WHERE uuid = ?').bind(PAGE.uuid).first();
-    expect(await live()).toEqual({ page_id: 77, parent_uuid: 'parent-page-uuid' });
-    await adapter.publish(snapshotFor(PAGE));
-    expect(await live()).toEqual({ page_id: null, parent_uuid: null });
+    const child = { ...NEWS_TAG, id: 43, uuid: 'child-tag-uuid', slug: 'sports', parent_tag: 42, parent_uuid: NEWS_TAG.uuid };
+    const parent = () => env.PUBLISHED_DB.prepare('SELECT parent_tag, parent_uuid FROM tags WHERE uuid = ?').bind(child.uuid).first();
+    await adapter.publishTags!([child]);
+    expect(await parent()).toEqual({ parent_tag: null, parent_uuid: NEWS_TAG.uuid });
+    await adapter.publishTags!([NEWS_TAG]);
+    expect(await parent()).toEqual({ parent_tag: await liveId('tags', NEWS_TAG.uuid), parent_uuid: NEWS_TAG.uuid });
   });
 
   it('unpublishMany removes several live pages and their tags in one pass', async () => {
@@ -265,30 +277,26 @@ describe('d1 adapter', () => {
       .first<{ n: number }>()).toEqual({ n: 0 });
   });
 
-  it('republishes older live rows using the draft page id', async () => {
-    const legacyLiveId = PAGE.id + 1;
+  it('keeps the id of a live row and replaces its links', async () => {
+    const keptId = PAGE.id + 1;
     await env.PUBLISHED_DB.prepare(
       `INSERT INTO pages (id, uuid, name, slug, weight, page_type, lect, creator, editors)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-      .bind(legacyLiveId, PAGE.uuid, 'Old', 'old', 9, PAGE.page_type, '{}', PAGE.creator, PAGE.editors)
+      .bind(keptId, PAGE.uuid, 'Old', 'old', 9, PAGE.page_type, '{}', 1, '1,2')
       .run();
     await env.PUBLISHED_DB.prepare('INSERT INTO page_tags (uuid, page_id, tag_id, weight) VALUES (?, ?, ?, ?)')
-      .bind('legacy-tag-link', legacyLiveId, 99, 1)
+      .bind('legacy-tag-link', keptId, 99, 1)
       .run();
 
     const adapter = d1Adapter(env.PUBLISHED_DB);
     await adapter.publish(snapshotFor(PAGE));
 
-    const live = await env.PUBLISHED_DB.prepare('SELECT id, name FROM pages WHERE uuid = ?')
+    expect(await env.PUBLISHED_DB.prepare('SELECT id, name, creator, editors FROM pages WHERE uuid = ?')
       .bind(PAGE.uuid)
-      .first<{ id: number; name: string }>();
-    expect(live).toEqual({ id: PAGE.id, name: PAGE.name });
-
-    const liveTags = await env.PUBLISHED_DB.prepare('SELECT page_id, tag_id FROM page_tags WHERE uuid IN (?, ?)')
-      .bind('legacy-tag-link', 'tag-link-uuid')
-      .all<{ page_id: number; tag_id: number }>();
-    expect(liveTags.results).toEqual([{ page_id: PAGE.id, tag_id: 42 }]);
+      .first()).toEqual({ id: keptId, name: PAGE.name, creator: null, editors: null });
+    expect((await env.PUBLISHED_DB.prepare('SELECT uuid, page_id, tag_id FROM page_tags').all()).results)
+      .toEqual([{ uuid: 'tag-link-uuid', page_id: keptId, tag_id: await liveId('tags', NEWS_TAG.uuid) }]);
   });
 });
 
@@ -466,7 +474,7 @@ describe('publish registry', () => {
     expect(await publishPageToTargets(registryEnv(), 999999)).toBeNull();
   });
 
-  it('publishing a page carries its tags into the catalogue with the CMS ids', async () => {
+  it('publishing a page carries its tags into the catalogue', async () => {
     await seedDraft();
     await env.DB.prepare("UPDATE tags SET taxonomy_slug = 'category', weight = 2, lect = ? WHERE id = 42")
       .bind(JSON.stringify({ name: { en: 'News' } }))
@@ -475,23 +483,21 @@ describe('publish registry', () => {
     const outcome = await publishPageToTargets(registryEnv(), PAGE.id);
     expect(outcome!.failures).toEqual([]);
 
-    const draft = await env.DB.prepare('SELECT id, uuid, name, slug, weight, taxonomy_slug, parent_tag, lect FROM tags WHERE id = 42')
+    const draft = await env.DB.prepare('SELECT uuid, name, slug, weight, taxonomy_slug, parent_uuid, lect FROM tags WHERE id = 42')
       .first<Record<string, unknown>>();
-    const published = await env.PUBLISHED_DB.prepare('SELECT id, uuid, name, slug, weight, taxonomy_slug, parent_tag, lect FROM tags WHERE id = 42')
+    const published = await env.PUBLISHED_DB.prepare('SELECT uuid, name, slug, weight, taxonomy_slug, parent_uuid, lect FROM tags')
       .first<Record<string, unknown>>();
-    // Same row, same id: the published page_tags.tag_id is only resolvable
-    // because the catalogue keeps the CMS's own numeric ids.
     expect(published).toEqual(draft);
 
     const joined = await env.PUBLISHED_DB.prepare(
-      `SELECT t.slug FROM page_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.page_id = ?`,
+      `SELECT t.slug FROM page_tags pt JOIN tags t ON t.id = pt.tag_id JOIN pages p ON p.id = pt.page_id WHERE p.uuid = ?`,
     )
-      .bind(PAGE.id)
+      .bind(PAGE.uuid)
       .all<{ slug: string }>();
     expect(joined.results).toEqual([{ slug: 'news' }]);
   });
 
-  it('publishes a page whose tag was deleted mid-flight without cataloguing it', async () => {
+  it('publishes a page whose tag was deleted mid-flight without the link', async () => {
     await seedDraft();
     // The link outlives the tag row here (LEFT JOIN miss); publishing must not
     // invent a catalogue entry for it, and must not fail either.
@@ -499,18 +505,15 @@ describe('publish registry', () => {
 
     const outcome = await publishPageToTargets(registryEnv(), PAGE.id);
     expect(outcome!.failures).toEqual([]);
-    expect(await env.PUBLISHED_DB.prepare('SELECT COUNT(*) AS n FROM tags WHERE id = 42').first<{ n: number }>())
-      .toEqual({ n: 0 });
-    expect(await env.PUBLISHED_DB.prepare('SELECT COUNT(*) AS n FROM page_tags WHERE page_id = ?')
-      .bind(PAGE.id)
-      .first<{ n: number }>()).toEqual({ n: 1 });
+    expect(await liveId('pages', PAGE.uuid)).toBeDefined();
+    expect(await env.PUBLISHED_DB.prepare('SELECT (SELECT COUNT(*) FROM tags) AS tags, (SELECT COUNT(*) FROM page_tags) AS links').first())
+      .toEqual({ tags: 0, links: 0 });
   });
 
-  it('still publishes when the tags table is too old to answer the catalogue query', async () => {
+  it('needs the tag in the published database when the tags table is too old for the catalogue query', async () => {
     await seedDraft();
     // Stands in for a tags table predating weight / taxonomy_slug / parent_tag /
-    // lect: the enriched read fails, the link read that publishing has always
-    // done still works.
+    // lect: the enriched read fails, the read of the links alone still works.
     const legacyDb = {
       prepare: (sql: string) => {
         if (sql.includes('t.taxonomy_slug')) throw new Error('no such column: t.taxonomy_slug');
@@ -519,35 +522,41 @@ describe('publish registry', () => {
       batch: (statements: unknown[]) => env.DB.batch(statements as never),
     };
 
-    const outcome = await publishPageToTargets(registryEnv({ DB: legacyDb }), PAGE.id);
-    expect(outcome!.failures).toEqual([]);
+    // A link to a tag that is not there leads nowhere, so the page waits.
+    expect((await publishPageToTargets(registryEnv({ DB: legacyDb }), PAGE.id))!.failures).toEqual(['d1']);
+    expect(await liveId('pages', PAGE.uuid)).toBeUndefined();
 
-    // The page and its links land; only the catalogue is skipped, and Sync
-    // published (or the next tag edit) fills it in later.
-    expect(await env.PUBLISHED_DB.prepare('SELECT COUNT(*) AS n FROM page_tags WHERE page_id = ?')
-      .bind(PAGE.id)
-      .first<{ n: number }>()).toEqual({ n: 1 });
-    expect(await env.PUBLISHED_DB.prepare('SELECT COUNT(*) AS n FROM tags WHERE id = 42').first<{ n: number }>())
-      .toEqual({ n: 0 });
+    expect((await publishTagsToTargets(registryEnv())).failures).toEqual([]);
+    expect((await publishPageToTargets(registryEnv({ DB: legacyDb }), PAGE.id))!.failures).toEqual([]);
+    expect(await env.PUBLISHED_DB.prepare('SELECT COUNT(*) AS n FROM page_tags').first()).toEqual({ n: 1 });
+  });
+
+  it('tells the user which two tags have the same slug', async () => {
+    await seedDraft();
+    await d1Adapter(env.PUBLISHED_DB).publishTags!([{ ...NEWS_TAG, name: 'Actualités' }]);
+    const outcome = await publishPageToTargets(registryEnv(), PAGE.id);
+    expect(outcome!.failures).toEqual(['d1']);
+    expect(publishFlash(outcome!)).toMatch(/^Page not published: the tag "News" \(.+\) has the slug "news", which the published tag "Actualités" \(.+\) already uses$/);
+    const draft = (await env.DB.prepare('SELECT * FROM pages WHERE id = ?').bind(PAGE.id).first<Page>())!;
+    expect((await publishPagesToTargets(registryEnv(), [draft])).conflict).toContain('Actualités');
+    expect(await liveId('pages', PAGE.uuid)).toBeUndefined();
   });
 
   it('pushes one tag to the catalogue and resyncs the whole table on demand', async () => {
     await seedDraft();
     await env.DB.prepare("INSERT INTO tags (id, name, slug, taxonomy_slug) VALUES (43, 'Sports', 'sports', 'category')").run();
+    const catalogued = async () => (await env.PUBLISHED_DB.prepare('SELECT name, taxonomy_slug FROM tags ORDER BY name').all()).results;
 
     const single = await publishTagToTargets(registryEnv(), 42);
     expect(single.targets).toEqual(['d1']);
     expect(single.failures).toEqual([]);
-    expect(await env.PUBLISHED_DB.prepare('SELECT id FROM tags ORDER BY id').all<{ id: number }>())
-      .toMatchObject({ results: [{ id: 42 }] });
+    expect(await catalogued()).toEqual([{ name: 'News', taxonomy_slug: null }]);
 
     const all = await publishTagsToTargets(registryEnv());
-    expect(all.count).toBeGreaterThanOrEqual(2);
-    const catalogued = await env.PUBLISHED_DB.prepare('SELECT id, name, taxonomy_slug FROM tags WHERE id IN (42, 43) ORDER BY id')
-      .all<{ id: number; name: string; taxonomy_slug: string | null }>();
-    expect(catalogued.results).toEqual([
-      { id: 42, name: 'News', taxonomy_slug: null },
-      { id: 43, name: 'Sports', taxonomy_slug: 'category' },
+    expect(all.count).toBe(2);
+    expect(await catalogued()).toEqual([
+      { name: 'News', taxonomy_slug: null },
+      { name: 'Sports', taxonomy_slug: 'category' },
     ]);
   });
 

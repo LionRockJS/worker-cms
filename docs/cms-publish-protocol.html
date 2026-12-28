@@ -646,9 +646,9 @@ Give it only to a site that must show such values.</li>
   { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;The end is checked first&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;2026-06-01T00:00&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">&quot;2026-04-01T00:00&quot;</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;ended&quot;</i> },
   { <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An unreadable bound is ignored&quot;</i>, <i class="k">&quot;now&quot;</i>: <i class="s">&quot;2026-05-01T10:00:00Z&quot;</i>, <i class="k">&quot;start&quot;</i>: <i class="s">&quot;soon&quot;</i>, <i class="k">&quot;end&quot;</i>: <i class="s">null</i>, <i class="k">&quot;timezone&quot;</i>: <i class="s">null</i>, <i class="k">&quot;status&quot;</i>: <i class="s">&quot;live&quot;</i> }
 ]</code></pre></div>
-<p>Writing a page (<a href="#8-published-database">8</a>, <a href="#9-published-files">9</a>). <em>This example is not yet part of the protocol.</em> It shows what
-Worker CMS does today, with ids in place of uuids, see Appendix C. Times that the store
-sets are left out, as are the ids of links:</p>
+<p>Writing a page (<a href="#8-published-database">8</a>, <a href="#9-published-files">9</a>). <em>This example is not yet part of the protocol.</em> Under
+<code>database</code> it still shows the ids of the snapshot, but the database gives its own (<a href="#82-writing">8.2</a>).
+Times that the store sets are left out, as are the ids of links:</p>
 <div class="code"><pre tabindex="0"><code class="json">{
   <i class="k">&quot;snapshot&quot;</i>: {
     <i class="k">&quot;page&quot;</i>: {
@@ -780,17 +780,13 @@ store by hand is marked <code>pull-published</code> and treated the same way.</l
 <ul>
 <li>A plugin target cannot be asked what it holds, so a withdrawal that it missed is not
 repeated by itself, but waits for an administrator (<a href="#6-withdrawing">6</a>).</li>
-<li>It still uses ids outside its own database. A row in the store gets the <code>id</code> of the
-draft, and <code>page_id</code> and <code>parent_tag</code> are those of the draft too. Pointers are sent
-as they are stored (<a href="#4-the-snapshot">4</a>, <a href="#81-tables">8.1</a>, <a href="#9-published-files">9</a>).</li>
+<li>It can still send an id of its drafts: as <code>tag_id</code> in a page file, and in a pointer
+when no page has that id (<a href="#4-the-snapshot">4</a>, <a href="#9-published-files">9</a>).</li>
 <li>Besides the rows of its submission types, it takes every row with a negative <code>id</code> for a
 submission, whatever its type is (<a href="#11-submissions">11</a>). Older sites write such an <code>id</code>.</li>
 <li>It lets users create and copy pages of a submission type, but it does not publish
 them (<a href="#11-submissions">11</a>).</li>
-<li>It copies <code>creator</code> and <code>editors</code> (<a href="#81-tables">8.1</a>).</li>
-<li>It does not support several CMSs (<a href="#83-several-cmss">8.3</a>). It publishes into one database only.</li>
-<li>It replaces a tag that has the same id or slug in every database, also in one that is
-the working database of another CMS (<a href="#82-writing">8.2</a>). The tag of that CMS is then lost.</li>
+<li>It does not support several CMSs (<a href="#83-several-cmss">8.3</a>) fully. It publishes into one database only.</li>
 </ul>
 </main>
 </div>

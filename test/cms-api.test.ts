@@ -515,10 +515,9 @@ describe('Plugin API create / read / list / update / delete', () => {
       });
 
       const live = await env.PUBLISHED_DB.prepare(
-        'SELECT id, page_type FROM pages WHERE uuid IN (?, ?) ORDER BY id',
-      ).bind(event.page.uuid, guest.page.uuid).all<{ id: number; page_type: string }>();
-      expect(live.results.map((page) => page.id).sort((a, b) => a - b))
-        .toEqual([event.page.id, guest.page.id].sort((a, b) => a - b));
+        'SELECT page_type FROM pages WHERE uuid IN (?, ?) ORDER BY page_type',
+      ).bind(event.page.uuid, guest.page.uuid).all();
+      expect(live.results).toEqual([{ page_type: 'event' }, { page_type: 'guest' }]);
     } finally {
       await env.PUBLISHED_DB.prepare('DELETE FROM pages WHERE uuid IN (?, ?)')
         .bind(event.page.uuid, guest.page.uuid).run();

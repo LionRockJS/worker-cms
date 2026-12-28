@@ -3,7 +3,7 @@ import type { Page } from '../../types';
 import type { AppContext } from '../../core/http/context';
 import type { DashboardPageRow, DashboardPublicationQuery, DashboardStatusFilterLink } from '../publication';
 import { listDashboardDraftPagesByUuids, listDashboardDraftPageUuids } from '../../core/pages/database/page-queries';
-import { publicationStatusForPage, withLiveStatus } from './status';
+import { livePointerNames, publicationStatusForPage, withLiveStatus } from './status';
 import { recordTagReads } from '../../core/compliance/audit/access-log';
 import { readD1PageSource } from './d1';
 import { auditLiveReads } from './read-audit';
@@ -22,27 +22,28 @@ export function dashboardStatusFilterLinks(
   ];
 }
 
-type DashboardPublishedPageTagRow = { page_id: number; tag_id: number };
-type DashboardTagNameRow = { id: number; name: string; taxonomy_slug: string | null };
+type DashboardPublishedPageTagRow = { page_id: number; tag_uuid: string };
+type DashboardTagNameRow = { id: number; uuid: string; name: string; taxonomy_slug: string | null };
 
+/** Tag names for published pages without a draft. `ids` are those of the published rows. */
 export async function dashboardPublishedTags(c: AppContext, ids: number[]) {
   if (!c.env.PUBLISHED_DB || !ids.length) return [];
   const publishedTagRows = await c.env.PUBLISHED_DB.prepare(
-    `SELECT page_id, tag_id FROM page_tags
-     WHERE page_id IN (${ids.map(() => '?').join(',')})
-     ORDER BY page_id ASC, weight ASC, id ASC`,
+    `SELECT pt.page_id, t.uuid AS tag_uuid FROM page_tags pt JOIN tags t ON t.id = pt.tag_id
+     WHERE pt.page_id IN (${ids.map(() => '?').join(',')})
+     ORDER BY pt.page_id ASC, pt.weight ASC, pt.id ASC`,
   ).bind(...ids).all<DashboardPublishedPageTagRow>();
-  const publishedTagIds = Array.from(new Set(publishedTagRows.results.map((row) => row.tag_id)));
-  if (!publishedTagIds.length) return [];
+  const publishedTagUuids = Array.from(new Set(publishedTagRows.results.map((row) => row.tag_uuid)));
+  if (!publishedTagUuids.length) return [];
   const tagNames = await c.env.DB.prepare(
-    `SELECT id, name, taxonomy_slug FROM tags WHERE id IN (${publishedTagIds.map(() => '?').join(',')})`,
+    `SELECT id, uuid, name, taxonomy_slug FROM tags WHERE uuid IN (${publishedTagUuids.map(() => '?').join(',')})`,
   )
-    .bind(...publishedTagIds)
+    .bind(...publishedTagUuids)
     .all<DashboardTagNameRow>();
   recordTagReads('tag.dashboard-label', tagNames.results);
-  const tagNamesById = new Map(tagNames.results.map((tag) => [tag.id, tag.name]));
+  const namesByUuid = new Map(tagNames.results.map((tag) => [tag.uuid, tag.name]));
   return publishedTagRows.results.flatMap((row) => {
-    const name = tagNamesById.get(row.tag_id);
+    const name = namesByUuid.get(row.tag_uuid);
     return name ? [{ pageId: row.page_id, name }] : [];
   });
 }
@@ -110,7 +111,7 @@ async function liveDashboardPagesForRequest(c: AppContext, options: DashboardPub
   const projectDraft = await draftLectProjector(c.env);
 
   return {
-    results: withLiveStatus(results, liveMap, projectDraft, now),
+    results: withLiveStatus(results, liveMap, projectDraft, now, await livePointerNames(c.env, results, liveMap)),
     pagination: paginated.pagination,
   };
 }

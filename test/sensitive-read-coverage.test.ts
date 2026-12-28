@@ -250,8 +250,9 @@ it.each([
   await classify('taxonomy', 'diagnosis');
   await env.PUBLISHED_DB.batch([
     env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (9710, 'pull-retry', 'Incoming', 'pull-retry', 'default', '{}')"),
-    env.PUBLISHED_DB.prepare("INSERT INTO tags (id, slug, name, taxonomy_slug) VALUES (9706, 'live-diagnosis', 'Diagnosis', 'diagnosis')"),
-    env.PUBLISHED_DB.prepare("INSERT INTO page_tags (uuid, page_id, tag_id, weight) VALUES ('retry-link', 9710, 9706, 9)"),
+    env.PUBLISHED_DB.prepare("INSERT INTO tags (id, uuid, slug, name, taxonomy_slug) VALUES (55, ?, 'live-diagnosis', 'Diagnosis', 'diagnosis')")
+      .bind((await env.DB.prepare('SELECT uuid FROM tags WHERE id = 9706').first<{ uuid: string }>())!.uuid),
+    env.PUBLISHED_DB.prepare("INSERT INTO page_tags (uuid, page_id, tag_id, weight) VALUES ('retry-link', 9710, 55, 9)"),
   ]);
   await env.DB.prepare(`CREATE TRIGGER pull_fault ${fault}`).run();
   try {

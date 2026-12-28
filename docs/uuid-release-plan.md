@@ -1,6 +1,6 @@
 # Release plan: ids inside, uuids outside
 
-**Accepted for 0xCMS · 28 December 2026 · steps 1 and 2 are written and tested, but not deployed**
+**Accepted for 0xCMS · 28 December 2026 · steps 1 to 5 are written and tested, but not deployed**
 
 The protocols now say that an `id` is used only inside one database, and that everything
 outside names pages and tags by `uuid`: [core 4.4](cms-core-protocol.md#44-id-and-uuid),
@@ -134,7 +134,17 @@ after it is deployed again.
 
 - **Check-in, ticket, event-action, Eventbrite:** accept ids and uuids in links, pointers and
   filters. Look up the page first, then compare by page.
-- **Check-in** also reads the new printed code (decision 1), next to the old one.
+- **Check-in** also reads the new printed code (decision 1), next to the old one:
+
+  ```text
+  EAU{guest uuid without hyphens}:{M, or the number of the plus guest}:{check value}
+  ```
+
+  The check value is the first 16 hexadecimal digits of the HMAC-SHA256 of
+  `checkin:{guest uuid}:{M or number}`, made with the signing key of the events plugin. The
+  uuid is signed in lower case. Step 4 prints the whole code in upper case, which gives a
+  smaller QR code. The reader accepts both.
+- The five plugins share one file, `src/page-ref.ts`. Each has the same copy.
 - **Events, first release:** the same, and also in these ordinary fields: `edm_id`,
   `sent_edm[].edm`, `refill[].edm`, the keys of `latest_response`, `primary_guest`,
   `companion_links[].guest_id`, `applied_guest_id`, `converted_guest_id`, `contact_id` and
@@ -153,6 +163,10 @@ an old printed code.
 
 Deploy in this order, and wait until each works.
 
+**An upgrade of a CMS now turns on uuids.** Once 4a and 4b are live, the plugins start to
+write uuids for a CMS within five minutes after it gets CMS A. So for every CMS that is
+upgraded later, first deploy its `worker-rsvp` (step 1) and its check-in plugin (step 3).
+
 **4a. Events, second release**
 
 - New pointers, the fields listed in step 3, and new links for RSVP, unsubscribe and
@@ -163,6 +177,16 @@ Deploy in this order, and wait until each works.
 - Old rows are changed when they are next saved. There is no large conversion job here.
 - Printed QR codes use the new signed code (decision 1). The check-in kiosk, which makes the
   same codes for badges, changes with it. Scan a printed one with the real scanner first.
+- **Before the deploy,** check that the check-in plugin has the signing key of the events
+  plugin (`EVENTS_PLUGIN_SECRET`) for this CMS. The old printed codes work without it. The
+  new ones cannot be read without it.
+- Do not deploy or upgrade while an eDM is being sent to a list. The links change, and the
+  batch would stop because it no longer matches its plan.
+- These stay ids, because only the same CMS or its plugins read them: `page_id`, links inside
+  the admin, `_guest` in the event history of a contact, and the tokens for links that the
+  author of an eDM types by hand (`view_id`, `sign`).
+- An answer in `latest_response` keeps the key it has. The CMS merges objects, so a new key
+  would leave the old answer beside the new one.
 
 **4b. Ticket, event-action, Eventbrite:** write uuids under the same condition.
 
@@ -173,7 +197,8 @@ Deploy in this order, and wait until each works.
 - Submissions: leave out `id`, and write `page_id` and `parent_uuid`, and `edm_id`,
   `event_id` and `list_id` as uuids.
 - The unsubscribe call names the guest by `uuid`.
-- The check-in QR code holds uuids.
+- The check-in QR code holds uuids. It is a link, so it grows to 57 squares per side. The
+  address in `CHECKIN_BASE_URL` can have at most 66 characters, or the code does not fit.
 
 *Check:* on staging, one event from start to end: create, publish, send an eDM, open the
 link, answer, import, reopen the form, answer again, unsubscribe, scan at the door. Repeat
@@ -184,8 +209,20 @@ with an event that was made before step 4.
 
 On staging first. A live site gets it only when a second CMS needs its database (decision 3).
 
-Before the deploy, check that no site or plugin of that CMS still carries an id from one
-database to the other (see "Which sites").
+This is a release of its own, apart from CMS A, so commit the two separately. There is no
+migration.
+
+**Before the deploy:**
+
+- Check that no site or plugin of that CMS still carries an id from one database to the
+  other (see "Which sites").
+- Look for published tags that the CMS no longer has. Until now it replaced such a tag when a
+  new one had its slug. From now on the new tag is refused, and the old row has to be removed
+  from the published database by hand.
+- Let the import run until nothing is left. A waiting submission of an older site names its
+  guest only by `id`, and the import can no longer look that up among the drafts.
+- A page that was published while its parent was not, and before CMS A, does not name its
+  parent by `uuid`. Publish it again after the deploy.
 
 - **Pages:** find the row by `uuid` and keep its `id`. A new row gets a new `id`. Set
   `page_id` from `parent_uuid`, also on rows that were waiting for this parent, and clear it
@@ -195,6 +232,7 @@ database to the other (see "Which sites").
   The `id` of a removed guest must not be given to another guest, or an old link would
   open the wrong person's form.
 - **Pointers:** the published copy always holds uuids. An id that matches no page stays.
+  The publish protocol asks for an empty string there (4), so this is still open.
 - **Status:** compare drafts and published copies after changing both to uuids. Otherwise
   every published page shows "modified" until it is published again.
 - **Tags:** upsert and remove by `uuid`. A slug that belongs to another tag stops the publish
@@ -218,7 +256,6 @@ published, restore the copy, import the submissions that came in since, and publ
   and event-action. This can wait, since both forms keep working.
 - Replace the two examples in publish protocol Appendix A that are marked "not yet part of
   the protocol", in both languages, and their tests.
-- Correct the comments in `worker-rsvp` that explain negative ids.
 - Remove the `id < 0` check from the import once every type that a site writes is on the
   list. Rows that already have a negative `id` keep it, and are found by their type.
 - **Keep** the reading of old links and of ids in old versions.

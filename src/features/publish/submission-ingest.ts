@@ -110,7 +110,6 @@ const PAGE_FIELDS = ['uuid', 'created_at', 'name', 'slug', 'weight', 'start', 'e
 const IDENTITY_FIELDS = ['id', 'uuid', 'page_type'];
 type DraftIdentity = { id: number; uuid: string; page_type: string | null };
 const UUID_SET = 'uuid IN (SELECT value FROM json_each(?))';
-const PARENT_SET = `${UUID_SET} OR id IN (SELECT value FROM json_each(?))`;
 /** The parent as the transaction sees it: it can be imported in the same run. */
 const PARENT_ID = '(SELECT id FROM pages WHERE uuid = ?)';
 
@@ -154,18 +153,13 @@ export async function ingestSubmissions(
   }
 
   const uuidArgs = [json(sourceRows.map(row => row.uuid))];
-  // Until step 5 of docs/uuid-release-plan.md both databases have the same ids,
-  // so a parent that is no longer published can still be found by its id.
-  const parentArgs = [
-    json([...new Set(sourceRows.flatMap(row => row.parent_uuid ?? []))]),
-    json([...new Set(sourceRows.flatMap(row => row.parent_uuid === null ? row.page_id ?? [] : []))]),
-  ];
+  const parentArgs = [json([...new Set(sourceRows.flatMap(row => row.parent_uuid ?? []))])];
   const hasTrash = !!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='trash_pages'").first();
   const [, draftRows, erasureRows, parentRows, trashRows] = await db.batch<{ snapshot: string }>([
     classificationPolicyGuard(env, policy),
     snapshotStatement(context, 'pages', IDENTITY_FIELDS, UUID_SET, uuidArgs),
     snapshotStatement(context, 'submission_erasures', ['uuid'], UUID_SET, uuidArgs),
-    snapshotStatement(context, 'pages', IDENTITY_FIELDS, PARENT_SET, parentArgs),
+    snapshotStatement(context, 'pages', IDENTITY_FIELDS, UUID_SET, parentArgs),
     ...(hasTrash ? [snapshotStatement(context, 'trash_pages', IDENTITY_FIELDS, UUID_SET, uuidArgs)] : []),
   ]);
   const drafts = snapshotRows<DraftIdentity>(IDENTITY_FIELDS, draftRows.results[0]);
@@ -181,8 +175,8 @@ export async function ingestSubmissions(
     if (plans.length >= MAX_CREATES_PER_RUN) break;
     result.scanned++;
     if (!blocked.has(row.uuid)) {
-      const parent = parents.find(page => row.parent_uuid === null ? page.id === row.page_id : page.uuid === row.parent_uuid);
-      plans.push({ ...row, page_id: parent?.id ?? null, parent_uuid: parent?.uuid ?? row.parent_uuid, versionUuid: crypto.randomUUID() });
+      const parent = parents.find(page => page.uuid === row.parent_uuid);
+      plans.push({ ...row, page_id: parent?.id ?? null, versionUuid: crypto.randomUUID() });
     }
   }
   // The visitor's site cannot know which slugs the drafts have.
@@ -232,7 +226,7 @@ export async function ingestSubmissions(
   if (!clock) throw new Error('Submission clock unavailable');
   const plannedArgs = [json(plans.map(plan => plan.uuid))];
   const stateChecks = () => [
-    guard(context, 'pages', IDENTITY_FIELDS, parents, `(${PARENT_SET}) AND uuid NOT IN (SELECT value FROM json_each(?))`, [...parentArgs, ...plannedArgs]),
+    guard(context, 'pages', IDENTITY_FIELDS, parents, `${UUID_SET} AND uuid NOT IN (SELECT value FROM json_each(?))`, [...parentArgs, ...plannedArgs]),
     guard(context, 'submission_erasures', ['uuid'], erased, UUID_SET, uuidArgs),
     abortIf(env, "(SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='trash_pages')<>?", [hasTrash ? 1 : 0]),
     ...(hasTrash ? [guard(context, 'trash_pages', IDENTITY_FIELDS, trashed, UUID_SET, uuidArgs)] : []),

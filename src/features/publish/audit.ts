@@ -83,7 +83,7 @@ export async function auditPublishTransfer(
   }
   for (const group of groups) await writeBackgroundAuditRows(env, group.rows, group.actor, true);
   const delivery = { actor, destination: adapter.id, operation, id: detail.delivery_id, targetCount, policy, approvalVersion,
-    targets: operation === 'page' ? pages.map(page => page.uuid) : tags.map(tag => String(tag.id)),
+    targets: operation === 'page' ? pages.map(page => page.uuid) : tags.map(tag => tag.uuid),
     dataClass: strongestClass(groups.flatMap(group => group.rows.map(row => row.dataClass))) };
   await writeBackgroundAuditRows(env, [deliveryEvent(delivery, 'intent', 'success')], actor, true);
   // Audit preparation/persistence awaits I/O. Do not hand bytes to an adapter
@@ -98,7 +98,8 @@ export interface WithdrawalRead extends PendingRead { withdrawalUuid?: string }
 
 export async function withdrawalReads(env: Env, operation: 'unpublish' | 'remove-tag', ids: string[]): Promise<WithdrawalRead[]> {
   if (operation === 'remove-tag') {
-    const rows = await env.DB.prepare('SELECT id, taxonomy_slug FROM tags WHERE id IN (SELECT value FROM json_each(?))')
+    const rows = await env.DB.prepare(`SELECT id, taxonomy_slug FROM tags
+      WHERE uuid IN (SELECT value FROM json_each(?1)) OR CAST(id AS TEXT) IN (SELECT value FROM json_each(?1))`)
       .bind(JSON.stringify(ids)).all<{ id: number; taxonomy_slug: string | null }>();
     if (rows.results.length !== ids.length) throw new Error('Withdrawal tag classification unavailable');
     return rows.results.map(row => ({ action: 'tag.withdrawal', kind: 'taxonomy', key: row.taxonomy_slug ?? 'default',
@@ -153,7 +154,7 @@ interface PublicationDelivery {
   operation: string;
   id: string;
   targetCount: number;
-  /** Page UUIDs or tag ids, recorded on the W4b R5 operation row. */
+  /** Page or tag uuids, recorded on the W4b R5 operation row. */
   targets: string[];
   dataClass: AuditRow['dataClass'];
   policy?: DataClassMap;

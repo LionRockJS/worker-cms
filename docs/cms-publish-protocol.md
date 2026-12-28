@@ -638,9 +638,9 @@ Window (10.1). `now` is in UTC, and every page is published:
 ]
 ```
 
-Writing a page (8, 9). *This example is not yet part of the protocol.* It shows what
-Worker CMS does today, with ids in place of uuids, see Appendix C. Times that the store
-sets are left out, as are the ids of links:
+Writing a page (8, 9). *This example is not yet part of the protocol.* Under
+`database` it still shows the ids of the snapshot, but the database gives its own (8.2).
+Times that the store sets are left out, as are the ids of links:
 
 ```json
 {
@@ -786,14 +786,10 @@ It does not yet follow these points:
 
 - A plugin target cannot be asked what it holds, so a withdrawal that it missed is not
   repeated by itself, but waits for an administrator (6).
-- It still uses ids outside its own database. A row in the store gets the `id` of the
-  draft, and `page_id` and `parent_tag` are those of the draft too. Pointers are sent
-  as they are stored (4, 8.1, 9).
+- It can still send an id of its drafts: as `tag_id` in a page file, and in a pointer
+  when no page has that id (4, 9).
 - Besides the rows of its submission types, it takes every row with a negative `id` for a
   submission, whatever its type is (11). Older sites write such an `id`.
 - It lets users create and copy pages of a submission type, but it does not publish
   them (11).
-- It copies `creator` and `editors` (8.1).
-- It does not support several CMSs (8.3). It publishes into one database only.
-- It replaces a tag that has the same id or slug in every database, also in one that is
-  the working database of another CMS (8.2). The tag of that CMS is then lost.
+- It does not support several CMSs (8.3) fully. It publishes into one database only.

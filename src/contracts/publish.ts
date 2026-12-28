@@ -119,12 +119,14 @@ export interface PublishAdapter {
   publishTags?(tags: PublishedTag[], context?: PublishContext): Promise<void>;
 
   /** Optional: drop a deleted tag from published content — its links, and the
-   *  catalogue row for targets that keep one. Targets that can't do this
-   *  cheaply may omit it — stale tags clear on the next publish. */
-  removeTag?(tagId: number, context?: PublishContext, uuid?: string): Promise<void>;
+   *  catalogue row for targets that keep one. `tagId` is the id in the drafts,
+   *  so it finds nothing in a target that has ids of its own; null when a retry
+   *  no longer knows it. Targets that can't do this cheaply may omit it —
+   *  stale tags clear on the next publish. */
+  removeTag?(tagId: number | null, context?: PublishContext, uuid?: string): Promise<void>;
 
   /** Optional (W4b R5): the operation that last wrote each published page
-   *  (by uuid) or tag (by id). A missing key means the item is absent; null
+   *  (by uuid) or tag (by uuid, or by id in older operations). A missing key means the item is absent; null
    *  means present without a marker. Targets that omit it cannot be looked up,
    *  so their uncertain operations go to manual review. */
   operationMarkers?(kind: 'page' | 'tag', ids: string[]): Promise<Map<string, string | null>>;

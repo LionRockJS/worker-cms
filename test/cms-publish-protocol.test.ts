@@ -46,7 +46,10 @@ describe('CMS publish protocol test vectors', () => {
 
   it('writes a page to the database', async () => {
     await d1Adapter(env.PUBLISHED_DB!).publish(writing.snapshot as PublishSnapshot);
-    for (const [table, rows] of Object.entries(writing.database as Record<string, object[]>)) {
+    // The example still has the ids of the drafts. The database gives its own.
+    const ids = ['id', 'page_id', 'tag_id'];
+    for (const [table, example] of Object.entries(writing.database as Record<string, object[]>)) {
+      const rows = example.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => !ids.includes(key))));
       const stored = await env.PUBLISHED_DB!.prepare(`SELECT ${Object.keys(rows[0]).join(', ')} FROM ${table}`).all();
       expect(stored.results, table).toEqual(rows);
     }
@@ -62,11 +65,13 @@ describe('CMS publish protocol test vectors', () => {
   });
 
   it('imports a submission', async () => {
-    await env.DB.prepare("INSERT INTO pages (id, name, slug, page_type) VALUES (?, 'Guest', 'guest', 'default')").bind(submission.row.page_id).run();
+    for (const db of [env.DB, env.PUBLISHED_DB!]) {
+      await db.prepare("INSERT INTO pages (id, uuid, name, slug, page_type) VALUES (?, 'guest-uuid', 'Guest', 'guest', 'default')").bind(submission.row.page_id).run();
+    }
     const columns = Object.keys(submission.row);
     await env.PUBLISHED_DB!.prepare(`INSERT INTO pages (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`)
       .bind(...Object.values(submission.row)).run();
-    const source = await env.PUBLISHED_DB!.prepare('SELECT uuid, created_at FROM pages').first();
+    const source = await env.PUBLISHED_DB!.prepare('SELECT uuid, created_at FROM pages WHERE id = ?').bind(submission.row.id).first();
 
     expect((await ingestSubmissions(env as unknown as Env)).created).toBe(1);
     const { id, ...draft } = (await env.DB.prepare(`SELECT id, uuid, created_at, ${Object.keys(submission.draft).join(', ')} FROM pages WHERE id <> ?`)

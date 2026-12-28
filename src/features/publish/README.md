@@ -29,17 +29,28 @@ reads or writes land somewhere unexpected.
 The d1 target's database is shared with public Workers, and row ownership is
 strictly partitioned between:
 
-1. **worker-cms (this repo)** — upserts/deletes `PUBLISHED_DB.pages` rows keyed
-   by the draft pages' own uuids (`d1.ts`). It must never touch rows whose uuids it
-   didn't mint. `PUBLISHED_DB.tags` is a different case: the whole catalogue is
-   CMS-owned, mirrored from `DB.tags`, so `publishTags` may clear a row holding
-   the same id or slug under a stale uuid.
-2. **External submission Workers** — INSERT-only. They mint their own negative ids and
+1. **worker-cms (this repo)** — upserts/deletes `PUBLISHED_DB.pages` and
+   `PUBLISHED_DB.tags` rows keyed by the drafts' own uuids (`d1.ts`). It must never
+   touch rows whose uuids it didn't mint, except for their parent (see Ids). Another
+   CMS can publish into the same database.
+2. **External submission Workers** — INSERT-only. They mint their own
    uuids and never update or delete their source rows. `worker-rsvp` is one
    producer, but submissions are not restricted to RSVP page types.
 
 Other public Workers otherwise read the database with parameterized SELECTs
 only. The schema is owned here (`migrations/published/`).
+
+## Ids
+
+This database gives its own ids, and a row keeps its id for as long as it is
+there. They say nothing about the ids in `DB`, so everything that leads from one
+database to the other goes by `uuid`: `parent_uuid`, a tag's `uuid`, and the
+pointers in a lect, which publication turns into uuids (`pointers.ts`).
+
+`page_id` and `parent_tag` are ids of this database. The publisher sets them from
+`parent_uuid` on a row that it writes and on the rows that were waiting for it as
+their parent, and clears them when the parent is withdrawn. This includes
+submissions.
 
 ## The tag catalogue
 
@@ -49,12 +60,13 @@ that: name, slug, weight, `taxonomy_slug`, `parent_tag` and `lect` (translated
 names). Grouping a public listing is then a plain join, and a tag rename is one
 write here instead of a republish of every page carrying the tag.
 
-Two paths keep it current, and both key rows on the CMS's own tag ids — a
-published `page_tags.tag_id` resolves only because the ids agree:
+A slug is unique here. When a tag with another uuid has it, nothing is written and
+the user is told which two tags are in conflict (`TagSlugConflictError`).
+
+Two paths keep it current, and both find rows by uuid:
 
 - **Page publish.** The snapshot carries `tagCatalogue`, the distinct tag rows
-  behind its links, and the d1 target upserts them in the same batch as the
-  links. So a page never goes live with a link that resolves to nothing, and a
+  behind its links, and the d1 target upserts them before the page. So a page never goes live with a link that resolves to nothing, and a
   tag renamed since its last publish is corrected in passing. A page with no
   tags adds no round-trip.
 - **Tag writes.** Immediate, so an edit does not wait for a republish. Admin tag
@@ -71,9 +83,9 @@ the grouping key travels on the tag itself.
 
 ## Submission ingest (published → draft)
 
-`submission-ingest.ts` treats every `PUBLISHED_DB.pages` row with a negative id
-whose uuid is not present in `DB.pages` as a submission, regardless of page type.
-A positive id is a published copy, never a submission. It mirrors
+`submission-ingest.ts` treats a `PUBLISHED_DB.pages` row whose uuid is not present
+in `DB.pages` as a submission when its page type is on the list of submission types
+(`submission-types.ts`) or, for older sites, when its id is negative. It mirrors
 the row with the same uuid (idempotent via the draft uuid unique constraint),
 mints a draft id and an `ingest-submission` page version, and fires the
 `submission` hook so subscribed plugins can react. Ingest is cron-driven (`wrangler.toml [triggers]`)
@@ -82,7 +94,8 @@ whose manifest declares `hooks: ["submission"]`.
 
 Invariants the ingest and publish paths preserve:
 
-- **Published submission rows are never mutated, and deleted only by erasure.**
+- **Published submission rows are never mutated, except for their parent (see Ids),
+  and deleted only by erasure.**
   Purging a submission mirror from trash records its uuid in
   `DB.submission_erasures` and deletes the source row (W12). Ingest skips any
   uuid that is in trash or erased, so a deleted submission is not re-mirrored.

@@ -2,13 +2,18 @@ import type { Env, Page, PageVersion } from '../../types';
 import type { PagePublicationStatus } from '../../contracts/publish';
 import type { AuditActor } from '../../core/compliance/audit/types';
 import type { EditorPublicationState } from '../publication';
+import type { PageNames } from '../../core/db/uuid-refs';
 import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { getLiveLect, listLiveByTypes, liveMapForDraftPages } from './index';
+import { pointerNames, pointersToUuids } from './pointers';
 import { draftLectProjector } from './projection';
 
-function lectsMatch(left: string | null | undefined, right: string | null | undefined): boolean {
+/** Pointers are compared by uuid: a draft can hold ids, and so can a copy that
+ *  was published before the CMS replaced them. */
+function lectsMatch(left: string | null | undefined, right: string | null | undefined, names: PageNames): boolean {
   if ((left ?? '') === (right ?? '')) return true;
-  return stringifyLect(safeParseLect(left)) === stringifyLect(safeParseLect(right));
+  const form = (lect: string | null | undefined) => stringifyLect(safeParseLect(pointersToUuids(lect ?? null, names)));
+  return form(left) === form(right);
 }
 
 type PageScheduleFields = {
@@ -151,6 +156,8 @@ export function withLiveStatus<T extends { uuid: string; weight: number; lect: s
   // projected types would show permanent lect drift.
   projectDraftLect: (page: T) => string | null | undefined = (page) => page.lect,
   now = new Date(),
+  /** The pages that the pointers of both sides name (pointerNames). */
+  names: PageNames = new Map(),
 ) {
   return pages.map((page) => {
     const livePage = liveMap.get(page.uuid);
@@ -166,9 +173,17 @@ export function withLiveStatus<T extends { uuid: string; weight: number; lect: s
       publicationStatus: publicationStatusForPage(schedulePage, !!livePage, now),
       liveWeight: livePage?.weight,
       hasLiveWeightDrift: !!livePage && livePage.weight !== page.weight,
-      hasLiveLectDrift: !!livePage && !lectsMatch(livePage.lect, projectDraftLect(page)),
+      hasLiveLectDrift: !!livePage && !lectsMatch(livePage.lect, projectDraftLect(page), names),
     };
   });
+}
+
+/** The pages named by the pointers of the pages that are live, on both sides. */
+export function livePointerNames(env: Env, pages: Pick<Page, 'uuid' | 'lect'>[], liveMap: ReadonlyMap<string, LiveStatusPage>): Promise<PageNames> {
+  return pointerNames(env.DB, pages.flatMap((page) => {
+    const live = liveMap.get(page.uuid);
+    return live ? [page.lect, live.lect] : [];
+  }));
 }
 
 /** Compare only the drafts on the current results page. */
@@ -177,7 +192,7 @@ export async function annotateDraftPages(env: Env, pages: Page[], now = new Date
     liveMapForDraftPages(env, pages),
     draftLectProjector(env),
   ]);
-  return withLiveStatus(pages, liveMap, projectDraft, now);
+  return withLiveStatus(pages, liveMap, projectDraft, now, await livePointerNames(env, pages, liveMap));
 }
 
 export async function editorPublicationState(
@@ -191,14 +206,16 @@ export async function editorPublicationState(
     versions,
   ]);
   const isPublished = liveLect !== null;
+  const names = isPublished
+    ? await pointerNames(env.DB, [liveLect, page.lect, ...history.results.map((version) => version.lect)]) : new Map();
   // Both current and historical drafts need the same projection as the live copy.
   return {
     isPublished,
     publicationStatus: publicationStatusForPage(page, isPublished),
     liveVersionId: isPublished ? history.results.find(
-      candidate => lectsMatch(projectDraft({ page_type: page.page_type, lect: candidate.lect }), liveLect),
+      candidate => lectsMatch(projectDraft({ page_type: page.page_type, lect: candidate.lect }), liveLect, names),
     )?.id : undefined,
-    isLiveSynced: isPublished && lectsMatch(projectDraft(page), liveLect),
+    isLiveSynced: isPublished && lectsMatch(projectDraft(page), liveLect, names),
   };
 }
 

@@ -274,7 +274,7 @@ it('withholds PHI catalogue rows while syncing public tags', async () => {
   await env.DB.prepare("INSERT INTO tags (id, name, slug, taxonomy_slug) VALUES (5751, 'Public label', 'public-label', 'public')").run();
   const outcome = await publishTagsToTargets(publishEnv(), [5750, 5751], actor);
   expect(outcome).toMatchObject({ count: 1, refusedCount: 1, failures: [] });
-  expect((await env.PUBLISHED_DB.prepare('SELECT id FROM tags ORDER BY id').all()).results).toEqual([{ id: 5751 }]);
+  expect((await env.PUBLISHED_DB.prepare('SELECT slug FROM tags').all()).results).toEqual([{ slug: 'public-label' }]);
   expect(calls).toHaveLength(1);
   expect(JSON.parse(calls[0].body).tags.map((tag: { id: number }) => tag.id)).toEqual([5751]);
   expect(calls[0].body).not.toContain('Private diagnosis');

@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
 import type { Env, Page } from '../src/types';
-import { publishPagesToTargets, publishPageToTargets, publishTagToTargets, unpublishPageFromTargets } from '../src/features/publish';
+import { publishPagesToTargets, publishPageToTargets, publishTagToTargets, removeTagFromTargets, unpublishPageFromTargets } from '../src/features/publish';
 import { r2Adapter } from '../src/features/publish/r2';
 import { pluginAdapter } from '../src/features/publish/plugin-adapter';
 import { MAX_RECONCILE_ATTEMPTS, reconcileOperation, reconcileOperations } from '../src/features/publish/operations';
@@ -38,7 +38,7 @@ it('writes the operation id beside the published page and tag', async () => {
   await env.DB.prepare("INSERT INTO tags (id, name, slug, taxonomy_slug) VALUES (5850, 'Topic', 'topic', 'category')").run();
   await publishTagToTargets(testEnv(), 5850, actor);
   const [tags] = await operations('publish.tags');
-  expect(await env.PUBLISHED_DB!.prepare('SELECT last_operation_id FROM tags WHERE id = 5850').first()).toEqual({ last_operation_id: tags });
+  expect(await env.PUBLISHED_DB!.prepare("SELECT last_operation_id FROM tags WHERE slug = 'topic'").first()).toEqual({ last_operation_id: tags });
 });
 
 it('confirms an uncertain operation whose effect landed', async () => {
@@ -254,4 +254,33 @@ it('lets an administrator close many uncertain operations at once, by filter or 
 
   // Nothing left to close for that selection.
   expect((await bulk({ reason, filter: { destination: 'plugin:events' } })).status).toBe(404);
+});
+
+// Operations stored before tags were named by uuid hold the id of the draft.
+it.each(['uuid', 'id'] as const)('reconciles tag operations that hold a %s', async (form) => {
+  const tagUuid = 'f0000000-0000-4000-8000-000000005850';
+  await env.DB.prepare("INSERT INTO tags (id, uuid, name, slug) VALUES (5850, ?, 'Topic', 'topic')").bind(tagUuid).run();
+  const target = JSON.stringify([form === 'uuid' ? tagUuid : '5850']);
+  const store = (id: string) => env.DB.prepare('UPDATE external_operations SET targets = ? WHERE id = ?').bind(target, id).run();
+  const published = async () => (await env.PUBLISHED_DB!.prepare('SELECT uuid FROM tags').all<{ uuid: string }>()).results.map((row) => row.uuid);
+
+  await publishTagToTargets(testEnv(), 5850, actor);
+  const [publish] = await operations('publish.tags');
+  expect((await operationRecord(env, publish))?.targets).toEqual([tagUuid]);
+  await store(publish);
+  await uncertain(publish);
+  await env.PUBLISHED_DB!.prepare('DELETE FROM tags').run();
+  expect(await reconcileOperation(testEnv(), (await operationRecord(env, publish))!)).toBe('reapplied');
+  expect(await published()).toEqual([tagUuid]);
+
+  await env.DB.prepare('DELETE FROM tags WHERE id = 5850').run();
+  await removeTagFromTargets(testEnv(), 5850, actor, undefined, tagUuid);
+  const [removal] = await operations('publish.remove-tag');
+  expect((await operationRecord(env, removal))?.targets).toEqual([tagUuid]);
+  await store(removal);
+  await uncertain(removal);
+  // The withdrawal was lost. Before the published database gave its own ids, this tag had the id of its draft.
+  await env.PUBLISHED_DB!.prepare("INSERT INTO tags (id, uuid, name, slug) VALUES (5850, ?, 'Topic', 'topic')").bind(tagUuid).run();
+  expect(await reconcileOperation(testEnv(), (await operationRecord(env, removal))!)).toBe('reapplied');
+  expect(await published()).toEqual([]);
 });
