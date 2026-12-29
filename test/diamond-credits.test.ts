@@ -293,7 +293,7 @@ describe('multi-currency spends', () => {
 describe('plugin credit API', () => {
   it('charges a diamond-priced metered action against the diamond wallet', async () => {
     await seedUser(PAYER_ID, 60, 30);
-    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { key: 'send_sms', quantity: 4 });
+    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { charge_id: crypto.randomUUID(), key: 'send_sms', quantity: 4 });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, charged: 12, currency: 'diamond', balance: 18 });
     expect(await getCreditBalances(env, PAYER_ID)).toEqual({ credit: 60, diamond: 18 });
@@ -301,7 +301,7 @@ describe('plugin credit API', () => {
 
   it('refuses with 402 naming the currency that fell short', async () => {
     await seedUser(PAYER_ID, 10_000, 5);
-    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { key: 'send_whatsapp', quantity: 10 });
+    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { charge_id: crypto.randomUUID(), key: 'send_whatsapp', quantity: 10 });
     expect(res.status).toBe(402);
     const body = await res.json() as { error: string; credit: Record<string, unknown> };
     expect(body.error).toBe('insufficient_credits');

@@ -5,6 +5,9 @@
 > Make changes there. This copy stays for this repository's tests and tools.
 
 **Version:** 1 (draft)
+
+> This historical guide describes a host in migration. See [migration status](protocol-migration.md)
+> for differences from draft revision 1, including authentication and delivery guarantees.
 **Status:** Draft for publication
 **Reference host:** Worker CMS (this repository)
 **Reference plugin SDK:** `@lionrockjs/worker-cms-plugin`
@@ -302,7 +305,8 @@ All are OPTIONAL.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `trustLevel` | string | `server-only`, `sandboxed-ui` or `trusted-ui`, see 5.3 |
+| `requiresSecurity` | string[] | Required host controls, checked on discovery and refresh |
+| `trustLevel` | string | REQUIRED. `server-only`, `sandboxed-ui` or `trusted-ui`, see 5.3 |
 | `capabilities` | string[] | Extra powers needing their own approval. Defined: `taxonomy:create`, `publish:trigger`, `identity:email` (8.9), and `lookup:` (8.7) or `reveal:` (8.8) followed by a page type. `reveal:*` asks for any type |
 | `hooks` | string[] | Any of `create`, `submission`, `update`, `publish`, `unpublish`, `delete` |
 | `publishTarget` | boolean | Receives publish traffic, see section 12 |
@@ -322,7 +326,7 @@ All are OPTIONAL.
 | `credits` | object[] | Prices, see 10.6 |
 | `portableConfigFields` | string[] | Names of plugin configuration fields safe to include in a settings export |
 
-The snake_case spellings `trust_level`, `auto_tenant`, `tenant_vars` and
+The snake_case spellings `auto_tenant`, `tenant_vars` and
 `worker_version_id` are legacy aliases. A host SHOULD accept them. New plugins
 SHOULD NOT use them.
 
@@ -336,8 +340,7 @@ SHOULD NOT use them.
 
 `trusted-ui` MUST require an explicit admin grant. Until it is granted, the host
 MUST treat the plugin as `sandboxed-ui` and ignore `fieldTypes`, `editViews`,
-`newViews` and `readViews`. An absent `trustLevel` is a legacy manifest and is
-treated as a request for `trusted-ui`.
+`newViews` and `readViews`. A missing `trustLevel` makes the manifest invalid.
 
 ### 5.4 Navigation
 
@@ -920,7 +923,7 @@ page or tag, its `uuid` can be used, see 9.12.
 | `limit` | 1 to 500, default 50 |
 | `offset` | Default 0 |
 | `q` | Free text |
-| `page_id` | Parent page |
+| `parent_id` | Parent page |
 | `fields` | Comma-separated page columns to return |
 | `ids`, `slugs` | Up to 500 of each, matched as alternatives |
 | `pointer_key` with `pointer_value` or `pointer_values` | Pages whose pointer equals one of up to 500 values |
@@ -1038,7 +1041,7 @@ Answers `{ "page": Page }`. Here `tags` is a list of tag **ids**. Accepts
   page_type: string,
   uuid?: string, id?: number, name?: string, slug?: string, lect?: object,
   weight?: number, start?: string, end?: string, timezone?: string,
-  page_id?: string | number, tags?: (string | number)[]   // uuids or ids, see 9.12
+  parent_id?: string | number, tags?: (string | number)[]   // uuids or ids, see 9.12
 }
 ```
 
@@ -1049,7 +1052,7 @@ number as `id` instead.
 
 | Status | `error` |
 | --- | --- |
-| 400 | `invalid_body`, `page_type_required`, `invalid_id`, `invalid_tags`, `invalid_page_id`, `parent_not_found`, `unknown_acting_user`, `invalid_uuid` |
+| 400 | `invalid_body`, `page_type_required`, `invalid_id`, `invalid_tags`, `invalid_parent_id`, `invalid_publication_window`, `parent_not_found`, `unknown_acting_user`, `invalid_uuid` |
 | 401 | `acting_token_required` (the page has a price, see 10.6) |
 | 402 | `insufficient_credits` |
 | 403 | `forbidden_page_type` |
@@ -1070,7 +1073,7 @@ pageType, scope, limit, current, attempted }`.
 Quota and credit checks apply to the whole batch: either all of it fits or
 nothing is created. Other problems are reported per item, so a `200` response can
 contain errors. Callers MUST inspect `errors`. An entry MAY use the `uuid` or `id`
-that another entry in the same batch asks for as its `page_id`.
+that another entry in the same batch asks for as its `parent_id`.
 
 ### 9.7 Updates
 
@@ -1085,8 +1088,10 @@ the fields in 9.5 except `id`, `uuid` and `page_type`, plus:
 | `version_action` | A label for this version, at most 120 characters |
 
 Answers `{ "page": Page }`. Every update MUST create a new version on hosts that
-keep history. `if_lect` is RECOMMENDED whenever the change depends on what was
-read. In `start`, `end`, `timezone` and `page_id`, null clears the value.
+keep history. For conditional edits, copy the single-page GET's strong `ETag`
+into `If-Match` and preserve the query and mask style. Stale edits return
+`412 precondition_failed`. Malformed or batch preconditions return
+`400 invalid_precondition`. PATCH returns an updated validator. In `start`, `end`, `timezone` and `parent_id`, null clears the value.
 
 Errors: those of 9.5 that apply, plus 400 `invalid_if_lect`, 404 `not_found` and
 409 `version_conflict`.
@@ -1125,15 +1130,18 @@ Copies are charged like new pages, with the same `401` and `402` answers (9.5).
 ### 9.9 Deletion
 
 Deletes move pages to trash, from which an admin can restore them.
+The batch and children forms also accept `POST /pages/delete-batch` and
+`POST /pages/delete-children`. Each success includes `withdrawal` with
+`complete` or `pending`. The host still needs durable withdrawal recovery.
 
 - `DELETE /pages/:id` answers `{ "ok": true, "id": 1201 }`. It also withdraws the
   published copy.
 - `DELETE /pages/batch` takes `{ "ids": [...] }`, at most 100, and answers
   `{ "ok": true, "trashed": 2 }`.
-- `DELETE /pages/children` takes `page_type` with either `parent_page_id` or
+- `DELETE /pages/children` takes `page_type` with either `parent_id` or
   `pointer_key` and `pointer_value`, both strings. It answers
   `{ "trashed": 1000, "done": false }` and handles at most 1000 pages per call.
-  Repeat the same request until `done`. It does not withdraw published copies.
+  Repeat the same request until `done`. Each chunk attempts withdrawal of published copies.
   Selector errors are the same as in 9.8.
 
 ### 9.10 `GET /content-meta`
@@ -1413,13 +1421,13 @@ credit has `key`, `label`, `description`, `charge`, `currency`, `page_type`,
 quantity, total, balance, shared_balance, plugin_balance, plugin_only,
 affordable }`.
 
-**`POST /credits/charge`** takes `{ key, quantity, charge_id?, entity_type?,
+**`POST /credits/charge`** takes `{ key, quantity, charge_id, entity_type?,
 entity_id?, note? }` and needs a proven acting user. It answers `{ ok, charged,
 currency, balance, source? }`.
 
 - `quantity` is 1 to 1,000,000.
 - `charge_id` matches `^[A-Za-z0-9._:-]{1,128}$` and makes the charge idempotent.
-  Plugins SHOULD always send one. Reuse for a different charge answers
+  Plugins MUST send one. Reuse for a different charge answers
   `409 charge_id_conflict`.
 - A charge MUST be paid in full from one wallet or not at all.
 
@@ -1436,13 +1444,13 @@ A shortfall answers `402`:
 ```
 
 Errors (400): `key_required`, `invalid_quantity`, `invalid_charge_id`,
-`acting_user_required`, `unknown_acting_user`, `unknown_credit_key`,
+`unknown_acting_user`, `unknown_credit_key`,
 `not_metered`. Error (401): `acting_token_required`.
 
 **`POST /credits/plugin-grant`** adjusts the plugin's own wallet. It takes
 `{ amount, currency?, grant_id, note? }`, where `amount` is a non-zero integer
 and `grant_id` matches `^[A-Za-z0-9._:-]{1,100}$`. It answers `{ ok, duplicate,
-currency, amount, plugin_balance }`, or `409 grant_conflict`. When a negative
+currency, amount, plugin_balance }`, or `409 grant_conflict` on a change to amount, currency or note. When a negative
 amount exceeds the balance it answers `402 { "error": "insufficient_credits",
 "balance": 10, "required": 50 }`. Errors (400): `invalid_amount`,
 `invalid_grant_id`, `unknown_currency`.

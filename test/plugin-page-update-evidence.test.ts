@@ -26,7 +26,7 @@ beforeEach(async () => {
   clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
   __injectPluginFetcher(url, { fetch: async (input: RequestInfo | URL) => {
     const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (new URL(href).pathname === '/__plugin/manifest') return Response.json({ id: pluginId, name: 'Private Manifest', version: '1', hooks: ['update'], contentTypes: { blueprint: { guest: ['@status','name'] }, writeTypes: ['article','*'] } });
+    if (new URL(href).pathname === '/__plugin/manifest') return Response.json({ id: pluginId, name: 'Private Manifest', version: '1', trustLevel: 'trusted-ui', hooks: ['update'], contentTypes: { blueprint: { guest: ['@status','name'] }, writeTypes: ['article','*'] } });
     return hooks(input);
   } } as Fetcher);
 });

@@ -1989,7 +1989,7 @@ describe('plugin admin proxy', () => {
     await env.DB.prepare('INSERT INTO plugins (id, label, url, enabled) VALUES (?, ?, ?, 1)')
       .bind(44, 'Check-in', url).run();
     const plugin = makePlugin({
-      id: 'checkin', name: 'Check-in', version: '1.0.0',
+      id: 'checkin', name: 'Check-in', version: '1.0.0', trustLevel: 'trusted-ui',
       contentTypes: {
         blueprint: { checkin_session: ['event'] },
         readTypes: ['event', '*'],

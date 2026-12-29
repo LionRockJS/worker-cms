@@ -16,7 +16,7 @@ beforeEach(async()=>{
  await env.DB.prepare("INSERT INTO tags(id,uuid,name,slug,taxonomy_slug,lect,created_at,updated_at) VALUES (31031,'existing-tag-uuid','Existing Private Name','old-private-slug','special','{\"private\":\"stored body\"}','2000-01-01','2000-01-01')").run();
  clearManifestCache();__clearInjectedFetchers();__injectPluginFetcher(url,{fetch:async(input:RequestInfo|URL)=>{
   const href=typeof input==='string'?input:input instanceof URL?input.href:input.url;
-  if(new URL(href).pathname==='/__plugin/manifest')return Response.json({id:pluginId,name:'Private Manifest',version:'1',contentTypes:{blueprint:{guest:['name']},writeTypes:['article','*']}});
+  if(new URL(href).pathname==='/__plugin/manifest')return Response.json({id:pluginId,name:'Private Manifest',version:'1', trustLevel: 'trusted-ui',contentTypes:{blueprint:{guest:['name']},writeTypes:['article','*']}});
   return Response.json({ok:true});
  }} as Fetcher);
 });

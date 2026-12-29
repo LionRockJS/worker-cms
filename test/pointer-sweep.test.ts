@@ -30,7 +30,7 @@ async function addPlugin(plugin: TestPlugin) {
   const { id } = (await env.DB.prepare("INSERT INTO plugins (label, url, enabled, secret) VALUES (?, ?, 1, 'secret') RETURNING id").bind(plugin.id, url).first<{ id: number }>())!;
   await env.DB.prepare('INSERT INTO plugin_identity_approvals (plugin_row_id, manifest_id) VALUES (?, ?)').bind(id, plugin.id).run();
   __injectPluginFetcher(url, { fetch: async () => plugin.online === false ? new Response('down', { status: 503 })
-    : Response.json({ id: plugin.id, name: plugin.id, version: '1', ...(plugin.uuids !== undefined && { uuids: plugin.uuids }) }) } as unknown as Fetcher);
+    : Response.json({ id: plugin.id, name: plugin.id, version: '1', trustLevel: 'trusted-ui', ...(plugin.uuids !== undefined && { uuids: plugin.uuids }) }) } as unknown as Fetcher);
   for (const type of plugin.types) await approvePageTypeAccess(env.DB, plugin.id, type, 'read', 'test');
   return id;
 }

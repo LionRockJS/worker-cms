@@ -58,6 +58,7 @@ export function serializePage(page: Page): ApiPage {
     start: page.start,
     end: page.end,
     timezone: page.timezone,
+    parent_id: page.page_id,
     page_id: page.page_id,
     parent_uuid: page.parent_uuid,
     created_at: page.created_at,
@@ -69,14 +70,14 @@ export function serializePage(page: Page): ApiPage {
 /** Columns GET /pages may project via `fields=` — exactly the serializePage set. */
 export const LISTABLE_PAGE_FIELDS = new Set([
   'id', 'uuid', 'page_type', 'name', 'slug', 'weight', 'start', 'end', 'timezone',
-  'page_id', 'parent_uuid', 'created_at', 'updated_at', 'lect',
+  'parent_id', 'page_id', 'parent_uuid', 'created_at', 'updated_at', 'lect',
 ]);
 
 /** serializePage restricted to the projected columns; lect still parses to an object. */
 export function serializePartialPage(row: Page, fields: string[]): Partial<ApiPage> {
   const out: Record<string, unknown> = {};
   for (const field of fields) {
-    out[field] = field === 'lect' ? safeParseLect(row.lect) : row[field as keyof Page];
+    out[field] = field === 'lect' ? safeParseLect(row.lect) : field === 'parent_id' ? row.page_id : row[field as keyof Page];
   }
   return out as Partial<ApiPage>;
 }

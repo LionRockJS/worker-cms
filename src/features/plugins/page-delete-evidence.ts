@@ -39,9 +39,10 @@ export async function deletePluginPages(c:AppContext,auth:PluginAuth,authority:P
    const body=input as Record<string,unknown>;
    declared=typeof body.page_type==='string'?body.page_type.trim():'';
    if(!declared)return c.json({error:'page_type_required'},400);
-   const parentRef=(await uuidRefs(c.env.DB,'pages',[body.parent_page_id]))(body.parent_page_id);
+   const requestedParent='parent_id' in body?body.parent_id:body.parent_page_id;
+   const parentRef=(await uuidRefs(c.env.DB,'pages',[requestedParent]))(requestedParent);
    const parent=parentRef===undefined||parentRef===null?null:asPositiveSafeInteger(parentRef);
-   if(body.parent_page_id!==undefined&&body.parent_page_id!==null&&parent===null)return c.json({error:'invalid_page_id'},400);
+   if(requestedParent!==undefined&&requestedParent!==null&&parent===null)return c.json({error:'invalid_parent_id'},400);
    const selector=await collectionWhere(c.env.DB,parent,typeof body.pointer_key==='string'?body.pointer_key.trim():'',typeof body.pointer_value==='string'?body.pointer_value:'');
    if(!selector.ok)return c.json({error:selector.error},400);
    where=`${selector.sql} AND page_type=?`;args=[...selector.params,declared] as Array<string|number|null>;
@@ -89,7 +90,8 @@ export async function deletePluginPages(c:AppContext,auth:PluginAuth,authority:P
    return c.json(forbiddenPageTypeBody(auth,String(forbidden??'')),403);
   }
   if(await flushReadAudit(c))throw new Error('Read evidence unavailable');
-  if(!selected.length){await c.env.DB.batch(selectionCheck(0));return mode==='single'?c.json({error:'not_found'},404):c.json(mode==='batch'?{ok:true,trashed:0}:{trashed:0,done:true});}
+  let withdrawal: 'complete' | 'pending' = 'complete';
+  if(!selected.length){await c.env.DB.batch(selectionCheck(0));return mode==='single'?c.json({error:'not_found'},404):c.json(mode==='batch'?{ok:true,trashed:0,withdrawal}:{trashed:0,done:true,withdrawal});}
   const intent=serviceMutationAuditEvidence(c.env,{action:'page.delete.intent',entityType:'page_delete_operation',entityId:operationId,detail:{...detail,targets:selected.slice(0,mode==='children'?1000:100)}},authority.actor,evidenceClass,authority.policy,c);
   await c.env.DB.batch([...selectionCheck(0),intent.write,intent.guard,...selectionCheck(0),intent.guard]);
   const targets=selected.slice(0,mode==='children'?1000:100);
@@ -97,16 +99,26 @@ export async function deletePluginPages(c:AppContext,auth:PluginAuth,authority:P
    const chunk=targets.slice(acknowledged,acknowledged+100),before=acknowledged,after=acknowledged+chunk.length;
    inFlight=true;
    const result=await trash.trashPagesAsService(c.env,{actor:authority.actor,policy:authority.policy,check:()=>[...authority.check(),intent.guard],allows:type=>pageTypeScopeAllows(authority.allowed,type),dataClass:evidenceClass,request:c,
-    detail:{...detail,chunk_index:chunkIndex,acknowledged_before:before,acknowledged_after:after,request_complete:after===targets.length,done:after===total,withdrawal:mode==='children'?'not_requested':'separate_effect'},before:()=>selectionCheck(before),after:()=>selectionCheck(after)},chunk.map(p=>Number(p.id)));
+    detail:{...detail,chunk_index:chunkIndex,acknowledged_before:before,acknowledged_after:after,request_complete:after===targets.length,done:after===total,withdrawal:'separate_effect'},before:()=>selectionCheck(before),after:()=>selectionCheck(after)},chunk.map(p=>Number(p.id)));
    if(result.count!==chunk.length)throw new Error('Deletion result unavailable');inFlight=false;
    acknowledged=after;chunkIndex++;
    emitPluginHooks(c,'delete',result.pages,auth.pluginId,{evidenceCommitted:true,actor:authority.actor});
-   // Preserve the existing external behavior. Local receipts never attest to
-   // publication withdrawal or hook delivery; those remain W4b/R4 work.
-   if(mode==='single')await publication()?.unpublishPageFromTargets(c.env,result.pages[0].uuid,!!result.pages[0].submission_origin,authority.actor);
-   else if(mode==='batch')await publication()?.unpublishPagesFromTargets(c.env,result.pages,authority.actor).catch(()=>{});
+   // Trash is already committed. Never ask the caller to repeat deletion
+   // when delivery fails, and never remove a submission's source record.
+   const publishing = publication();
+   const copies = result.pages.filter(page => !page.submission_origin);
+   if (publishing && copies.length) {
+     try {
+       const outcome = await publishing.unpublishPagesFromTargets(c.env, copies, authority.actor);
+       if (outcome.failures.length || outcome.auditFailures?.length || outcome.refusedCount) withdrawal = 'pending';
+     } catch {
+       withdrawal = 'pending';
+     }
+   }
   }
-  return mode==='single'?c.json({ok:true,id:Number(targets[0].id),uuid:targets[0].uuid}):c.json(mode==='batch'?{ok:true,trashed:acknowledged}:{trashed:acknowledged,done:total===acknowledged});
+  if (mode === 'single') return c.json({ ok: true, id: Number(targets[0].id), uuid: targets[0].uuid, withdrawal });
+  if (mode === 'batch') return c.json({ ok: true, trashed: acknowledged, withdrawal });
+  return c.json({ trashed: acknowledged, done: total === acknowledged, withdrawal });
  }catch(error){
   const unknown=inFlight&&!(error instanceof PageLifecycleUnavailableError && error.rollbackKnown);
   // Best effort error evidence cannot turn an unknown commit into a rollback.

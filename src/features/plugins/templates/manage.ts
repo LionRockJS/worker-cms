@@ -13,6 +13,7 @@ export interface PluginListItem {
    *  'identity' means the manifest resolved but its id is pinned elsewhere or
    *  no longer matches this row's pin — see registry.pluginIdentityStates. */
   status: 'active' | 'unreachable' | 'disabled' | 'identity';
+  missingSecurity?: string[];
   manifestId?: string;
   manifestName?: string;
   version?: string;
@@ -49,7 +50,9 @@ export async function pluginsManagePage(views: Fetcher, opts: BaseTemplateProps 
     hasPlugins: plugins.length > 0,
     plugins: plugins.map((plugin) => ({
       title: plugin.manifestName || plugin.label || plugin.manifestId || plugin.url,
-      subtitle: plugin.manifestId ? `${plugin.manifestId}${plugin.version ? ` · v${plugin.version}` : ''}` : plugin.url,
+      subtitle: plugin.missingSecurity?.length
+        ? `security_requirements_unmet (${plugin.missingSecurity.join(', ')})`
+        : plugin.manifestId ? `${plugin.manifestId}${plugin.version ? ` · v${plugin.version}` : ''}` : plugin.url,
       url: plugin.url,
       enabled: plugin.enabled,
       status: plugin.status,

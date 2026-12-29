@@ -37,6 +37,7 @@ export function __injectPluginFetcher(url: string, fetcher: Fetcher | null): voi
         if (manifest.capabilities?.includes('publish:trigger')) await approveCapabilities(manifest.id, url, ['publish:trigger']);
         await env.DB.prepare("UPDATE plugins SET config = json_set(COALESCE(config, '{}'), '$.cmsTrustedUi', json('true')) WHERE url = ?")
           .bind(url).run();
+        if (!('trustLevel' in manifest)) return Response.json({ trustLevel: 'trusted-ui', ...manifest });
       }
     }
     return response;

@@ -15,7 +15,7 @@ beforeEach(async () => {
   await env.DB.prepare("INSERT INTO plugins(id,uuid,label,url,enabled,config,secret) VALUES (23010,'sequence-registry-uuid','Private Label',?,1,'{\"private\":\"config\"}',?)").bind(url, secret).run();
   await env.DB.prepare('INSERT INTO plugin_identity_approvals(plugin_row_id,manifest_id) VALUES (23010,?)').bind(pluginId).run();
   clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
-  __injectPluginFetcher(url, { fetch: async () => Response.json({ id: pluginId, name: 'Private Manifest', version: '1' }) } as Fetcher);
+  __injectPluginFetcher(url, { fetch: async () => Response.json({ id: pluginId, name: 'Private Manifest', version: '1', trustLevel: 'trusted-ui' }) } as Fetcher);
 });
 afterEach(async () => { await env.DB.prepare(`DROP TRIGGER IF EXISTS ${fault}`).run(); clearConfigCache(); clearManifestCache(); __clearInjectedFetchers(); vi.restoreAllMocks(); });
 async function call(overrides: Partial<Env> = {}, headers: Record<string,string> = {}, selected = key) {

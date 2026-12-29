@@ -14,7 +14,7 @@ const required = { INDEPENDENT_APPROVAL_REQUIRED: 'true' } as Partial<Env>;
 let ip = 0;
 
 async function cookie(sub: string) {
-  return `access_token=${await signJWT({ sub, name: `Admin ${sub}`, email: `admin-${sub}@example.com`, role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET)}`;
+  return `access_token=${await signJWT({ sub, name: `Admin ${sub}`, email: `admin-${sub}@example.com`, role: sub === '19102' ? 'plugin-manager' : 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET)}`;
 }
 async function call(path: string, as: string, overrides: Partial<Env> = {}, form?: Record<string, string>) {
   const ctx = createExecutionContext();
@@ -43,7 +43,7 @@ beforeEach(async () => {
   }
   await env.DB.prepare("INSERT INTO plugins (id, uuid, label, url, enabled, secret) VALUES (19110, 'proposal-plugin-uuid', 'Proposal', ?, 1, 'secret')").bind(url).run();
   await env.DB.prepare("INSERT INTO plugin_identity_approvals (plugin_row_id, manifest_id, approved_by) VALUES (19110, 'proposal-plugin', 'admin')").run();
-  const fetch = vi.fn(async () => Response.json({ id: 'proposal-plugin', name: 'Proposal', version: '1', filePrefixes: ['granted/'] }));
+  const fetch = vi.fn(async () => Response.json({ id: 'proposal-plugin', name: 'Proposal', version: '1', trustLevel: 'trusted-ui', capabilities: ['reveal:event'], filePrefixes: ['granted/'] }));
   clearConfigCache(); clearManifestCache(); __clearInjectedFetchers(); __injectPluginFetcher(url, { fetch } as unknown as Fetcher);
 });
 afterEach(() => { clearConfigCache(); clearManifestCache(); __clearInjectedFetchers(); });
@@ -109,4 +109,16 @@ it('lets either administrator reject a proposal, and applies revocations directl
   expect(revoked.headers.get('Location')).toContain('flash=revoked');
   expect(await approved()).toEqual([]);
   expect((await proposals()).length).toBe(1);
+});
+
+it('H30 refuses to delegate personal data access with plugin management alone', async () => {
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO roles (name, label, builtin) VALUES ('plugin-manager', 'Plugin manager', 0)"),
+    env.DB.prepare("INSERT INTO role_permissions (role, permission) VALUES ('plugin-manager', 'plugin:manage')"),
+    env.DB.prepare("INSERT INTO users (id, oauth_id, name, email, role) VALUES (19102, 'test:19102', 'Admin 19102', 'admin-19102@example.com', 'plugin-manager')"),
+  ]);
+  const response = await call('/19110/capabilities/approve', '19102', {}, { capability: 'reveal:event' });
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({ error: 'grant_exceeds_authority' });
+  expect(await env.DB.prepare("SELECT 1 FROM plugin_capability_approvals WHERE plugin_id = 'proposal-plugin' AND capability = 'reveal:event'").first()).toBeNull();
 });

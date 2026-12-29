@@ -98,7 +98,7 @@ async function snapshot() {
 const eventsUrl = 'https://events.example.com';
 function eventsManifest(fields?: unknown) {
   __injectPluginFetcher(eventsUrl, { fetch: async () => Response.json({
-    id: 'events', name: 'Events', version: '1', portableConfigFields: fields,
+    id: 'events', name: 'Events', version: '1', trustLevel: 'trusted-ui', portableConfigFields: fields,
   }) } as Fetcher);
 }
 

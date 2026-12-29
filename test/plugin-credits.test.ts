@@ -327,7 +327,7 @@ describe('grant API', () => {
   it('pays a metered charge from the wallet and reports it', async () => {
     await seedUser(PAYER_ID, 100);
     await fund(PLUGIN_ID, 40);
-    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { key: 'send_edm', quantity: 10 });
+    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { charge_id: crypto.randomUUID(), key: 'send_edm', quantity: 10 });
     expect(await res.json()).toMatchObject({ ok: true, charged: 20, source: 'plugin', balance: 100 });
     expect(await getPluginCreditBalance(env, PLUGIN_ID)).toBe(20);
   });
@@ -429,7 +429,7 @@ describe('grant API', () => {
     expect(list.plugin_balances).toEqual({ credit: 8, diamond: 0 });
     const quote = await (await cmsApiAs(PAYER_ID, 'GET', '/__cms/credits/quote?key=send_edm&quantity=4')).json();
     expect(quote).toMatchObject({ total: 8, plugin_balance: 8, affordable: true });
-    const refused = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { key: 'send_edm', quantity: 5 });
+    const refused = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { charge_id: crypto.randomUUID(), key: 'send_edm', quantity: 5 });
     expect(refused.status).toBe(402);
     expect((await refused.json() as { credit: unknown }).credit).toMatchObject({ plugin_balance: 8 });
   });
@@ -489,7 +489,7 @@ describe('plugin-only costs', () => {
 
   it('charges the plugin wallet', async () => {
     await fund(PLUGIN_ID, 10);
-    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { key: 'ai_summary', quantity: 2 });
+    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { charge_id: crypto.randomUUID(), key: 'ai_summary', quantity: 2 });
     expect(await res.json()).toMatchObject({ ok: true, charged: 8, source: 'plugin' });
     expect(await getPluginCreditBalance(env, PLUGIN_ID)).toBe(2);
   });
@@ -498,7 +498,7 @@ describe('plugin-only costs', () => {
     await seedUser(PAYER_ID, 1000);
     await seedPool('credit', 1000);
     await fund(PLUGIN_ID, 3);
-    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { key: 'ai_summary', quantity: 1 });
+    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { charge_id: crypto.randomUUID(), key: 'ai_summary', quantity: 1 });
     expect(res.status).toBe(402);
     expect((await res.json() as { credit: unknown }).credit)
       .toEqual({ currency: 'credit', required: 4, balance: 0, shared_balance: 0, plugin_balance: 3, plugin_only: true });
@@ -568,4 +568,41 @@ describe('plugin-only costs', () => {
     expect(html).toMatch(/"key":"ai_summary"[^}]*"pluginOnly":true/);
     expect(html).toMatch(/"key":"send_edm"[^}]*"pluginOnly":false/);
   });
+});
+
+it('F12 and F14 reject missing or malformed ids and fractional quantities before debiting', async () => {
+  await seedUser(PAYER_ID, 100);
+  for (const charge_id of [undefined, '', 'bad id']) {
+    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { key: 'send_edm', quantity: 1, charge_id });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid_charge_id' });
+  }
+  for (const quantity of [0, 1.5]) {
+    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { key: 'send_edm', quantity, charge_id: 'bad-quantity' });
+    expect(await res.json()).toEqual({ error: 'invalid_quantity' });
+  }
+  expect((await getCreditBalances(env, PAYER_ID))?.credit).toBe(100);
+});
+
+it('F17 compares grant notes and retains the original receipt', async () => {
+  const grant = (note: string) => cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/plugin-grant', { amount: 7, grant_id: 'same', note });
+  expect((await grant('first')).status).toBe(200);
+  const changed = await grant('changed');
+  expect(changed.status).toBe(409);
+  expect(await changed.json()).toEqual({ error: 'grant_conflict' });
+  expect(await (await grant('first')).json()).toMatchObject({ duplicate: true, plugin_balance: 7 });
+});
+
+it('F16 concurrent take-backs replay the original balance even after another grant', async () => {
+  await fund(PLUGIN_ID, 10);
+  const debit = () => cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/plugin-grant', { amount: -7, grant_id: 'once' });
+  const responses = await Promise.all([debit(), debit()]);
+  const results = await Promise.all(responses.map(response => response.json()));
+  expect(results).toEqual(expect.arrayContaining([
+    expect.objectContaining({ duplicate: false, plugin_balance: 3 }),
+    expect.objectContaining({ duplicate: true, plugin_balance: 3 }),
+  ]));
+  await fund(PLUGIN_ID, 2);
+  expect(await (await debit()).json()).toMatchObject({ duplicate: true, plugin_balance: 3 });
+  expect(await getPluginCreditBalance(env, PLUGIN_ID)).toBe(5);
 });

@@ -74,7 +74,7 @@ async function clean() {
 beforeEach(async () => {
   await clean();
   online = true;
-  manifest = { id: 'clinic', name: 'Clinic', version: '1', contentTypes: {
+  manifest = { id: 'clinic', name: 'Clinic', version: '1', trustLevel: 'trusted-ui', contentTypes: {
     blueprint: { guest: ['@phone', '@remarks', '@diagnosis'] },
     writeTypes: ['bulletin'],
     publishLect: { guest: { keep: ['name'] } },

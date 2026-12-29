@@ -130,27 +130,57 @@ lect, where it can be translated.
 
 ### 4.1 Slug
 
-- A slug MUST match `^[a-z0-9-]+$`.
-- It MUST be unique among drafts of every page type. When a wanted slug is taken,
-  the CMS appends `-2`, then `-3` and so on. It MUST NOT refuse the page.
+- A slug MUST match `^[a-z0-9-]+$` and have at most 200 characters, with an added number
+  included.
+- When assigning a slug locally, the CMS MUST check for collisions across
+  all draft types, including copies received from another CMS. On delivery
+  into a shared working database (Publish §8.3), the recipient MUST preserve
+  the incoming slug even if it is taken. Identify each page by UUID.
+- If a locally requested slug is taken, the CMS MUST try `-2`, `-3` and so on until unique. For each suffix, take
+  the first `200 - length(suffix)` characters of the original base (or all
+  if shorter), then append the suffix. A collision MUST NOT cause rejection.
 - To make a slug from a name: lower-case it, replace each run of characters
-  outside `a-z` and `0-9` with one `-`, then remove `-` from both ends. If nothing
-  is left, use the page type.
+  outside `a-z` and `0-9` with one `-`, then remove `-` from both ends. Cut it
+  to the maximum length. If nothing is left, apply the same steps to
+  the page type, so `press_release` becomes `press-release`.
+- A locally requested slug that breaks the pattern or the length MUST NOT cause rejection.
+  The CMS MUST apply the steps for a name to it, so `Spring Gala!` becomes `spring-gala`.
+  If nothing is left, treat the slug as not requested: a new page gets one made from its
+  name, and an existing page keeps its own. This does not apply to imported submissions.
+  There, such a slug is replaced by a random one, see the publish protocol,
+  [11.3](cms-publish-protocol.md#113-importing).
+- When the name is personal data, the slug MUST be random and not made from the name, see
+  the plugin protocol, [5.7](plugin-protocol.md#57-content-types).
 
 A caller MUST read the slug it was given from the response and not assume that it
 got the one it asked for.
 
 ### 4.2 Publication window
 
-`start` and `end` are local date-times such as `2026-05-01T18:30`. The `T` MAY be a
-space, the seconds MAY be present, and the time MAY be left out, which means
-00:00. A value MAY end in `Z` or an offset such as `+08:00`, which then wins over
+`start` and `end` are local date-times such as `2026-05-01T18:30`. A value MUST match this
+pattern and name a real date and time, with hours up to 23 and minutes and seconds up to 59:
+
+```
+^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)?(?:Z|[+-]\d{2}:?\d{2})?$
+```
+
+Without a time it means 00:00. A `Z` or an offset at the end, such as `+08:00`, wins over
 `timezone`.
 
-`timezone` is an IANA name such as `Asia/Hong_Kong`, or an offset such as `+0800`.
-When it is missing or not known, the time is read as UTC.
+`timezone` is an IANA name such as `Asia/Hong_Kong`, or an offset that matches
+`^[+-]\d{2}:?\d{2}$`, such as `+0800`. When it is missing, the time is read as UTC. A
+bound with its own offset does not need the separate time zone. An unreadable non-null
+bound, an unknown zone needed to resolve it, or an ambiguous or nonexistent local time
+without an explicit offset makes the window invalid. A CMS MUST refuse a change that
+sets an invalid window and MUST NOT publish a page with one. A reader MUST hide an
+existing invalid window until it is corrected.
 
-The status of a page follows from the window, in this order:
+For numeric offsets in a bound or in a `timezone` used to resolve it, the
+absolute offset MUST be at most 14 hours. Minutes range from 00 to 59 and
+MUST be 00 at hour 14. Both `+14:00` and `-1400` are valid. Treat either sign
+of zero as UTC. Reject out-of-range values without normalizing them.
+
+For a valid window, the status of a page follows in this order:
 
 | Status | When |
 | --- | --- |
@@ -159,7 +189,7 @@ The status of a page follows from the window, in this order:
 | `scheduled` | `start` is later than now |
 | `live` | Otherwise |
 
-A bound that is null or cannot be read is ignored. The window does not publish
+A null bound is open. The window does not publish
 anything by itself. A site that shows published pages MUST check it on each read.
 
 ### 4.3 Parent
@@ -243,16 +273,22 @@ Keys that start with `_` are reserved for the protocol and the CMS.
 | Key | Meaning |
 | --- | --- |
 | `_type` | Page type or block type |
-| `_id` | Opaque string that names a block. SHOULD be unique within the page |
+| `_id` | Opaque string of 1 to 64 characters that names a block or an item of a repeatable, see below |
 | `_name` | A label for a block, shown to editors |
-| `_weight` | Sort order of an item or block |
+| `_weight` | Number. Sort order of an item or block, see below |
 | `_pointers` | Pointers |
 | `_blocks` | Blocks |
 | `_tags` | Embedded tags |
 | `_modifier`, `_updated_at` | OPTIONAL bookkeeping: the user id of the last save, 0 for a plugin, and its time |
 
-A block without `_type` is of type `default`. A block without `_weight` has its
-position in the array as its weight.
+When a CMS saves a lect, it MUST give an `_id` to every block and item that has none, and
+MUST keep the ones that are there. An `_id` MUST be unique within its array. Any value that
+is not such a string counts as missing.
+
+A block without `_type` is of type `default`. A missing `_weight` counts
+as 0 for both blocks and repeatable items. Forms send text, so whoever sorts by `_weight`
+MUST read a number written as text as that number: `"10"` comes after `"2"`. Any other
+value that is not a number counts as 0.
 
 A field SHOULD NOT be named `attributes`, `pointers`, `values`, `blocks` or `tags`.
 An older content shape used these keys, and a CMS that still reads it can mistake a
@@ -261,8 +297,8 @@ lect for one.
 ### 5.3 Reading
 
 - **Order.** Items and blocks are ordered by `_weight`, lower first. Equal weights
-  keep their array order, and a missing weight counts as 0. Readers MUST NOT rely
-  on array order alone.
+  keep their array order. Readers MUST treat a missing weight as 0 for
+  both items and blocks (§5.2) and MUST NOT rely on array order alone.
 - **Language.** To read a localized field in a language: use the value for that
   language if the key exists, then the value for the default content language,
   then an empty string. An empty value under an existing key counts as a value, so
@@ -270,11 +306,6 @@ lect for one.
 - **Drift.** A blueprint can change after content was stored. A reader that
   expects a localized field and finds a scalar SHOULD use the scalar for every
   language.
-- **Nested groups.** Earlier versions of this document stored `link__url` as
-  `"link": { "url": "/more" }`. A CMS MUST read that form for every name with a double
-  underscore that a blueprint declares, and MUST write one key when it saves the page.
-  When both forms are there, the one key wins, unless it is empty. Other readers SHOULD
-  accept both forms while such content can exist.
 
 ### 5.4 Relation to LECT
 
@@ -332,26 +363,85 @@ A blueprint is a JSON array of entries:
   `*link__page` at `_pointers.link__page` (5.1).
 - Repeatables can nest. Editors and forms need to support only two levels.
 
-### 6.2 Seeding
+### 6.2 Initializing page content
 
-A CMS seeds the lect of a new page from its blueprint, before it merges the
-values it was given (section 7):
+When creating a page, the CMS first builds an empty lect from the page type's
+blueprint. If the type has no blueprint, use the one named `default`. Then merge
+the supplied values into that lect (section 7).
 
-| Entry | Seeded as |
+| Entry | Initial value |
 | --- | --- |
 | The page itself | `_type` set to the page type |
 | Attribute | `""` |
 | Pointer | `""` under `_pointers` |
 | Localized field | `{ "<default language>": "" }` |
-| Repeatable | One item with `_weight` 0, seeded from its own entries |
+| Repeatable | An empty array `[]` |
 
-So each repeatable starts with one empty item. Readers MUST ignore items with no
-real value and MUST NOT use the length of an array as evidence that data exists.
+Every repeatable MUST start as `[]`. An editor MAY show a blank row for input,
+but MUST NOT store that row just because it displayed it. When the editor adds
+an item, initialize its fields from its own entries. Nested repeatables also
+start as `[]`.
 
-A CMS MAY seed again on later saves, so that pages gain fields added to the
-blueprint. Stored values always win over seeded ones.
+**Example.** An `event` page type has this blueprint. The default content
+language is `en`.
 
-A page type without a blueprint is seeded from the blueprint named `default`.
+```json
+[
+  "@date:date",
+  "*venue:page/venue",
+  "title",
+  { "speakers": ["name", { "talks": ["title"] }] }
+]
+```
+
+Before any values are supplied, the lect looks like this.
+
+```json
+{
+  "_type": "event",
+  "date": "",
+  "_pointers": { "venue": "" },
+  "title": { "en": "" },
+  "speakers": []
+}
+```
+
+The caller supplies a title and a date.
+
+```json
+{ "title": { "en": "Spring Gala" }, "date": "2026-05-01" }
+```
+
+The CMS stores the merged lect. There are still no speakers.
+
+```json
+{
+  "_type": "event",
+  "date": "2026-05-01",
+  "_pointers": { "venue": "" },
+  "title": { "en": "Spring Gala" },
+  "speakers": []
+}
+```
+
+An editor then adds the first speaker. The stored `speakers` field now has one
+item with its own `_id` and no talks.
+
+```json
+{
+  "speakers": [
+    { "_id": "s1", "_weight": 0, "name": { "en": "Alex" }, "talks": [] }
+  ]
+}
+```
+
+On an update, omitting `speakers` keeps the speaker. Sending `{"speakers": []}`
+removes all speakers and leaves the field as `[]`. On later saves the CMS MAY
+initialize missing fields added to the blueprint. This step MUST preserve
+stored values, including empty arrays.
+
+Readers MUST ignore items without any content, including blank rows in older
+records. Neither `_id` nor `_weight` counts as content.
 
 ### 6.3 Blocks
 
@@ -362,24 +452,43 @@ repeatable gets its weight in the same way.
 
 ## 7. Merging
 
-A save or an update merges an incoming lect into the stored one:
+Except when restoring a version (§12.3), a save or update merges the incoming
+lect into the stored one as follows.
 
 1. Objects merge recursively.
-2. Arrays merge item by item by index, and the result takes the **incoming**
-   array's length. To add or remove an item, send the complete array.
+2. Arrays merge item by item. The result has the length and the order of the **incoming**
+   array, so to add, remove or move an item, send the complete array. Which items belong
+   together is stated below. Readers sort by `_weight` (5.3), so a sender that adds or moves
+   items MUST also send the `_weight` values that give the order it wants. If no item in the
+   array has a weight, the array order is enough.
 3. Scalars replace, null included. A scalar also replaces an object or array,
    and the other way round.
 4. Keys that are absent from the incoming lect keep their stored value.
 
 Both sides are first cleaned by the rules in 5.1.
 
+Three keys at the top of a page's lect belong to the CMS: `_type`, which is always the
+page's `page_type`, and `_modifier` and `_updated_at`, if the CMS keeps them (5.2). It MUST
+set them itself and ignore an incoming value.
+
 Rule 2 applies to `_blocks` too: `"_blocks": []` removes every block, and the result
 then has no `_blocks` key. A sender that does not want to change the blocks MUST
 leave the key out.
 
-Because items merge by index, a sender that removes an item from the middle of a
-list MUST send every field of the items after it. A field left out keeps the value
-of the item that was at that index before.
+**Which items belong together.** An incoming item that belongs to a stored one is merged into
+it. Any other incoming item is new, and is stored as it was sent.
+
+- If at least one incoming item of an array has an `_id`, an item belongs to the stored item
+  with the same `_id`. An item without one is new, and so is one whose `_id` is not stored.
+  When two incoming items have the same `_id`, the second is new and gets another one.
+- If no incoming item has an `_id`, items belong together by index.
+- A block that names another `_type` than the stored block is never merged into it, but
+  replaces it completely. A block that names none keeps the stored type.
+
+A sender SHOULD return the `_id` of every item. One that leaves them out and removes an item
+from the middle of a list MUST send every field of the items after it. A field left out keeps
+the value of the item that was at that index before. A sender MAY choose the `_id` of a new
+item, a new random one.
 
 Appendix A has inputs and expected results.
 
@@ -674,7 +783,7 @@ This is version 1. Version 1 of the plugin protocol uses it.
 
 These are part of the protocol. The default content language is `mis`.
 
-Seeding (6.2). The blueprint of page type `event`:
+Initializing page content (6.2). The blueprint of page type `event`:
 
 ```json
 ["@date:date", "*venue:page/venue", "name", "link__label", "@link__url", "*link__page", { "speakers": ["@email", "name", "*photo", { "talks": ["title"] }] }]
@@ -690,19 +799,12 @@ gives this lect:
   "name": { "mis": "" },
   "link__label": { "mis": "" },
   "link__url": "",
-  "speakers": [
-    {
-      "_weight": 0,
-      "email": "",
-      "name": { "mis": "" },
-      "_pointers": { "photo": "" },
-      "talks": [{ "_weight": 0, "title": { "mis": "" } }]
-    }
-  ]
+  "speakers": []
 }
 ```
 
-Merging (section 7). Each case merges `incoming` into `stored`:
+Merging (section 7). Each case merges `incoming` into `stored`. The `_id` that the CMS
+gives to an item without one is left out of `result`:
 
 ```json
 [
@@ -725,10 +827,40 @@ Merging (section 7). Each case merges `incoming` into `stored`:
     "result": { "_pointers": { "venue": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69", "host": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d" } }
   },
   {
-    "case": "An array takes the incoming length, and its items merge by index",
+    "case": "An array takes the incoming length, and items without an _id merge by index",
     "stored": { "speakers": [{ "name": "A", "email": "a@example.com" }, { "name": "B" }] },
     "incoming": { "speakers": [{ "name": "C" }] },
     "result": { "speakers": [{ "name": "C", "email": "a@example.com" }] }
+  },
+  {
+    "case": "Items with an _id find their stored item after another one is removed",
+    "stored": { "speakers": [{ "_id": "a", "name": "A", "email": "a@example.com" }, { "_id": "b", "name": "B", "email": "b@example.com" }] },
+    "incoming": { "speakers": [{ "_id": "b", "name": "B2" }] },
+    "result": { "speakers": [{ "_id": "b", "name": "B2", "email": "b@example.com" }] }
+  },
+  {
+    "case": "The incoming order wins, and an item without an _id is new beside items that have one",
+    "stored": { "speakers": [{ "_id": "a", "name": "A", "email": "a@example.com" }, { "_id": "b", "name": "B" }] },
+    "incoming": { "speakers": [{ "_id": "b" }, { "name": "C" }, { "_id": "a" }] },
+    "result": { "speakers": [{ "_id": "b", "name": "B" }, { "name": "C" }, { "_id": "a", "name": "A", "email": "a@example.com" }] }
+  },
+  {
+    "case": "An unknown _id is a new item, and so is the second use of one",
+    "stored": { "speakers": [{ "_id": "a", "name": "A", "email": "a@example.com" }] },
+    "incoming": { "speakers": [{ "_id": "x", "name": "X" }, { "_id": "a" }, { "_id": "a", "name": "D" }] },
+    "result": { "speakers": [{ "_id": "x", "name": "X" }, { "_id": "a", "name": "A", "email": "a@example.com" }, { "name": "D" }] }
+  },
+  {
+    "case": "A block of another type replaces the stored block completely",
+    "stored": { "_blocks": [{ "_id": "a", "_type": "quote", "author": "Ada", "text": { "en": "Hi" } }] },
+    "incoming": { "_blocks": [{ "_type": "image", "src": "/media/a.jpg" }] },
+    "result": { "_blocks": [{ "_type": "image", "src": "/media/a.jpg" }] }
+  },
+  {
+    "case": "A block that names no type keeps its type",
+    "stored": { "_blocks": [{ "_id": "a", "_type": "quote", "author": "Ada", "text": { "en": "Hi" } }] },
+    "incoming": { "_blocks": [{ "_id": "a", "author": "Eve" }] },
+    "result": { "_blocks": [{ "_id": "a", "_type": "quote", "author": "Eve", "text": { "en": "Hi" } }] }
   },
   {
     "case": "An empty array removes every item",

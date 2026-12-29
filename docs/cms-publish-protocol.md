@@ -634,12 +634,22 @@ Window (10.1). `now` is in UTC, and every page is published:
   { "case": "Live at the exact start", "now": "2026-05-01T10:00:00Z", "start": "2026-05-01T10:00", "end": null, "timezone": null, "status": "live" },
   { "case": "Ended at the exact end", "now": "2026-05-01T10:00:00Z", "start": null, "end": "2026-05-01 10:00:00", "timezone": null, "status": "ended" },
   { "case": "Offset as time zone", "now": "2026-05-01T01:59:00Z", "start": "2026-05-01T10:00", "end": null, "timezone": "+0800", "status": "scheduled" },
+  { "case": "Positive offset limit", "now": "2026-05-01T10:00:00Z", "start": "2026-05-02T00:00+14:00", "end": null, "timezone": null, "status": "live" },
+  { "case": "Negative offset limit", "now": "2026-05-01T10:00:00Z", "start": "2026-04-30T20:00", "end": null, "timezone": "-1400", "status": "live" },
+  { "case": "Offset exceeds limit", "now": "2026-05-01T10:00:00Z", "start": "2026-05-02T00:00+14:01", "end": null, "timezone": null, "status": "invalid" },
+  { "case": "Offset minutes overflow", "now": "2026-05-01T10:00:00Z", "start": null, "end": "2026-05-02T00:00", "timezone": "-0860", "status": "invalid" },
+  { "case": "Offset hours overflow", "now": "2026-05-01T10:00:00Z", "start": "2026-05-01T00:00", "end": null, "timezone": "+1500", "status": "invalid" },
   { "case": "Named time zone in summer time", "now": "2026-07-01T08:30:00Z", "start": "2026-07-01T09:30", "end": null, "timezone": "Europe/London", "status": "live" },
   { "case": "Named time zone in winter time", "now": "2026-01-15T08:30:00Z", "start": "2026-01-15T09:30", "end": null, "timezone": "Europe/London", "status": "scheduled" },
   { "case": "An offset in the value wins", "now": "2026-05-01T10:00:00Z", "start": "2026-05-01T10:00Z", "end": null, "timezone": "Asia/Hong_Kong", "status": "live" },
   { "case": "A date alone starts at 00:00", "now": "2026-05-01T00:00:00Z", "start": "2026-05-01", "end": null, "timezone": null, "status": "live" },
   { "case": "The end is checked first", "now": "2026-05-01T10:00:00Z", "start": "2026-06-01T00:00", "end": "2026-04-01T00:00", "timezone": null, "status": "ended" },
-  { "case": "An unreadable bound is ignored", "now": "2026-05-01T10:00:00Z", "start": "soon", "end": null, "timezone": null, "status": "live" }
+  { "case": "An unreadable bound hides the page", "now": "2026-05-01T10:00:00Z", "start": "soon", "end": null, "timezone": null, "status": "invalid" },
+  { "case": "An unknown required zone hides the page", "now": "2026-05-01T10:00:00Z", "start": "2026-05-01T09:00", "end": null, "timezone": "Invalid/Zone", "status": "invalid" },
+  { "case": "A date that does not exist hides the page", "now": "2026-05-01T10:00:00Z", "start": "2026-02-30", "end": null, "timezone": null, "status": "invalid" },
+  { "case": "A local time that the clock skips hides the page", "now": "2026-05-01T10:00:00Z", "start": "2026-03-29T01:30", "end": null, "timezone": "Europe/London", "status": "invalid" },
+  { "case": "A local time that comes twice hides the page", "now": "2026-12-01T10:00:00Z", "start": "2026-10-25T01:30", "end": null, "timezone": "Europe/London", "status": "invalid" },
+  { "case": "An offset says which of the two is meant", "now": "2026-10-25T00:30:00Z", "start": "2026-10-25T01:30+01:00", "end": null, "timezone": "Europe/London", "status": "live" }
 ]
 ```
 

@@ -1,3 +1,4 @@
+import { publicationWindow } from '../../../core/pages/publication-window';
 import { notice, readNotice } from '../../../core/http/notice';
 import { canManagePageAccess, pagePolicy, requestPageAllowed, requestPageFilter } from '../../../core/auth/access/page-access';
 import { updateDraftWeights } from '../../../core/compliance/evidence/pages/batch';
@@ -25,6 +26,7 @@ import { appendQuery, safeAdminReturnPath } from '../../../core/http/urls';
 import { dashboardPageNumber, dashboardPageSize } from '../../../core/http/list-query';
 import { nullableStr, num, str } from '../../../core/http/forms';
 import { userIdFromContext } from '../../../core/http/context';
+import { draftSlug } from '../../../core/http/slugs';
 import { validatePageBasics } from '../../../core/pages/validation';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
 import {
@@ -162,7 +164,7 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
   const language = languageFromRequest(c, form, config);
 
   const name = str(form.get('name'));
-  const slug = str(form.get('slug'));
+  const slug = draftSlug(form.get('slug'), name, nullableStr(form.get('page_type')) ?? 'default');
   const errors = validatePageBasics(name, slug);
   const backHref = safeAdminReturnPath(form.get('return_to'));
 
@@ -262,6 +264,9 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
   );
 
   try {
+  if (!publicationWindow({ start: startVal, end: endVal, timezone: timezoneVal })) {
+    return c.json({ error: 'invalid_publication_window' }, 422);
+  }
   const uniqueSlug = await ensureUniqueDraftSlug(c.env.DB, slug);
   const saved = await saveDraftContent(c, {name,slug:uniqueSlug,weight:weightVal,start:startVal,end:endVal,timezone:timezoneVal,
     page_type:pageTypeVal,lect:lectVal,page_id:await resolveParentPageId(c.env.DB,pageIdVal),creator:creator || null,editors:editorsVal},form.getAll('tag_ids'));
@@ -623,7 +628,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     return c.text('Forbidden', 403);
   }
   const name = hidden && isMasked(form.get('name')) ? page.name : str(form.get('name'));
-  const slug = hidden && isMasked(form.get('slug')) ? page.slug : str(form.get('slug'));
+  const slug = hidden && isMasked(form.get('slug')) ? page.slug : draftSlug(form.get('slug'), name, page.page_type ?? 'default', page.slug);
   const errors = validatePageBasics(name, slug);
   const access = await pagePolicy(c.env, page.uuid);
 
@@ -760,6 +765,9 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
   );
   const lectVal = stringifyLect(withDraftMetadata(lect, userIdFromContext(c)));
 
+  if (!publicationWindow({ start: startVal, end: endVal, timezone: timezoneVal })) {
+    return c.json({ error: 'invalid_publication_window' }, 422);
+  }
   const uniqueSlug = await ensureUniqueDraftSlug(c.env.DB, slug, pageId);
   try {
     await saveDraftContent(c,{name,slug:uniqueSlug,weight:weightVal,start:startVal,end:endVal,timezone:timezoneVal,

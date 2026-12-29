@@ -6,12 +6,16 @@ the host-to-plugin manifest, admin, editor, hook and publication integrations.
 The implementation in [the API router](../src/features/plugins/api/index.ts)
 and [manifest types](../src/features/plugins/types.ts) is authoritative.
 
-The implementation-neutral contract for other hosts and plugins is
-[plugin-protocol.md](plugin-protocol.md), with the content model in
-[cms-core-protocol.md](cms-core-protocol.md) and the optional features in
-[cms-features-protocol.md](cms-features-protocol.md). `GET /__cms/protocol` returns the
-version and modules this host supports, and a manifest can declare the version it
-speaks as `protocolVersion`. A plugin that needs a newer version is not loaded.
+See [migration status](protocol-migration.md) for the draft revision 1
+comparison. The authenticated `GET /__cms/protocol` includes the draft number,
+installed modules and a versioned security offer. Required controls must be
+available before using a plugin. The implementation still uses legacy
+credentials and does not satisfy the signed request requirements.
+
+For single-page edits, read the strong `ETag` on GET and send it verbatim as
+`If-Match` on PUT or PATCH using the same query and mask style. A stale edit
+returns 412. Read the page again and reconcile before retrying. Batch PATCH
+rejects preconditions. The SDK provides `getVersioned` and `patchVersioned`.
 
 ## Authentication and approvals
 
@@ -80,7 +84,7 @@ All paths below are relative to `/__cms`. JSON requests should send
 
 | Method and path | Features |
 | --- | --- |
-| `GET /pages` | List one required `page_type`, with `limit`/`offset`, text query `q`, parent `page_id`, pointer, scalar, range and ID/slug filters. Optional `fields` projection, `include_tags=1`, `include_live_status=1` and `count=0`. |
+| `GET /pages` | List one required `page_type`, with `limit`/`offset`, text query `q`, parent `parent_id`, pointer, scalar, range and ID/slug filters. Optional `fields` projection, `include_tags=1`, `include_live_status=1` and `count=0`. |
 | `POST /pages/list-batch` | Body `{ queries: [...] }`. Multiple keyed type lists, each with `key`, `page_type`, `limit`, `sort`, `order`; optional scalar/range/ID filters and taxonomy grouping via `group_by`. |
 | `POST /pages/search` | Structured criteria across readable types, AND/OR matching, sorting, page-based pagination and optional `include_tags: true`. `sort` takes a page column or an unsealed blueprint path (`position[*].organization_name` sorts by the first row, blanks last). Labelled fields are matched only for a signed-in user with `pii:reveal`, proven by `x-acting-user-token`; see [Searching labelled fields](#searching-labelled-fields). `sealed: false` leaves them out anyway; the response states the `sealed` value used. Use `GET /content-meta` for searchable paths. |
 | `POST /pages/lookup` | Body `{ page_type, fields, value }`. Returns the `ids` of pages holding exactly this email address; see [Looking up an email address](#looking-up-an-email-address). |
@@ -93,11 +97,11 @@ All paths below are relative to `/__cms`. JSON requests should send
 | `POST /pages/publish` | Body `{ ids: [...] }`. Publish scoped draft pages to configured targets; reports indexed failures, including failed targets. Declare `"capabilities": ["publish:trigger"]` in the manifest and approve **Publish pages** under **Plugins → Page types**. |
 | `DELETE /pages/:id` | Move a scoped page to trash and attempt publication withdrawal separately. |
 | `DELETE /pages/batch` | Body `{ ids: [...] }`. Trash a bounded set of scoped pages. |
-| `DELETE /pages/children` | Select by `page_type` and `parent_page_id` or pointer filters. Returns `trashed` and `done`; repeat while `done` is false. Published copies are not withdrawn by this endpoint. |
+| `DELETE /pages/children` | Select by `page_type` and `parent_id` or pointer filters. Returns `trashed` and `done`; repeat while `done` is false. The host attempts withdrawal for each trashed page. Check `withdrawal` separately from `done`. The batch and children routes also accept `POST /pages/delete-batch` and `POST /pages/delete-children`. |
 | `GET /content-meta` | Readable page types, languages, default language, taxonomy names/slugs, searchable `path_specs` and `sensitive_fields` (PII/SPI/PHI lect paths per type, e.g. `email[*].email`); optional `types` filter. `tags=<taxonomy slug>,…` adds the `tags` of those taxonomies (`id`, `name`, `taxonomy_slug`). |
 | `POST /taxonomies/ensure` | Body `{ names: [name, ...] }`. Returns `{ taxonomies: [{ name, slug }, ...] }` for up to 100 names. Declare `"capabilities": ["taxonomy:create"]` in the manifest and approve **Create taxonomies** under **Plugins → Page types**. Existing taxonomies are reused by exact name. |
 | `POST /tags/ensure` | Body `{ tags: [{ taxonomy, name }, ...] }`. Find or create tags by taxonomy slug and name; requires write scope. |
-| `GET /limits` | Effective declared quotas and usage. Supply `page_id` for parent usage or `pointer_value` for pointer usage; otherwise scoped usage is `null`. |
+| `GET /limits` | Effective declared quotas and usage. Supply `parent_id` for parent usage or `pointer_value` for pointer usage; otherwise scoped usage is `null`. |
 | `POST /ingest/submissions` | Run bounded, resumable ingestion of published-only submissions into draft. Requires the manifest's `submission` hook. |
 | `GET /state` | List this plugin's host-owned state, optionally filtered by `prefix`. |
 | `GET /state/:key` | Read one state entry; missing entries return 404. |
@@ -254,8 +258,8 @@ When the optional `credits` feature is enabled, it adds:
 | --- | --- |
 | `GET /credits` | Effective declared prices and balances. |
 | `GET /credits/quote` | Quote a declared key and quantity; quantity 1–1,000,000. |
-| `POST /credits/charge` | Charge a declared `metered` key; quantity 1–1,000,000 and `x-acting-user-token` required. Insufficient funds return 402 `insufficient_credits`. Accepts an optional plugin-scoped `charge_id` for safe retries. |
-| `POST /credits/plugin-grant` | Add (positive `amount`) or take back (negative, never below zero) credits in this plugin's own wallet; `grant_id` is required and makes the call idempotent (a reuse with a different amount or currency returns 409 `grant_conflict`). The wallet pays only this plugin's costs, before the member's balance and the shared pool. |
+| `POST /credits/charge` | Charge a declared `metered` key; quantity 1–1,000,000 and `x-acting-user-token` required. Insufficient funds return 402 `insufficient_credits`. Requires a plugin-scoped `charge_id` for safe retries. |
+| `POST /credits/plugin-grant` | Add (positive `amount`) or take back (negative, never below zero) credits in this plugin's own wallet; `grant_id` is required and makes the call idempotent (a reuse with a different amount, currency or note returns 409 `grant_conflict`). The wallet pays only this plugin's costs, before the member's balance and the shared pool. |
 | `POST /credits/usage` | Report a declared `recurring` key for a user; quantity 0–1,000,000,000. Starting or restarting a subscription needs `x-acting-user-token`; a report without it can only update an existing one. |
 | `GET /credits/subscriptions` | Read this contributor's subscriptions, optionally filtered by user. |
 
@@ -283,7 +287,7 @@ See [the credits routes](../src/features/credits/routes/contributor-api.ts).
 | --- | --- |
 | Manifest and tenant discovery | Fetches `GET /__plugin/manifest`; supports automatic tenant enrollment and credential rotation/revocation. Plugin IDs match `^[a-z][a-z0-9-]{0,63}$`. |
 | Content types and fields | Contributes blueprints, reusable blocks, taxonomy configuration, publish-lect projections and field snippets. |
-| Browser trust level | `server-only` has no browser UI; `sandboxed-ui` uses an opaque-origin iframe and cannot declare custom editor/read views; `trusted-ui` permits approved assets and views on the CMS origin. Legacy manifests default to `trusted-ui`. |
+| Browser trust level | `server-only` has no browser UI; `sandboxed-ui` uses an opaque-origin iframe and cannot declare custom editor/read views; `trusted-ui` permits approved assets and views on the CMS origin. Every remote manifest must declare `trustLevel`. The host checks `requiresSecurity` against the controls offered in `GET /__cms/protocol`. |
 | Admin navigation and permissions | Proxies authenticated `/__plugin/admin/...` under `/admin/plugins/<id>` and exposes valid plugin permissions for role assignment. |
 | Custom editors and readers | `newViews`, `editViews`, `readViews` replace the corresponding host view for declared types. |
 | Lifecycle hooks | Declared `create`, `submission`, `update`, `publish`, `unpublish`, `delete` notifications go to the plugin's hook handlers. They are asynchronous notifications, not a transaction spanning Workers. Which pages a plugin receives:<br>• A page with no per-page access policy goes to every subscriber.<br>• A page with an enabled policy goes only to plugins whose manifest declares its page type (blueprint, `readTypes` or `writeTypes`) **and** that an admin has approved for that type. Every page created in the admin has such a policy (owner-only, mode 600).<br>• The per-page mode bits decide what users see, not what plugins receive.<br>• Withheld pages are logged with the plugin and event, never sent. |

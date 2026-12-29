@@ -289,7 +289,7 @@ describe('page scheduling window and timezone', () => {
 // ── §04 · Server-side validation ──────────────────────────────────────────────
 
 describe('editor server-side validation', () => {
-  it('re-renders the form with 422 and the full error list', async () => {
+  it('re-renders with 422 for a missing name after normalizing the slug', async () => {
     const response = await fetchWorker('/admin/pages', {
       method: 'POST',
       body: form({ name: '', slug: 'Bad Slug!', page_type: 'default' }),
@@ -298,10 +298,7 @@ describe('editor server-side validation', () => {
 
     expect(response.status).toBe(422);
     const data = bodyData(await response.text());
-    expect(data.errors).toEqual(expect.arrayContaining([
-      'Page name is required.',
-      'Slug may only contain lowercase letters, numbers and hyphens.',
-    ]));
+    expect(data.errors).toEqual(['Page name is required.']);
     // The re-rendered form still posts back to the create endpoint.
     expect(data.action).toBe('/admin/pages');
   });

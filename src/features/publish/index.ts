@@ -1,3 +1,4 @@
+import { publicationWindow } from '../../core/pages/publication-window';
 // ============================================================
 // Publish registry — resolves the configured publish targets
 // and orchestrates publish / unpublish across all of them.
@@ -271,6 +272,7 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
   const page = await env.DB.prepare('SELECT * FROM pages WHERE id = ?').bind(pageId).first<Page>();
   if (!page) return null;
   if (await isSubmissionMirror(env, pageId)) return refusal('submission');
+  if (!publicationWindow(page)) return refusal('invalid_publication_window');
 
   const regulated = await regulatedPages(env, [page]);
   if (regulated.unavailable) return refusal('classification_unavailable');
@@ -338,8 +340,15 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
   const refusedRules = unregulated.filter((page) => rules[page.page_type ?? ''] === null);
 
   const refused = [...pages.filter((page) => mirrors.has(page.id)), ...refusedRegulated, ...refusedRules];
-  const publishable = unregulated.filter((page) => !refusedRules.includes(page));
-  const refusals = { refused, refusedRegulated, ...(refusedRules.length ? { refusedRules } : {}) };
+  const invalidWindows: Page[] = [];
+  const publishable = unregulated.filter(page => {
+    if (refusedRules.includes(page)) return false;
+    if (publicationWindow(page)) return true;
+    invalidWindows.push(page);
+    refused.push(page);
+    return false;
+  });
+  const refusals = { refused, refusedRegulated, ...(invalidWindows.length ? { invalidWindows } : {}), ...(refusedRules.length ? { refusedRules } : {}) };
   const adapters = configured.filter((adapter) => publishable.some((page) => takes(adapter, page)));
   const targets = adapters.map((adapter) => adapter.id);
   if (!adapters.length) return { targets, failures: [], published: [], ...refusals };
@@ -615,6 +624,7 @@ export function publishFlash(outcome: PublishOutcome): string {
   if (outcome.refusedReason === 'rules_unavailable') {
     return 'Not published: the plugin that decides what this page type makes public could not be reached. Try again when it is back online';
   }
+  if (outcome.refusedReason === 'invalid_publication_window') return 'Invalid publication window';
   if (outcome.refusedReason === 'no_target') return 'Not published: no publish target takes this page type';
   if (outcome.refused) return 'Submission pages cannot be published — they mirror source data from the published database';
   const failed = describeFailures(outcome);

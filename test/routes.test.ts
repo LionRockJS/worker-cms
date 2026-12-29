@@ -4157,7 +4157,7 @@ describe('structured editor weights', () => {
   it('renders item and block weights as compact header controls', async () => {
     const lect = JSON.parse(basePageLect) as Record<string, unknown>;
     const items = lect.items as Array<Record<string, unknown>>;
-    items[0]._weight = 4;
+    items.push({ _id: 'first-item', _weight: 4, name: { en: 'First item' } });
     lect._blocks = [{ _type: 'label', _weight: 7, subject: { en: 'Featured' } }];
     await env.DB.prepare('UPDATE pages SET lect = ? WHERE id = ?')
       .bind(JSON.stringify(lect), 101)
@@ -4169,7 +4169,7 @@ describe('structured editor weights', () => {
     let structuredModel = singleItemData.structuredModel as {
       itemGroups: Array<{ rows: Array<{ deleteAction: string; showDelete: boolean }> }>;
     };
-    expect(structuredModel.itemGroups[0].rows[0]).toMatchObject({ deleteAction: 'item-delete:items|0', showDelete: false });
+    expect(structuredModel.itemGroups[0].rows[0]).toMatchObject({ id: 'first-item', idInputName: '.items[0]@_id', deleteAction: 'item-delete:items|0', showDelete: true });
 
     items.push({ _weight: 8, name: { en: 'Second item' } });
     await env.DB.prepare('UPDATE pages SET lect = ? WHERE id = ?')

@@ -130,10 +130,10 @@ export interface PluginManifest {
    * `trusted-ui` allows approved code to execute in CMS chrome and therefore
    * grants it the signed-in user's same-origin authority.
    *
-   * Legacy manifests remain trusted-ui for compatibility because older plugins
-   * could expose unlisted admin routes. New plugins should always be explicit.
+   * Required on remote manifests. Trusted UI also needs operator approval.
    */
   trustLevel?: PluginTrustLevel;
+  requiresSecurity?: string[];
   /** Snake-case alias for static JSON manifests. */
   trust_level?: PluginTrustLevel;
   /** Plugin Worker deploy revision. Plugins should expose CF_VERSION_METADATA.id here when available. */
@@ -404,7 +404,7 @@ export function manifestDeclaresUi(manifest: PluginManifest): boolean {
 export function pluginTrustLevel(manifest: PluginManifest): PluginTrustLevel {
   return manifest.trustLevel
     ?? manifest.trust_level
-    ?? 'trusted-ui';
+    ?? 'sandboxed-ui';
 }
 
 /** Longest permission list a manifest may contribute, before the rest is ignored. */

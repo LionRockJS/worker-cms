@@ -257,7 +257,7 @@ describe('plugin API', () => {
     clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
     __injectPluginFetcher(url, { fetch: async (input: RequestInfo | URL) => {
       const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (new URL(href).pathname === '/__plugin/manifest') return Response.json({ id: pluginId, name: 'Guests', version: '1',
+      if (new URL(href).pathname === '/__plugin/manifest') return Response.json({ id: pluginId, name: 'Guests', version: '1', trustLevel: 'trusted-ui',
         contentTypes: { blueprint: { guest: ['@status', 'email'] }, sensitiveFields: { guest: { fields: { email: { class: 'pii', search: 'exact' } } } } } });
       return new Response('ok');
     } } as Fetcher);

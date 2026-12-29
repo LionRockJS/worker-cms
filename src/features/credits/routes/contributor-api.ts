@@ -131,9 +131,9 @@ creditApiRoutes.get('/credits/quote', async (c) => {
   if (auth instanceof Response) return auth;
 
   const key = (c.req.query('key') ?? '').trim();
-  const quantity = Math.trunc(asFiniteNumber(c.req.query('quantity')) ?? 1);
+  const quantity = asFiniteNumber(c.req.query('quantity') ?? '1') ?? NaN;
   if (!key) return c.json({ error: 'key_required' }, 400);
-  if (quantity < 1 || quantity > 1_000_000) return c.json({ error: 'invalid_quantity' }, 400);
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1_000_000) return c.json({ error: 'invalid_quantity' }, 400);
 
   const credit = (await effectiveCreditsForId(c.env, auth.callerId)).find((entry) => entry.def.key === key);
   if (!credit) return c.json({ error: 'unknown_credit_key' }, 400);
@@ -180,23 +180,22 @@ creditApiRoutes.post('/credits/charge', async (c) => {
 
   const key = typeof body.key === 'string' ? body.key.trim() : '';
   if (!key) return c.json({ error: 'key_required' }, 400);
-  const quantity = Math.trunc(asFiniteNumber(body.quantity) ?? 1);
-  if (quantity < 1 || quantity > 1_000_000) return c.json({ error: 'invalid_quantity' }, 400);
+  const quantity = body.quantity === undefined ? 1 : asFiniteNumber(body.quantity) ?? NaN;
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1_000_000) return c.json({ error: 'invalid_quantity' }, 400);
 
   const chargeId = body.charge_id;
-  if (chargeId !== undefined && (typeof chargeId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(chargeId))) {
+  if (typeof chargeId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(chargeId)) {
     return c.json({ error: 'invalid_charge_id' }, 400);
   }
   // Only a host-signed token proves who pays. A bare x-acting-user-id would
   // let a plugin spend the balance of a user who never asked it for anything.
   const acting = coreExtensions().actingUser?.(c) ?? null;
-  if (!acting) return c.json({ error: 'acting_user_required' }, 400);
-  if (!acting.verified) return c.json({ error: 'acting_token_required' }, 401);
+  if (!acting?.verified) return c.json({ error: 'acting_token_required' }, 401);
   const payer = acting.id;
   const entityType = typeof body.entity_type === 'string' ? body.entity_type.slice(0, 60) : undefined;
   const entityId = typeof body.entity_id === 'string' || typeof body.entity_id === 'number' ? String(body.entity_id).slice(0, 60) : undefined;
   const note = typeof body.note === 'string' ? body.note.slice(0, 300) : undefined;
-  const receipt = chargeId === undefined ? undefined : {
+  const receipt = {
     pluginId: auth.callerId,
     chargeId,
     fingerprint: await fingerprint(JSON.stringify([payer, key, quantity, entityType, entityId, note])),
@@ -209,7 +208,6 @@ creditApiRoutes.post('/credits/charge', async (c) => {
     ...['plugin_charge_receipts', 'credit_wallets', 'users'].map(table => classFor(policy, 'table', table))]);
   const checks = () => [...authority.check(), classificationPolicyGuard(c.env, policy)];
   const replay = async () => {
-    if (!receipt) return null;
     const saved = await readChargeReceipt(c.env, receipt);
     if (!saved) return null;
     await auditBackgroundReads(c.env, [{ action: 'credit.charge-receipt-read', kind: 'table', key: 'plugin_charge_receipts',
@@ -229,7 +227,7 @@ creditApiRoutes.post('/credits/charge', async (c) => {
   const total = credit.value * quantity;
   if (!Number.isSafeInteger(total) || total < 0) throw new ServiceMutationUnavailableError();
   const target = crypto.randomUUID();
-  const detail = { plugin_id: auth.callerId, credit_key: key, quantity, keyed: !!receipt };
+  const detail = { plugin_id: auth.callerId, credit_key: key, quantity, keyed: true };
   announceBalances(c, auth.callerId, [currency]);
   announceContributor(c, auth.callerId);
   const spend = () => spendCredits(c.env, {
@@ -252,10 +250,6 @@ creditApiRoutes.post('/credits/charge', async (c) => {
   let charge: Awaited<ReturnType<typeof spendCredits>>;
   try {
     if (total === 0) {
-      if (!receipt) {
-        await c.env.DB.batch(checks());
-        return c.json({ ok: true, charged: 0, currency, balance: await getCreditBalance(c.env, payer, currency) });
-      }
       const evidence = serviceMutationAuditEvidence(c.env, { action: 'credit.metered-charge', entityType: 'credit_charge', entityId: target,
         detail: { ...detail, billed_user_id: payer, amount: 0, currency } }, authority.actor, dataClass, policy, c);
       await c.env.DB.batch([...checks(),
@@ -275,30 +269,24 @@ creditApiRoutes.post('/credits/charge', async (c) => {
   // Read even after a decline. A concurrent debit may have used the last funds.
   const saved = await replay();
   if (saved) return saved;
-  if (receipt && charge.ok) throw new Error('Metered charge receipt unavailable');
-  if (!charge.ok) {
-    if (charge.error === 'unknown_user') return c.json({ error: 'unknown_acting_user' }, 400);
-    // The error code is the same for every wallet — `currency` says which one
-    // fell short, so a caller can tell "buy diamonds" from "buy credits".
-    return c.json(
-      {
-        error: 'insufficient_credits',
-        credit: {
-          currency,
-          required: charge.required,
-          balance: charge.balance,
-          shared_balance: charge.sharedBalance,
-          plugin_balance: charge.pluginBalance ?? 0,
-          ...(charge.pluginOnly ? { plugin_only: true } : {}),
-        },
+  if (charge.ok) throw new Error('Metered charge receipt unavailable');
+  if (charge.error === 'unknown_user') return c.json({ error: 'unknown_acting_user' }, 400);
+  // The error code is the same for every wallet — `currency` says which one
+  // fell short, so a caller can tell "buy diamonds" from "buy credits".
+  return c.json(
+    {
+      error: 'insufficient_credits',
+      credit: {
+        currency,
+        required: charge.required,
+        balance: charge.balance,
+        shared_balance: charge.sharedBalance,
+        plugin_balance: charge.pluginBalance ?? 0,
+        ...(charge.pluginOnly ? { plugin_only: true } : {}),
       },
-      402,
-    );
-  }
-  // `balance` stays the user's own balance either way; when the shared pool
-  // paid, the user's balance is unchanged and must be re-read.
-  const balance = charge.source === 'user' ? charge.balanceAfter : await getCreditBalance(c.env, payer, currency);
-  return c.json({ ok: true, charged: total, currency, balance, source: charge.source });
+    },
+    402,
+  );
 });
 
 // A plugin's creator supplies credits to this site (positive amount) or takes
@@ -322,7 +310,7 @@ creditApiRoutes.post('/credits/plugin-grant', async (c) => {
   }
   const currency = body.currency === undefined ? undefined : body.currency;
   if (currency !== undefined && !isCreditCurrency(currency)) return c.json({ error: 'unknown_currency' }, 400);
-  const grantId = typeof body.grant_id === 'string' ? body.grant_id.trim() : '';
+  const grantId = typeof body.grant_id === 'string' ? body.grant_id : '';
   if (!/^[A-Za-z0-9._:-]{1,100}$/.test(grantId)) return c.json({ error: 'invalid_grant_id' }, 400);
 
   const result = await grantPluginCredits(c.env, {
@@ -330,7 +318,7 @@ creditApiRoutes.post('/credits/plugin-grant', async (c) => {
     delta: amount,
     currency,
     grantId,
-    note: typeof body.note === 'string' ? body.note.slice(0, 300) : undefined,
+    note: typeof body.note === 'string' ? body.note : undefined,
     createdBy: `plugin:${auth.callerId}`,
   });
   announceContributor(c, auth.callerId);
@@ -380,8 +368,8 @@ creditApiRoutes.post('/credits/usage', async (c) => {
 
   const key = typeof body.key === 'string' ? body.key.trim() : '';
   if (!key) return c.json({ error: 'key_required' }, 400);
-  const quantity = Math.trunc(asFiniteNumber(body.quantity) ?? -1);
-  if (quantity < 0 || quantity > 1_000_000_000) return c.json({ error: 'invalid_quantity' }, 400);
+  const quantity = asFiniteNumber(body.quantity) ?? NaN;
+  if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > 1_000_000_000) return c.json({ error: 'invalid_quantity' }, 400);
 
   const credit = (await effectiveCreditsForId(c.env, auth.callerId)).find((entry) => entry.def.key === key);
   if (!credit) return c.json({ error: 'unknown_credit_key' }, 400);

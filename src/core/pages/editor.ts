@@ -2,12 +2,12 @@
 
 import { cmsConfig, type CmsConfig } from '../../cms-config';
 import { num, str } from '../http/forms';
-import { blockToLect, blueprintToLect, getBlueprintProps } from './lect/blueprint';
+import { blockToLect, blueprintToLect, newBlueprintItem, getBlueprintProps } from './lect/blueprint';
 import { getLectLocalizedValue } from './lect/fields';
 import { postToLect } from './lect/form';
 import { canonicalLect } from './lect/groups';
-import { defaultLectItem, type Lect, type LectItem } from './lect/model';
-import { getLectBlocks, getLectItems, mergeLects, normalizeLect, safeParseLect } from './lect/storage';
+import { type Lect, type LectItem } from './lect/model';
+import { getLectBlocks, mergeLects, normalizeLect, safeParseLect } from './lect/storage';
 
 export function blueprintPropsFor(config: CmsConfig, pageType: string) {
   return getBlueprintProps(config.blueprint[pageType] ?? config.blueprint.default);
@@ -111,11 +111,11 @@ export function applyStructuredAction(config: CmsConfig, lect: Lect, pageType: s
 
 export function addDefaultItem(config: CmsConfig, lect: Lect, pageType: string, itemName: string, count: number): void {
   if (!itemName) return;
-  const defaults = blueprintToLect(pageType, config.blueprint, config.defaultLanguage);
-  const defaultItem = getLectItems(defaults, itemName)[0] ?? defaultLectItem();
+  const defaultItem = newBlueprintItem(config.blueprint[pageType] ?? config.blueprint.default ?? [], itemName, config.defaultLanguage);
   const items = getMutableItems(lect, itemName);
   for (let index = 0; index < count; index++) {
     const item = cloneItem(defaultItem);
+    item._id = crypto.randomUUID();
     item._weight = getNextWeight(items);
     items.push(item);
   }
@@ -124,11 +124,11 @@ export function addDefaultItem(config: CmsConfig, lect: Lect, pageType: string, 
 export function addDefaultBlockItem(config: CmsConfig, block: Lect, itemName: string, count: number): void {
   if (!itemName) return;
   const blockType = String(block._type || 'default');
-  const defaults = blockToLect(blockType, config.blocks, config.defaultLanguage);
-  const defaultItem = getLectItems(defaults, itemName)[0] ?? defaultLectItem();
+  const defaultItem = newBlueprintItem(config.blocks[blockType] ?? [], itemName, config.defaultLanguage);
   const items = getMutableItems(block, itemName);
   for (let index = 0; index < count; index++) {
     const item = cloneItem(defaultItem);
+    item._id = crypto.randomUUID();
     item._weight = getNextWeight(items);
     items.push(item);
   }

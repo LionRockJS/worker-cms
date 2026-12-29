@@ -23,7 +23,7 @@ beforeEach(async () => {
   await approvePageTypeAccess(env.DB, pluginId, 'chart', 'read', 'test');
   __injectPluginFetcher(url, { fetch: async (input: RequestInfo | URL) => {
     const path = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).pathname;
-    if (path === '/__plugin/manifest') return Response.json({ id: pluginId, name: 'Reader', version: '1', readViews: ['chart'], contentTypes: { readTypes: ['chart'] } });
+    if (path === '/__plugin/manifest') return Response.json({ id: pluginId, name: 'Reader', version: '1', trustLevel: 'trusted-ui', readViews: ['chart'], contentTypes: { readTypes: ['chart'] } });
     if (path === '/__plugin/read' || path.startsWith('/__plugin/admin')) {
       upstreamReads++;
       return new Response('Private plugin response', { headers: { 'content-type': 'text/html' } });

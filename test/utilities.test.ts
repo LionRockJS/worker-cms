@@ -26,11 +26,7 @@ describe('lect utilities', () => {
     expect(getLectLocalizedValue(lect, 'link__label', 'en')).toBe('');
     expect(getLectLocalizedValue(lect, 'link__url', 'en')).toBe('');
     expect(getLectPointer(lect, 'parent')).toBe('');
-    expect(getLectItems(lect, 'items')[0]).toEqual({
-      _weight: 0,
-      kind: '',
-      name: { en: '' },
-    });
+    expect(getLectItems(lect, 'items')).toEqual([]);
   });
 
   it('coerces a localized value to text when read as a scalar field (blueprint drift)', () => {

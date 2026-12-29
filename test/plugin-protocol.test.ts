@@ -1,6 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearManifestCache, pluginById, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
+import { clearManifestCache, pluginById, __injectPluginFetcher, __clearInjectedFetchers } from '../src/features/plugins/registry';
 import { cmsApiRoutes } from '../src/features/plugins/api';
 
 // Protocol version negotiation (docs/plugin-protocol.md, section 16): the host
@@ -11,11 +11,11 @@ const ID = 'versioned';
 const SECRET = 'versioned-plugin-secret';
 const headers = { 'x-plugin-id': ID, 'x-plugin-secret': SECRET };
 
-async function register(protocolVersion?: unknown): Promise<void> {
+async function register(protocolVersion?: unknown, extra: Record<string, unknown> = {}): Promise<void> {
   const url = `https://plugin-${crypto.randomUUID()}.local`;
   await env.DB.prepare('INSERT INTO plugins (label, url, enabled, secret) VALUES (?, ?, 1, ?)').bind(ID, url, SECRET).run();
   __injectPluginFetcher(url, {
-    fetch: async () => Response.json({ id: ID, name: ID, version: '1.0.0', protocolVersion }),
+    fetch: async () => Response.json({ id: ID, name: ID, version: '1.0.0', trustLevel: 'server-only', protocolVersion, ...extra }),
   } as unknown as Fetcher);
 }
 
@@ -32,7 +32,7 @@ describe('GET /__cms/protocol', () => {
     const response = await worker.fetch(new Request('http://localhost/__cms/protocol', { headers }));
     expect(response.status).toBe(200);
     const body = await response.json() as { version: number; modules: string[] };
-    expect(body.version).toBe(1);
+    expect(body).toMatchObject({ version: 1, draft: 1, security: { version: 1, capabilities: ['sandboxed-ui'] } });
     expect(body.modules).toEqual(expect.arrayContaining(['core', 'hooks', 'publishing', 'credits', 'enrollment', 'audit-holds']));
   });
 
@@ -72,5 +72,28 @@ describe('manifest protocolVersion', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await register(version);
     expect(await pluginById(env, ID)).toBeFalsy();
+  });
+});
+
+describe('manifest trust and security requirements', () => {
+  it.each([{ trustLevel: undefined }, { requiresSecurity: ['audit-log', 'audit-log'] },
+    { requiresSecurity: ['Bad'] }, { requiresSecurity: 'audit-log' }])('rejects invalid %j', async extra => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await register(1, extra);
+    expect(await pluginById(env, ID)).toBeNull();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('invalid manifest'));
+  });
+
+  it('keeps unknown requirements inactive even on cache hits', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await register(1, { requiresSecurity: ['future-control'] });
+    expect(await pluginById(env, ID)).toBeNull();
+    expect(await pluginById(env, ID)).toBeNull();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('security_requirements_unmet: future-control'));
+  });
+
+  it('accepts supported requirements', async () => {
+    await register(1, { requiresSecurity: ['sandboxed-ui'] });
+    expect((await pluginById(env, ID))?.manifest.id).toBe(ID);
   });
 });

@@ -110,7 +110,10 @@ export function __clearInjectedFetchers(): void {
 
 async function loadManifest(url: string, fetcher: Fetcher, fresh = false): Promise<PluginManifest | null> {
   const cached = manifestCache.get(url);
-  if (!fresh && cached && cached.expires > Date.now()) return cached.manifest;
+  if (!fresh && cached && cached.expires > Date.now()) {
+    return missingSecurity(cached.manifest).length ? null : cached.manifest;
+  }
+  manifestCache.delete(url);
 
   try {
     const response = await fetcher.fetch(`${PLUGIN_ORIGIN}${PLUGIN_PREFIX}/manifest`);
@@ -130,6 +133,12 @@ async function loadManifest(url: string, fetcher: Fetcher, fresh = false): Promi
       return null;
     }
     const manifest = candidate;
+    const missing = missingSecurity(manifest);
+    if (missing.length) {
+      manifestCache.set(url, { manifest, expires: Date.now() + MANIFEST_TTL_MS });
+      console.error(`Plugin ${manifest.id} security_requirements_unmet: ${missing.join(', ')}`);
+      return null;
+    }
     if ((manifest.protocolVersion ?? 1) > PROTOCOL_VERSION) {
       console.error(`Plugin ${url} needs plugin protocol ${manifest.protocolVersion}; this CMS supports ${PROTOCOL_VERSION}`);
       return null;
@@ -180,6 +189,17 @@ async function readLimitedText(response: Response, limit: number): Promise<strin
   return new TextDecoder().decode(bytes);
 }
 
+// Advertise only independently enforced controls. Never infer a grant from a module.
+export const SECURITY_CAPABILITIES: readonly string[] = ['sandboxed-ui'];
+export function unmetPluginRequirements(url: string): string[] {
+  const cached = manifestCache.get(url);
+  return cached && cached.expires > Date.now() ? missingSecurity(cached.manifest) : [];
+}
+
+function missingSecurity(manifest: PluginManifest): string[] {
+  return (manifest.requiresSecurity ?? []).filter(name => !SECURITY_CAPABILITIES.includes(name));
+}
+
 function isPluginManifest(value: unknown): value is PluginManifest {
   if (!isRecord(value)) return false;
   if (typeof value.id !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(value.id)) return false;
@@ -187,6 +207,10 @@ function isPluginManifest(value: unknown): value is PluginManifest {
   if (typeof value.version !== 'string' || !value.version.trim() || value.version.length > 100) return false;
   if (value.protocolVersion !== undefined
     && !(Number.isSafeInteger(value.protocolVersion) && Number(value.protocolVersion) >= 1)) return false;
+  if (typeof value.trustLevel !== 'string') return false;
+  const required = value.requiresSecurity;
+  if (required !== undefined && (!Array.isArray(required) || new Set(required).size !== required.length
+    || !required.every(name => typeof name === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(name)))) return false;
   for (const key of ['trustLevel', 'trust_level']) {
     if (value[key] !== undefined && !['server-only', 'sandboxed-ui', 'trusted-ui'].includes(String(value[key]))) return false;
   }
@@ -377,7 +401,8 @@ export async function getPlugins(env: Env): Promise<Array<ResolvedPlugin & {
     const owned = new Set(Object.keys(blueprint));
     let trustedUi = false;
     try { trustedUi = JSON.parse(record.config || '{}').cmsTrustedUi === true; } catch { /* isolated by default */ }
-    const requestedTrust = manifest.trustLevel ?? manifest.trust_level ?? 'trusted-ui';
+    const requestedTrust = manifest.trustLevel ?? manifest.trust_level ?? 'sandboxed-ui';
+    trustedUi = trustedUi && requestedTrust === 'trusted-ui';
     const effective: PluginManifest = {
       ...manifest,
       trustLevel: requestedTrust === 'server-only' ? 'server-only' : trustedUi ? requestedTrust : 'sandboxed-ui',

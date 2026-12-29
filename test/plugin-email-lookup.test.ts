@@ -23,7 +23,7 @@ const keyed = {
 } as Env;
 const VIEWER = 7401, SESSION = 74010;
 const EMAIL = { class: 'pii', search: 'exact+ngram', kind: 'email' };
-const CONTACTS = { id: 'people', name: 'People', version: '1', contentTypes: {
+const CONTACTS = { id: 'people', name: 'People', version: '1', trustLevel: 'trusted-ui', contentTypes: {
   blueprint: { person: [{ email: ['@email'] }, { position: ['@email', '@general_email'] }, { assistant: ['@email'] }, '@badge', '@mobile'] },
   sensitiveFields: { person: { fields: {
     'email[*].email': EMAIL, 'position[*].email': EMAIL, 'assistant[*].email': EMAIL,
@@ -67,7 +67,7 @@ beforeEach(async () => {
     env.DB.prepare("INSERT INTO sessions (id, user_id, refresh_token_hash, expires_at) VALUES (?, ?, 'hash-74010', datetime('now', '+1 day'))").bind(SESSION, VIEWER),
   ]);
   clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
-  reader = { id: 'reader', name: 'Reader', version: '1', capabilities: ['lookup:person'], contentTypes: { readTypes: ['person'] } };
+  reader = { id: 'reader', name: 'Reader', version: '1', trustLevel: 'trusted-ui', capabilities: ['lookup:person'], contentTypes: { readTypes: ['person'] } };
   for (const [id, manifest] of [['people', () => CONTACTS], ['reader', () => reader]] as const) {
     const url = `https://${id}.invalid/plugin`;
     const row = (await env.DB.prepare('INSERT INTO plugins (label, url, enabled, secret) VALUES (?, ?, 1, ?) RETURNING id').bind(id, url, `${id}-secret`).first<{ id: number }>())!.id;

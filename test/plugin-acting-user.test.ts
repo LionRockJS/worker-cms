@@ -64,7 +64,7 @@ function charge(headers: Record<string, string>): Promise<Response> {
   return worker.fetch(new Request('http://localhost/__cms/credits/charge', {
     method: 'POST',
     headers: { 'x-plugin-secret': PLUGIN_SECRET, 'x-plugin-id': PLUGIN_ID, 'content-type': 'application/json', ...headers },
-    body: JSON.stringify({ key: 'send_edm', quantity: 5 }),
+    body: JSON.stringify({ key: 'send_edm', quantity: 5, charge_id: crypto.randomUUID() }),
   }));
 }
 
@@ -224,8 +224,8 @@ describe('payer on /__cms', () => {
   it('ignores the bare header in strict mode', async () => {
     testEnv.PLUGIN_ACTING_USER_STRICT = 'true';
     const bare = await charge({ 'x-acting-user-id': String(PAYER_ID) });
-    expect(bare.status).toBe(400);
-    expect(await bare.json()).toMatchObject({ error: 'acting_user_required' });
+    expect(bare.status).toBe(401);
+    expect(await bare.json()).toMatchObject({ error: 'acting_token_required' });
     expect((await getCreditBalances(env, PAYER_ID)).credit).toBe(100);
     const verified = await charge({ 'x-acting-user-token': await tokenFor(PAYER_ID) });
     expect(verified.status).toBe(200);

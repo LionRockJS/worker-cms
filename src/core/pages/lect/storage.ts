@@ -107,7 +107,7 @@ export function normalizePlainLect(value: Record<string, unknown>): Lect {
     }
 
     if (key === '_blocks') {
-      const blocks = Array.isArray(entry) ? entry.map((block, index) => normalizeBlockLect(block, index)) : [];
+      const blocks = Array.isArray(entry) ? entry.filter(isPlainObject).map(block => normalizePlainLect(block)) : [];
       if (blocks.length) lect._blocks = blocks;
       continue;
     }
@@ -148,12 +148,21 @@ function deepMergeLect(target: Lect, source: Lect): Lect {
 
     if (Array.isArray(sourceValue)) {
       const targetArray = Array.isArray(targetValue) ? targetValue : [];
+      // One id switches the entire incoming array to identity matching.
+      // Never copy unrelated stored fields onto a new or repeated item.
+      const keyed = sourceValue.some(item => validItemId(item._id));
+      const byId = new Map(targetArray.map(item => [item._id, item]));
+      const seen = new Set<string>();
       result[key] = sourceValue.map((item, index) => {
-        const targetItem = targetArray[index];
-        if (isPlainObject(item) && isPlainObject(targetItem)) {
-          return deepMergeLect(normalizePlainLect(targetItem), normalizePlainLect(item));
+        const id = item._id;
+        const unique = validItemId(id) && !seen.has(id);
+        const prior = keyed ? (unique ? byId.get(id) : undefined) : targetArray[index];
+        if (unique) seen.add(id);
+        else delete item._id;
+        if (!prior || (key === '_blocks' && item._type && item._type !== (prior._type || 'default'))) {
+          return deepMergeLect({}, item);
         }
-        return item;
+        return deepMergeLect(prior, item);
       });
       continue;
     }
@@ -175,4 +184,30 @@ function normalizeBlockLect(value: unknown, fallbackWeight: number): Lect {
   block._name = block._name ?? '';
   block._weight = block._weight ?? fallbackWeight;
   return block;
+}
+
+function validItemId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 64;
+}
+
+/** Assign identities only after mask recovery, before writing the page and its version. */
+export function identifyDraftItems(raw: string, pageType: string): string {
+  const lect = JSON.parse(raw) as Lect;
+  const visit = (node: Lect) => {
+    for (const [key, value] of Object.entries(node)) {
+      if (key === '_tags' || key === '_pointers') continue;
+      if (Array.isArray(value)) {
+        const seen = new Set<string>();
+        for (const item of value) {
+          if (!isPlainObject(item)) continue;
+          if (!validItemId(item._id) || seen.has(item._id)) item._id = crypto.randomUUID();
+          seen.add(item._id);
+          visit(item);
+        }
+      } else if (isPlainObject(value)) visit(value as Lect);
+    }
+  };
+  lect._type = pageType;
+  visit(lect);
+  return JSON.stringify(lect);
 }

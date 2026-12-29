@@ -91,9 +91,9 @@ export function declaredCredits(contributor: CreditContributor): NormalizedCredi
     // An unrecognised currency drops the cost rather than defaulting: a typo
     // must never silently bill the wrong wallet.
     if (def.currency !== undefined && !isCreditCurrency(def.currency)) continue;
-    const per = typeof def.per === 'number' && Number.isFinite(def.per)
-      ? Math.min(Math.max(Math.trunc(def.per), 1), MAX_RECURRING_PER)
-      : 1;
+    if (def.default !== undefined && (!Number.isSafeInteger(def.default) || def.default < 0)) continue;
+    if (def.per !== undefined && (!Number.isSafeInteger(def.per) || def.per < 1 || def.per > MAX_RECURRING_PER)) continue;
+    const per = def.per ?? 1;
 
     seen.add(def.key);
     out.push({
@@ -127,7 +127,7 @@ export async function loadCreditValues(env: Env, pluginId: string): Promise<Plug
     const values: PluginCreditValues = {};
     for (const [key, value] of Object.entries(saved)) {
       if (!CREDIT_KEY_RE.test(key)) continue;
-      if (typeof value === 'number' && Number.isFinite(value) && value >= 0) values[key] = Math.trunc(value);
+      if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) values[key] = value;
     }
     return values;
   } catch {
@@ -136,6 +136,7 @@ export async function loadCreditValues(env: Env, pluginId: string): Promise<Plug
 }
 
 export async function saveCreditValues(env: Env, pluginId: string, values: PluginCreditValues): Promise<void> {
+  if (Object.values(values).some(value => !Number.isSafeInteger(value) || value < 0)) throw new RangeError("invalid_price");
   await saveSetting(env, creditsSettingKey(pluginId), JSON.stringify(values));
 }
 

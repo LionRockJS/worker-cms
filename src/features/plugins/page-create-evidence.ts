@@ -1,3 +1,4 @@
+import { identifyDraftItems } from '../../core/pages/lect/storage';
 import { PAGE, TAG, APPROVAL, FLOOR } from './page-evidence-columns';
 import { actingFamilyMember, pluginPageFilter, sharedDefinitionAdminSql, SHARED_DEFINITION_TYPE } from './acting-user';
 import type { AppContext } from '../../core/http/context';
@@ -70,6 +71,7 @@ async function sealCreatePlans(c:AppContext,plans:PluginPageCreate[],copy?:Plugi
 export async function preparePluginPageCreates(c:AppContext,authority:Authority,plans:PluginPageCreate[],forbiddenTypes:string[],copy?:PluginPageCopyEvidence){
   assertRegulatedWritesAllowed(c.env);
   await sealCreatePlans(c,plans,copy);
+  for (const plan of plans) plan.lect = identifyDraftItems(plan.lect, plan.pageType);
   try{
     assertPluginPageAuthority(authority,copy?'duplicate':'create');
     const kind=copy?'duplicate':'create';

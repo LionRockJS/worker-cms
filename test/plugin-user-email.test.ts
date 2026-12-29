@@ -39,7 +39,7 @@ beforeEach(async () => {
     env.DB.prepare("INSERT INTO users (id, oauth_id, email, name, role, login_account_id) VALUES (?, 'test:7601', 'pat@example.com', 'Pat Person', 'admin', ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email").bind(USER, ACCOUNT),
   ]);
   clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
-  manifest = { id: 'desk', name: 'Desk', version: '1', capabilities: ['identity:email'] };
+  manifest = { id: 'desk', name: 'Desk', version: '1', trustLevel: 'trusted-ui', capabilities: ['identity:email'] };
   const url = 'https://desk.invalid/plugin';
   rowId = (await env.DB.prepare("INSERT INTO plugins (label, url, enabled, secret) VALUES ('desk', ?, 1, 'desk-secret') RETURNING id").bind(url).first<{ id: number }>())!.id;
   await env.DB.prepare("INSERT INTO plugin_identity_approvals (plugin_row_id, manifest_id) VALUES (?, 'desk')").bind(rowId).run();

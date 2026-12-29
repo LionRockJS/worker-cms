@@ -69,7 +69,7 @@ beforeEach(async () => {
   await approvePageTypeAccess(env.DB, pluginId, 'chart', 'write', 'test');
   __injectPluginFetcher(pluginUrl, { fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).pathname;
-    if (path === '/__plugin/manifest') return Response.json({ id: pluginId, name: 'Managed', version: '1', publishTarget: true,
+    if (path === '/__plugin/manifest') return Response.json({ id: pluginId, name: 'Managed', version: '1', trustLevel: 'trusted-ui', publishTarget: true,
       autoTenant: true, tenantVars: ['PRIVATE_VALUE'], assets: [{ path: '/assets/app.js', label: 'App' }], contentTypes: { writeTypes: ['chart'] } });
     const audits = Number((await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE event_class = 'export'").first<{ n: number }>().catch(() => null))?.n ?? 0);
     const body = String(init?.body ?? '');

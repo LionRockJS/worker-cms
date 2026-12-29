@@ -20,6 +20,8 @@ export interface ItemGroupRenderModel {
   addAction: string;
   rows: Array<{
     label: string;
+    id: string;
+    idInputName: string;
     weightInputName: string;
     weight: unknown;
     deleteAction: string;
@@ -89,11 +91,11 @@ export function renderStructuredEditor(opts: StructuredEditorInput): StructuredE
     .map((block, index) => ({ block, index }))
     .sort(
       (left, right) =>
-        blockWeight(left.block, left.index) - blockWeight(right.block, right.index) || left.index - right.index,
+        blockWeight(left.block) - blockWeight(right.block) || left.index - right.index,
     )
     .map(({ block, index }) => {
       const type = String(block._type || 'default');
-      const blockWithDefaults = withImplicitBlockAttributes(block, type, index);
+      const blockWithDefaults = withImplicitBlockAttributes(block, type);
       const blockFields = renderLectFields(
         `#${index}`,
         blockWithDefaults,
@@ -107,7 +109,7 @@ export function renderStructuredEditor(opts: StructuredEditorInput): StructuredE
         type,
         name: getLectScalar(blockWithDefaults, '_name') || type,
         id: blockWithDefaults._id ?? '',
-        weight: blockWeight(blockWithDefaults, index),
+        weight: blockWeight(blockWithDefaults),
         weightInputName: `#${index}@_weight`,
         weightInputId: fieldId(`#${index}@_weight`),
         deleteAction: `block-delete:${index}`,
@@ -159,30 +161,30 @@ function withImplicitAttributes(attributes: FieldProps[], implicitAttributes: Fi
   return merged;
 }
 
-function withImplicitBlockAttributes(block: Lect, type: string, index: number): Lect {
+function withImplicitBlockAttributes(block: Lect, type: string): Lect {
   return {
     ...block,
     _type: type,
     _name: block._name ?? '',
-    _weight: block._weight ?? index,
+    _weight: block._weight ?? 0,
   };
 }
 
-function blockWeight(block: Lect, fallback: number): number {
-  const weight = Number(block._weight ?? fallback);
-  return Number.isFinite(weight) ? weight : fallback;
+function blockWeight(block: Lect): number {
+  const weight = Number(block._weight ?? 0);
+  return Number.isFinite(weight) ? weight : 0;
 }
 
-function withImplicitItemAttributes(item: LectItem, index: number): LectItem {
+function withImplicitItemAttributes(item: LectItem): LectItem {
   return {
     ...item,
-    _weight: item._weight ?? index,
+    _weight: item._weight ?? 0,
   };
 }
 
-function itemWeight(item: LectItem, fallback: number): number {
-  const weight = Number(item._weight ?? fallback);
-  return Number.isFinite(weight) ? weight : fallback;
+function itemWeight(item: LectItem): number {
+  const weight = Number(item._weight ?? 0);
+  return Number.isFinite(weight) ? weight : 0;
 }
 
 function renderLectFields(
@@ -255,7 +257,7 @@ function renderItemGroup(
   const rows = items.length
     ? items
         .map((item, index) => ({ item, index }))
-        .sort((left, right) => itemWeight(left.item, left.index) - itemWeight(right.item, right.index) || left.index - right.index)
+        .sort((left, right) => itemWeight(left.item) - itemWeight(right.item) || left.index - right.index)
     : [];
   const blockMatch = prefix.match(/^#(\d+)/);
   const addAction = blockMatch ? `block-item-add:${blockMatch[1]}|${props.name}` : `item-add:${props.name}`;
@@ -273,7 +275,7 @@ function renderItemGroup(
       const deleteAction = blockMatch
         ? `block-item-delete:${blockMatch[1]}|${props.name}|${index}`
         : `item-delete:${props.name}|${index}`;
-      const itemWithDefaults = withImplicitItemAttributes(item, index);
+      const itemWithDefaults = withImplicitItemAttributes(item);
       const itemFields = renderLectFields(
         itemPrefix,
         itemWithDefaults,
@@ -285,10 +287,12 @@ function renderItemGroup(
       const weightInputName = `${itemPrefix}@_weight`;
       return {
         label: `Item ${displayIndex + 1}`,
+        id: item._id ?? '',
+        idInputName: `${itemPrefix}@_id`,
         weightInputName,
         weight: itemWithDefaults._weight,
         deleteAction,
-        showDelete: rows.length > 1,
+        showDelete: true,
         settingsFields: itemFields.settingsFields,
         contentFields: itemFields.contentFields,
         itemGroups: itemFields.itemGroups,

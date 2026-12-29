@@ -66,7 +66,7 @@ beforeEach(async () => {
     const path = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).pathname;
     if (path === '/__plugin/manifest') {
       manifestReads++;
-      return Response.json({ id: pluginId, name: 'Target', version: '1', publishTarget: true, capabilities: ['publish:trigger'],
+      return Response.json({ id: pluginId, name: 'Target', version: '1', trustLevel: 'trusted-ui', publishTarget: true, capabilities: ['publish:trigger'],
         readViews: ['story'], editViews: ['story'], newViews: ['story'], contentTypes: { readTypes: ['story'], writeTypes: ['story'] } });
     }
     const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE event_class = 'export'").first<{ n: number }>();

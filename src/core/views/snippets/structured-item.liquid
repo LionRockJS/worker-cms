@@ -25,6 +25,9 @@
       {% endif %}
     </div>
   </summary>
+  {% if row.id != blank %}
+    <input type="hidden" name="{{ row.idInputName }}" value="{{ row.id }}">
+  {% endif %}
   {% if row.hasSettings %}
     <div class="space-y-3 mt-4 pt-2 border-t border-gray-200">
       {{ settingsHtml | raw }}

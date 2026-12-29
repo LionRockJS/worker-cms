@@ -528,10 +528,10 @@ export async function grantPluginCredits(
 
   const existing = async (): Promise<PluginGrantResult | null> => {
     const row = await env.DB.prepare(
-      'SELECT currency, delta, balance_after FROM plugin_credit_ledger WHERE plugin_id = ? AND grant_id = ?',
-    ).bind(input.pluginId, input.grantId).first<{ currency: string; delta: number; balance_after: number }>();
+      'SELECT currency, delta, balance_after, note FROM plugin_credit_ledger WHERE plugin_id = ? AND grant_id = ?',
+    ).bind(input.pluginId, input.grantId).first<{ currency: string; delta: number; balance_after: number; note: string | null }>();
     if (!row) return null;
-    if (row.currency !== currency || row.delta !== delta) return { ok: false, error: 'grant_conflict' };
+    if (row.currency !== currency || row.delta !== delta || row.note !== (input.note ?? null)) return { ok: false, error: 'grant_conflict' };
     return { ok: true, duplicate: true, delta, currency, balanceAfter: row.balance_after };
   };
 
@@ -545,7 +545,7 @@ export async function grantPluginCredits(
       note: input.note,
       createdBy: input.createdBy,
     });
-    if (!write.ok) return write;
+    if (!write.ok) return (await existing()) ?? write;
     return { ok: true, duplicate: false, delta, currency, balanceAfter: write.balanceAfter };
   } catch (error) {
     // A concurrent request with the same grant id won the UNIQUE constraint;

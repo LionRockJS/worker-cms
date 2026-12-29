@@ -347,7 +347,8 @@ seconds is RECOMMENDED).</p>
 <h3 id="52-behavior-fields"><a href="#52-behavior-fields"><span class="n">5.2</span> Behavior fields</a></h3>
 <p>All are OPTIONAL.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
-<tbody><tr><td data-l="Field"><code>trustLevel</code></td><td data-l="Type">string</td><td data-l="Meaning"><code>server-only</code>, <code>sandboxed-ui</code> or <code>trusted-ui</code>, see <a href="#53-trust-levels">5.3</a></td></tr>
+<tbody><tr><td data-l="Field"><code>requiresSecurity</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Required host controls, checked on discovery and refresh</td></tr>
+<tr><td data-l="Field"><code>trustLevel</code></td><td data-l="Type">string</td><td data-l="Meaning">REQUIRED. <code>server-only</code>, <code>sandboxed-ui</code> or <code>trusted-ui</code>, see <a href="#53-trust-levels">5.3</a></td></tr>
 <tr><td data-l="Field"><code>capabilities</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Extra powers needing their own approval. Defined: <code>taxonomy:create</code>, <code>publish:trigger</code>, <code>identity:email</code> (<a href="#89-knowing-who-is-signed-in">8.9</a>), and <code>lookup:</code> (<a href="#87-looking-up-an-email-address">8.7</a>) or <code>reveal:</code> (<a href="#88-seeing-real-contact-details">8.8</a>) followed by a page type. <code>reveal:*</code> asks for any type</td></tr>
 <tr><td data-l="Field"><code>hooks</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Any of <code>create</code>, <code>submission</code>, <code>update</code>, <code>publish</code>, <code>unpublish</code>, <code>delete</code></td></tr>
 <tr><td data-l="Field"><code>publishTarget</code></td><td data-l="Type">boolean</td><td data-l="Meaning">Receives publish traffic, see section <a href="#12-publish-targets">12</a></td></tr>
@@ -366,7 +367,7 @@ seconds is RECOMMENDED).</p>
 <tr><td data-l="Field"><code>limits</code></td><td data-l="Type">object[]</td><td data-l="Meaning">Quotas, see <a href="#105-limits">10.5</a></td></tr>
 <tr><td data-l="Field"><code>credits</code></td><td data-l="Type">object[]</td><td data-l="Meaning">Prices, see <a href="#106-credits">10.6</a></td></tr>
 <tr><td data-l="Field"><code>portableConfigFields</code></td><td data-l="Type">string[]</td><td data-l="Meaning">Names of plugin configuration fields safe to include in a settings export</td></tr></tbody></table></div>
-<p>The snake_case spellings <code>trust_level</code>, <code>auto_tenant</code>, <code>tenant_vars</code> and
+<p>The snake_case spellings <code>auto_tenant</code>, <code>tenant_vars</code> and
 <code>worker_version_id</code> are legacy aliases. A host SHOULD accept them. New plugins
 SHOULD NOT use them.</p>
 <h3 id="53-trust-levels"><a href="#53-trust-levels"><span class="n">5.3</span> Trust levels</a></h3>
@@ -376,8 +377,7 @@ SHOULD NOT use them.</p>
 <tr><td data-l="Level"><code>trusted-ui</code></td><td data-l="Meaning">Pages render inside the admin interface</td><td data-l="MUST NOT declare">none</td></tr></tbody></table></div>
 <p><code>trusted-ui</code> MUST require an explicit admin grant. Until it is granted, the host
 MUST treat the plugin as <code>sandboxed-ui</code> and ignore <code>fieldTypes</code>, <code>editViews</code>,
-<code>newViews</code> and <code>readViews</code>. An absent <code>trustLevel</code> is a legacy manifest and is
-treated as a request for <code>trusted-ui</code>.</p>
+<code>newViews</code> and <code>readViews</code>. A missing <code>trustLevel</code> makes the manifest invalid.</p>
 <h3 id="54-navigation"><a href="#54-navigation"><span class="n">5.4</span> Navigation</a></h3>
 <div class="code"><pre tabindex="0"><code class="ts">{ label: string, href: string, roles?: string[], permissions?: string[], group?: <i class="s">&quot;settings&quot;</i> }</code></pre></div>
 <p><code>href</code> is relative to the plugin&#39;s admin root. <code>&quot;list&quot;</code> opens
@@ -826,7 +826,7 @@ page or tag, its <code>uuid</code> can be used, see <a href="#912-ids-and-uuids"
 <tr><td data-l="Parameter"><code>limit</code></td><td data-l="Meaning">1 to 500, default 50</td></tr>
 <tr><td data-l="Parameter"><code>offset</code></td><td data-l="Meaning">Default 0</td></tr>
 <tr><td data-l="Parameter"><code>q</code></td><td data-l="Meaning">Free text</td></tr>
-<tr><td data-l="Parameter"><code>page_id</code></td><td data-l="Meaning">Parent page</td></tr>
+<tr><td data-l="Parameter"><code>parent_id</code></td><td data-l="Meaning">Parent page</td></tr>
 <tr><td data-l="Parameter"><code>fields</code></td><td data-l="Meaning">Comma-separated page columns to return</td></tr>
 <tr><td data-l="Parameter"><code>ids</code>, <code>slugs</code></td><td data-l="Meaning">Up to 500 of each, matched as alternatives</td></tr>
 <tr><td data-l="Parameter"><code>pointer_key</code> with <code>pointer_value</code> or <code>pointer_values</code></td><td data-l="Meaning">Pages whose pointer equals one of up to 500 values</td></tr>
@@ -918,14 +918,14 @@ it. It MAY send <code>&quot;sealed&quot;: false</code> to leave them out.</p>
   page_type: string,
   uuid?: string, id?: number, name?: string, slug?: string, lect?: object,
   weight?: number, start?: string, end?: string, timezone?: string,
-  page_id?: string | number, tags?: (string | number)[]   <i class="c">// uuids or ids, see 9.12</i>
+  parent_id?: string | number, tags?: (string | number)[]   <i class="c">// uuids or ids, see 9.12</i>
 }</code></pre></div>
 <p>Answers <code>201 { &quot;page&quot;: Page }</code>. <code>weight</code> defaults to 5 and <code>name</code> to
 <code>Untitled &lt;type&gt;</code>. A plugin MAY choose <code>uuid</code>, a new random one, so that related pages can
 refer to each other before they exist. On a host that knows only ids (<a href="#912-ids-and-uuids">9.12</a>) it chooses a
 number as <code>id</code> instead.</p>
 <div class="scroll"><table class="pair"><thead><tr><th>Status</th><th><code>error</code></th></tr></thead>
-<tbody><tr><td data-l="Status">400</td><td data-l="error"><code>invalid_body</code>, <code>page_type_required</code>, <code>invalid_id</code>, <code>invalid_tags</code>, <code>invalid_page_id</code>, <code>parent_not_found</code>, <code>unknown_acting_user</code>, <code>invalid_uuid</code></td></tr>
+<tbody><tr><td data-l="Status">400</td><td data-l="error"><code>invalid_body</code>, <code>page_type_required</code>, <code>invalid_id</code>, <code>invalid_tags</code>, <code>invalid_parent_id</code>, <code>invalid_publication_window</code>, <code>parent_not_found</code>, <code>unknown_acting_user</code>, <code>invalid_uuid</code></td></tr>
 <tr><td data-l="Status">401</td><td data-l="error"><code>acting_token_required</code> (the page has a price, see <a href="#106-credits">10.6</a>)</td></tr>
 <tr><td data-l="Status">402</td><td data-l="error"><code>insufficient_credits</code></td></tr>
 <tr><td data-l="Status">403</td><td data-l="error"><code>forbidden_page_type</code></td></tr>
@@ -938,7 +938,7 @@ number as <code>id</code> instead.</p>
 <p>Quota and credit checks apply to the whole batch: either all of it fits or
 nothing is created. Other problems are reported per item, so a <code>200</code> response can
 contain errors. Callers MUST inspect <code>errors</code>. An entry MAY use the <code>uuid</code> or <code>id</code>
-that another entry in the same batch asks for as its <code>page_id</code>.</p>
+that another entry in the same batch asks for as its <code>parent_id</code>.</p>
 <h3 id="97-updates"><a href="#97-updates"><span class="n">9.7</span> Updates</a></h3>
 <p><code>PUT</code> and <code>PATCH /pages/:id</code> are the same partial update. The body takes any of
 the fields in <a href="#95-post-pages">9.5</a> except <code>id</code>, <code>uuid</code> and <code>page_type</code>, plus:</p>
@@ -948,8 +948,10 @@ the fields in <a href="#95-post-pages">9.5</a> except <code>id</code>, <code>uui
 <tr><td data-l="Field"><code>if_lect</code></td><td data-l="Meaning">The <code>lect</code> exactly as the caller last received it, masks and key order included. If the current one differs, nothing is written and the host answers <code>409 version_conflict</code></td></tr>
 <tr><td data-l="Field"><code>version_action</code></td><td data-l="Meaning">A label for this version, at most 120 characters</td></tr></tbody></table></div>
 <p>Answers <code>{ &quot;page&quot;: Page }</code>. Every update MUST create a new version on hosts that
-keep history. <code>if_lect</code> is RECOMMENDED whenever the change depends on what was
-read. In <code>start</code>, <code>end</code>, <code>timezone</code> and <code>page_id</code>, null clears the value.</p>
+keep history. For conditional edits, copy the single-page GET&#39;s strong <code>ETag</code>
+into <code>If-Match</code> and preserve the query and mask style. Stale edits return
+<code>412 precondition_failed</code>. Malformed or batch preconditions return
+<code>400 invalid_precondition</code>. PATCH returns an updated validator. In <code>start</code>, <code>end</code>, <code>timezone</code> and <code>parent_id</code>, null clears the value.</p>
 <p>Errors: those of 9.5 that apply, plus 400 <code>invalid_if_lect</code>, 404 <code>not_found</code> and
 409 <code>version_conflict</code>.</p>
 <p><code>PATCH /pages/batch</code> takes <code>{ &quot;pages&quot;: [{ id, lect, version_action? }] }</code> with at
@@ -974,16 +976,19 @@ until <code>done</code> is true. Tags are not copied. Errors (400):
 <code>pointer_key_and_value_required_together</code>, <code>invalid_page_id</code>, <code>invalid_cursor</code>.
 Copies are charged like new pages, with the same <code>401</code> and <code>402</code> answers (<a href="#95-post-pages">9.5</a>).</p>
 <h3 id="99-deletion"><a href="#99-deletion"><span class="n">9.9</span> Deletion</a></h3>
-<p>Deletes move pages to trash, from which an admin can restore them.</p>
+<p>Deletes move pages to trash, from which an admin can restore them.
+The batch and children forms also accept <code>POST /pages/delete-batch</code> and
+<code>POST /pages/delete-children</code>. Each success includes <code>withdrawal</code> with
+<code>complete</code> or <code>pending</code>. The host still needs durable withdrawal recovery.</p>
 <ul>
 <li><code>DELETE /pages/:id</code> answers <code>{ &quot;ok&quot;: true, &quot;id&quot;: 1201 }</code>. It also withdraws the
 published copy.</li>
 <li><code>DELETE /pages/batch</code> takes <code>{ &quot;ids&quot;: [...] }</code>, at most 100, and answers
 <code>{ &quot;ok&quot;: true, &quot;trashed&quot;: 2 }</code>.</li>
-<li><code>DELETE /pages/children</code> takes <code>page_type</code> with either <code>parent_page_id</code> or
+<li><code>DELETE /pages/children</code> takes <code>page_type</code> with either <code>parent_id</code> or
 <code>pointer_key</code> and <code>pointer_value</code>, both strings. It answers
 <code>{ &quot;trashed&quot;: 1000, &quot;done&quot;: false }</code> and handles at most 1000 pages per call.
-Repeat the same request until <code>done</code>. It does not withdraw published copies.
+Repeat the same request until <code>done</code>. Each chunk attempts withdrawal of published copies.
 Selector errors are the same as in <a href="#98-post-pagesduplicate">9.8</a>.</li>
 </ul>
 <h3 id="910-get-content-meta"><a href="#910-get-content-meta"><span class="n">9.10</span> <code>GET /content-meta</code></a></h3>
@@ -1195,11 +1200,11 @@ credit has <code>key</code>, <code>label</code>, <code>description</code>, <code
 <code>unit</code>, <code>value</code>, <code>configured</code>, <code>plugin_only</code>, and for recurring costs <code>per</code> and
 <code>billing</code>.</p>
 <p><strong><code>GET /credits/quote?key=&amp;quantity=</code></strong> answers <code>{ key, currency, unit_cost, quantity, total, balance, shared_balance, plugin_balance, plugin_only, affordable }</code>.</p>
-<p><strong><code>POST /credits/charge</code></strong> takes <code>{ key, quantity, charge_id?, entity_type?, entity_id?, note? }</code> and needs a proven acting user. It answers <code>{ ok, charged, currency, balance, source? }</code>.</p>
+<p><strong><code>POST /credits/charge</code></strong> takes <code>{ key, quantity, charge_id, entity_type?, entity_id?, note? }</code> and needs a proven acting user. It answers <code>{ ok, charged, currency, balance, source? }</code>.</p>
 <ul>
 <li><code>quantity</code> is 1 to 1,000,000.</li>
 <li><code>charge_id</code> matches <code>^[A-Za-z0-9._:-]{1,128}$</code> and makes the charge idempotent.
-Plugins SHOULD always send one. Reuse for a different charge answers
+Plugins MUST send one. Reuse for a different charge answers
 <code>409 charge_id_conflict</code>.</li>
 <li>A charge MUST be paid in full from one wallet or not at all.</li>
 </ul>
@@ -1212,11 +1217,11 @@ Plugins SHOULD always send one. Reuse for a different charge answers
   }
 }</code></pre></div>
 <p>Errors (400): <code>key_required</code>, <code>invalid_quantity</code>, <code>invalid_charge_id</code>,
-<code>acting_user_required</code>, <code>unknown_acting_user</code>, <code>unknown_credit_key</code>,
+<code>unknown_acting_user</code>, <code>unknown_credit_key</code>,
 <code>not_metered</code>. Error (401): <code>acting_token_required</code>.</p>
 <p><strong><code>POST /credits/plugin-grant</code></strong> adjusts the plugin&#39;s own wallet. It takes
 <code>{ amount, currency?, grant_id, note? }</code>, where <code>amount</code> is a non-zero integer
-and <code>grant_id</code> matches <code>^[A-Za-z0-9._:-]{1,100}$</code>. It answers <code>{ ok, duplicate, currency, amount, plugin_balance }</code>, or <code>409 grant_conflict</code>. When a negative
+and <code>grant_id</code> matches <code>^[A-Za-z0-9._:-]{1,100}$</code>. It answers <code>{ ok, duplicate, currency, amount, plugin_balance }</code>, or <code>409 grant_conflict</code> on a change to amount, currency or note. When a negative
 amount exceeds the balance it answers <code>402 { &quot;error&quot;: &quot;insufficient_credits&quot;, &quot;balance&quot;: 10, &quot;required&quot;: 50 }</code>. Errors (400): <code>invalid_amount</code>,
 <code>invalid_grant_id</code>, <code>unknown_currency</code>.</p>
 <p><strong><code>POST /credits/usage</code></strong> takes <code>{ key, quantity, user_id? }</code> with the current

@@ -19,7 +19,7 @@ import { canonicalLect, dropField } from '../../core/pages/lect/groups';
 import { mergeLects, safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { withDraftMetadata } from '../../core/pages/draft-metadata';
 import { resolveCmsConfig } from '../../core/content-types/content-config';
-import { slugify } from '../../core/http/slugs';
+import { draftSlug } from '../../core/http/slugs';
 import { pageTypeScopeAllows } from './page-types';
 import { asFiniteNumber, coerceLect, collectionWhere, hasSubmittedValue } from './api/serialize';
 import { forbiddenPageTypeBody } from './api/auth';
@@ -100,10 +100,10 @@ async function duplicate(c:AppContext,auth:PluginAuth,authority:Authority,body:D
   const dropKeys=Array.isArray(body.drop_lect)?body.drop_lect.filter((key):key is string=>typeof key==='string'):[];
   const transformFingerprint=await fingerprint(json({overrides,dropKeys,targetParent}));
   const ids=await generatedPageIds(c.env.DB,selected.length,new Set(selected.map(page=>page.id)));
-  const slugs=await existingSlugSet(c.env.DB,selected.map(page=>slugify(page.slug)||slugify(page.name)||pageType));
+  const slugs=await existingSlugSet(c.env.DB,selected.map(page=>draftSlug(page.slug, page.name, pageType)));
   const plans=selected.map((page,index)=>{
     const lect=canonicalLect(config,pageType,safeParseLect(page.lect));for(const key of dropKeys)dropField(lect,key);
-    return {id:ids[index],uuid:crypto.randomUUID(),pageType,name:page.name,baseSlug:slugify(page.slug)||slugify(page.name)||pageType,slug:allocateSlug(slugify(page.slug)||slugify(page.name)||pageType,slugs),lect:stringifyLect(withDraftMetadata(mergeLects(seed,mergeLects(lect,overrides)),0)),weight:page.weight??5,start:page.start,end:page.end,timezone:page.timezone,parentId:targetParent,tags:[]};
+    return {id:ids[index],uuid:crypto.randomUUID(),pageType,name:page.name,baseSlug:draftSlug(page.slug, page.name, pageType),slug:allocateSlug(draftSlug(page.slug, page.name, pageType),slugs),lect:stringifyLect(withDraftMetadata(mergeLects(seed,mergeLects(lect,overrides)),0)),weight:page.weight??5,start:page.start,end:page.end,timezone:page.timezone,parentId:targetParent,tags:[]};
   });
   const provenance:PluginPageCopyEvidence={operationId,sources:plans.map((plan,index)=>({targetUuid:plan.uuid,id:selected[index].id,uuid:selected[index].uuid,floor:classLevel(observed.bodyClass(selected[index]))})),check:()=>observed.check(plans.map(plan=>plan.uuid)),dataClass:observed.dataClass,detail:{selector_fingerprint:observed.selectorFingerprint,transform_fingerprint:transformFingerprint,source_cursor:cursor,source_count:observed.count,request_cap:MAX_COPIES}};
   const source=await preparePluginPageCreates(c,authority,plans,[],provenance);

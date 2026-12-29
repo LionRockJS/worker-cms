@@ -34,7 +34,7 @@ beforeEach(async()=>{
  hooks=vi.fn(async()=>new Response('ok'));clearConfigCache();clearManifestCache();__clearInjectedFetchers();
  __injectPluginFetcher(url,{fetch:async(input:RequestInfo|URL)=>{
   const href=typeof input==='string'?input:input instanceof URL?input.href:input.url;
-  if(new URL(href).pathname==='/__plugin/manifest')return Response.json({id:pluginId,name:'Private Manifest',version:'1',hooks:['create'],contentTypes:{blueprint:{guest:['@status','name']},writeTypes:['article','*']},limits:[{key:'total',page_type:'guest',scope:'total',default:10000},{key:'parent',page_type:'guest',scope:'per_parent',default:10000},{key:'collection',page_type:'guest',scope:'per_pointer',pointer_key:'list',default:10000}],credits:[{key:'create_guest',charge:'page_create',page_type:'guest',default:5}]});
+  if(new URL(href).pathname==='/__plugin/manifest')return Response.json({id:pluginId,name:'Private Manifest',version:'1', trustLevel: 'trusted-ui',hooks:['create'],contentTypes:{blueprint:{guest:['@status','name']},writeTypes:['article','*']},limits:[{key:'total',page_type:'guest',scope:'total',default:10000},{key:'parent',page_type:'guest',scope:'per_parent',default:10000},{key:'collection',page_type:'guest',scope:'per_pointer',pointer_key:'list',default:10000}],credits:[{key:'create_guest',charge:'page_create',page_type:'guest',default:5}]});
   return hooks(input);
  }} as Fetcher);
 });

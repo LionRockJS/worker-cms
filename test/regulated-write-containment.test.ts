@@ -46,7 +46,7 @@ beforeEach(async () => {
   await env.DB.prepare("INSERT OR REPLACE INTO plugin_page_type_approvals (plugin_id, page_type, access, approved_by) VALUES ('containment', 'chart', 'write', 'test')").run();
   __injectPluginFetcher('https://containment.local', { fetch: async (input: RequestInfo | URL) => {
     const path = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).pathname;
-    if (path === '/__plugin/manifest') return Response.json({ id: 'containment', name: 'Containment', version: '1', contentTypes: { blueprint: { chart: ['name'] } } });
+    if (path === '/__plugin/manifest') return Response.json({ id: 'containment', name: 'Containment', version: '1', trustLevel: 'trusted-ui', contentTypes: { blueprint: { chart: ['name'] } } });
     deliveries++;
     return new Response('ok');
   } } as Fetcher);

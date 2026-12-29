@@ -1,3 +1,4 @@
+import { identifyDraftItems } from '../../core/pages/lect/storage';
 import { retainMaskedContacts } from '../../core/render/privacy';
 import { canonicalLect } from '../../core/pages/lect/groups';
 import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
@@ -87,7 +88,7 @@ export async function readPluginPageUpdateSources(c: AppContext, authority: Auth
   const mutation = await beginServiceAuditedMutation(c, {
     classify: [],
     snapshot: {
-      pages: { table: 'pages', fields: PAGE, where, args, read: null },
+      pages: { table: 'pages', fields: [...PAGE, 'parent_uuid'], where, args, read: null },
       links: { table: 'page_tags', fields: LINK, where: selected, args, read: null },
       versions: { table: 'page_versions', fields: HISTORY, where: selected, args, read: null },
       tags: { table: 'tags', fields: TAG, where: `id IN (SELECT tag_id FROM page_tags WHERE ${selected})`, args, read: null },
@@ -138,6 +139,9 @@ async function sealUpdates(c: AppContext, changes: PluginPageUpdate[]): Promise<
 export async function commitPluginPageUpdates(c: AppContext, source: Sources, changes: PluginPageUpdate[], denied: PluginPageUpdateDenial[] = []): Promise<Page[]> {
   const { authority, mutation } = source;
   await sealUpdates(c, changes);
+  for (const { next } of changes) {
+    if (next.lect) next.lect = identifyDraftItems(next.lect, next.page_type ?? 'default');
+  }
   const saved = await mutation.commit(async (_rows, tools) => {
     const changeIds = changes.map(change => change.before.id);
     const resultIds = [...changeIds, ...denied.map(row => row.page.id)];

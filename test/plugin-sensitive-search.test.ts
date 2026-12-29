@@ -76,7 +76,7 @@ beforeEach(async () => {
       "INSERT INTO plugin_page_type_approvals(plugin_id,page_type,access,approved_by) VALUES (?,?,'write','admin')").bind(PLUGIN_ID, type)),
   ]);
   clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
-  __injectPluginFetcher(URL_, { fetch: async () => Response.json({ id: PLUGIN_ID, name: 'People', version: '1', contentTypes: {
+  __injectPluginFetcher(URL_, { fetch: async () => Response.json({ id: PLUGIN_ID, name: 'People', version: '1', trustLevel: 'trusted-ui', contentTypes: {
     blueprint: { own: ['@code', '@email'], plain: ['@email', '@mobile'] }, writeTypes: ['person'],
     sensitiveFields: { own: { fields: { code: { class: 'pii', search: 'exact+ngram' } } } },
   } }) } as unknown as Fetcher);

@@ -36,7 +36,7 @@ beforeEach(async()=>{
  await env.DB.prepare("INSERT INTO plugin_state(plugin_id,key,value,created_at,updated_at) VALUES ('sample-plugin','private-state-key','{\"private\":1}','2001-01-01','2001-01-02')").run();
  await env.DB.prepare("INSERT INTO plugin_sequences(plugin_id,key,value) VALUES ('sample-plugin','private-counter',17)").run();
  await env.DB.prepare("INSERT INTO settings(key,value) VALUES ('plugin.limits.sample-plugin','{}'),('plugin.credits.sample-plugin','{}')").run();
- manifest={id:'sample-plugin',name:'Private Manifest',version:'1',assets:[{path:'/private-asset.js'},{path:'/new-asset.js'}],filePrefixes:['private-prefix/','new-prefix/'],contentTypes:{readTypes:['private-page-type','*'],writeTypes:['private-page-type','new-type'],blueprint:{'owned-type':{}}}};
+ manifest={id:'sample-plugin',name:'Private Manifest',version:'1', trustLevel: 'trusted-ui',assets:[{path:'/private-asset.js'},{path:'/new-asset.js'}],filePrefixes:['private-prefix/','new-prefix/'],contentTypes:{readTypes:['private-page-type','*'],writeTypes:['private-page-type','new-type'],blueprint:{'owned-type':{}}}};
  fetch=vi.fn(async(input:RequestInfo|URL)=>new URL(String(input)).pathname==='/__plugin/manifest'?Response.json(manifest):new Response('private asset bytes'));
  clearConfigCache();clearManifestCache();__clearInjectedFetchers();__injectPluginFetcher(url,{fetch} as Fetcher);
 });

@@ -115,7 +115,7 @@ over HTTPS, is in the companion documents.</p>
 <li><a href="#3-conformance"><span class="n">3.</span> Conformance</a></li>
 <li><a href="#4-page"><span class="n">4.</span> Page</a><ul><li><a href="#41-slug"><span class="n">4.1</span> Slug</a></li><li><a href="#42-publication-window"><span class="n">4.2</span> Publication window</a></li><li><a href="#43-parent"><span class="n">4.3</span> Parent</a></li><li><a href="#44-id-and-uuid"><span class="n">4.4</span> Id and uuid</a></li></ul></li>
 <li><a href="#5-lect"><span class="n">5.</span> Lect</a><ul><li><a href="#51-rules-for-stored-content"><span class="n">5.1</span> Rules for stored content</a></li><li><a href="#52-reserved-keys"><span class="n">5.2</span> Reserved keys</a></li><li><a href="#53-reading"><span class="n">5.3</span> Reading</a></li><li><a href="#54-relation-to-lect"><span class="n">5.4</span> Relation to LECT</a></li></ul></li>
-<li><a href="#6-blueprints"><span class="n">6.</span> Blueprints</a><ul><li><a href="#61-entries"><span class="n">6.1</span> Entries</a></li><li><a href="#62-seeding"><span class="n">6.2</span> Seeding</a></li><li><a href="#63-blocks"><span class="n">6.3</span> Blocks</a></li></ul></li>
+<li><a href="#6-blueprints"><span class="n">6.</span> Blueprints</a><ul><li><a href="#61-entries"><span class="n">6.1</span> Entries</a></li><li><a href="#62-initializing-page-content"><span class="n">6.2</span> Initializing page content</a></li><li><a href="#63-blocks"><span class="n">6.3</span> Blocks</a></li></ul></li>
 <li><a href="#7-merging"><span class="n">7.</span> Merging</a></li>
 <li><a href="#8-content-types"><span class="n">8.</span> Content types</a><ul><li><a href="#81-sources"><span class="n">8.1</span> Sources</a></li><li><a href="#82-lists"><span class="n">8.2</span> Lists</a></li><li><a href="#83-names"><span class="n">8.3</span> Names</a></li><li><a href="#84-when-a-type-goes-away"><span class="n">8.4</span> When a type goes away</a></li></ul></li>
 <li><a href="#9-tags-and-taxonomies"><span class="n">9.</span> Tags and taxonomies</a></li>
@@ -204,29 +204,54 @@ document alone does not make plugins work.</p>
 lect, where it can be translated.</p>
 <h3 id="41-slug"><a href="#41-slug"><span class="n">4.1</span> Slug</a></h3>
 <ul>
-<li>A slug MUST match <code>^[a-z0-9-]+$</code>.</li>
-<li>It MUST be unique among drafts of every page type. When a wanted slug is taken,
-the CMS appends <code>-2</code>, then <code>-3</code> and so on. It MUST NOT refuse the page.</li>
+<li>A slug MUST match <code>^[a-z0-9-]+$</code> and have at most 200 characters, with an added number
+included.</li>
+<li>When assigning a slug locally, the CMS MUST check for collisions across
+all draft types, including copies received from another CMS. On delivery
+into a shared working database (Publish §8.3), the recipient MUST preserve
+the incoming slug even if it is taken. Identify each page by UUID.</li>
+<li>If a locally requested slug is taken, the CMS MUST try <code>-2</code>, <code>-3</code> and so on until unique. For each suffix, take
+the first <code>200 - length(suffix)</code> characters of the original base (or all
+if shorter), then append the suffix. A collision MUST NOT cause rejection.</li>
 <li>To make a slug from a name: lower-case it, replace each run of characters
-outside <code>a-z</code> and <code>0-9</code> with one <code>-</code>, then remove <code>-</code> from both ends. If nothing
-is left, use the page type.</li>
+outside <code>a-z</code> and <code>0-9</code> with one <code>-</code>, then remove <code>-</code> from both ends. Cut it
+to the maximum length. If nothing is left, apply the same steps to
+the page type, so <code>press_release</code> becomes <code>press-release</code>.</li>
+<li>A locally requested slug that breaks the pattern or the length MUST NOT cause rejection.
+The CMS MUST apply the steps for a name to it, so <code>Spring Gala!</code> becomes <code>spring-gala</code>.
+If nothing is left, treat the slug as not requested: a new page gets one made from its
+name, and an existing page keeps its own. This does not apply to imported submissions.
+There, such a slug is replaced by a random one, see the publish protocol,
+<a href="cms-publish-protocol.html#113-importing">11.3</a>.</li>
+<li>When the name is personal data, the slug MUST be random and not made from the name, see
+the plugin protocol, <a href="plugin-protocol.html#57-content-types">5.7</a>.</li>
 </ul>
 <p>A caller MUST read the slug it was given from the response and not assume that it
 got the one it asked for.</p>
 <h3 id="42-publication-window"><a href="#42-publication-window"><span class="n">4.2</span> Publication window</a></h3>
-<p><code>start</code> and <code>end</code> are local date-times such as <code>2026-05-01T18:30</code>. The <code>T</code> MAY be a
-space, the seconds MAY be present, and the time MAY be left out, which means
-00:00. A value MAY end in <code>Z</code> or an offset such as <code>+08:00</code>, which then wins over
+<p><code>start</code> and <code>end</code> are local date-times such as <code>2026-05-01T18:30</code>. A value MUST match this
+pattern and name a real date and time, with hours up to 23 and minutes and seconds up to 59:</p>
+<div class="code"><pre tabindex="0"><code>^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)?(?:Z|[+-]\d{2}:?\d{2})?$</code></pre></div>
+<p>Without a time it means 00:00. A <code>Z</code> or an offset at the end, such as <code>+08:00</code>, wins over
 <code>timezone</code>.</p>
-<p><code>timezone</code> is an IANA name such as <code>Asia/Hong_Kong</code>, or an offset such as <code>+0800</code>.
-When it is missing or not known, the time is read as UTC.</p>
-<p>The status of a page follows from the window, in this order:</p>
+<p><code>timezone</code> is an IANA name such as <code>Asia/Hong_Kong</code>, or an offset that matches
+<code>^[+-]\d{2}:?\d{2}$</code>, such as <code>+0800</code>. When it is missing, the time is read as UTC. A
+bound with its own offset does not need the separate time zone. An unreadable non-null
+bound, an unknown zone needed to resolve it, or an ambiguous or nonexistent local time
+without an explicit offset makes the window invalid. A CMS MUST refuse a change that
+sets an invalid window and MUST NOT publish a page with one. A reader MUST hide an
+existing invalid window until it is corrected.</p>
+<p>For numeric offsets in a bound or in a <code>timezone</code> used to resolve it, the
+absolute offset MUST be at most 14 hours. Minutes range from 00 to 59 and
+MUST be 00 at hour 14. Both <code>+14:00</code> and <code>-1400</code> are valid. Treat either sign
+of zero as UTC. Reject out-of-range values without normalizing them.</p>
+<p>For a valid window, the status of a page follows in this order:</p>
 <div class="scroll"><table class="pair"><thead><tr><th>Status</th><th>When</th></tr></thead>
 <tbody><tr><td data-l="Status"><code>draft</code></td><td data-l="When">There is no published copy</td></tr>
 <tr><td data-l="Status"><code>ended</code></td><td data-l="When"><code>end</code> is now or earlier</td></tr>
 <tr><td data-l="Status"><code>scheduled</code></td><td data-l="When"><code>start</code> is later than now</td></tr>
 <tr><td data-l="Status"><code>live</code></td><td data-l="When">Otherwise</td></tr></tbody></table></div>
-<p>A bound that is null or cannot be read is ignored. The window does not publish
+<p>A null bound is open. The window does not publish
 anything by itself. A site that shows published pages MUST check it on each read.</p>
 <h3 id="43-parent"><a href="#43-parent"><span class="n">4.3</span> Parent</a></h3>
 <p><code>parent_uuid</code> names the parent of a page. <code>page_id</code> is the <code>id</code> of that parent in this
@@ -280,7 +305,7 @@ still leave an id in a draft, see the plugin protocol,
 </li>
 <li><p>An attribute SHOULD keep its JSON type when it is saved: <code>29.99</code> does not become
 <code>&quot;29.99&quot;</code>, nor <code>true</code> become <code>&quot;true&quot;</code>. A new attribute is <code>&quot;&quot;</code> whatever its type
-(<a href="#62-seeding">6.2</a>), so a reader MUST accept <code>&quot;&quot;</code> where it expects a number or a boolean. It
+(<a href="#62-initializing-page-content">6.2</a>), so a reader MUST accept <code>&quot;&quot;</code> where it expects a number or a boolean. It
 SHOULD also accept a number written as text.</p>
 </li>
 <li><p>A name with a double underscore, such as <code>link__label</code>, is one key. The underscores
@@ -300,23 +325,28 @@ its own fields, and a type can lose a field and get it back.</p>
 <p>Keys that start with <code>_</code> are reserved for the protocol and the CMS.</p>
 <div class="scroll"><table class="pair"><thead><tr><th>Key</th><th>Meaning</th></tr></thead>
 <tbody><tr><td data-l="Key"><code>_type</code></td><td data-l="Meaning">Page type or block type</td></tr>
-<tr><td data-l="Key"><code>_id</code></td><td data-l="Meaning">Opaque string that names a block. SHOULD be unique within the page</td></tr>
+<tr><td data-l="Key"><code>_id</code></td><td data-l="Meaning">Opaque string of 1 to 64 characters that names a block or an item of a repeatable, see below</td></tr>
 <tr><td data-l="Key"><code>_name</code></td><td data-l="Meaning">A label for a block, shown to editors</td></tr>
-<tr><td data-l="Key"><code>_weight</code></td><td data-l="Meaning">Sort order of an item or block</td></tr>
+<tr><td data-l="Key"><code>_weight</code></td><td data-l="Meaning">Number. Sort order of an item or block, see below</td></tr>
 <tr><td data-l="Key"><code>_pointers</code></td><td data-l="Meaning">Pointers</td></tr>
 <tr><td data-l="Key"><code>_blocks</code></td><td data-l="Meaning">Blocks</td></tr>
 <tr><td data-l="Key"><code>_tags</code></td><td data-l="Meaning">Embedded tags</td></tr>
 <tr><td data-l="Key"><code>_modifier</code>, <code>_updated_at</code></td><td data-l="Meaning">OPTIONAL bookkeeping: the user id of the last save, 0 for a plugin, and its time</td></tr></tbody></table></div>
-<p>A block without <code>_type</code> is of type <code>default</code>. A block without <code>_weight</code> has its
-position in the array as its weight.</p>
+<p>When a CMS saves a lect, it MUST give an <code>_id</code> to every block and item that has none, and
+MUST keep the ones that are there. An <code>_id</code> MUST be unique within its array. Any value that
+is not such a string counts as missing.</p>
+<p>A block without <code>_type</code> is of type <code>default</code>. A missing <code>_weight</code> counts
+as 0 for both blocks and repeatable items. Forms send text, so whoever sorts by <code>_weight</code>
+MUST read a number written as text as that number: <code>&quot;10&quot;</code> comes after <code>&quot;2&quot;</code>. Any other
+value that is not a number counts as 0.</p>
 <p>A field SHOULD NOT be named <code>attributes</code>, <code>pointers</code>, <code>values</code>, <code>blocks</code> or <code>tags</code>.
 An older content shape used these keys, and a CMS that still reads it can mistake a
 lect for one.</p>
 <h3 id="53-reading"><a href="#53-reading"><span class="n">5.3</span> Reading</a></h3>
 <ul>
 <li><strong>Order.</strong> Items and blocks are ordered by <code>_weight</code>, lower first. Equal weights
-keep their array order, and a missing weight counts as 0. Readers MUST NOT rely
-on array order alone.</li>
+keep their array order. Readers MUST treat a missing weight as 0 for
+both items and blocks (§5.2) and MUST NOT rely on array order alone.</li>
 <li><strong>Language.</strong> To read a localized field in a language: use the value for that
 language if the key exists, then the value for the default content language,
 then an empty string. An empty value under an existing key counts as a value, so
@@ -324,11 +354,6 @@ an editor can leave a translation blank on purpose.</li>
 <li><strong>Drift.</strong> A blueprint can change after content was stored. A reader that
 expects a localized field and finds a scalar SHOULD use the scalar for every
 language.</li>
-<li><strong>Nested groups.</strong> Earlier versions of this document stored <code>link__url</code> as
-<code>&quot;link&quot;: { &quot;url&quot;: &quot;/more&quot; }</code>. A CMS MUST read that form for every name with a double
-underscore that a blueprint declares, and MUST write one key when it saves the page.
-When both forms are there, the one key wins, unless it is empty. Other readers SHOULD
-accept both forms while such content can exist.</li>
 </ul>
 <h3 id="54-relation-to-lect"><a href="#54-relation-to-lect"><span class="n">5.4</span> Relation to LECT</a></h3>
 <p>LECT is described at <a href="https://lectjs.com/index.html">lectjs.com</a>. Where that page and
@@ -374,42 +399,99 @@ know a type MUST show a text control and MUST NOT refuse the blueprint.</li>
 <code>*link__page</code> at <code>_pointers.link__page</code> (<a href="#51-rules-for-stored-content">5.1</a>).</li>
 <li>Repeatables can nest. Editors and forms need to support only two levels.</li>
 </ul>
-<h3 id="62-seeding"><a href="#62-seeding"><span class="n">6.2</span> Seeding</a></h3>
-<p>A CMS seeds the lect of a new page from its blueprint, before it merges the
-values it was given (section <a href="#7-merging">7</a>):</p>
-<div class="scroll"><table class="pair"><thead><tr><th>Entry</th><th>Seeded as</th></tr></thead>
-<tbody><tr><td data-l="Entry">The page itself</td><td data-l="Seeded as"><code>_type</code> set to the page type</td></tr>
-<tr><td data-l="Entry">Attribute</td><td data-l="Seeded as"><code>&quot;&quot;</code></td></tr>
-<tr><td data-l="Entry">Pointer</td><td data-l="Seeded as"><code>&quot;&quot;</code> under <code>_pointers</code></td></tr>
-<tr><td data-l="Entry">Localized field</td><td data-l="Seeded as"><code>{ &quot;&lt;default language&gt;&quot;: &quot;&quot; }</code></td></tr>
-<tr><td data-l="Entry">Repeatable</td><td data-l="Seeded as">One item with <code>_weight</code> 0, seeded from its own entries</td></tr></tbody></table></div>
-<p>So each repeatable starts with one empty item. Readers MUST ignore items with no
-real value and MUST NOT use the length of an array as evidence that data exists.</p>
-<p>A CMS MAY seed again on later saves, so that pages gain fields added to the
-blueprint. Stored values always win over seeded ones.</p>
-<p>A page type without a blueprint is seeded from the blueprint named <code>default</code>.</p>
+<h3 id="62-initializing-page-content"><a href="#62-initializing-page-content"><span class="n">6.2</span> Initializing page content</a></h3>
+<p>When creating a page, the CMS first builds an empty lect from the page type&#39;s
+blueprint. If the type has no blueprint, use the one named <code>default</code>. Then merge
+the supplied values into that lect (section <a href="#7-merging">7</a>).</p>
+<div class="scroll"><table class="pair"><thead><tr><th>Entry</th><th>Initial value</th></tr></thead>
+<tbody><tr><td data-l="Entry">The page itself</td><td data-l="Initial value"><code>_type</code> set to the page type</td></tr>
+<tr><td data-l="Entry">Attribute</td><td data-l="Initial value"><code>&quot;&quot;</code></td></tr>
+<tr><td data-l="Entry">Pointer</td><td data-l="Initial value"><code>&quot;&quot;</code> under <code>_pointers</code></td></tr>
+<tr><td data-l="Entry">Localized field</td><td data-l="Initial value"><code>{ &quot;&lt;default language&gt;&quot;: &quot;&quot; }</code></td></tr>
+<tr><td data-l="Entry">Repeatable</td><td data-l="Initial value">An empty array <code>[]</code></td></tr></tbody></table></div>
+<p>Every repeatable MUST start as <code>[]</code>. An editor MAY show a blank row for input,
+but MUST NOT store that row just because it displayed it. When the editor adds
+an item, initialize its fields from its own entries. Nested repeatables also
+start as <code>[]</code>.</p>
+<p><strong>Example.</strong> An <code>event</code> page type has this blueprint. The default content
+language is <code>en</code>.</p>
+<div class="code"><pre tabindex="0"><code class="json">[
+  <i class="s">&quot;@date:date&quot;</i>,
+  <i class="s">&quot;*venue:page/venue&quot;</i>,
+  <i class="s">&quot;title&quot;</i>,
+  { <i class="k">&quot;speakers&quot;</i>: [<i class="s">&quot;name&quot;</i>, { <i class="k">&quot;talks&quot;</i>: [<i class="s">&quot;title&quot;</i>] }] }
+]</code></pre></div>
+<p>Before any values are supplied, the lect looks like this.</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
+  <i class="k">&quot;date&quot;</i>: <i class="s">&quot;&quot;</i>,
+  <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;&quot;</i> },
+  <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;&quot;</i> },
+  <i class="k">&quot;speakers&quot;</i>: []
+}</code></pre></div>
+<p>The caller supplies a title and a date.</p>
+<div class="code"><pre tabindex="0"><code class="json">{ <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i> }, <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i> }</code></pre></div>
+<p>The CMS stores the merged lect. There are still no speakers.</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;event&quot;</i>,
+  <i class="k">&quot;date&quot;</i>: <i class="s">&quot;2026-05-01&quot;</i>,
+  <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;&quot;</i> },
+  <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Spring Gala&quot;</i> },
+  <i class="k">&quot;speakers&quot;</i>: []
+}</code></pre></div>
+<p>An editor then adds the first speaker. The stored <code>speakers</code> field now has one
+item with its own <code>_id</code> and no talks.</p>
+<div class="code"><pre tabindex="0"><code class="json">{
+  <i class="k">&quot;speakers&quot;</i>: [
+    { <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;s1&quot;</i>, <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Alex&quot;</i> }, <i class="k">&quot;talks&quot;</i>: [] }
+  ]
+}</code></pre></div>
+<p>On an update, omitting <code>speakers</code> keeps the speaker. Sending <code>{&quot;speakers&quot;: []}</code>
+removes all speakers and leaves the field as <code>[]</code>. On later saves the CMS MAY
+initialize missing fields added to the blueprint. This step MUST preserve
+stored values, including empty arrays.</p>
+<p>Readers MUST ignore items without any content, including blank rows in older
+records. Neither <code>_id</code> nor <code>_weight</code> counts as content.</p>
 <h3 id="63-blocks"><a href="#63-blocks"><span class="n">6.3</span> Blocks</a></h3>
 <p>A block type has a blueprint of its own. A new block is seeded in the same way,
 with <code>_type</code> set to the block type, plus <code>_id</code>, <code>_name</code> and <code>_weight</code>. Its weight
 is one more than the highest weight among the page&#39;s blocks. A new item of a
 repeatable gets its weight in the same way.</p>
 <h2 id="7-merging"><a href="#7-merging"><span class="n">7.</span> Merging</a></h2>
-<p>A save or an update merges an incoming lect into the stored one:</p>
+<p>Except when restoring a version (§12.3), a save or update merges the incoming
+lect into the stored one as follows.</p>
 <ol>
 <li>Objects merge recursively.</li>
-<li>Arrays merge item by item by index, and the result takes the <strong>incoming</strong>
-array&#39;s length. To add or remove an item, send the complete array.</li>
+<li>Arrays merge item by item. The result has the length and the order of the <strong>incoming</strong>
+array, so to add, remove or move an item, send the complete array. Which items belong
+together is stated below. Readers sort by <code>_weight</code> (<a href="#53-reading">5.3</a>), so a sender that adds or moves
+items MUST also send the <code>_weight</code> values that give the order it wants. If no item in the
+array has a weight, the array order is enough.</li>
 <li>Scalars replace, null included. A scalar also replaces an object or array,
 and the other way round.</li>
 <li>Keys that are absent from the incoming lect keep their stored value.</li>
 </ol>
 <p>Both sides are first cleaned by the rules in <a href="#51-rules-for-stored-content">5.1</a>.</p>
+<p>Three keys at the top of a page&#39;s lect belong to the CMS: <code>_type</code>, which is always the
+page&#39;s <code>page_type</code>, and <code>_modifier</code> and <code>_updated_at</code>, if the CMS keeps them (<a href="#52-reserved-keys">5.2</a>). It MUST
+set them itself and ignore an incoming value.</p>
 <p>Rule 2 applies to <code>_blocks</code> too: <code>&quot;_blocks&quot;: []</code> removes every block, and the result
 then has no <code>_blocks</code> key. A sender that does not want to change the blocks MUST
 leave the key out.</p>
-<p>Because items merge by index, a sender that removes an item from the middle of a
-list MUST send every field of the items after it. A field left out keeps the value
-of the item that was at that index before.</p>
+<p><strong>Which items belong together.</strong> An incoming item that belongs to a stored one is merged into
+it. Any other incoming item is new, and is stored as it was sent.</p>
+<ul>
+<li>If at least one incoming item of an array has an <code>_id</code>, an item belongs to the stored item
+with the same <code>_id</code>. An item without one is new, and so is one whose <code>_id</code> is not stored.
+When two incoming items have the same <code>_id</code>, the second is new and gets another one.</li>
+<li>If no incoming item has an <code>_id</code>, items belong together by index.</li>
+<li>A block that names another <code>_type</code> than the stored block is never merged into it, but
+replaces it completely. A block that names none keeps the stored type.</li>
+</ul>
+<p>A sender SHOULD return the <code>_id</code> of every item. One that leaves them out and removes an item
+from the middle of a list MUST send every field of the items after it. A field left out keeps
+the value of the item that was at that index before. A sender MAY choose the <code>_id</code> of a new
+item, a new random one.</p>
 <p>Appendix A has inputs and expected results.</p>
 <p>Masked values are handled before the merge, see the plugin protocol,
 <a href="plugin-protocol.html#85-masked-values">8.5</a>.</p>
@@ -560,7 +642,7 @@ counts, bulk actions, exports and plugins.</li>
 and a later save does not change the published copy. The rules are in the
 <a href="cms-publish-protocol.html">publish protocol</a>.</p>
 <h3 id="121-create"><a href="#121-create"><span class="n">12.1</span> Create</a></h3>
-<p>A CMS creates a page in this order: seed the lect (<a href="#62-seeding">6.2</a>), merge the given values
+<p>A CMS creates a page in this order: seed the lect (<a href="#62-initializing-page-content">6.2</a>), merge the given values
 (section <a href="#7-merging">7</a>), make the slug unique (<a href="#41-slug">4.1</a>), then store the page, its tags and its
 first version together. If one of them fails, the CMS MUST keep none of them.</p>
 <h3 id="122-save"><a href="#122-save"><span class="n">12.2</span> Save</a></h3>
@@ -646,7 +728,7 @@ with an error, not shorten the content.</li>
 </ul>
 <h2 id="appendix-a-test-vectors"><a href="#appendix-a-test-vectors"><span class="n">Appendix A:</span> test vectors</a></h2>
 <p>These are part of the protocol. The default content language is <code>mis</code>.</p>
-<p>Seeding (<a href="#62-seeding">6.2</a>). The blueprint of page type <code>event</code>:</p>
+<p>Initializing page content (<a href="#62-initializing-page-content">6.2</a>). The blueprint of page type <code>event</code>:</p>
 <div class="code"><pre tabindex="0"><code class="json">[<i class="s">&quot;@date:date&quot;</i>, <i class="s">&quot;*venue:page/venue&quot;</i>, <i class="s">&quot;name&quot;</i>, <i class="s">&quot;link__label&quot;</i>, <i class="s">&quot;@link__url&quot;</i>, <i class="s">&quot;*link__page&quot;</i>, { <i class="k">&quot;speakers&quot;</i>: [<i class="s">&quot;@email&quot;</i>, <i class="s">&quot;name&quot;</i>, <i class="s">&quot;*photo&quot;</i>, { <i class="k">&quot;talks&quot;</i>: [<i class="s">&quot;title&quot;</i>] }] }]</code></pre></div>
 <p>gives this lect:</p>
 <div class="code"><pre tabindex="0"><code class="json">{
@@ -656,17 +738,10 @@ with an error, not shorten the content.</li>
   <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;mis&quot;</i>: <i class="s">&quot;&quot;</i> },
   <i class="k">&quot;link__label&quot;</i>: { <i class="k">&quot;mis&quot;</i>: <i class="s">&quot;&quot;</i> },
   <i class="k">&quot;link__url&quot;</i>: <i class="s">&quot;&quot;</i>,
-  <i class="k">&quot;speakers&quot;</i>: [
-    {
-      <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>,
-      <i class="k">&quot;email&quot;</i>: <i class="s">&quot;&quot;</i>,
-      <i class="k">&quot;name&quot;</i>: { <i class="k">&quot;mis&quot;</i>: <i class="s">&quot;&quot;</i> },
-      <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;photo&quot;</i>: <i class="s">&quot;&quot;</i> },
-      <i class="k">&quot;talks&quot;</i>: [{ <i class="k">&quot;_weight&quot;</i>: <i class="s">0</i>, <i class="k">&quot;title&quot;</i>: { <i class="k">&quot;mis&quot;</i>: <i class="s">&quot;&quot;</i> } }]
-    }
-  ]
+  <i class="k">&quot;speakers&quot;</i>: []
 }</code></pre></div>
-<p>Merging (section <a href="#7-merging">7</a>). Each case merges <code>incoming</code> into <code>stored</code>:</p>
+<p>Merging (section <a href="#7-merging">7</a>). Each case merges <code>incoming</code> into <code>stored</code>. The <code>_id</code> that the CMS
+gives to an item without one is left out of <code>result</code>:</p>
 <div class="code"><pre tabindex="0"><code class="json">[
   {
     <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An absent key keeps its value&quot;</i>,
@@ -687,10 +762,40 @@ with an error, not shorten the content.</li>
     <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_pointers&quot;</i>: { <i class="k">&quot;venue&quot;</i>: <i class="s">&quot;3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69&quot;</i>, <i class="k">&quot;host&quot;</i>: <i class="s">&quot;0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d&quot;</i> } }
   },
   {
-    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An array takes the incoming length, and its items merge by index&quot;</i>,
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An array takes the incoming length, and items without an _id merge by index&quot;</i>,
     <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;name&quot;</i>: <i class="s">&quot;A&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;a@example.com&quot;</i> }, { <i class="k">&quot;name&quot;</i>: <i class="s">&quot;B&quot;</i> }] },
     <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;name&quot;</i>: <i class="s">&quot;C&quot;</i> }] },
     <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;name&quot;</i>: <i class="s">&quot;C&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;a@example.com&quot;</i> }] }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;Items with an _id find their stored item after another one is removed&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;a&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;A&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;a@example.com&quot;</i> }, { <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;b&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;B&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;b@example.com&quot;</i> }] },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;b&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;B2&quot;</i> }] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;b&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;B2&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;b@example.com&quot;</i> }] }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;The incoming order wins, and an item without an _id is new beside items that have one&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;a&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;A&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;a@example.com&quot;</i> }, { <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;b&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;B&quot;</i> }] },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;b&quot;</i> }, { <i class="k">&quot;name&quot;</i>: <i class="s">&quot;C&quot;</i> }, { <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;a&quot;</i> }] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;b&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;B&quot;</i> }, { <i class="k">&quot;name&quot;</i>: <i class="s">&quot;C&quot;</i> }, { <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;a&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;A&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;a@example.com&quot;</i> }] }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An unknown _id is a new item, and so is the second use of one&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;a&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;A&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;a@example.com&quot;</i> }] },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;x&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;X&quot;</i> }, { <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;a&quot;</i> }, { <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;a&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;D&quot;</i> }] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;speakers&quot;</i>: [{ <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;x&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;X&quot;</i> }, { <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;a&quot;</i>, <i class="k">&quot;name&quot;</i>: <i class="s">&quot;A&quot;</i>, <i class="k">&quot;email&quot;</i>: <i class="s">&quot;a@example.com&quot;</i> }, { <i class="k">&quot;name&quot;</i>: <i class="s">&quot;D&quot;</i> }] }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A block of another type replaces the stored block completely&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;a&quot;</i>, <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;quote&quot;</i>, <i class="k">&quot;author&quot;</i>: <i class="s">&quot;Ada&quot;</i>, <i class="k">&quot;text&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Hi&quot;</i> } }] },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;image&quot;</i>, <i class="k">&quot;src&quot;</i>: <i class="s">&quot;/media/a.jpg&quot;</i> }] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;image&quot;</i>, <i class="k">&quot;src&quot;</i>: <i class="s">&quot;/media/a.jpg&quot;</i> }] }
+  },
+  {
+    <i class="k">&quot;case&quot;</i>: <i class="s">&quot;A block that names no type keeps its type&quot;</i>,
+    <i class="k">&quot;stored&quot;</i>: { <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;a&quot;</i>, <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;quote&quot;</i>, <i class="k">&quot;author&quot;</i>: <i class="s">&quot;Ada&quot;</i>, <i class="k">&quot;text&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Hi&quot;</i> } }] },
+    <i class="k">&quot;incoming&quot;</i>: { <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;a&quot;</i>, <i class="k">&quot;author&quot;</i>: <i class="s">&quot;Eve&quot;</i> }] },
+    <i class="k">&quot;result&quot;</i>: { <i class="k">&quot;_blocks&quot;</i>: [{ <i class="k">&quot;_id&quot;</i>: <i class="s">&quot;a&quot;</i>, <i class="k">&quot;_type&quot;</i>: <i class="s">&quot;quote&quot;</i>, <i class="k">&quot;author&quot;</i>: <i class="s">&quot;Eve&quot;</i>, <i class="k">&quot;text&quot;</i>: { <i class="k">&quot;en&quot;</i>: <i class="s">&quot;Hi&quot;</i> } }] }
   },
   {
     <i class="k">&quot;case&quot;</i>: <i class="s">&quot;An empty array removes every item&quot;</i>,
@@ -751,7 +856,7 @@ with an error, not shorten the content.</li>
 <li class="check">Makes taken slugs unique instead of refusing them (<a href="#41-slug">4.1</a>)</li>
 <li class="check">Works out the status from the window and its time zone (<a href="#42-publication-window">4.2</a>)</li>
 <li class="check">Removes unsafe keys and scalar array members, and keeps unknown fields (<a href="#51-rules-for-stored-content">5.1</a>)</li>
-<li class="check">Seeds and merges as in the test vectors (<a href="#62-seeding">6.2</a>, <a href="#7-merging">7</a>)</li>
+<li class="check">Seeds and merges as in the test vectors (<a href="#62-initializing-page-content">6.2</a>, <a href="#7-merging">7</a>)</li>
 <li class="check">Builds the effective types in the stated order (<a href="#81-sources">8.1</a>)</li>
 <li class="check">Keeps pages when their type goes away (<a href="#84-when-a-type-goes-away">8.4</a>)</li>
 <li class="check">Refuses tag loops, and cleans up links when a tag is deleted (<a href="#9-tags-and-taxonomies">9</a>)</li>
@@ -768,7 +873,7 @@ with an error, not shorten the content.</li>
 <ul>
 <li class="check">Sorts items and blocks by <code>_weight</code> (<a href="#53-reading">5.3</a>)</li>
 <li class="check">Falls back to the default language only when the key is missing (<a href="#53-reading">5.3</a>)</li>
-<li class="check">Ignores empty seeded items (<a href="#62-seeding">6.2</a>)</li>
+<li class="check">Ignores empty seeded items (<a href="#62-initializing-page-content">6.2</a>)</li>
 <li class="check">Accepts pointers and parents that lead to no page (<a href="#43-parent">4.3</a>)</li>
 <li class="check">Checks the publication window on each read (<a href="#42-publication-window">4.2</a>)</li>
 <li class="check">Escapes content on output (<a href="#14-security-considerations">14</a>)</li>

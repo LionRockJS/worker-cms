@@ -14,6 +14,7 @@ export interface ApiPage {
   start: string | null;
   end: string | null;
   timezone: string | null;
+  parent_id: number | null;
   page_id: number | null;
   parent_uuid: string | null;
   created_at: string;
@@ -80,6 +81,7 @@ export interface PageInput {
   start?: unknown;
   end?: unknown;
   timezone?: unknown;
+  parent_id?: unknown;
   page_id?: unknown;
   tags?: unknown;
   version_action?: unknown;

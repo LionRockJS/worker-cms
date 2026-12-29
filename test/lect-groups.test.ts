@@ -192,7 +192,7 @@ describe('plugin API', () => {
     await env.DB.prepare('INSERT INTO plugins (id, label, url, enabled, secret) VALUES (98800, ?, ?, 1, ?)').bind('Groups', url, secret).run();
     await env.DB.prepare("INSERT INTO plugin_identity_approvals (plugin_row_id, manifest_id) VALUES (98800, 'groups')").run();
     await env.DB.prepare("INSERT INTO plugin_page_type_approvals (plugin_id, page_type, access, approved_by) VALUES ('groups', 'article', 'write', 'test')").run();
-    __injectPluginFetcher(url, { fetch: async () => Response.json({ id: 'groups', name: 'Groups', version: '1',
+    __injectPluginFetcher(url, { fetch: async () => Response.json({ id: 'groups', name: 'Groups', version: '1', trustLevel: 'trusted-ui',
       contentTypes: { blueprint: { article: config.blueprint.article }, writeTypes: ['article'] } }) } as unknown as Fetcher);
   });
   afterEach(clean);
@@ -223,6 +223,8 @@ describe('plugin API', () => {
     const lects = [];
     for (const source of [nested, flat]) {
       const { _blocks: _, ...lect } = source();
+      // The same logical row needs the same identity across these independent creates.
+      if (Array.isArray(lect.rows)) lect.rows[0]._id = 'row-1';
       const response = await call('POST', 'pages', { page_type: 'article', name: 'New', lect });
       expect(response.status).toBeLessThan(300);
       const { _draft: __, _updated_at: ___, ...saved } = await stored(Number(((await response.json()) as { page: { id: number } }).page.id));

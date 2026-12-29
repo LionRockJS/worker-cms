@@ -225,14 +225,14 @@ describe('declaredCredits validation', () => {
       credits: [
         { key: 'a', charge: 'weird', page_type: 'event' },
         { key: 'b', charge: 'page_create' },                    // missing page_type
-        { key: 'c', charge: 'metered', default: -5 },           // negative default → 0
-        { key: 'c', charge: 'metered', default: 9 },            // duplicate
+        { key: 'c', charge: 'metered', default: -5 },           // invalid default dropped
+        { key: 'c', charge: 'metered', default: 9 },            // first valid declaration
         { key: 'BAD KEY', charge: 'metered' },
       ],
     } as unknown as PluginManifest;
     const defs = declaredCredits(contributor(manifest));
     expect(defs.map((def) => def.key)).toEqual(['c']);
-    expect(defs[0].defaultValue).toBe(0);
+    expect(defs[0].defaultValue).toBe(9);
   });
 });
 
@@ -381,7 +381,7 @@ describe('/__cms credits endpoints', () => {
 
   it('POST /credits/charge deducts metered usage', async () => {
     await seedUser(PAYER_ID, 100);
-    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', {
+    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { charge_id: crypto.randomUUID(),
       key: 'send_edm', quantity: 30, entity_type: 'edm', entity_id: 42, note: 'Launch blast',
     });
     expect(res.status).toBe(200);
@@ -391,15 +391,15 @@ describe('/__cms credits endpoints', () => {
 
   it('rejects charges for undeclared keys, non-metered keys, and missing acting user', async () => {
     await seedUser(PAYER_ID, 100);
-    expect((await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { key: 'made_up' })).status).toBe(400);
-    expect((await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { key: 'create_event' })).status).toBe(400);
-    expect((await cmsApi('POST', '/__cms/credits/charge', { key: 'send_edm', quantity: 1 })).status).toBe(400);
+    expect((await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { charge_id: crypto.randomUUID(), key: 'made_up' })).status).toBe(400);
+    expect((await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { charge_id: crypto.randomUUID(), key: 'create_event' })).status).toBe(400);
+    expect((await cmsApi('POST', '/__cms/credits/charge', { charge_id: crypto.randomUUID(), key: 'send_edm', quantity: 1 })).status).toBe(401);
     expect(await balance(PAYER_ID)).toBe(100);
   });
 
   it('returns 402 with the shortfall on insufficient balance', async () => {
     await seedUser(PAYER_ID, 5);
-    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { key: 'send_edm', quantity: 10 });
+    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { charge_id: crypto.randomUUID(), key: 'send_edm', quantity: 10 });
     expect(res.status).toBe(402);
     expect((await res.json() as { credit: unknown }).credit)
       .toEqual({ currency: 'credit', required: 20, balance: 5, shared_balance: 0, plugin_balance: 0 });
@@ -848,7 +848,7 @@ describe('shared pool at charge sites', () => {
   it('covers a metered charge and reports the source', async () => {
     await seedUser(PAYER_ID, 5);
     await seedSharedPool(100);
-    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { key: 'send_edm', quantity: 30 });
+    const res = await cmsApiAs(PAYER_ID, 'POST', '/__cms/credits/charge', { charge_id: crypto.randomUUID(), key: 'send_edm', quantity: 30 });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, charged: 60, balance: 5, source: 'shared' });
     expect(await getSharedCreditBalance(env)).toBe(40);

@@ -31,7 +31,7 @@ beforeEach(async () => {
   await env.DB.prepare('INSERT INTO plugins (label, url, enabled, secret) VALUES (?, ?, 1, ?)')
     .bind('Assessment', url, secret).run();
   __injectPluginFetcher(url, { fetch: async () => Response.json({
-    id: pluginId, name: 'Assessment', version: '1',
+    id: pluginId, name: 'Assessment', version: '1', trustLevel: 'trusted-ui',
     contentTypes: { blueprint }, filePrefixes: [prefix],
   }) } as unknown as Fetcher);
   const suffix = crypto.randomUUID();

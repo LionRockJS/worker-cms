@@ -1,3 +1,4 @@
+import { identifyDraftItems } from '../../../pages/lect/storage';
 import type { Page, PageVersion } from '../../../../types';
 import type { AppContext } from '../../../http/context';
 import type { ContainerKind } from '../../classification/model';
@@ -71,6 +72,7 @@ async function sealDraftLect(c: AppContext, next: DraftContent, uuid: string, be
 export async function saveDraftContent(c: AppContext, next: DraftContent, tags: unknown[] | undefined, before?: Page, source?: PageVersion, versionAction?: string): Promise<Page> {
   const uuid = before?.uuid ?? crypto.randomUUID();
   next = await sealDraftLect(c, next, uuid, before);
+  if (next.lect) next = { ...next, lect: identifyDraftItems(next.lect, next.page_type ?? 'default') };
   const mutation = await beginDraftMutation(c, before, next);
   const saved = await mutation.commit(async (_rows, tools) => {
     const page = await loadDraftPage(c, tools, before, tags);

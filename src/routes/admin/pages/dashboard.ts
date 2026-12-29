@@ -23,7 +23,7 @@ import {
   dashboardStatusFilter,
 } from '../../../core/http/list-query';
 import { num, str } from '../../../core/http/forms';
-import { slugify } from '../../../core/http/slugs';
+import { draftSlug } from '../../../core/http/slugs';
 import { coreExtensions } from '../../../core/extensions';
 import { type DashboardPageRow, publication, reservePageCreate } from '../../../features/services';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
@@ -290,7 +290,7 @@ pageDashboardRoutes.post('/pages/new_post/:pageType', requirePermission('content
   const language = languageFromRequest(c, form, config);
   const creator = userIdFromContext(c);
   const name = str(form.get('name')) || `Untitled ${pageType.replace(/[_-]/g, ' ')}`;
-  const slug = await ensureUniqueDraftSlug(c.env.DB, str(form.get('slug')) || slugify(name));
+  const slug = await ensureUniqueDraftSlug(c.env.DB, draftSlug(form.get('slug'), name, pageType));
   const lect = stringifyLect(
     withDraftMetadata(
       lectFromForm(

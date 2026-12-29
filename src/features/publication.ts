@@ -26,7 +26,7 @@ export interface DraftPublicationRow extends Page {
   hasLiveLectDrift?: boolean;
 }
 
-export type PublishRefusal = 'submission' | 'regulated' | 'classification_unavailable' | 'writes_unavailable' | 'rules_unavailable' | 'no_target';
+export type PublishRefusal = 'invalid_publication_window' | 'submission' | 'regulated' | 'classification_unavailable' | 'writes_unavailable' | 'rules_unavailable' | 'no_target';
 
 export interface PublishOutcome {
   /** Targets that were attempted, in order. */
@@ -69,6 +69,7 @@ export interface BulkPublishOutcome {
   /** The subset of `refused` whose publishing rules are not known yet. Unlike
    *  the others it can be published once its plugin has answered. */
   refusedRules?: Page[];
+  invalidWindows?: Page[];
   /** Whole-deployment containment; separate from record-level PHI refusals. */
   refusedReason?: 'writes_unavailable';
 }

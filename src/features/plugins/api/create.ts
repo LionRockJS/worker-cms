@@ -1,3 +1,4 @@
+import { publicationWindow } from '../../../core/pages/publication-window';
 // Page creation for /__cms, shared by POST /pages and POST /pages/batch.
 //
 // Ids/slugs are planned up front. Durable intent precedes the optional credit
@@ -15,7 +16,7 @@ import { canonicalLect } from '../../../core/pages/lect/groups';
 import { mergeLects, stringifyLect } from '../../../core/pages/lect/storage';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
-import { slugify } from '../../../core/http/slugs';
+import { draftSlug } from '../../../core/http/slugs';
 import { allocateSlug, existingSlugSet } from '../../../core/pages/database/page-queries';
 import { pageTypeScopeAllows } from '../page-types';
 import { reservePageCreates, type FeatureReservation } from '../../services';
@@ -77,10 +78,7 @@ export function prepareCreateInput(
   const name = typeof input.name === 'string' && input.name.trim()
     ? input.name.trim()
     : `Untitled ${pageType.replace(/[_-]/g, ' ')}`;
-  const desiredSlug = typeof input.slug === 'string' && input.slug.trim()
-    ? slugify(input.slug)
-    : slugify(name);
-  const baseSlug = desiredSlug || slugify(name) || pageType;
+  const baseSlug = draftSlug(input.slug, name, pageType);
   const lect = stringifyLect(
     withDraftMetadata(
       mergeLects(
@@ -91,13 +89,17 @@ export function prepareCreateInput(
     ),
   );
 
+  const timezone = input.timezone === undefined ? c.env.DEFAULT_TIMEZONE ?? '+0800' : input.timezone;
+  if (!publicationWindow({ start: input.start, end: input.end, timezone })) {
+    return { ok: false, status: 400, error: 'invalid_publication_window' };
+  }
   const id = asPositiveSafeInteger(input.id);
   if (hasSubmittedValue(input.id) && id === null) return { ok: false, status: 400, error: 'invalid_id' };
   if (hasSubmittedValue(input.uuid) && !isUuid(input.uuid)) return { ok: false, status: 400, error: 'invalid_uuid' };
   const tags = [...new Set(tagIds(input.tags))];
   if (tags.length > 5000 || tags.some(id => !Number.isSafeInteger(id) || id <= 0)) return { ok: false, status: 400, error: 'invalid_tags' };
   const parentId = asPositiveSafeInteger(input.page_id);
-  if (hasSubmittedValue(input.page_id) && parentId === null) return { ok: false, status: 400, error: 'invalid_page_id' };
+  if (hasSubmittedValue(input.page_id) && parentId === null) return { ok: false, status: 400, error: 'invalid_parent_id' };
 
   return {
     ok: true,
@@ -111,7 +113,7 @@ export function prepareCreateInput(
       weight: asFiniteNumber(input.weight) ?? 5,
       start: typeof input.start === 'string' ? input.start : null,
       end: typeof input.end === 'string' ? input.end : null,
-      timezone: typeof input.timezone === 'string' ? input.timezone : (c.env.DEFAULT_TIMEZONE ?? '+0800'),
+      timezone: typeof timezone === 'string' ? timezone : null,
       parentId,
       tags,
     },
@@ -203,6 +205,7 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   const errors: CreateItemError[] = [];
   // An unknown uuid gets an id of its own here, so that an entry can name
   // another entry of the same batch as its parent.
+  items = items.map(item => item && Object.hasOwn(item, 'parent_id') ? { ...item, page_id: item.parent_id } : item);
   const pageRef = await uuidRefs(c.env.DB, 'pages', items.flatMap((item) => [item.page_id, item.uuid]));
   const tagRef = await uuidRefs(c.env.DB, 'tags', items.flatMap((item) => Array.isArray(item.tags) ? item.tags : []));
   for (let i = 0; i < items.length; i++) {

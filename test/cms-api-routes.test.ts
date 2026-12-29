@@ -49,6 +49,8 @@ const EXPECTED = [
   'PATCH /pages/:id',
   'DELETE /pages/batch',
   'DELETE /pages/children',
+  'POST /pages/delete-children',
+  'POST /pages/delete-batch',
   'POST /ingest/submissions',
   'DELETE /pages/:id',
   'GET /state',

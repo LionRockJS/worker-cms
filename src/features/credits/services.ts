@@ -205,7 +205,7 @@ export const creditsServices: FeatureServiceEntry = {
     if(operation==='prepare-admin-pricing'){
       const {contributor,submitted}=input as {contributor:CreditContributor;submitted:Record<string,string>};
       const values:PluginCreditValues=Object.create(null);
-      for(const def of declaredCredits(contributor)){const raw=(Object.hasOwn(submitted,def.key)?String(submitted[def.key]):'').trim();if(!raw)continue;const n=Number(raw);if(Number.isSafeInteger(Math.trunc(n))&&n>=0)values[def.key]=Math.trunc(n);}
+      for(const def of declaredCredits(contributor)){const raw=(Object.hasOwn(submitted,def.key)?String(submitted[def.key]):'').trim();if(!raw)continue;const n=Number(raw);if(!Number.isSafeInteger(n)||n<0)throw new RangeError('invalid_price');values[def.key]=n;}
       return {key:creditsSettingKey(contributor.id),values};
     }
     const request = typeof input === 'object' && input !== null

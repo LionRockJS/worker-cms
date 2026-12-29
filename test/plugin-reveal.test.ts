@@ -58,7 +58,7 @@ beforeEach(async () => {
     env.DB.prepare("INSERT INTO sessions (id, user_id, refresh_token_hash, expires_at) VALUES (?, ?, 'hash-75010', datetime('now', '+1 day'))").bind(SESSION, VIEWER),
   ]);
   clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
-  manifest = { id: 'mailer', name: 'Mailer', version: '1', capabilities: ['reveal:invitee'], contentTypes: {
+  manifest = { id: 'mailer', name: 'Mailer', version: '1', trustLevel: 'trusted-ui', capabilities: ['reveal:invitee'], contentTypes: {
     blueprint: { invitee: ['@email', '@phone', '@diagnosis', '@status'], sponsor: ['@email'] },
     sensitiveFields: { invitee: { fields: { email: { class: 'pii', search: 'exact', kind: 'email' }, diagnosis: { class: 'phi', search: 'none' } } } },
   } };

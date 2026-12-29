@@ -163,7 +163,7 @@ describe('creating', () => {
       return [response.status, (await response.json() as any).error];
     };
     expect(await taken(event.uuid)).toEqual([409, 'uuid_conflict']);
-    expect(await json(api('DELETE', `/pages/${event.uuid}`))).toEqual({ ok: true, id: event.id, uuid: event.uuid });
+    expect(await json(api('DELETE', `/pages/${event.uuid}`))).toEqual({ withdrawal: 'complete', ok: true, id: event.id, uuid: event.uuid });
     expect(await env.DB.prepare('SELECT 1 AS found FROM trash_pages WHERE uuid = ?').bind(event.uuid).first()).toEqual({ found: 1 });
     expect(await taken(event.uuid)).toEqual([409, 'uuid_conflict']);
     const twice = crypto.randomUUID();
@@ -193,9 +193,9 @@ describe('changing', () => {
         .toMatchObject({ count: 2, done: true });
     }
     expect((await json(api('GET', `/pages?page_type=guest&page_id=${target.id}`))).total).toBe(4);
-    expect(await json(api('DELETE', '/pages/children', { page_type: 'guest', pointer_key: 'mail_list', pointer_value: String(list.id) }))).toEqual({ trashed: 2, done: true });
-    expect(await json(api('DELETE', '/pages/children', { page_type: 'mail_list', parent_page_id: event.uuid }))).toEqual({ trashed: 1, done: true });
-    expect(await json(api('DELETE', '/pages/batch', { ids: [target.uuid, event.id] }))).toEqual({ ok: true, trashed: 2 });
+    expect(await json(api('DELETE', '/pages/children', { page_type: 'guest', pointer_key: 'mail_list', pointer_value: String(list.id) }))).toEqual({ withdrawal: 'complete', trashed: 2, done: true });
+    expect(await json(api('DELETE', '/pages/children', { page_type: 'mail_list', parent_page_id: event.uuid }))).toEqual({ withdrawal: 'complete', trashed: 1, done: true });
+    expect(await json(api('DELETE', '/pages/batch', { ids: [target.uuid, event.id] }))).toEqual({ withdrawal: 'complete', ok: true, trashed: 2 });
     expect((await api('DELETE', '/pages/batch', { ids: ['nope'] })).status).toBe(400);
   });
 

@@ -1841,3 +1841,76 @@ describe('Plugin API content-meta, tag ensure, and lookup projections', () => {
     expect(((await lookup.json()) as { pages: unknown[] }).pages).toHaveLength(120);
   });
 });
+
+describe('draft revision 1 page operations', () => {
+  it('H61 rejects repeated and empty plural filters', async () => {
+    for (const key of ['ids', 'slugs', 'pointer_values', 'field_values']) {
+      for (const filter of [key + '=', key + '=,%20,', key + '=1&' + key + '=2']) {
+        const response = await cmsApi('GET', '/__cms/pages?page_type=guest&' + filter);
+        expect(response.status).toBe(400);
+        expect(await response.json()).toEqual({ error: 'invalid_query' });
+      }
+    }
+  });
+
+  it('rejects invalid windows before creating or changing a page', async () => {
+    const base = { page_type: 'guest', name: 'Gala', start: '2026-05-01T10:00' };
+    const bad = await cmsApi('POST', '/__cms/pages', { ...base, timezone: '+14:01' });
+    expect(await bad.json()).toMatchObject({ error: 'invalid_publication_window' });
+    const good = await cmsApi('POST', '/__cms/pages', { ...base, timezone: '-1400' });
+    const { page } = await good.json() as { page: { id: number } };
+    const patch = await cmsApi('PATCH', '/__cms/pages/' + page.id, { timezone: '+1500' });
+    expect(patch.status).toBe(400);
+    expect(await (await cmsApi('GET', '/__cms/pages/' + page.id)).json()).toMatchObject({ page: { timezone: '-1400' } });
+  });
+
+  it('round trips parent_id, projects it and deletes selected children over POST', async () => {
+    const create = async (name: string, parent_id?: number) => {
+      const res = await cmsApi('POST', '/__cms/pages', { page_type: 'guest', name, parent_id });
+      expect(res.status).toBe(201);
+      return (await res.json() as { page: { id: number; parent_id: number | null } }).page;
+    };
+    const parent = await create('Parent');
+    const child = await create('Child', parent.id);
+    expect(child.parent_id).toBe(parent.id);
+    const list = await cmsApi('GET', '/__cms/pages?page_type=guest&fields=id,parent_id&parent_id=' + parent.id);
+    expect(await list.json()).toMatchObject({ pages: [{ id: child.id, parent_id: parent.id }] });
+    const remove = await cmsApi('POST', '/__cms/pages/delete-children', { page_type: 'guest', parent_id: parent.id });
+    expect(await remove.json()).toMatchObject({ trashed: 1, done: true, withdrawal: 'complete' });
+    const batch = await cmsApi('POST', '/__cms/pages/delete-batch', { ids: [parent.id] });
+    expect(await batch.json()).toMatchObject({ ok: true, trashed: 1, withdrawal: 'complete' });
+  });
+});
+
+it('H50–H53 compares strong validators against the current page and rejects batch preconditions', async () => {
+  const created = await cmsApi('POST', '/__cms/pages', { page_type: 'guest', name: 'Before' });
+  const path = '/__cms/pages/' + (await created.json() as { page: { id: number } }).page.id;
+  const first = await cmsApi('GET', path);
+  const etag = first.headers.get('etag')!;
+  expect(etag).toMatch(/^".+"$/);
+  expect(first.headers.get('cache-control')).toContain('no-store');
+  expect((await cmsApi('GET', path)).headers.get('etag')).toBe(etag);
+  const patch = (tag: string) => cmsApi('PATCH', path, { name: 'After' }, { 'if-match': tag });
+  for (const tag of ['*', 'W/' + etag, etag + ',' + etag, 'invalid']) expect((await patch(tag)).status).toBe(400);
+  expect((await cmsApi('PATCH', '/__cms/pages/batch', { pages: [] }, { 'if-match': etag })).status).toBe(400);
+  const updated = await patch(etag);
+  expect(updated.status).toBe(200);
+  expect(updated.headers.get('etag')).not.toBe(etag);
+  expect(updated.headers.get('etag')).toBe((await cmsApi('GET', path)).headers.get('etag'));
+  expect((await patch(etag)).status).toBe(412);
+});
+
+it('C08 retains only the selected repeatable identities in the submitted order', async () => {
+  const created = await cmsApi('POST', '/__cms/pages', {
+    page_type: 'event', name: 'Gala',
+    lect: { _type: 'wrong', speakers: [{ name: 'A' }, { name: 'B' }, { name: 'C' }] },
+  });
+  const { page } = await created.json() as { page: { id: number; lect: { _type: string; speakers: { name: string; _id: string }[] } } };
+  expect(page.lect._type).toBe('event');
+  const speakers = page.lect.speakers;
+  expect(new Set(speakers.map(item => item._id)).size).toBe(3);
+  const response = await cmsApi('PATCH', '/__cms/pages/' + page.id, {
+    lect: { speakers: [{ _id: speakers[2]._id }, { _id: speakers[0]._id }] },
+  });
+  expect(await response.json()).toMatchObject({ page: { lect: { speakers: [speakers[2], speakers[0]] } } });
+});

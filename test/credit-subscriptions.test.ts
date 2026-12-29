@@ -149,7 +149,7 @@ describe('declaredCredits recurring validation', () => {
     } as unknown as PluginManifest;
     const defs = declaredCredits(manifest);
     expect(defs.find((def) => def.key === 'no_per')!.per).toBe(1);
-    expect(defs.find((def) => def.key === 'neg_per')!.per).toBe(1);
+    expect(defs.find((def) => def.key === 'neg_per')).toBeUndefined();
   });
 });
 
