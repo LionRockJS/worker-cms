@@ -56,6 +56,9 @@ try {
     if (label === 'all-with-retained-schema') {
       const fullProfile = Object.fromEntries(ids.map((id) => [id, true]));
       writeFileSync(path.join(fixture, 'migrations/0001_initial_schema.sql'), buildCms(fullProfile));
+      // Retained feature tables (such as trash_pages) also need their
+      // feature-enable migrations (e.g. 0028 after 0027 rebuilds data_class_floors).
+      cpSync(path.join(fixture, 'migrations/feature-enables'), path.join(fixture, 'migrations'), { recursive: true });
     }
     const worker = await build({
       absWorkingDir: fixture,
