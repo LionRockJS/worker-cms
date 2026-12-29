@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
@@ -20,7 +21,7 @@ beforeEach(async () => {
 afterEach(async () => { await env.DB.prepare(`DROP TRIGGER IF EXISTS ${fault}`).run(); clearConfigCache(); clearManifestCache(); __clearInjectedFetchers(); vi.restoreAllMocks(); });
 async function call(overrides: Partial<Env> = {}, headers: Record<string,string> = {}, selected = key) {
   requestNumber++; const ctx = createExecutionContext();
-  const response = await worker.fetch(new Request(`https://cms.example.com/__cms/sequences/${selected}/next`, { method: 'POST', headers: {
+  const response = await signedFetch(worker, new Request(`https://cms.example.com/__cms/sequences/${selected}/next`, { method: 'POST', headers: {
     'x-plugin-id': pluginId, 'x-plugin-secret': secret, 'CF-Ray': `sequence-request-${requestNumber}`,
     'CF-Connecting-IP': `10.106.${Math.floor(requestNumber / 250)}.${requestNumber % 250 + 1}`, ...headers,
   } }), { ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined, ...overrides }, ctx);

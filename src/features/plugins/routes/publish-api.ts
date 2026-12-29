@@ -13,6 +13,9 @@ import { isUuid, uuidRefs } from '../../../core/db/uuid-refs';
 import type { HookPage } from '../hooks';
 import { pageTypeScopeAllows } from '../page-types';
 import { approvedCapabilities, capabilityRequested, PUBLISH_TRIGGER } from '../capabilities';
+import { currentActingUser } from '../acting-user';
+import { beginOperationReceipt } from '../operation-receipts';
+import { buildRolePermissions, effectivePermissions } from '../../../core/auth/access/roles';
 
 export const basePath = '/__cms';
 export const requiresFeature = 'publish';
@@ -147,6 +150,150 @@ pluginPublishRoutes.post('/pages/publish', async (c) => {
   emitPluginHooks(c, 'publish', hookPages, auth.pluginId);
   errors.sort((a, b) => a.index - b.index);
   return c.json({ published, published_uuids: publishedUuids, errors, count: published.length });
+});
+
+// Withdraw published copies while leaving drafts untouched (Plugin §10.1, H36/H42/H43).
+pluginPublishRoutes.post('/pages/unpublish', async (c) => {
+  const auth = await authenticatePlugin(c);
+  if (auth instanceof Response) return auth;
+
+  if (!capabilityRequested(auth.plugin.requestedManifest ?? auth.plugin.manifest, PUBLISH_TRIGGER)
+    || !(await approvedCapabilities(c.env, auth.pluginId)).has(PUBLISH_TRIGGER)) {
+    return c.json({ error: 'forbidden_capability', capability: PUBLISH_TRIGGER }, 403);
+  }
+
+  const acting = currentActingUser(c);
+  if (!acting?.verified) return c.json({ error: 'acting_token_required' }, 401);
+
+  const [userRow, rolesRes, grantsRes] = await c.env.DB.batch([
+    c.env.DB.prepare('SELECT role FROM users WHERE id = ? AND disabled_at IS NULL').bind(acting.id),
+    c.env.DB.prepare('SELECT name FROM roles ORDER BY name'),
+    c.env.DB.prepare('SELECT role, permission FROM role_permissions ORDER BY role, permission'),
+  ]);
+  const user = userRow.results[0] as { role: string } | undefined;
+  const permissions = user
+    ? effectivePermissions(
+      buildRolePermissions(rolesRes.results as Array<{ name: string }>, grantsRes.results as Array<{ role: string; permission: string }>),
+      user.role,
+    )
+    : new Set<string>();
+  if (!permissions.has('content:publish')) {
+    return c.json({ error: 'forbidden_user_action' }, 403);
+  }
+
+  const rawBody = await c.req.text();
+  const url = new URL(c.req.url);
+  const receipt = await beginOperationReceipt({
+    env: c.env,
+    pluginId: auth.pluginId,
+    operationId: c.req.header('x-cms-operation-id'),
+    actorKey: `user:${acting.id}`,
+    method: 'POST',
+    path: url.pathname,
+    query: url.search,
+    bodyBytes: rawBody,
+  });
+  if (receipt.kind === 'response') return receipt.response;
+
+  let body: { ids?: unknown } | null = null;
+  try { body = JSON.parse(rawBody) as { ids?: unknown }; } catch { body = null; }
+  const rawIds = body && Array.isArray(body.ids) ? body.ids : null;
+  if (!rawIds) return receipt.commit(400, { error: 'invalid_body' });
+  if (rawIds.length > MAX_BATCH) return receipt.commit(413, { error: 'batch_too_large', max: MAX_BATCH });
+
+  const candidates: Array<{ index: number; id: number }> = [];
+  const errors: Array<{ index: number; id?: number; uuid?: string; error: string; page_type?: string }> = [];
+  const seenIds = new Set<number>();
+  const ref = await uuidRefs(c.env.DB, 'pages', rawIds);
+  for (let index = 0; index < rawIds.length; index++) {
+    const id = asPositiveSafeInteger(ref(rawIds[index]));
+    if (id === null) { errors.push({ index, error: 'invalid_id' }); continue; }
+    if (seenIds.has(id)) { errors.push({ index, id, error: 'duplicate_id' }); continue; }
+    seenIds.add(id);
+    candidates.push({ index, id });
+  }
+
+  const pageById = new Map<number, Page>();
+  if (candidates.length) {
+    const ids = candidates.map((candidate) => candidate.id);
+    const pages = await c.env.DB.prepare(
+      `SELECT * FROM pages WHERE id IN (${ids.map(() => '?').join(',')}) AND ${legacyPageFilter('pages.uuid')}`,
+    ).bind(...ids).all<Page>();
+    for (const page of pages.results) pageById.set(page.id, page);
+  }
+
+  const publishing = publication();
+  if (!publishing) return c.notFound();
+
+  const submissionIds = candidates.length
+    ? await publishing.submissionMirrorIds(c.env, candidates.map((candidate) => candidate.id))
+    : new Set<number>();
+
+  const scoped: Array<{ index: number; page: Page }> = [];
+  for (const candidate of candidates) {
+    const page = pageById.get(candidate.id);
+    if (!page) {
+      const asked = rawIds[candidate.index];
+      errors.push({ index: candidate.index, ...(isUuid(asked) ? { uuid: asked } : { id: candidate.id }), error: 'not_found' });
+      continue;
+    }
+    const pageType = page.page_type ?? '';
+    if (!pageTypeScopeAllows(auth.allowedTypes, pageType)) {
+      errors.push({ index: candidate.index, id: candidate.id, uuid: page.uuid, error: 'forbidden_page_type', page_type: pageType });
+      continue;
+    }
+    if (submissionIds.has(page.id)) {
+      errors.push({ index: candidate.index, id: candidate.id, uuid: page.uuid, error: 'submission_unpublish_refused' });
+      continue;
+    }
+    scoped.push({ index: candidate.index, page });
+  }
+
+  const liveUuids = scoped.length
+    ? new Set(await publishing.publishedCopies(c.env, scoped.map((item) => item.page.uuid)))
+    : new Set<string>();
+  const toWithdraw: Array<{ index: number; page: Page }> = [];
+  for (const item of scoped) {
+    if (!liveUuids.has(item.page.uuid)) {
+      errors.push({ index: item.index, id: item.page.id, uuid: item.page.uuid, error: 'not_published' });
+      continue;
+    }
+    toWithdraw.push(item);
+  }
+
+  let withdrawal: 'complete' | 'pending' = 'complete';
+  const unpublished: number[] = [];
+  const unpublishedUuids: string[] = [];
+  const hookPages: HookPage[] = [];
+  if (toWithdraw.length) {
+    const outcome = await publishing.unpublishPagesFromTargets(
+      c.env,
+      toWithdraw.map((item) => ({ uuid: item.page.uuid, submission_origin: false })),
+      apiActor(c, auth.pluginId),
+    );
+    if (outcome.failures.length) withdrawal = 'pending';
+    for (const item of toWithdraw) {
+      unpublished.push(item.page.id);
+      unpublishedUuids.push(item.page.uuid);
+      hookPages.push({
+        id: item.page.id,
+        uuid: item.page.uuid,
+        page_type: item.page.page_type,
+        name: item.page.name,
+        slug: item.page.slug,
+      });
+    }
+    emitPluginHooks(c, 'unpublish', hookPages, auth.pluginId);
+  }
+
+  errors.sort((a, b) => a.index - b.index);
+  return receipt.commit(200, {
+    unpublished,
+    unpublished_uuids: unpublishedUuids,
+    errors,
+    count: unpublished.length,
+    withdrawal,
+  });
 });
 
 // Pull live-only submissions into private records in a bounded, idempotent batch.

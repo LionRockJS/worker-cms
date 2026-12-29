@@ -1,3 +1,4 @@
+import { pluginHeaders } from './transport';
 // ============================================================
 // Plugin tenant enrollment (host side).
 //
@@ -150,9 +151,8 @@ export async function revokePluginTenant(env: Env, plugin: ResolvedPlugin,
   actor: AuditActor = { userId: null, roles: null, sessionSid: null, via: 'system:plugin-revoke' },
 ): Promise<EnrollResult> {
   if (!plugin.apiSecret) return { ok: false, code: 'no-secret' };
-  const headers = new Headers({ 'x-plugin-secret': plugin.apiSecret });
   const tenantId = pluginTenantId(env);
-  if (tenantId) headers.set('x-cms-tenant', tenantId);
+  const headers = pluginHeaders(plugin.apiSecret, tenantId);
   const audited = await auditPluginManagement(env, plugin.manifest.id, 'revoke', actor, true);
   const warning = audited ? {} : { auditUnavailable: true };
 

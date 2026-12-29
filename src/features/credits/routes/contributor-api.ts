@@ -25,6 +25,12 @@ import { auditBackgroundReads, recordRead, recordTableReads } from '../../../cor
 import { recordWalletReads } from '../read-audit';
 import type { CreditCurrency } from '../currencies';
 import {
+  adjustCredits,
+  adjustSharedCredits,
+  writePluginCredits,
+  type CreditSource,
+} from '../balances';
+import {
   effectiveCreditsForId,
   getCreditBalance,
   getCreditBalances,
@@ -199,6 +205,7 @@ creditApiRoutes.post('/credits/charge', async (c) => {
     pluginId: auth.callerId,
     chargeId,
     fingerprint: await fingerprint(JSON.stringify([payer, key, quantity, entityType, entityId, note])),
+    quantity,
   };
   const authority = await auth.captureMutationAuthority?.().catch(() => { throw new ServiceMutationUnavailableError(); });
   if (!authority) throw new ServiceMutationUnavailableError();
@@ -333,6 +340,115 @@ creditApiRoutes.post('/credits/plugin-grant', async (c) => {
     amount: result.delta,
     plugin_balance: result.balanceAfter,
   });
+});
+
+// Refund all or part of a metered charge made by this plugin (Plugin §10.6, F09).
+creditApiRoutes.post('/credits/refund', async (c) => {
+  const auth = await authenticateCaller(c);
+  if (auth instanceof Response) return auth;
+
+  const body = await c.req.json().catch(() => null) as {
+    charge_id?: unknown; refund_id?: unknown; quantity?: unknown; note?: unknown;
+  } | null;
+  if (!body || typeof body !== 'object') return c.json({ error: 'invalid_body' }, 400);
+
+  const chargeId = body.charge_id;
+  if (typeof chargeId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(chargeId)) {
+    return c.json({ error: 'invalid_charge_id' }, 400);
+  }
+  const refundId = body.refund_id;
+  if (typeof refundId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(refundId)) {
+    return c.json({ error: 'invalid_refund_id' }, 400);
+  }
+  const quantity = body.quantity === undefined ? undefined : asFiniteNumber(body.quantity) ?? NaN;
+  if (quantity !== undefined && (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1_000_000)) {
+    return c.json({ error: 'invalid_quantity' }, 400);
+  }
+  const note = typeof body.note === 'string' ? body.note.slice(0, 300) : undefined;
+  const refundFp = await fingerprint(JSON.stringify([chargeId, quantity ?? null, note ?? null]));
+
+  const existingRefund = await c.env.DB.prepare(
+    'SELECT fingerprint, refunded, currency FROM plugin_refund_receipts WHERE plugin_id = ? AND refund_id = ?',
+  ).bind(auth.callerId, refundId).first<{ fingerprint: string; refunded: number; currency: string }>();
+  if (existingRefund) {
+    if (existingRefund.fingerprint !== refundFp) return c.json({ error: 'refund_id_conflict' }, 409);
+    return c.json({ ok: true, duplicate: true, refunded: existingRefund.refunded, currency: existingRefund.currency });
+  }
+
+  const chargeRow = await c.env.DB.prepare(
+    'SELECT response, payer_user_id, quantity FROM plugin_charge_receipts WHERE plugin_id = ? AND charge_id = ?',
+  ).bind(auth.callerId, chargeId).first<{ response: string; payer_user_id: number | null; quantity: number }>();
+  if (!chargeRow) return c.json({ error: 'unknown_charge' }, 404);
+
+  const chargeResp = JSON.parse(chargeRow.response) as { charged: number; currency: CreditCurrency; source?: CreditSource };
+  const prior = await c.env.DB.prepare(
+    'SELECT COALESCE(SUM(refunded), 0) AS total FROM plugin_refund_receipts WHERE plugin_id = ? AND charge_id = ?',
+  ).bind(auth.callerId, chargeId).first<{ total: number }>();
+  const alreadyRefunded = prior?.total ?? 0;
+  const remaining = chargeResp.charged - alreadyRefunded;
+  const originalQty = Math.max(1, chargeRow.quantity || 1);
+
+  let refundAmount: number;
+  if (quantity === undefined) {
+    if (remaining <= 0) return c.json({ error: 'refund_exceeds_charge' }, 409);
+    refundAmount = remaining;
+  } else {
+    if (quantity > originalQty) return c.json({ error: 'refund_exceeds_charge' }, 409);
+    refundAmount = chargeResp.charged === 0 ? 0 : Math.floor((chargeResp.charged * quantity) / originalQty);
+    if (refundAmount > remaining) return c.json({ error: 'refund_exceeds_charge' }, 409);
+  }
+
+  const inserted = await c.env.DB.prepare(
+    `INSERT OR IGNORE INTO plugin_refund_receipts (plugin_id, refund_id, charge_id, fingerprint, refunded, currency)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).bind(auth.callerId, refundId, chargeId, refundFp, refundAmount, chargeResp.currency).run();
+  if (!inserted.meta.changes) {
+    const raced = await c.env.DB.prepare(
+      'SELECT fingerprint, refunded, currency FROM plugin_refund_receipts WHERE plugin_id = ? AND refund_id = ?',
+    ).bind(auth.callerId, refundId).first<{ fingerprint: string; refunded: number; currency: string }>();
+    if (!raced || raced.fingerprint !== refundFp) return c.json({ error: 'refund_id_conflict' }, 409);
+    return c.json({ ok: true, duplicate: true, refunded: raced.refunded, currency: raced.currency });
+  }
+
+  if (refundAmount > 0) {
+    const source = chargeResp.source ?? 'user';
+    const payer = chargeRow.payer_user_id;
+    const createdBy = `plugin:${auth.callerId}`;
+    if (source === 'plugin') {
+      await writePluginCredits(c.env, auth.callerId, refundAmount, false, {
+        currency: chargeResp.currency,
+        action: `${auth.callerId}:refund`,
+        userId: payer ?? undefined,
+        note: note ?? `Refund for ${chargeId}`,
+        createdBy,
+      });
+    } else if (source === 'shared') {
+      if (payer === null) return c.json({ error: 'wallet_unavailable' }, 409);
+      await adjustSharedCredits(c.env, {
+        userId: payer,
+        delta: refundAmount,
+        currency: chargeResp.currency,
+        action: `${auth.callerId}:refund`,
+        note: note ?? `Refund for ${chargeId}`,
+        createdBy,
+      });
+    } else {
+      if (payer === null) return c.json({ error: 'wallet_unavailable' }, 409);
+      const userExists = await c.env.DB.prepare('SELECT 1 FROM users WHERE id = ?').bind(payer).first();
+      if (!userExists) return c.json({ error: 'wallet_unavailable' }, 409);
+      await adjustCredits(c.env, {
+        userId: payer,
+        delta: refundAmount,
+        currency: chargeResp.currency,
+        action: `${auth.callerId}:refund`,
+        note: note ?? `Refund for ${chargeId}`,
+        createdBy,
+      });
+    }
+  }
+
+  announceContributor(c, auth.callerId);
+  return c.json({ ok: true, duplicate: false, refunded: refundAmount, currency: chargeResp.currency });
 });
 
 /** The subscription fields exposed to plugins (host bookkeeping omitted). */

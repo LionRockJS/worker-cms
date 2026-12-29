@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
@@ -42,7 +43,7 @@ afterEach(async()=>{for(const name of [fault,`${fault}_second`])await env.DB.pre
 function input(){return {source_page_type:'guest',source_page_id:28011,target_page_id:28012,lect:{status:'private-new',_pointers:{list:'target-list'}},drop_lect:['privateDrop']};}
 async function call(overrides:Partial<Env>={},body:unknown=input(),headers:Record<string,string>={}){
  const ctx=createExecutionContext();requestNumber++;
- const response=await worker.fetch(new Request('https://cms.example.com/__cms/pages/duplicate',{method:'POST',headers:{'content-type':'application/json','x-plugin-id':pluginId,'x-plugin-secret':secret,'CF-Ray':`duplicate-request-${requestNumber}`,'CF-Connecting-IP':`10.109.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`,...headers},body:JSON.stringify(body)}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
+ const response=await signedFetch(worker, new Request('https://cms.example.com/__cms/pages/duplicate',{method:'POST',headers:{'content-type':'application/json','x-plugin-id':pluginId,'x-plugin-secret':secret,'CF-Ray':`duplicate-request-${requestNumber}`,'CF-Connecting-IP':`10.109.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`,...headers},body:JSON.stringify(body)}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
 }
 async function events(action='page.duplicate'){return(await env.DB.prepare('SELECT * FROM audit_events WHERE action=? ORDER BY seq').bind(action).all()).results;}
 async function state(){return Promise.all(['pages','page_versions','page_tags','page_sensitivity_floors'].map(async table=>(await env.DB.prepare(`SELECT * FROM ${table} ORDER BY ${table==='page_sensitivity_floors'?'uuid':'id'}`).all()).results));}

@@ -224,3 +224,11 @@ DEFAULT_TIMEZONE = "+0800"
 # [[r2_buckets]]
 # binding = "PLUGIN_VIEWS_BUCKET"
 # bucket_name = "cms-plugin-views"
+
+[[durable_objects.bindings]]
+name = "CMS_REPLAY"
+class_name = "CmsReplay"
+
+[[migrations]]
+tag = "cms-replay-v1"
+new_sqlite_classes = ["CmsReplay"]

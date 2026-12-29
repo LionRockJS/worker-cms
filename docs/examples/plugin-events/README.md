@@ -28,10 +28,9 @@ A plugin is any Worker that answers these requests under the reserved
 | `POST /__plugin/publish/remove` | Receives `{ uuid }` when a page is unpublished or deleted. |
 | `POST /__plugin/publish/remove-tag` | Receives `{ tagId }` when a tag is deleted (optional — 404 is ignored). |
 
-Hook, publish, and admin calls carry an `x-plugin-secret` header containing this
-plugin registration's dedicated secret, so the plugin can verify the request
-came from the CMS. Treat `x-cms-user` as trusted only after verifying that
-secret.
+The Worker verifies signed hook, publish and admin requests before trusting
+`x-cms-user`. Its SQLite Durable Object binding `CMS_REPLAY` records write IDs
+for ten minutes. Deploy the binding and its migration with the Worker.
 
 `x-cms-user` is JSON: `{ id, email, name, role, permissions, pii_reveal }`.
 `permissions` lists only the permissions this plugin declares that the user

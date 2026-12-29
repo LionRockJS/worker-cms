@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 // `reveal:<type>`: a plugin an administrator approved is sent real names and
 // contact details for that page type, unless the user it acts for may not see them.
 import { env } from 'cloudflare:workers';
@@ -24,7 +25,7 @@ let manifest: Record<string, unknown>, rowId: number, count = 0;
 async function send(url: string, init: RequestInit, headers: Record<string, string>): Promise<Response> {
   count++;
   const ctx = createExecutionContext();
-  const response = await worker.fetch(new Request(url, { redirect: 'manual', ...init, headers: { 'CF-Connecting-IP': `10.97.${Math.floor(count / 250)}.${count % 250 + 1}`, ...headers } }), keyed, ctx);
+  const response = await signedFetch(worker, new Request(url, { redirect: 'manual', ...init, headers: { 'CF-Connecting-IP': `10.97.${Math.floor(count / 250)}.${count % 250 + 1}`, ...headers } }), keyed, ctx);
   await waitOnExecutionContext(ctx);
   return response;
 }

@@ -369,4 +369,5 @@ export default {
   },
 };
 export { PageSyncDO } from './generated/page-sync';
+export { CmsReplay } from './core/security/plugin-signing';
 export { FormOnceDO } from './core/durable-objects/form-once';

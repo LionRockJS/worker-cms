@@ -1,3 +1,5 @@
+import { signRequest } from '../src/core/security/plugin-signing';
+import { signedFetch } from './signed-fetch';
 import { signJWT, formAuth } from './auth-fixtures';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -53,7 +55,7 @@ async function registerPlugin(manifest: Record<string, unknown> = MANIFEST): Pro
 
 /** Issues a Plugin API request through the real Worker with plugin auth headers. */
 function cmsApi(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  return worker.fetch(new Request(`http://localhost${path}`, {
+  return signedFetch(worker, new Request(`http://localhost${path}`, {
     method,
     headers: {
       'x-plugin-secret': PLUGIN_SECRET,
@@ -70,7 +72,7 @@ async function taxonomyApprovalScreen(registrationId: number) {
   const cookie = 'access_token=' + await signJWT({ sub: '19000', name: 'Admin', email: 'admin@example.invalid',
     role: 'admin', type: 'access', exp: Math.floor(Date.now()/1000) + 900 }, env.JWT_SECRET);
   const headers = { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin' };
-  const screen = (path: string, method = 'GET') => worker.fetch(new Request(
+  const screen = (path: string, method = 'GET') => signedFetch(worker, new Request(
     `https://cms.example.com/admin/plugins-manage/${registrationId}/${path}`, {
       method, redirect: 'manual', headers,
     }));
@@ -1913,4 +1915,17 @@ it('C08 retains only the selected repeatable identities in the submitted order',
     lect: { speakers: [{ _id: speakers[2]._id }, { _id: speakers[0]._id }] },
   });
   expect(await response.json()).toMatchObject({ page: { lect: { speakers: [speakers[2], speakers[0]] } } });
+});
+
+it('H27 rejects a raw key and a replay before a second page can be created', async () => {
+  const request = new Request('http://localhost/__cms/pages', {
+    method: 'POST', headers: { 'x-plugin-secret': PLUGIN_SECRET, 'x-plugin-id': PLUGIN_ID, 'content-type': 'application/json' },
+    body: JSON.stringify({ page_type: 'guest', name: 'Once only' }),
+  });
+  expect((await worker.fetch(request.clone())).status).toBe(403);
+  await signRequest(request, PLUGIN_SECRET, 'plugin-to-host');
+  const first = await worker.fetch(request.clone());
+  expect(first.ok).toBe(true);
+  expect((await worker.fetch(request)).status).toBe(403);
+  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM pages WHERE name = 'Once only'").first('n')).toBe(1);
 });

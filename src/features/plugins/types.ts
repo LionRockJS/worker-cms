@@ -155,6 +155,10 @@ export interface PluginManifest {
   /** When true, the plugin is a publish target: it receives full page
    *  snapshots on publish/unpublish via /__plugin/publish/*. */
   publishTarget?: boolean;
+  /** Plugin protocol §12: target enforces monotonic x-cms-page-revision. */
+  pageRevisions?: boolean;
+  /** Plugin protocol §12: target returns 409 stale_revision / revision_conflict with latest. */
+  staleRevisionErrors?: boolean;
   /**
    * When true, the plugin provides UI translation catalogs at
    * `/__plugin/views/locales/:locale.json`. Locale catalogs are opt-in so the

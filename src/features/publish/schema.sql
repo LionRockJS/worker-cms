@@ -19,3 +19,13 @@ CREATE TABLE IF NOT EXISTS publication_approvals (
     approved_by INTEGER NOT NULL,
     approved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Monotonic per-(target, page_uuid) delivery revision counters (Plugin §12).
+-- Never reset on trash or restore; retries reuse the revision stored for last_operation_id.
+CREATE TABLE IF NOT EXISTS publish_page_revisions (
+    target_id TEXT NOT NULL,
+    page_uuid TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK (revision >= 1),
+    last_operation_id TEXT NOT NULL,
+    PRIMARY KEY (target_id, page_uuid)
+);

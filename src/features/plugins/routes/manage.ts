@@ -1,3 +1,4 @@
+import { pluginHeaders } from '../transport';
 import { userCan } from '../../../core/auth/access/permissions';
 import { pluginViewSource } from '../view-source';
 import { readForm } from '../registration-form';
@@ -163,10 +164,7 @@ async function readPluginTenantConfig(
   await auditPluginManagement(c.env, plugin.manifest.id, 'tenant-config-read', contextActor(c));
   try {
     const response = await plugin.fetcher.fetch(`${PLUGIN_ORIGIN}${TENANT_CONFIG_PATH}`, {
-      headers: {
-        'x-plugin-secret': secret,
-        'x-cms-tenant': tenantId,
-      },
+      headers: pluginHeaders(secret, tenantId),
     });
     if (!response.ok) {
       await response.body?.cancel();
@@ -410,11 +408,7 @@ pluginsManageRoutes.post('/plugins-manage/:id/tenant-config', async (c) => {
   try {
     const response = await resolved.fetcher.fetch(`${PLUGIN_ORIGIN}${TENANT_CONFIG_PATH}`, {
       method: 'PUT',
-      headers: {
-        'content-type': 'application/json',
-        'x-plugin-secret': secret,
-        'x-cms-tenant': tenantId,
-      },
+      headers: pluginHeaders(secret, tenantId, new Headers({ 'content-type': 'application/json' })),
       // `clear` is the instruction; the null is for a plugin on an SDK before 0.5.
       body: JSON.stringify({ vars, clear }),
     });

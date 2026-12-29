@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
@@ -82,7 +83,7 @@ async function registerPlugin(): Promise<string> {
 }
 
 function cmsApi(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  return worker.fetch(new Request(`http://localhost${path}`, {
+  return signedFetch(worker, new Request(`http://localhost${path}`, {
     method,
     headers: {
       'x-plugin-secret': PLUGIN_SECRET,
@@ -119,7 +120,7 @@ async function adminFetch(path: string, init: RequestInit = {}): Promise<Respons
   headers.set('Sec-Fetch-Site', 'same-origin');
   ipCounter += 1;
   headers.set('CF-Connecting-IP', `10.8.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`);
-  return worker.fetch(new Request(`http://localhost${path}`, { redirect: 'manual', ...init, headers }));
+  return signedFetch(worker, new Request(`http://localhost${path}`, { redirect: 'manual', ...init, headers }));
 }
 
 async function seedUser(id: number, credits: number): Promise<void> {
@@ -698,7 +699,7 @@ describe('profile and plugins-manage pages', () => {
       headers.set('Sec-Fetch-Site', 'same-origin');
       ipCounter += 1;
       headers.set('CF-Connecting-IP', `10.9.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`);
-      return worker.fetch(new Request(`http://localhost${path}`, { redirect: 'manual', ...init, headers }));
+      return signedFetch(worker, new Request(`http://localhost${path}`, { redirect: 'manual', ...init, headers }));
     };
 
     // An editor (no plugin:manage) can view the read-only summary…
@@ -995,7 +996,7 @@ describe('shared credit administration', () => {
 
     try {
       // credits:share alone is enough — no users:manage needed for the grant.
-      const allowed = await worker.fetch(new Request(`http://localhost/admin/users/${PAYER_ID}/credits/shared`, {
+      const allowed = await signedFetch(worker, new Request(`http://localhost/admin/users/${PAYER_ID}/credits/shared`, {
         method: 'POST',
         redirect: 'manual',
         headers: {
@@ -1012,7 +1013,7 @@ describe('shared credit administration', () => {
 
       await env.DB.prepare("DELETE FROM role_permissions WHERE role = 'supporter'").run();
       clearRolePermissionsCache();
-      const denied = await worker.fetch(new Request(`http://localhost/admin/users/${PAYER_ID}/credits/shared`, {
+      const denied = await signedFetch(worker, new Request(`http://localhost/admin/users/${PAYER_ID}/credits/shared`, {
         method: 'POST',
         redirect: 'manual',
         headers: {

@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it } from 'vitest';
@@ -23,7 +24,7 @@ beforeEach(async()=>{
 afterEach(async()=>{for(const name of [fault,`${fault}_second`])await env.DB.prepare(`DROP TRIGGER IF EXISTS ${name}`).run();clearManifestCache();__clearInjectedFetchers();});
 function input(){return {tags:[{taxonomy:'special',name:'New Private Name'},{taxonomy:'special',name:'Existing Private Name'},{taxonomy:'special',name:'New Private Name'},{taxonomy:'unknown',name:'Private Invalid'},{taxonomy:'special',name:''}]};}
 async function call(overrides:Partial<Env>={},body:unknown=input(),headers:Record<string,string>={}){
- requestNumber++;const ctx=createExecutionContext();const response=await worker.fetch(new Request('https://cms.example.com/__cms/tags/ensure',{method:'POST',headers:{'content-type':'application/json','x-plugin-id':pluginId,'x-plugin-secret':secret,'CF-Ray':`tag-request-${requestNumber}`,'CF-Connecting-IP':`10.111.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`,...headers},body:JSON.stringify(body)}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
+ requestNumber++;const ctx=createExecutionContext();const response=await signedFetch(worker, new Request('https://cms.example.com/__cms/tags/ensure',{method:'POST',headers:{'content-type':'application/json','x-plugin-id':pluginId,'x-plugin-secret':secret,'CF-Ray':`tag-request-${requestNumber}`,'CF-Connecting-IP':`10.111.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`,...headers},body:JSON.stringify(body)}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
 }
 async function events(action='tag.create'){return(await env.DB.prepare('SELECT * FROM audit_events WHERE action=? ORDER BY seq').bind(action).all()).results;}
 async function state(){return(await env.DB.prepare('SELECT * FROM tags ORDER BY id').all()).results;}

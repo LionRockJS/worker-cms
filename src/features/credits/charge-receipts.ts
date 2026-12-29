@@ -7,6 +7,7 @@ export interface ChargeReceiptKey {
   pluginId: string;
   chargeId: string;
   fingerprint: string;
+  quantity?: number;
 }
 
 interface ChargeResponse {
@@ -44,10 +45,10 @@ export function insertChargeReceipt(
     WHERE users.id = ?)`;
   const response = `json_object('ok', json('true'), 'charged', ?, 'currency', ?, 'balance', ${balance}${source ? ", 'source', ?" : ''})`;
   return env.DB.prepare(
-    `INSERT INTO plugin_charge_receipts (plugin_id, charge_id, fingerprint, response)
-     SELECT ?, ?, ?, ${response} WHERE ${eligible}`,
+    `INSERT INTO plugin_charge_receipts (plugin_id, charge_id, fingerprint, response, payer_user_id, quantity)
+     SELECT ?, ?, ?, ${response}, ?, ? WHERE ${eligible}`,
   ).bind(key.pluginId, key.chargeId, key.fingerprint, amount, currency,
-    source === 'user' ? amount : 0, currency, userId, ...(source ? [source] : []), ...eligibilityArgs);
+    source === 'user' ? amount : 0, currency, userId, ...(source ? [source] : []), userId, key.quantity ?? 1, ...eligibilityArgs);
 }
 
 /** After a successful debit, the receipt must reflect the user's current wallet

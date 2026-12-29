@@ -59,18 +59,23 @@ registerCoreExtensions({
       targets.push({
         id,
         approvalKey: `plugin:${id}:${suffix}`,
+        supportsRevisions: plugin.manifest.pageRevisions === true && plugin.manifest.staleRevisionErrors === true,
         accepts: (pageType) => receives(approved, pageType),
         hidesContacts: !approved.has(PUBLISH_CONTACTS),
-        async send(path, body, operationId) {
+        async send(path, body, operationId, pageRevision) {
           const current = await pluginById(env, id);
           if (!current?.secret || !current.manifest.publishTarget ||
               current.registration?.uuid !== registration.uuid || current.binding !== plugin.binding) {
             throw new Error('Publish plugin is no longer available');
           }
+          if (path === '/publish/page' && !(current.manifest.pageRevisions === true && current.manifest.staleRevisionErrors === true)) {
+            throw new Error(`Publish plugin ${id} does not declare pageRevisions and staleRevisionErrors`);
+          }
           const headers = new Headers({ 'content-type': 'application/json' });
           setPluginAuthHeaders(headers, current.secret, pluginTenantId(env));
           // W4b R5 (D3): lets a plugin recognise a retry of the same operation.
           if (operationId) headers.set('x-cms-operation-id', operationId);
+          if (pageRevision !== undefined) headers.set('x-cms-page-revision', String(pageRevision));
           return current.fetcher.fetch(`${PLUGIN_ORIGIN}${PLUGIN_PREFIX}${path}`, {
             method: 'POST',
             headers,

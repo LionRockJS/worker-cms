@@ -14,10 +14,15 @@ export const protocolApiRoutes = new Hono<{ Bindings: Env; Variables: Variables 
 protocolApiRoutes.get('/protocol', async (c) => {
   const auth = await authenticatePlugin(c);
   if (auth instanceof Response) return auth;
+  const securityCapabilities = [
+    ...SECURITY_CAPABILITIES,
+    ...(publication() ? ['reliable-withdrawal'] : []),
+    ...(featureInstalled('audit') ? ['audit-log'] : []),
+  ];
   return c.json({
     version: PROTOCOL_VERSION,
     draft: 1,
-    security: { version: 1, capabilities: SECURITY_CAPABILITIES },
+    security: { version: 1, capabilities: securityCapabilities },
     modules: [
       'core',
       ...(pluginTenantId(c.env) ? ['enrollment'] : []),

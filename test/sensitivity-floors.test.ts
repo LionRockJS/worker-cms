@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { signJWT, formAuth } from './auth-fixtures';
@@ -62,7 +63,7 @@ async function failAudit() {
   await env.DB.prepare("CREATE TRIGGER floor_audit_fail BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END").run();
 }
 async function admin(path: string, body?: URLSearchParams) {
-  return worker.fetch(new Request(`http://localhost/admin${path}`, { method: body ? 'POST' : 'GET', redirect: 'manual',
+  return signedFetch(worker, new Request(`http://localhost/admin${path}`, { method: body ? 'POST' : 'GET', redirect: 'manual',
     headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.95.0.${++requestNo}`, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
     body: body?.toString(),
   }));
@@ -194,7 +195,7 @@ async function registerCopyPlugin() {
     deliveries++; return new Response('ok');
   } } as Fetcher);
 }
-function clone() { return worker.fetch(new Request('http://localhost/__cms/pages/duplicate', { method: 'POST',
+function clone() { return signedFetch(worker, new Request('http://localhost/__cms/pages/duplicate', { method: 'POST',
   headers: { 'x-plugin-id': 'floor-copy', 'x-plugin-secret': 'floor-copy-secret', 'x-acting-user-id': '7002', 'Content-Type': 'application/json' },
   body: JSON.stringify({ source_page_type: 'article', source_page_id: 7090, target_page_id: 7091 }),
 })); }

@@ -1,3 +1,5 @@
+import { signRequest } from '../src/core/security/plugin-signing';
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearManifestCache, pluginById, __injectPluginFetcher, __clearInjectedFetchers } from '../src/features/plugins/registry';
@@ -29,17 +31,24 @@ beforeEach(async () => {
 describe('GET /__cms/protocol', () => {
   it('states the version and the installed modules', async () => {
     await register();
-    const response = await worker.fetch(new Request('http://localhost/__cms/protocol', { headers }));
+    const response = await signedFetch(worker, new Request('http://localhost/__cms/protocol', { headers }));
     expect(response.status).toBe(200);
     const body = await response.json() as { version: number; modules: string[] };
-    expect(body).toMatchObject({ version: 1, draft: 1, security: { version: 1, capabilities: ['sandboxed-ui'] } });
+    expect(body).toMatchObject({
+      version: 1,
+      draft: 1,
+      security: {
+        version: 1,
+        capabilities: expect.arrayContaining(['tenant-isolation', 'sandboxed-ui', 'operation-receipts', 'reliable-withdrawal', 'audit-log']),
+      },
+    });
     expect(body.modules).toEqual(expect.arrayContaining(['core', 'hooks', 'publishing', 'credits', 'enrollment', 'audit-holds']));
   });
 
   it('lists files and enrollment only when this deployment can serve them', async () => {
     await register();
     const modules = async (overrides: object) => {
-      const response = await cmsApiRoutes.request('/protocol', { headers }, { ...env, ...overrides });
+      const response = await cmsApiRoutes.request(await signRequest(new Request('https://cms.test/protocol', { headers }), SECRET, 'plugin-to-host'), {}, { ...env, ...overrides });
       return (await response.json() as { modules: string[] }).modules;
     };
     expect(await modules({ MEDIA_BUCKET: {} })).toContain('files');
@@ -50,7 +59,7 @@ describe('GET /__cms/protocol', () => {
 
   it('requires the plugin secret', async () => {
     await register();
-    const response = await worker.fetch(new Request('http://localhost/__cms/protocol', { headers: { ...headers, 'x-plugin-secret': 'wrong' } }));
+    const response = await signedFetch(worker, new Request('http://localhost/__cms/protocol', { headers: { ...headers, 'x-plugin-secret': 'wrong' } }));
     expect(response.status).toBe(403);
   });
 });

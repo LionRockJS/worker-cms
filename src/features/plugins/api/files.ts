@@ -18,6 +18,9 @@ import { auditReads, auditUnavailable } from '../../../core/compliance/audit/acc
 import type { PendingRead } from '../../../core/compliance/audit/types';
 import { inventoried } from '../../../core/compliance/regulated/profile';
 import { actingUserId } from './create';
+import { currentActingUser } from '../acting-user';
+import { beginOperationReceipt } from '../operation-receipts';
+import { timingSafeEqualStr } from '../../../core/http/crypto';
 import { maxUploadBytes } from '../../../core/http/body-limit';
 import { scanUpload } from '../../../core/security/upload-scan';
 import { classFor, isDataClass, strongestClass } from '../../../core/compliance/classification/model';
@@ -129,6 +132,53 @@ function listOptions(
   };
 }
 
+async function signFileCursor(
+  secret: string,
+  binding: { pluginId: string; prefix: string; delimiter: string; limit: number; prefixes: string[] },
+  rawCursor: string,
+): Promise<string> {
+  const payload = btoa(JSON.stringify({ c: rawCursor })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(`files-cursor:${secret}`),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const input = JSON.stringify([binding.pluginId, binding.prefix, binding.delimiter, binding.limit, [...binding.prefixes].sort(), payload]);
+  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(input));
+  const sig = btoa(String.fromCharCode(...new Uint8Array(mac))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `v1.${payload}.${sig}`;
+}
+
+async function verifyFileCursor(
+  secret: string,
+  binding: { pluginId: string; prefix: string; delimiter: string; limit: number; prefixes: string[] },
+  token: string,
+): Promise<string | null> {
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== 'v1' || !parts[1] || !parts[2]) return null;
+  const [, payload, sig] = parts;
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(`files-cursor:${secret}`),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const input = JSON.stringify([binding.pluginId, binding.prefix, binding.delimiter, binding.limit, [...binding.prefixes].sort(), payload]);
+  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(input));
+  const expected = btoa(String.fromCharCode(...new Uint8Array(mac))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  if (!timingSafeEqualStr(sig, expected)) return null;
+  try {
+    const padded = payload.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (payload.length % 4)) % 4);
+    const parsed = JSON.parse(atob(padded)) as { c?: unknown };
+    return typeof parsed.c === 'string' && parsed.c ? parsed.c : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Classify every returned key (including nested delimiter prefixes), grouped
  * by policy prefix to keep a large listing's audit batch bounded. */
 async function auditFiles(c: FilesContext, pluginId: string, action: string, keys: string[]): Promise<Response | null> {
@@ -198,11 +248,31 @@ filesApiRoutes.get('/files', async (c) => {
 
   const options = listOptions(c, access.prefixes);
   if (options instanceof Response) return options;
-  const listed = await access.bucket.list(options);
+  const cursorSecret = c.env.JWT_SECRET || access.auth.plugin.apiSecret || '';
+  const cursorBinding = {
+    pluginId: access.auth.pluginId,
+    prefix: options.prefix,
+    delimiter: options.delimiter ?? '',
+    limit: options.limit,
+    prefixes: access.prefixes,
+  };
+  let resolvedCursor: string | undefined;
+  if (options.cursor !== undefined) {
+    const verified = await verifyFileCursor(cursorSecret, cursorBinding, options.cursor);
+    if (!verified) return c.json({ error: 'invalid_cursor' }, 400, NO_STORE);
+    resolvedCursor = verified;
+  }
+  const listed = await access.bucket.list({
+    ...options,
+    ...(resolvedCursor ? { cursor: resolvedCursor } : { cursor: undefined }),
+  });
   const refused = await auditFiles(c, access.auth.pluginId, 'media.list', [
     ...listed.objects.map((object) => object.key), ...listed.delimitedPrefixes,
   ]);
   if (refused) return refused;
+  const nextCursor = listed.truncated && listed.cursor
+    ? await signFileCursor(cursorSecret, cursorBinding, listed.cursor)
+    : null;
   return c.json({
     objects: listed.objects.map((object) => ({
       key: object.key,
@@ -214,7 +284,7 @@ filesApiRoutes.get('/files', async (c) => {
     })),
     delimited_prefixes: listed.delimitedPrefixes,
     truncated: listed.truncated,
-    ...(listed.truncated ? { cursor: listed.cursor } : {}),
+    cursor: nextCursor,
   }, 200, NO_STORE);
 });
 
@@ -281,4 +351,44 @@ filesApiRoutes.put('/files', async (c) => {
     return c.json({ error: 'file_upload_unconfirmed', operation_id: operationId }, 503, NO_STORE);
   }
   return c.json({ ok: true, key, size: bytes.byteLength }, 200, NO_STORE);
+});
+
+filesApiRoutes.delete('/files', async (c) => {
+  if (regulatedWritesBlocked(c.env)) return c.json({ error: 'regulated_writes_unavailable' }, 503, NO_STORE);
+  const access = await authenticateFiles(c);
+  if (access instanceof Response) return access;
+
+  const acting = currentActingUser(c);
+  if (!acting?.verified) return c.json({ error: 'acting_token_required' }, 401, NO_STORE);
+
+  const key = validateKey(c.req.query('key') || '', access.prefixes);
+  if (!key) return c.json({ error: 'invalid_key' }, 400, NO_STORE);
+
+  const url = new URL(c.req.url);
+  const receipt = await beginOperationReceipt({
+    env: c.env,
+    pluginId: access.auth.pluginId,
+    operationId: c.req.header('x-cms-operation-id'),
+    actorKey: `user:${acting.id}`,
+    method: 'DELETE',
+    path: url.pathname,
+    query: url.search,
+    bodyBytes: '',
+  });
+  if (receipt.kind === 'response') return receipt.response;
+
+  const policy = await resolveDataClasses(c.env, true);
+  if (!policy.ok || !inventoried(c.env, 'media_prefix', key)) return auditUnavailable(c);
+  const { pluginId } = access.auth;
+  const dataClass = strongestClass([classFor(policy, 'media_prefix', key), classFor(policy, 'plugin', pluginId)]);
+  await access.bucket.delete(key);
+  await writeBackgroundAuditRows(c.env, [mutationRow({
+    action: 'media.plugin-delete',
+    entityType: 'media',
+    entityId: receipt.operationId,
+    outcome: 'success',
+    detail: { key, classification_policy_version: policy.version },
+  }, dataClass)], { userId: String(acting.id), roles: null, sessionSid: null, via: pluginId }, true).catch(() => {});
+
+  return receipt.commit(200, { ok: true, key });
 });

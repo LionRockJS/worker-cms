@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
@@ -71,7 +72,7 @@ async function registerPlugin(): Promise<void> {
 }
 
 async function cmsApiAs(userId: number, method: string, path: string, body?: unknown): Promise<Response> {
-  return worker.fetch(new Request(`http://localhost${path}`, {
+  return signedFetch(worker, new Request(`http://localhost${path}`, {
     method,
     headers: {
       'x-plugin-secret': PLUGIN_SECRET,
@@ -99,7 +100,7 @@ async function adminFetch(path: string, init: RequestInit = {}): Promise<Respons
   headers.set('Sec-Fetch-Site', 'same-origin');
   ipCounter += 1;
   headers.set('CF-Connecting-IP', `10.9.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`);
-  return worker.fetch(new Request(`http://localhost${path}`, { redirect: 'manual', ...init, headers }));
+  return signedFetch(worker, new Request(`http://localhost${path}`, { redirect: 'manual', ...init, headers }));
 }
 
 function postForm(path: string, fields: Record<string, string>): Promise<Response> {

@@ -1,3 +1,4 @@
+import { verifyRequest } from '../src/core/security/plugin-signing';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resolveCmsConfig, clearConfigCache } from '../src/core/content-types/content-config';
@@ -234,7 +235,8 @@ describe('deliverHook', () => {
     await deliverHook(await envWith(plugin, { PLUGIN_SECRET: 's' }), USER, 'publish', { id: 5, slug: 'x' });
     expect(plugin.hookCalls).toHaveLength(1);
     expect(plugin.hookCalls[0].event).toBe('publish');
-    expect(plugin.hookCalls[0].headers.get('x-plugin-secret')).toBe('s');
+    expect(plugin.hookCalls[0].headers.get('x-plugin-secret')).toBeNull();
+      expect(plugin.hookCalls[0].headers.get('x-cms-signature')).toMatch(/^v1=/);
     expect(plugin.hookCalls[0].body?.page).toEqual({ id: 5 });
     expect(plugin.hookCalls[0].body?.user).toMatchObject({ id: '7', role: 'admin', name: '***', email: '***' });
     // W4b R4: the hook is an external operation, identified to the plugin.
@@ -385,7 +387,7 @@ describe('plugin tenant configuration management', () => {
         requests.push({ path: requestUrl.pathname, headers: new Headers(init?.headers), body });
         if (requestUrl.pathname === '/__plugin/manifest') return Response.json(manifest);
         if (requestUrl.pathname === '/__plugin/tenants/config') {
-          if (new Headers(init?.headers).get('x-plugin-secret') !== secret) return new Response('forbidden', { status: 403 });
+          if (!await verifyRequest(new Request(href, init), secret, 'host-to-plugin', 'test', env as unknown as import('../src/types').Env)) return new Response('forbidden', { status: 403 });
           if (init?.method === 'PUT') return Response.json({ ok: true, vars: body?.vars ?? {} });
           return Response.json({ ok: true, vars: { GITHUB_APP_ID: '123456', GITHUB_APP_SECRET: 'old-secret' } });
         }
@@ -425,7 +427,8 @@ describe('plugin tenant configuration management', () => {
       expect(saved.status).toBe(302);
       expect(saved.headers.get('location')).toBe(`/admin/plugins-manage/${row!.id}/edit?flash=tenant-config-saved`);
       const update = requests.find((request) => request.path === '/__plugin/tenants/config' && request.body !== null);
-      expect(update?.headers.get('x-plugin-secret')).toBe(secret);
+      expect(update?.headers.get('x-plugin-secret')).toBeNull();
+      expect(update?.headers.get('x-cms-signature')).toMatch(/^v1=/);
       expect(update?.headers.get('x-cms-tenant')).toBe('https://cms.example.com');
       // Blank keeps the stored secret: it is not mentioned at all.
       expect(update?.body).toEqual({ vars: { GITHUB_APP_ID: '987654' }, clear: [] });
@@ -465,7 +468,7 @@ describe('plugin tenant configuration management', () => {
             return Response.json({ ok: true });
           case '/__plugin/tenants/config': {
             const headers = new Headers(init?.headers);
-            if (headers.get('x-plugin-secret') !== secret || headers.get('x-cms-tenant') !== 'https://cms.example.com') {
+            if (!await verifyRequest(new Request(input, init), secret, 'host-to-plugin', 'test', env as unknown as import('../src/types').Env) || headers.get('x-cms-tenant') !== 'https://cms.example.com') {
               return new Response(null, { status: 403 });
             }
             if (!enrollments || ++configReads <= 2) return new Response(null, { status: 403 });
@@ -572,7 +575,8 @@ describe('plugin admin proxy', () => {
     expect(captured).toHaveLength(1);
     const forwarded = captured[0].headers;
     expect(forwarded.get('cookie')).toBeNull();
-    expect(forwarded.get('x-plugin-secret')).toBe('server-secret');
+    expect(forwarded.get('x-plugin-secret')).toBeNull();
+      expect(forwarded.get('x-cms-signature')).toMatch(/^v1=/);
     // x-cms-user must be the server-derived identity, not the client header.
     expect(JSON.parse(forwarded.get('x-cms-user') ?? '{}')).toMatchObject({ id: '1', email: '***', name: '***' });
   });
@@ -793,7 +797,8 @@ describe('plugin admin proxy', () => {
     expect(captured[0].url).toBe('https://plugin.local/__plugin/admin/events/21864157243758/duplicate');
     expect(captured[0].method).toBe('POST');
     expect(captured[0].body).toBe('scope=lists');
-    expect(captured[0].headers.get('x-plugin-secret')).toBe('server-secret');
+    expect(captured[0].headers.get('x-plugin-secret')).toBeNull();
+      expect(captured[0].headers.get('x-cms-signature')).toMatch(/^v1=/);
     expect(captured[0].headers.get('x-cms-background-job')).toBe('1');
     expect(JSON.parse(captured[0].headers.get('x-cms-user') ?? '{}')).toMatchObject({ id: '1', email: '***', name: '***' });
     const job = await env.DB.prepare('SELECT status, attempts, result_status, result_location FROM admin_jobs WHERE id = ?')
@@ -1408,7 +1413,8 @@ describe('plugin admin proxy', () => {
       // The CMS hands the plugin the editor context + trusted user, with the
       // form action pointing back at the CMS save handler.
       expect(captured).toHaveLength(1);
-      expect(captured[0].headers.get('x-plugin-secret')).toBe('server-secret');
+      expect(captured[0].headers.get('x-plugin-secret')).toBeNull();
+      expect(captured[0].headers.get('x-cms-signature')).toMatch(/^v1=/);
       expect(captured[0].body).toMatchObject({
         mode: 'edit',
         action: `/admin/pages/${pageId}`,
@@ -1485,7 +1491,8 @@ describe('plugin admin proxy', () => {
       const newBody = await newResponse.text();
       expect(newBody).toContain('PLUGIN_NEW_MARKER');
       expect(captured).toHaveLength(1);
-      expect(captured[0].headers.get('x-plugin-secret')).toBe('server-secret');
+      expect(captured[0].headers.get('x-plugin-secret')).toBeNull();
+      expect(captured[0].headers.get('x-cms-signature')).toMatch(/^v1=/);
       expect(captured[0].body).toMatchObject({
         mode: 'new',
         action: '/admin/pages',
@@ -1713,7 +1720,8 @@ describe('plugin admin proxy', () => {
       // The CMS hands the plugin the read context + trusted user, with a link
       // back to the CMS editor.
       expect(captured).toHaveLength(1);
-      expect(captured[0].headers.get('x-plugin-secret')).toBe('server-secret');
+      expect(captured[0].headers.get('x-plugin-secret')).toBeNull();
+      expect(captured[0].headers.get('x-cms-signature')).toMatch(/^v1=/);
       expect(captured[0].body).toMatchObject({
         editHref: `/admin/pages/${pageId}/edit`,
         pageType: 'event',
@@ -2364,11 +2372,13 @@ describe('plugin asset proxy', () => {
           const requestUrl = new URL(href);
           if (requestUrl.pathname === '/__plugin/manifest') return Response.json(manifest);
           if (requestUrl.pathname === '/__plugin/admin/views/templates/kiosk-search.json') {
-            expect(new Headers(init?.headers).get('x-plugin-secret')).toBe('server-secret');
+            expect(new Headers(init?.headers).get('x-plugin-secret')).toBeNull();
+      expect(new Headers(init?.headers).get('x-cms-signature')).toMatch(/^v1=/);
             return new Response(viewBody, { headers: { 'content-type': 'application/json' } });
           }
           if (requestUrl.pathname === '/__plugin/admin/views/sections/kiosk-search.liquid') {
-            expect(new Headers(init?.headers).get('x-plugin-secret')).toBe('server-secret');
+            expect(new Headers(init?.headers).get('x-plugin-secret')).toBeNull();
+      expect(new Headers(init?.headers).get('x-cms-signature')).toMatch(/^v1=/);
             return new Response('<div>Search</div>', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
           }
           return new Response('nf', { status: 404 });

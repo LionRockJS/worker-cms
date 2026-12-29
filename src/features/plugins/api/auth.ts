@@ -4,6 +4,7 @@
 // x-plugin-id and prove it with that row's own secret. Writes are scoped to
 // the plugin's manifest blueprint types plus admin-approved writeTypes.
 
+import { verifyRequest } from '../../../core/security/plugin-signing';
 import type { AppContext } from '../../../core/http/context';
 import type { PluginAuth } from './types';
 import { pluginById } from '../registry';
@@ -15,6 +16,10 @@ import { recordAuthDenial } from '../../../core/compliance/audit/denials';
 import { banRequestIp } from '../../../core/security/request/bait-paths';
 import { resolveActingUser } from '../acting-user';
 import { pluginTenantId } from '../proxy';
+
+// Upload policy is checked twice within a single Hono dispatch. Reuse
+// only the proof, never the registration, permissions or actor resolution.
+const verified = new WeakMap<AppContext, { id: string; secret: string }>();
 
 // ── Auth + scoping ────────────────────────────────────────────────────────────
 
@@ -48,9 +53,14 @@ export async function authenticatePlugin(c: AppContext): Promise<PluginAuth | Re
     console.error(`Plugin ${pluginId} called the write-back API but has no secret configured`);
     return c.json({ error: 'plugin_api_unavailable' }, 503);
   }
-  if (canary || !timingSafeEqualStr(c.req.header('x-plugin-secret') ?? '', plugin.apiSecret)) {
+  const proof = verified.get(c);
+  const valid = proof
+    ? proof.id === pluginId && timingSafeEqualStr(proof.secret, plugin.apiSecret)
+    : await verifyRequest(c.req.raw, plugin.apiSecret, 'plugin-to-host', pluginId, c.env);
+  if (canary || !valid) {
     return c.json({ error: 'forbidden' }, 403);
   }
+  verified.set(c, { id: pluginId, secret: plugin.apiSecret });
   const refusedActor = await resolveActingUser(c, pluginId, pluginTenantId(c.env));
   if (refusedActor) return refusedActor;
   const context = requestContext.getStore();

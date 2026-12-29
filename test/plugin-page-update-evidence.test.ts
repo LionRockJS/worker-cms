@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
@@ -33,7 +34,7 @@ beforeEach(async () => {
 afterEach(async () => { for (const name of [fault, `${fault}_second`]) await env.DB.prepare(`DROP TRIGGER IF EXISTS ${name}`).run(); clearConfigCache(); clearManifestCache(); __clearInjectedFetchers(); vi.restoreAllMocks(); });
 async function call(mode: 'PUT'|'PATCH'|'batch' = 'PUT', overrides: Partial<Env> = {}, body: unknown = mode === 'batch' ? { pages: [{ id: 24011, lect: { status: 'new-value' } }, { id: 24012, lect: { status: 'second-value' } }] } : { lect: { status: 'new-value' }, tags: [24022], version_action: 'private@example.invalid' }, headers: Record<string,string> = {}, id = 24011) {
   const ctx = createExecutionContext(); requestNumber++;
-  const response = await worker.fetch(new Request(`https://cms.example.com/__cms/pages/${mode === 'batch' ? 'batch' : id}`, { method: mode === 'batch' ? 'PATCH' : mode, headers: {
+  const response = await signedFetch(worker, new Request(`https://cms.example.com/__cms/pages/${mode === 'batch' ? 'batch' : id}`, { method: mode === 'batch' ? 'PATCH' : mode, headers: {
     'content-type': 'application/json', 'x-plugin-id': pluginId, 'x-plugin-secret': secret, 'CF-Ray': `page-update-request-${requestNumber}`,
     'CF-Connecting-IP': `10.107.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`, ...headers,
   }, body: JSON.stringify(body) }), { ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined, ...overrides }, ctx);

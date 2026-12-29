@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 // A plugin is shown *** for a field labelled pii or phi. It must not be able to
 // work the value out from which pages a filter, a range or a search returns.
 // The labels decide, whatever the field is called.
@@ -27,7 +28,7 @@ let count = 0;
 async function api(method: string, path: string, body?: unknown, token?: string | null, headers: Record<string, string> = {}): Promise<{ status: number; body: any }> {
   count++;
   const ctx = createExecutionContext();
-  const response = await worker.fetch(new Request(`https://cms.example.com/__cms${path}`, {
+  const response = await signedFetch(worker, new Request(`https://cms.example.com/__cms${path}`, {
     method, body: body === undefined ? undefined : JSON.stringify(body),
     headers: {
       'content-type': 'application/json', 'x-plugin-id': PLUGIN_ID, 'x-plugin-secret': SECRET, ...headers,

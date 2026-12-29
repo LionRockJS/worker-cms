@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { publishPagesToTargets, publishPageToTargets, publishTagsToTargets, removeTagFromTargets, unpublishPageFromTargets } from '../src/features/publish';
@@ -24,14 +25,14 @@ const paths = () => sent.map((call) => call.path.replace('/__plugin/publish/', '
 async function admin(path: string, form?: Record<string, string>): Promise<Response> {
   const cookie = `access_token=${await signJWT({ sub: '7301', name: 'Admin', email: 'admin@example.invalid', role: 'admin',
     type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET)}`;
-  return worker.fetch(new Request(`http://localhost/admin/plugins-manage/${rowId}/${path}`, {
+  return signedFetch(worker, new Request(`http://localhost/admin/plugins-manage/${rowId}/${path}`, {
     method: form ? 'POST' : 'GET', redirect: 'manual',
     headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin', ...(form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}) },
     body: form ? new URLSearchParams(form) : undefined,
   }));
 }
 const approve = async (capability: string) => expect((await admin('capabilities/approve', { capability })).status, capability).toBe(302);
-const trigger = () => worker.fetch(new Request('http://localhost/__cms/pages/publish', {
+const trigger = () => signedFetch(worker, new Request('http://localhost/__cms/pages/publish', {
   method: 'POST', headers: { 'x-plugin-id': PLUGIN, 'x-plugin-secret': SECRET, 'content-type': 'application/json' }, body: JSON.stringify({ ids: [7311] }),
 }));
 
@@ -46,7 +47,7 @@ beforeEach(async () => {
     ).bind(id, `page-${id}`, `Page ${id}`, `page-${id}`, type, JSON.stringify(LECT))),
     env.DB.prepare('INSERT INTO page_tags (page_id, tag_id, weight) VALUES (7311, 7320, 1)'),
   ]);
-  manifest = { id: PLUGIN, name: 'Mirror', version: '1', trustLevel: 'server-only', publishTarget: true,
+  manifest = { id: PLUGIN, name: 'Mirror', version: '1', trustLevel: 'server-only', publishTarget: true, pageRevisions: true, staleRevisionErrors: true,
     capabilities: ['publish:trigger'], contentTypes: { writeTypes: ['story'] } };
   rowId = (await env.DB.prepare("INSERT INTO plugins (label, url, enabled, secret) VALUES ('Mirror', ?, 1, ?) RETURNING id").bind(URL_, SECRET).first<{ id: number }>())!.id;
   await env.DB.prepare('INSERT INTO plugin_identity_approvals (plugin_row_id, manifest_id) VALUES (?, ?)').bind(rowId, PLUGIN).run();

@@ -161,3 +161,11 @@ DEFAULT_TIMEZONE = "+0800"
 # wrangler secret put GITHUB_CLIENT_SECRET
 # wrangler secret put GOOGLE_CLIENT_SECRET
 # wrangler secret put PLUGIN_SECRET   # optional outbound-only fallback for legacy plugin rows
+
+[[durable_objects.bindings]]
+name = "CMS_REPLAY"
+class_name = "CmsReplay"
+
+[[migrations]]
+tag = "cms-replay-v1"
+new_sqlite_classes = ["CmsReplay"]

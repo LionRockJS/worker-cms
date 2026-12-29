@@ -354,6 +354,7 @@ export interface Env {
   PUBLISH_APPROVALS_REQUIRED?: string;
   PAGE_SYNC: DurableObjectNamespace;
   /** Sharded single-use admin form-token coordinators. */
+  CMS_REPLAY?: DurableObjectNamespace;
   FORM_ONCE: DurableObjectNamespace;
   /** Comma-separated list of plugin service-binding names, e.g. "PLUGIN_EVENTS,PLUGIN_SEO". */
   PLUGINS?: string;

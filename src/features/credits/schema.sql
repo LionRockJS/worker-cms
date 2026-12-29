@@ -124,5 +124,20 @@ CREATE TABLE IF NOT EXISTS plugin_charge_receipts(
     charge_id TEXT NOT NULL,
     fingerprint TEXT NOT NULL,
     response TEXT NOT NULL,
+    payer_user_id INTEGER,
+    quantity INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (plugin_id, charge_id)
 );
+
+-- Completed credit refunds, scoped to the authenticated plugin (Plugin §10.6, F09).
+CREATE TABLE IF NOT EXISTS plugin_refund_receipts(
+    plugin_id TEXT NOT NULL,
+    refund_id TEXT NOT NULL,
+    charge_id TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    refunded INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (plugin_id, refund_id)
+);
+CREATE INDEX IF NOT EXISTS idx_plugin_refund_receipts_charge ON plugin_refund_receipts(plugin_id, charge_id);

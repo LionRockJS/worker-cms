@@ -149,7 +149,9 @@ export interface PublishLectRule {
 export interface PublishPluginTarget {
   id: string;
   approvalKey?: string;
+  /** True when the target manifest declares both pageRevisions and staleRevisionErrors (Plugin §12). */
+  supportsRevisions?: boolean;
   accepts(pageType: string | null): boolean;
   hidesContacts: boolean;
-  send(path: string, body: unknown, operationId?: string): Promise<Response>;
+  send(path: string, body: unknown, operationId?: string, pageRevision?: number): Promise<Response>;
 }

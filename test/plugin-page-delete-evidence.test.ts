@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
@@ -43,7 +44,7 @@ type Mode='single'|'batch'|'children';
 function input(mode:Mode){return mode==='single'?undefined:mode==='batch'?{ids:[28101,28102,28103]}:{parent_page_id:28011,page_type:'guest'};}
 async function call(mode:Mode='single',overrides:Partial<Env>={},body:unknown=input(mode),headers:Record<string,string>={}){
  const ctx=createExecutionContext();requestNumber++;
- const response=await worker.fetch(new Request(`https://cms.example.com/__cms/pages/${mode==='single'?'28101':mode}`,{method:'DELETE',headers:{'content-type':'application/json','x-plugin-id':pluginId,'x-plugin-secret':secret,'CF-Ray':`delete-request-${requestNumber}`,'CF-Connecting-IP':`10.110.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`,...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
+ const response=await signedFetch(worker, new Request(`https://cms.example.com/__cms/pages/${mode==='single'?'28101':mode}`,{method:'DELETE',headers:{'content-type':'application/json','x-plugin-id':pluginId,'x-plugin-secret':secret,'CF-Ray':`delete-request-${requestNumber}`,'CF-Connecting-IP':`10.110.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`,...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
 }
 async function events(action='page.delete'){return(await env.DB.prepare('SELECT * FROM audit_events WHERE action=? ORDER BY seq').bind(action).all()).results;}
 async function state(){return Promise.all(['pages','page_versions','page_tags','trash_pages','trash_page_versions','trash_page_tags'].map(async table=>(await env.DB.prepare(`SELECT * FROM ${table} ORDER BY id`).all()).results));}

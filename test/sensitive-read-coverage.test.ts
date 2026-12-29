@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { signJWT, actingAs } from './auth-fixtures';
@@ -60,7 +61,7 @@ async function failAudit() {
 }
 
 async function api(method: string, path: string, body?: unknown, as: Record<string, string> = { 'x-acting-user-id': '9701' }) {
-  return worker.fetch(new Request(`http://localhost/__cms${path}`, { method,
+  return signedFetch(worker, new Request(`http://localhost/__cms${path}`, { method,
     headers: { 'x-plugin-id': 'coverage', 'x-plugin-secret': 'coverage-secret', ...as, 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   }));
@@ -68,7 +69,7 @@ async function api(method: string, path: string, body?: unknown, as: Record<stri
 
 function admin(path: string, method = 'GET') {
   requestNo++;
-  return worker.fetch(new Request(`http://localhost/admin${path}`, { method, redirect: 'manual', headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.91.0.${requestNo % 250 + 1}` } }));
+  return signedFetch(worker, new Request(`http://localhost/admin${path}`, { method, redirect: 'manual', headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.91.0.${requestNo % 250 + 1}` } }));
 }
 
 it.each([
@@ -203,7 +204,7 @@ it('protects a pinned identity even when its plugin is disabled', async () => {
 it('attributes cold and cached contributed schema metadata to the current authenticated API caller', async () => {
   await classify('plugin', 'coverage');
   for (const userId of ['9701', '9709']) {
-    const response = await worker.fetch(new Request('http://localhost/__cms/content-meta', { headers: {
+    const response = await signedFetch(worker, new Request('http://localhost/__cms/content-meta', { headers: {
       'x-plugin-id': 'coverage', 'x-plugin-secret': 'coverage-secret', 'x-acting-user-id': userId,
     } }));
     expect(response.status).toBe(200);

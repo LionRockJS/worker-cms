@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext,waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach,afterEach,expect,it,vi } from 'vitest';
@@ -24,7 +25,7 @@ afterEach(async()=>{for(const name of [fault,`${fault}_second`])await env.DB.pre
 type Op='create'|'update'|'remove';
 async function call(op:Op,overrides:Partial<Env>={},headers:Record<string,string>={},key=op==='create'?'private.new':'private.record',value:unknown={private:'new-value'}){
  const ctx=createExecutionContext();counter++;
- const response=await worker.fetch(new Request(`https://cms.example.com/__cms/state/${key}`,{method:op==='remove'?'DELETE':'PUT',headers:{'x-plugin-id':pluginId,'x-plugin-secret':secret,'content-type':'application/json','CF-Connecting-IP':`10.105.${Math.floor(counter/250)}.${counter%250+1}`,'CF-Ray':`state-request-${counter}`,...headers},body:op==='remove'?undefined:JSON.stringify({value})}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
+ const response=await signedFetch(worker, new Request(`https://cms.example.com/__cms/state/${key}`,{method:op==='remove'?'DELETE':'PUT',headers:{'x-plugin-id':pluginId,'x-plugin-secret':secret,'content-type':'application/json','CF-Connecting-IP':`10.105.${Math.floor(counter/250)}.${counter%250+1}`,'CF-Ray':`state-request-${counter}`,...headers},body:op==='remove'?undefined:JSON.stringify({value})}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
 }
 async function state(){return Promise.all(['plugins','plugin_identity_approvals','plugin_state'].map(async table=>(await env.DB.prepare(`SELECT * FROM ${table} ORDER BY ${table==='plugins'?'id':table==='plugin_identity_approvals'?'plugin_row_id':'plugin_id,key'}`).all()).results));}
 async function events(action?:string){return(await env.DB.prepare(action?'SELECT * FROM audit_events WHERE action=? ORDER BY seq':"SELECT * FROM audit_events WHERE action IN ('plugin.state.put','plugin.state.delete') ORDER BY seq").bind(...(action?[action]:[])).all()).results;}

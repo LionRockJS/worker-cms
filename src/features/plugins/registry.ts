@@ -1,3 +1,4 @@
+import { signedInit } from './transport';
 import { normalizeUrl } from './registration-form';
 import { listPageTypeApprovals, pageTypeScopeAllows } from './page-types';
 import { cmsConfig } from '../../cms-config';
@@ -75,7 +76,7 @@ export function urlFetcher(baseUrl: string): Fetcher {
   // A.8.20: check the stored URL again at call time, not only at registration,
   // so a row written another way (import, direct SQL) cannot point inward.
   const refusal = normalizeUrl(base)[1];
-  const fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     if (refusal) return Promise.reject(new Error('Plugin URL is not an allowed destination'));
     const href = typeof input === 'string'
       ? input
@@ -86,7 +87,8 @@ export function urlFetcher(baseUrl: string): Fetcher {
     // Never follow redirects server-side: the SSRF guard validates the
     // registered URL only, so a redirecting plugin could otherwise bounce the
     // request (and its secret headers) to a host that was never vetted.
-    return globalThis.fetch(`${base}${pathname}${search}`, { ...init, redirect: 'manual', signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000) });
+    const target = `${base}${pathname}${search}`;
+    return globalThis.fetch(target, { ...await signedInit(target, init), redirect: 'manual', signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000) });
   };
   return { fetch } as unknown as Fetcher;
 }
@@ -95,7 +97,13 @@ export function urlFetcher(baseUrl: string): Fetcher {
 // globalThis.fetch. Empty (and zero-cost) in production.
 const injectedFetchers = new Map<string, Fetcher>();
 function fetcherForUrl(url: string): Fetcher {
-  return injectedFetchers.get(url.replace(/\/+$/, '')) ?? urlFetcher(url);
+  const base = url.replace(/\/+$/, '');
+  const injected = injectedFetchers.get(base);
+  if (!injected) return urlFetcher(url);
+  return { async fetch(input: string, init?: RequestInit) {
+    const { pathname, search } = new URL(input);
+    return injected.fetch(input, await signedInit(base + pathname + search, init));
+  } } as Fetcher;
 }
 /** @internal test-only — map a plugin URL to an in-process fetcher (null clears it). */
 export function __injectPluginFetcher(url: string, fetcher: Fetcher | null): void {
@@ -190,7 +198,11 @@ async function readLimitedText(response: Response, limit: number): Promise<strin
 }
 
 // Advertise only independently enforced controls. Never infer a grant from a module.
-export const SECURITY_CAPABILITIES: readonly string[] = ['sandboxed-ui'];
+export const SECURITY_CAPABILITIES: readonly string[] = [
+  'tenant-isolation',
+  'sandboxed-ui',
+  'operation-receipts',
+];
 export function unmetPluginRequirements(url: string): string[] {
   const cached = manifestCache.get(url);
   return cached && cached.expires > Date.now() ? missingSecurity(cached.manifest) : [];
@@ -216,6 +228,8 @@ function isPluginManifest(value: unknown): value is PluginManifest {
   }
   if (value.i18n !== undefined && typeof value.i18n !== 'boolean') return false;
   if (value.uuids !== undefined && typeof value.uuids !== 'boolean') return false;
+  if (value.pageRevisions !== undefined && typeof value.pageRevisions !== 'boolean') return false;
+  if (value.staleRevisionErrors !== undefined && typeof value.staleRevisionErrors !== 'boolean') return false;
   if (value.capabilities !== undefined && (!Array.isArray(value.capabilities)
     || !value.capabilities.every(key => typeof key === 'string'))) return false;
   if (value.autoTenant !== undefined && typeof value.autoTenant !== 'boolean') return false;

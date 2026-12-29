@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -85,7 +86,7 @@ async function pluginRequest(userId: number, method: string, path: string, body?
 }
 
 async function cmsApiAs(userId: number, method: string, path: string, body?: unknown): Promise<Response> {
-  return worker.fetch(await pluginRequest(userId, method, path, body));
+  return signedFetch(worker, await pluginRequest(userId, method, path, body));
 }
 
 async function adminFetch(path: string, init: RequestInit = {}): Promise<Response> {
@@ -104,7 +105,7 @@ async function adminFetch(path: string, init: RequestInit = {}): Promise<Respons
   headers.set('Sec-Fetch-Site', 'same-origin');
   ipCounter += 1;
   headers.set('CF-Connecting-IP', `10.8.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`);
-  return worker.fetch(new Request(`http://localhost${path}`, { redirect: 'manual', ...init, headers }));
+  return signedFetch(worker, new Request(`http://localhost${path}`, { redirect: 'manual', ...init, headers }));
 }
 
 async function seedUser(id: number, credits: number, diamonds = 0): Promise<void> {
@@ -362,7 +363,7 @@ describe('grant API', () => {
       }),
     } as D1Database;
     const ctx = createExecutionContext();
-    const firstResponse = await cms.fetch(await pluginRequest(PAYER_ID, 'POST', path, body), { ...env, DB }, ctx);
+    const firstResponse = await signedFetch(cms, await pluginRequest(PAYER_ID, 'POST', path, body), { ...env, DB }, ctx);
     await waitOnExecutionContext(ctx);
     expect(competingResponse).toBeDefined();
     const original = { ok: true, charged: 20, currency: 'credit', balance: source === 'user' ? 20 : 0, source };

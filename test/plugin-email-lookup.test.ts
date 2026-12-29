@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 // POST /__cms/pages/lookup finds a contact by one exact email address for a
 // plugin that sees addresses as ***. It has its own approval, is capped and
 // audited, and must not turn into a way to search labelled fields.
@@ -36,7 +37,7 @@ let reader: Record<string, unknown>, rowId: number, count = 0;
 async function send(url: string, init: RequestInit, headers: Record<string, string>): Promise<Response> {
   count++;
   const ctx = createExecutionContext();
-  const response = await worker.fetch(new Request(url, { redirect: 'manual', ...init, headers: { 'CF-Connecting-IP': `10.96.${Math.floor(count / 250)}.${count % 250 + 1}`, ...headers } }), keyed, ctx);
+  const response = await signedFetch(worker, new Request(url, { redirect: 'manual', ...init, headers: { 'CF-Connecting-IP': `10.96.${Math.floor(count / 250)}.${count % 250 + 1}`, ...headers } }), keyed, ctx);
   await waitOnExecutionContext(ctx);
   return response;
 }

@@ -954,8 +954,23 @@ CREATE TABLE IF NOT EXISTS plugin_charge_receipts(
     charge_id TEXT NOT NULL,
     fingerprint TEXT NOT NULL,
     response TEXT NOT NULL,
+    payer_user_id INTEGER,
+    quantity INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (plugin_id, charge_id)
 );
+
+-- Completed credit refunds, scoped to the authenticated plugin (Plugin §10.6, F09).
+CREATE TABLE IF NOT EXISTS plugin_refund_receipts(
+    plugin_id TEXT NOT NULL,
+    refund_id TEXT NOT NULL,
+    charge_id TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    refunded INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (plugin_id, refund_id)
+);
+CREATE INDEX IF NOT EXISTS idx_plugin_refund_receipts_charge ON plugin_refund_receipts(plugin_id, charge_id);
 
 -- Feature: jobs — durable admin background jobs backed by the queue binding.
 -- feature: jobs
@@ -1164,6 +1179,20 @@ CREATE TABLE IF NOT EXISTS plugin_sequences(
     PRIMARY KEY (plugin_id, key)
 );
 
+-- Idempotent operation receipts for POST /__cms/pages/unpublish and
+-- DELETE /__cms/files (Plugin §15.3, H42/H43/H56).
+CREATE TABLE IF NOT EXISTS plugin_operation_receipts(
+    plugin_id TEXT NOT NULL,
+    operation_id TEXT NOT NULL,
+    actor_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    status INTEGER,
+    response_json TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    completed_at DATETIME,
+    PRIMARY KEY (plugin_id, operation_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_plugins_enabled ON plugins(enabled, sort_order);
 CREATE INDEX IF NOT EXISTS idx_plugin_asset_approvals_plugin ON plugin_asset_approvals(plugin_id);
 CREATE INDEX IF NOT EXISTS idx_plugin_page_type_approvals_plugin ON plugin_page_type_approvals(plugin_id);
@@ -1271,6 +1300,16 @@ CREATE TABLE IF NOT EXISTS publication_approvals (
     rules TEXT NOT NULL CHECK (json_valid(rules) AND json_type(rules) = 'array'),
     approved_by INTEGER NOT NULL,
     approved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Monotonic per-(target, page_uuid) delivery revision counters (Plugin §12).
+-- Never reset on trash or restore; retries reuse the revision stored for last_operation_id.
+CREATE TABLE IF NOT EXISTS publish_page_revisions (
+    target_id TEXT NOT NULL,
+    page_uuid TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK (revision >= 1),
+    last_operation_id TEXT NOT NULL,
+    PRIMARY KEY (target_id, page_uuid)
 );
 
 -- Feature: runtime-content-types — runtime-editable page and block types.

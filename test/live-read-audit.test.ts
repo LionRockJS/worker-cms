@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createExecutionContext } from 'cloudflare:test';
@@ -52,7 +53,7 @@ async function failAudit() {
 }
 
 function admin(path: string) {
-  return runtime.fetch(new Request(`http://localhost/admin${path.replace(/^\/(?=\?|$)/, '')}`, { headers: { Cookie: cookie, 'CF-Connecting-IP': `10.92.0.${++requestNo}` } }));
+  return signedFetch(runtime, new Request(`http://localhost/admin${path.replace(/^\/(?=\?|$)/, '')}`, { headers: { Cookie: cookie, 'CF-Connecting-IP': `10.92.0.${++requestNo}` } }));
 }
 
 async function sourceTag(orphan = false) {
@@ -86,19 +87,19 @@ it('records the actual live type and HTTP session/source IP rather than the draf
 
 it('attributes a live-status-only API disclosure to its authenticated contributor', async () => {
   await classify();
-  const response = await runtime.fetch(new Request('http://localhost/__cms/pages/9801?include_live_status=1', {
+  const response = await signedFetch(runtime, new Request('http://localhost/__cms/pages/9801?include_live_status=1', {
     headers: { 'x-plugin-id': 'live-reader', 'x-plugin-secret': 'live-reader-secret', 'x-acting-user-id': '9802' },
   }));
   expect(response.status).toBe(200);
   expect(await env.DB.prepare("SELECT acting_via, actor_user_id, container_key FROM audit_events WHERE action = 'page.live-read'").first()).toEqual({ acting_via: 'live-reader', actor_user_id: '9802', container_key: 'chart' });
   await failAudit();
-  expect((await runtime.fetch(new Request('http://localhost/__cms/pages/9801?include_live_status=1', { headers: { 'x-plugin-id': 'live-reader', 'x-plugin-secret': 'live-reader-secret' } }))).status).toBe(503);
+  expect((await signedFetch(runtime, new Request('http://localhost/__cms/pages/9801?include_live_status=1', { headers: { 'x-plugin-id': 'live-reader', 'x-plugin-secret': 'live-reader-secret' } }))).status).toBe(503);
 });
 
 it.each(['/pages/9801?include_live_status=1', '/pages?page_type=article&include_live_status=1'])('requires actual live-source approval at %s', async path => {
   await classify();
   await revokePageTypeAccess(env.DB, 'live-reader', 'chart', 'read');
-  const response = await runtime.fetch(new Request(`http://localhost/__cms${path}`, { headers: { 'x-plugin-id': 'live-reader', 'x-plugin-secret': 'live-reader-secret' } }));
+  const response = await signedFetch(runtime, new Request(`http://localhost/__cms${path}`, { headers: { 'x-plugin-id': 'live-reader', 'x-plugin-secret': 'live-reader-secret' } }));
   expect(response.status).toBe(403);
   expect(await response.json()).toEqual({ error: 'forbidden_live_source' });
 });
@@ -157,7 +158,7 @@ it('refuses legacy R2 tag provenance when taxonomy policies exist, while accepti
 
 it('withholds real R2 HTTP responses when required provenance cannot be verified', async () => {
   await classify('taxonomy', 'diagnosis'); await r2Source([{ tag_id: 9803 }]);
-  const response = await worker.fetch(new Request('http://localhost/admin/pages/9801/edit?native=1', { headers: { Cookie: cookie } }), r2Env(), createExecutionContext());
+  const response = await signedFetch(worker, new Request('http://localhost/admin/pages/9801/edit?native=1', { headers: { Cookie: cookie } }), r2Env(), createExecutionContext());
   expect(response.status).toBe(503);
   expect(response.headers.get('Cache-Control')).toBe('no-store');
   expect(await response.text()).not.toContain('private-r2-value');

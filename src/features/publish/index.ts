@@ -87,7 +87,7 @@ export async function getPublishAdapters(env: Env, fields: SealedFields = sealed
   // this contributes nothing and publishing falls back to the built-ins.
   const extensions = coreExtensions();
   const plugins = await extensions.pluginPublishTargets?.(env) ?? [];
-  adapters.push(...plugins.map(pluginAdapter));
+  adapters.push(...plugins.map((plugin) => pluginAdapter(plugin, env.DB)));
   const contributed = await extensions.publishAdapters?.(env);
   if (contributed) adapters.push(...contributed);
 

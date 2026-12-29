@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 // Phase 3 of field encryption: sealed fields are searchable through the blind
 // index, by searchers who may see them, and only through tokens.
 import { env } from 'cloudflare:workers';
@@ -66,7 +67,7 @@ describe('admin search', () => {
     count++;
     const cookie = `access_token=${await signJWT({ sub: '9940', email: 'actor@example.invalid', name: 'Actor', role, type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET)}`;
     const ctx = createExecutionContext();
-    const response = await worker.fetch(new Request(`https://cms.example.com${path}`, {
+    const response = await signedFetch(worker, new Request(`https://cms.example.com${path}`, {
       method: body ? 'POST' : 'GET', redirect: 'manual', body: body ? new URLSearchParams(body) : undefined,
       headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.95.${Math.floor(count / 250)}.${count % 250 + 1}` },
     }), keyed, ctx);
@@ -136,7 +137,7 @@ describe('plugin search and filters', () => {
   async function call(method: string, path: string, body?: unknown) {
     count++;
     const ctx = createExecutionContext();
-    const response = await worker.fetch(new Request(`https://cms.example.com/__cms${path}`, {
+    const response = await signedFetch(worker, new Request(`https://cms.example.com/__cms${path}`, {
       method, body: body === undefined ? undefined : JSON.stringify(body),
       headers: { 'content-type': 'application/json', 'x-plugin-id': pluginId, 'x-plugin-secret': secret, 'CF-Connecting-IP': `10.96.${Math.floor(count / 250)}.${count % 250 + 1}` },
     }), keyed, ctx);

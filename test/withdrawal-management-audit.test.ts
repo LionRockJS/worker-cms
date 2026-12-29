@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, afterEach, expect, it } from 'vitest';
 import { unpublishPageFromTargets, unpublishPagesFromTargets, removeTagFromTargets } from '../src/features/publish';
@@ -35,11 +36,11 @@ async function exportsFor(action: string) {
 }
 async function resolved() { return (await pluginById(localEnv(), pluginId))!; }
 async function request(path: string, body?: BodyInit) {
-  return worker.fetch(new Request(`http://localhost${path}`, { method: body === undefined ? 'GET' : 'POST', body,
+  return signedFetch(worker, new Request(`http://localhost${path}`, { method: body === undefined ? 'GET' : 'POST', body,
     headers: { ...await formAuth(cookie), ...(body === undefined ? {} : { 'Content-Type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Site': 'same-origin' }) }, redirect: 'manual' }));
 }
 async function claim(ticket: string) {
-  return worker.fetch(new Request('http://localhost/__cms/tenant/claim', { method: 'POST',
+  return signedFetch(worker, new Request('http://localhost/__cms/tenant/claim', { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plugin_id: pluginId, ticket }), redirect: 'manual' }));
 }
 async function withoutAudit(body: () => Promise<void>) {
@@ -69,7 +70,7 @@ beforeEach(async () => {
   await approvePageTypeAccess(env.DB, pluginId, 'chart', 'write', 'test');
   __injectPluginFetcher(pluginUrl, { fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).pathname;
-    if (path === '/__plugin/manifest') return Response.json({ id: pluginId, name: 'Managed', version: '1', trustLevel: 'trusted-ui', publishTarget: true,
+    if (path === '/__plugin/manifest') return Response.json({ id: pluginId, name: 'Managed', version: '1', trustLevel: 'trusted-ui', publishTarget: true, pageRevisions: true, staleRevisionErrors: true,
       autoTenant: true, tenantVars: ['PRIVATE_VALUE'], assets: [{ path: '/assets/app.js', label: 'App' }], contentTypes: { writeTypes: ['chart'] } });
     const audits = Number((await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE event_class = 'export'").first<{ n: number }>().catch(() => null))?.n ?? 0);
     const body = String(init?.body ?? '');
@@ -179,7 +180,7 @@ it('preserves the authenticated user and warning on an HTTP containment withdraw
 });
 
 it('attributes delete-triggered withdrawal to the credential-authenticated plugin', async () => {
-  const response = await worker.fetch(new Request('http://localhost/__cms/pages/6500', { method: 'DELETE',
+  const response = await signedFetch(worker, new Request('http://localhost/__cms/pages/6500', { method: 'DELETE',
     headers: { 'x-plugin-id': pluginId, 'x-plugin-secret': secret, 'x-acting-user-id': '6501' }, redirect: 'manual' }));
   expect(response.status).toBe(200); await response.text();
   const rows = await exportsFor('publish.withdrawal-intent');

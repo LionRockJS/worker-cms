@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, afterEach, expect, it } from 'vitest';
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache } from '../src/features/plugins/registry';
@@ -34,7 +35,7 @@ beforeEach(async () => {
 afterEach(() => { clearManifestCache(); __clearInjectedFetchers(); });
 
 async function fetchPage(path: string) {
-  return worker.fetch(new Request(`http://localhost${path}`, { headers: { Cookie: cookie } }));
+  return signedFetch(worker, new Request(`http://localhost${path}`, { headers: { Cookie: cookie } }));
 }
 
 it('persists a PHI page event before forwarding a custom read view', async () => {
@@ -63,7 +64,7 @@ it.each(['pii', 'phi'])('retains all %s IDs for projected plugin lists without e
   await env.DB.batch(Array.from({ length: 110 }, (_, index) => env.DB.prepare(
     "INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (?, ?, 'Projected chart', ?, 'chart', '{}')",
   ).bind(8600 + index, `projection-${index}`, `projection-${index}`)));
-  const response = await worker.fetch(new Request('http://localhost/__cms/pages?page_type=chart&fields=name&limit=500', {
+  const response = await signedFetch(worker, new Request('http://localhost/__cms/pages?page_type=chart&fields=name&limit=500', {
     headers: { 'x-plugin-id': pluginId, 'x-plugin-secret': 'reader-secret' },
   }));
   expect(response.status).toBe(200);

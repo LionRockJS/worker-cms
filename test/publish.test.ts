@@ -335,7 +335,7 @@ describe('plugin adapter', () => {
         const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
         const path = new URL(url).pathname;
         if (path === '/__plugin/manifest') {
-          return Response.json({ id: 'ipfs', name: 'IPFS', version: '1.0.0', publishTarget: true });
+          return Response.json({ id: 'ipfs', name: 'IPFS', version: '1.0.0', publishTarget: true, pageRevisions: true, staleRevisionErrors: true });
         }
         calls.push({
           path,
@@ -348,7 +348,7 @@ describe('plugin adapter', () => {
     const plugin: ResolvedPlugin = {
       binding: 'PLUGIN_IPFS',
       fetcher,
-      manifest: { id: 'ipfs', name: 'IPFS', version: '1.0.0', publishTarget: true },
+      manifest: { id: 'ipfs', name: 'IPFS', version: '1.0.0', publishTarget: true, pageRevisions: true, staleRevisionErrors: true },
     };
     return { plugin, calls, fetcher };
   }
@@ -423,7 +423,7 @@ describe('publish registry', () => {
 
   it('resolves built-in targets from PUBLISH_TARGETS and plugins from manifests', async () => {
     const fetcher = {
-      fetch: async () => Response.json({ id: 'ipfs', name: 'IPFS', version: '1.0.0', publishTarget: true }),
+      fetch: async () => Response.json({ id: 'ipfs', name: 'IPFS', version: '1.0.0', publishTarget: true, pageRevisions: true, staleRevisionErrors: true }),
     } as unknown as Fetcher;
     await registerPlugin(fetcher);
     const adapters = await getPublishAdapters(registryEnv({
@@ -440,7 +440,7 @@ describe('publish registry', () => {
       fetch: async (input: RequestInfo | URL): Promise<Response> => {
         const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
         if (new URL(url).pathname === '/__plugin/manifest') {
-          return Response.json({ id: 'ipfs', name: 'IPFS', version: '1.0.0', publishTarget: true });
+          return Response.json({ id: 'ipfs', name: 'IPFS', version: '1.0.0', publishTarget: true, pageRevisions: true, staleRevisionErrors: true });
         }
         return new Response('boom', { status: 500 });
       },

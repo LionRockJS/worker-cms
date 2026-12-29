@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
@@ -39,7 +40,7 @@ async function registerPlugin(manifest: typeof MANIFEST | typeof ENTERPRISE_FORM
 const token = async (userId: number) => (await signActingToken(env, { tenantId: pluginTenantId(env), pluginId: PLUGIN_ID, userId }))!;
 
 function cmsApi(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  return worker.fetch(new Request(`http://localhost${path}`, {
+  return signedFetch(worker, new Request(`http://localhost${path}`, {
     method,
     headers: { 'x-plugin-secret': PLUGIN_SECRET, 'x-plugin-id': PLUGIN_ID, ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -160,7 +161,7 @@ describe('plugin calls for a family member', () => {
 
     const now = Math.floor(Date.now() / 1000);
     const admin = `access_token=${await signJWT({ sub: '8690', email: 'admin@example.invalid', name: 'Admin', role: 'admin', type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
-    const response = await worker.fetch(new Request(`https://cms.example.com/admin/pages/${PAGE.sam}/access`, {
+    const response = await signedFetch(worker, new Request(`https://cms.example.com/admin/pages/${PAGE.sam}/access`, {
       method: 'POST', redirect: 'manual', headers: { Cookie: admin, 'Sec-Fetch-Site': 'same-origin' },
       body: new URLSearchParams({ revision: '1', action: 'mode', owner: '6', group: '0', others: '4' }),
     }));

@@ -5,3 +5,11 @@ compatibility_date = "2024-09-23"
 # After registering this Worker's URL in Admin -> Plugins, copy that
 # registration's dedicated secret here:
 #   wrangler secret put PLUGIN_SECRET
+
+[[durable_objects.bindings]]
+name = "CMS_REPLAY"
+class_name = "CmsReplay"
+
+[[migrations]]
+tag = "cms-replay-v1"
+new_sqlite_classes = ["CmsReplay"]

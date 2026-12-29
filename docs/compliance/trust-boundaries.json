@@ -147,6 +147,21 @@
       ]
     },
     {
+      "id": "TB-11",
+      "name": "Signed plugin writes",
+      "direction": "inbound",
+      "counterpart": "Plugin requests relayed to the CmsReplay Durable Object",
+      "trust": "The receiver verifies the signature and time before claiming a request ID.",
+      "data": ["request UUIDs"],
+      "entries": ["durable-object CmsReplay"],
+      "guards": [
+        { "file": "src/core/security/plugin-signing.ts", "contains": "INSERT OR IGNORE INTO seen" }
+      ],
+      "tests": [
+        { "file": "test/plugin-signing.test.ts", "title": "accepts each signed write exactly once across concurrent deliveries" }
+      ]
+    },
+    {
       "id": "TB-08",
       "name": "One-time form tokens",
       "direction": "inbound",

@@ -1,3 +1,4 @@
+import { verifyRequest } from '../src/core/security/plugin-signing';
 import { env, exports } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -76,7 +77,7 @@ function makePlugin(options: {
       revokeHeaders.push(headers);
       const id = headers.get('x-cms-tenant') ?? '';
       const stored = tenants.get(id);
-      if (!stored || stored.secret !== headers.get('x-plugin-secret')) {
+      if (!stored || !await verifyRequest(new Request(url, init), stored.secret, 'host-to-plugin', 'test', env as unknown as import('../src/types').Env)) {
         return new Response('forbidden', { status: 403 });
       }
       tenants.delete(id);
@@ -337,6 +338,7 @@ describe('plugin tenant enrollment', () => {
     expect(result.ok).toBe(true);
     expect(plugin.tenants.has(CMS_ORIGIN)).toBe(false);
     expect(plugin.tenants.has('https://other.example.com')).toBe(true);
-    expect(plugin.revokeHeaders[0].get('x-plugin-secret')).toBe(resolved.apiSecret);
+    expect(plugin.revokeHeaders[0].get('x-plugin-secret')).toBeNull();
+      expect(plugin.revokeHeaders[0].get('x-cms-signature')).toMatch(/^v1=/);
   });
 });

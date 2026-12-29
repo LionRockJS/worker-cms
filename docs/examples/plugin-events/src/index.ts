@@ -17,13 +17,17 @@
 // registration's dedicated secret to this Worker. See README.md.
 // ============================================================
 
-interface PluginEnv {
+import { verifyRequest, type ReplayEnv } from './signing';
+export { CmsReplay } from './signing';
+
+interface PluginEnv extends ReplayEnv {
   /** This registration's dedicated secret (set via `wrangler secret put`). */
   PLUGIN_SECRET?: string;
 }
 
 const MANIFEST = {
   id: 'events',
+  protocolVersion: 1, protocolDraft: 1, trustLevel: 'sandboxed-ui',
   name: 'Events',
   version: '1.0.0',
   hooks: ['publish', 'unpublish', 'delete'],
@@ -103,14 +107,14 @@ export default {
     const path = url.pathname;
 
     // Hooks, publish, and user-context views fail closed unless this plugin's
-    // dedicated secret is configured and matches the CMS request header.
+    // request signature is valid and the replay check succeeds.
     // The manifest and static view files are intentionally public discovery assets.
     const secretRequired = path.startsWith('/__plugin/hooks/')
       || path.startsWith('/__plugin/publish/')
       || path.startsWith('/__plugin/admin')
       || path === '/__plugin/edit'
       || path === '/__plugin/read';
-    if (secretRequired && (!env.PLUGIN_SECRET || request.headers.get('x-plugin-secret') !== env.PLUGIN_SECRET)) {
+    if (secretRequired && (!env.PLUGIN_SECRET || !await verifyRequest(request, env.PLUGIN_SECRET, 'host-to-plugin', 'host', env))) {
       return new Response('forbidden', { status: 403 });
     }
 

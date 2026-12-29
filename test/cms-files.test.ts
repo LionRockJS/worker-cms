@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { createExecutionContext } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -11,7 +12,7 @@ const PLUGIN_SECRET = 'file-api-test-secret';
 const FILE_PREFIX = `plugin-data/${crypto.randomUUID()}/`;
 
 async function api(method: string, query: string, body?: BodyInit, secret = PLUGIN_SECRET): Promise<Response> {
-  return worker.fetch(new Request(`http://localhost/__cms/files${query}`, {
+  return signedFetch(worker, new Request(`http://localhost/__cms/files${query}`, {
     method,
     headers: {
       'x-plugin-id': PLUGIN_ID,
@@ -58,7 +59,7 @@ afterEach(async () => {
 
 describe('/__cms/files', () => {
   it('applies the configured upload limit to plugin request bodies', async () => {
-    const response = await app.fetch(new Request(`http://localhost/__cms/files?key=${FILE_PREFIX}large.txt`, {
+    const response = await signedFetch(app, new Request(`http://localhost/__cms/files?key=${FILE_PREFIX}large.txt`, {
       method: 'PUT', body: new Uint8Array(1024 * 1024 + 1),
       headers: { 'x-plugin-id': PLUGIN_ID, 'x-plugin-secret': PLUGIN_SECRET },
     }), { ...env, MAX_UPLOAD_MB: '1' }, createExecutionContext());
@@ -70,7 +71,7 @@ describe('/__cms/files', () => {
     const key = `${FILE_PREFIX}existing.txt`;
     const query = `?key=${encodeURIComponent(key)}`;
     expect((await api('PUT', query, 'existing bytes')).status).toBe(200);
-    const response = await app.fetch(new Request(`http://localhost/__cms/files${query}`, {
+    const response = await signedFetch(app, new Request(`http://localhost/__cms/files${query}`, {
       method: 'PUT', body: 'rejected bytes',
       headers: { 'x-plugin-id': PLUGIN_ID, 'x-plugin-secret': PLUGIN_SECRET },
     }), {
@@ -202,7 +203,7 @@ describe('classified private file audit', () => {
       .bind('plugin', PLUGIN_ID, 'phi').run();
     const key = `${FILE_PREFIX}service.txt`;
     await api('PUT', `?key=${encodeURIComponent(key)}`, 'service secret');
-    const response = await worker.fetch(new Request(`http://localhost/__cms/files?key=${encodeURIComponent(key)}`, {
+    const response = await signedFetch(worker, new Request(`http://localhost/__cms/files?key=${encodeURIComponent(key)}`, {
       headers: { 'x-plugin-id': PLUGIN_ID, 'x-plugin-secret': PLUGIN_SECRET, 'x-acting-user-id': '42' },
     }));
     expect(response.status).toBe(200);

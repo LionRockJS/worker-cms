@@ -1,3 +1,4 @@
+import { pluginHeaders } from './transport';
 import { MASK } from '../../core/render/privacy';
 import { recordOperationOutcome, recordOperationSent, type ExternalOperation } from '../../core/compliance/operations/external-operations';
 import { legacyPageFilter } from '../../core/auth/access/page-access';
@@ -144,8 +145,10 @@ export async function deliverHooks(
       let outcome: 'done' | 'uncertain' = 'uncertain';
       try {
         const response = await plugin.fetcher.fetch(`${PLUGIN_ORIGIN}${PLUGIN_PREFIX}/hooks/${event}`, {
-          method: 'POST', headers: { 'content-type': 'application/json', 'x-plugin-secret': plugin.secret,
-            'x-cms-operation-id': operation.id, ...(tenantId ? { 'x-cms-tenant': tenantId } : {}) }, body,
+          method: 'POST', body,
+          headers: pluginHeaders(plugin.secret, tenantId, new Headers({
+            'content-type': 'application/json', 'x-cms-operation-id': operation.id,
+          })),
         });
         if (!response.ok) console.error(`Plugin hook ${event} returned ${response.status}`);
         else outcome = 'done';

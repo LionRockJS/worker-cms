@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { expect, it } from 'vitest';
@@ -12,7 +13,7 @@ const paused = () => ({ ...env, WRITE_PAUSE: 'true' }) as unknown as WorkerEnv;
 
 async function fetchPaused(path: string, init: RequestInit = {}): Promise<Response> {
   const ctx = createExecutionContext();
-  const response = await worker.fetch(new Request(`http://localhost${path}`, init), paused(), ctx);
+  const response = await signedFetch(worker, new Request(`http://localhost${path}`, init), paused(), ctx);
   await waitOnExecutionContext(ctx);
   return response;
 }
@@ -39,7 +40,7 @@ it('still serves static files', async () => {
 it('is off unless WRITE_PAUSE is exactly true', async () => {
   for (const value of [undefined, '', 'false', '1']) {
     const ctx = createExecutionContext();
-    const response = await worker.fetch(new Request('http://localhost/auth/login'), { ...env, WRITE_PAUSE: value } as unknown as WorkerEnv, ctx);
+    const response = await signedFetch(worker, new Request('http://localhost/auth/login'), { ...env, WRITE_PAUSE: value } as unknown as WorkerEnv, ctx);
     await waitOnExecutionContext(ctx);
     expect(response.status, String(value)).not.toBe(503);
   }
