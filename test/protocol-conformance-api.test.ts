@@ -62,6 +62,36 @@ beforeEach(async () => {
 });
 
 describe('Files DELETE & cursor binding (H34, H42, H43, H55, H56)', () => {
+  it('H43 serializes duplicates and binds the original bytes and registration', async () => {
+    await seedPlugin({ filePrefixes: ['reports/'] }, [], ['reports/']);
+    const admin = await seedUser('admin');
+    const operationId = crypto.randomUUID();
+    const key = 'reports/race.txt';
+    const remove = (byte: number) => signedFetch(worker, new Request('http://localhost/__cms/files?key=' + key, {
+      method: 'DELETE',
+      headers: {
+        'x-plugin-id': PLUGIN, 'x-plugin-secret': SECRET,
+        'x-acting-user-token': admin.token, 'x-cms-operation-id': operationId,
+      },
+      body: new Uint8Array([byte]),
+    }));
+    await env.MEDIA_BUCKET.put(key, 'original');
+    const [first, second] = await Promise.all([remove(255), remove(255)]);
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect(await first.json()).toEqual(await second.json());
+    expect(await env.MEDIA_BUCKET.head(key)).toBeNull();
+    await env.MEDIA_BUCKET.put(key, 'replacement');
+    expect((await remove(254)).status).toBe(409);
+    expect((await remove(255)).status).toBe(200);
+    expect(await (await env.MEDIA_BUCKET.get(key))?.text()).toBe('replacement');
+    await env.DB.prepare('UPDATE plugins SET uuid = ? WHERE label = ?').bind(crypto.randomUUID(), PLUGIN).run();
+    clearManifestCache();
+    expect((await remove(255)).status).toBe(200);
+    expect(await env.MEDIA_BUCKET.head(key)).toBeNull();
+    expect(await env.DB.prepare('SELECT count(*) FROM plugin_operation_receipts WHERE operation_id = ?')
+      .bind(operationId).first('count(*)')).toBe(2);
+  });
+
   it('enforces bound cursors (H55) and idempotent file deletion with operation receipts (H34, H42, H56)', async () => {
     await seedPlugin({ filePrefixes: ['reports/', 'other/'] }, [], ['reports/', 'other/']);
     const admin = await seedUser('admin');

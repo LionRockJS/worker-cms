@@ -106,3 +106,23 @@ test('a page that arrives before its parent is linked when the parent arrives', 
   page(db, 'pages', 9, 'parent');
   assert.deepEqual(child(), [9, 'parent']);
 });
+
+test('refuses page and tag loops at commit while allowing reparenting and late arrivals', () => {
+  const { db, migrate } = databaseBefore('', '0032');
+  migrate();
+  for (const [table, parent] of [['pages', 'page_id'], ['tags', 'parent_tag']]) {
+    page(db, table, 1, 'root');
+    page(db, table, 2, 'child', { [parent]: 1 });
+    page(db, table, 3, 'leaf', { [parent]: 2 });
+    assert.throws(() => db.exec(`UPDATE ${table} SET ${parent}=3 WHERE id=1`), /parent_loop/);
+    assert.throws(() => page(db, table, 4, 'self', { [parent]: 4 }), /parent_loop/);
+    assert.throws(() => db.exec(`UPDATE ${table} SET parent_uuid='leaf' WHERE id=1`), /parent_loop/);
+    assert.deepEqual(rows(db, `SELECT ${parent}, parent_uuid FROM ${table} WHERE id=1`), [[null, null]]);
+    db.exec(`UPDATE ${table} SET ${parent}=1 WHERE id=3`);
+    assert.deepEqual(rows(db, `SELECT parent_uuid FROM ${table} WHERE id=3`), [['root']]);
+  }
+  page(db, 'pages', 5, 'early', { parent_uuid: 'late' });
+  assert.throws(() => page(db, 'pages', 6, 'late', { page_id: 5 }), /parent_loop/);
+  page(db, 'pages', 6, 'late');
+  assert.deepEqual(rows(db, 'SELECT page_id FROM pages WHERE id=5'), [[6]]);
+});

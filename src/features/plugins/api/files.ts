@@ -19,7 +19,7 @@ import type { PendingRead } from '../../../core/compliance/audit/types';
 import { inventoried } from '../../../core/compliance/regulated/profile';
 import { actingUserId } from './create';
 import { currentActingUser } from '../acting-user';
-import { beginOperationReceipt } from '../operation-receipts';
+import { beginOperationReceipt, registrationScope } from '../operation-receipts';
 import { timingSafeEqualStr } from '../../../core/http/crypto';
 import { maxUploadBytes } from '../../../core/http/body-limit';
 import { scanUpload } from '../../../core/security/upload-scan';
@@ -250,7 +250,7 @@ filesApiRoutes.get('/files', async (c) => {
   if (options instanceof Response) return options;
   const cursorSecret = c.env.JWT_SECRET || access.auth.plugin.apiSecret || '';
   const cursorBinding = {
-    pluginId: access.auth.pluginId,
+    pluginId: registrationScope(c.env, access.auth),
     prefix: options.prefix,
     delimiter: options.delimiter ?? '',
     limit: options.limit,
@@ -364,23 +364,23 @@ filesApiRoutes.delete('/files', async (c) => {
   const key = validateKey(c.req.query('key') || '', access.prefixes);
   if (!key) return c.json({ error: 'invalid_key' }, 400, NO_STORE);
 
+  const policy = await resolveDataClasses(c.env, true);
+  if (!policy.ok || !inventoried(c.env, 'media_prefix', key)) return auditUnavailable(c);
+  const { pluginId } = access.auth;
+  const dataClass = strongestClass([classFor(policy, 'media_prefix', key), classFor(policy, 'plugin', pluginId)]);
   const url = new URL(c.req.url);
   const receipt = await beginOperationReceipt({
     env: c.env,
-    pluginId: access.auth.pluginId,
+    auth: access.auth,
     operationId: c.req.header('x-cms-operation-id'),
     actorKey: `user:${acting.id}`,
     method: 'DELETE',
     path: url.pathname,
     query: url.search,
-    bodyBytes: '',
+    bodyBytes: await c.req.arrayBuffer(),
   });
   if (receipt.kind === 'response') return receipt.response;
 
-  const policy = await resolveDataClasses(c.env, true);
-  if (!policy.ok || !inventoried(c.env, 'media_prefix', key)) return auditUnavailable(c);
-  const { pluginId } = access.auth;
-  const dataClass = strongestClass([classFor(policy, 'media_prefix', key), classFor(policy, 'plugin', pluginId)]);
   await access.bucket.delete(key);
   await writeBackgroundAuditRows(c.env, [mutationRow({
     action: 'media.plugin-delete',

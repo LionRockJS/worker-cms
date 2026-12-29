@@ -210,8 +210,10 @@ describe('payer on /__cms', () => {
     expect(made.status).toBe(201);
     expect((await getCreditBalances(env, PAYER_ID)).credit).toBe(93);
 
-    const copy = { source_page_type: 'broadcast', source_page_id: made.body.page.id, target_page_id: made.body.page.id };
-    await env.DB.prepare('UPDATE pages SET page_id = id WHERE id = ?').bind(made.body.page.id).run();
+    const folder = await post('/pages', { page_type: 'memo', name: 'Broadcast folder' }, proven);
+    expect(folder.status).toBe(201);
+    const copy = { source_page_type: 'broadcast', source_page_id: folder.body.page.id, target_page_id: folder.body.page.id };
+    await env.DB.prepare('UPDATE pages SET page_id = ? WHERE id = ?').bind(folder.body.page.id, made.body.page.id).run();
     expect(await post('/pages/duplicate', copy, bare)).toMatchObject({ status: 401, body: { error: 'acting_token_required' } });
     expect((await getCreditBalances(env, PAYER_ID)).credit).toBe(93);
     expect(await post('/pages/duplicate', copy, proven)).toMatchObject({ body: { count: 1 } });

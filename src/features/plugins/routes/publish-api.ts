@@ -181,11 +181,11 @@ pluginPublishRoutes.post('/pages/unpublish', async (c) => {
     return c.json({ error: 'forbidden_user_action' }, 403);
   }
 
-  const rawBody = await c.req.text();
+  const rawBody = await c.req.arrayBuffer();
   const url = new URL(c.req.url);
   const receipt = await beginOperationReceipt({
     env: c.env,
-    pluginId: auth.pluginId,
+    auth,
     operationId: c.req.header('x-cms-operation-id'),
     actorKey: `user:${acting.id}`,
     method: 'POST',
@@ -196,7 +196,7 @@ pluginPublishRoutes.post('/pages/unpublish', async (c) => {
   if (receipt.kind === 'response') return receipt.response;
 
   let body: { ids?: unknown } | null = null;
-  try { body = JSON.parse(rawBody) as { ids?: unknown }; } catch { body = null; }
+  try { body = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(rawBody)) as { ids?: unknown }; } catch { body = null; }
   const rawIds = body && Array.isArray(body.ids) ? body.ids : null;
   if (!rawIds) return receipt.commit(400, { error: 'invalid_body' });
   if (rawIds.length > MAX_BATCH) return receipt.commit(413, { error: 'batch_too_large', max: MAX_BATCH });

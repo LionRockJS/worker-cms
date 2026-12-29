@@ -56,7 +56,7 @@ import { mergeLects, safeParseLect, stringifyLect } from '../../../core/pages/le
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { resolveSensitiveFields } from '../../../core/compliance/field-crypto/sensitive-fields';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
-import { ensureUniqueDraftSlug } from '../../../core/pages/database/page-queries';
+import { ensureUniqueDraftSlug, wouldLoop } from '../../../core/pages/database/page-queries';
 import { draftSlug } from '../../../core/http/slugs';
 import { pageTypeScopeAllows } from '../page-types';
 import { publication } from '../../services';
@@ -910,6 +910,9 @@ async function updatePage(c: AppContext): Promise<Response> {
   const parent = 'parent_id' in body ? body.parent_id : 'page_id' in body ? body.page_id : page.page_id;
   const parentId = parent === null ? null : asPositiveSafeInteger((await uuidRefs(c.env.DB, 'pages', [parent]))(parent));
   if (parent !== null && parentId === null) return c.json({ error: 'invalid_parent_id' }, 400);
+  if (parentId !== null && parentId !== page.page_id && await wouldLoop(c.env.DB, id, parentId)) {
+    return c.json({ error: 'invalid_parent_id' }, 400);
+  }
   const config = await resolveCmsConfig(c.env);
   const pageType = page.page_type ?? 'default';
   const name = typeof body.name === 'string' && body.name.trim() && !isMasked(body.name) ? body.name.trim() : page.name;

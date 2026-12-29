@@ -135,6 +135,16 @@ export async function resolveParentPageId(
   return parent?.id ?? null;
 }
 
+// Preflight for interactive edits. Migration 0032 also checks the final
+// graph at commit, including imports and concurrent moves.
+export async function wouldLoop(db: D1DatabaseClient, child: number, parent: number): Promise<boolean> {
+  return !!await db.prepare(`WITH RECURSIVE ancestors(id) AS (
+    SELECT ? UNION
+    SELECT COALESCE(p.page_id, (SELECT id FROM pages WHERE uuid = p.parent_uuid))
+    FROM pages p JOIN ancestors a ON p.id = a.id
+  ) SELECT 1 FROM ancestors WHERE id = ? LIMIT 1`).bind(parent, child).first();
+}
+
 export async function editorTaxonomy(db: D1DatabaseClient): Promise<{ tags: Tag[]; taxonomies: Taxonomy[] }> {
   const [tags, taxonomies] = await Promise.all([
     db.prepare('SELECT * FROM tags ORDER BY weight ASC, name ASC').all<Tag>(),

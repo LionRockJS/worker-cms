@@ -42,6 +42,7 @@ import {
   ensureUniqueDraftSlug,
   parentPageOption,
   resolveParentPageId,
+  wouldLoop,
 } from '../../../core/pages/database/page-queries';
 import { isUuid, pageIdParam, uuidRefs } from '../../../core/db/uuid-refs';
 import { fetchEditorUsers, fetchUserName } from '../../../core/auth/accounts/database/user-display';
@@ -649,13 +650,16 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
 
 
   if (action.startsWith('revert:')) {
-    const versionId = parseInt(action.split(':')[1], 10);
+    if (!/^revert:[1-9]\d*$/.test(action)) return c.notFound();
+    const versionId = Number(action.slice('revert:'.length));
+    if (!Number.isSafeInteger(versionId)) return c.notFound();
     const version = await c.env.DB.prepare('SELECT * FROM page_versions WHERE page_id = ? AND id = ?')
       .bind(pageId, versionId)
       .first<PageVersion>();
     if (!version) return c.notFound();
+    if (!version.lect || !parseRawLect(version.lect)) return c.text('Invalid version content', 409);
     const revertedLect = stringifyLect(
-      withDraftMetadata(canonicalLect(config, page.page_type ?? 'default', safeParseLect(version.lect ?? page.lect)), userIdFromContext(c)),
+      withDraftMetadata(canonicalLect(config, page.page_type ?? 'default', safeParseLect(version.lect)), userIdFromContext(c)),
     );
     // Restoring is an ordinary edit: the old snapshot becomes the working copy
     // and is appended to history. The pre-revert content stays in history as
@@ -751,6 +755,9 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
   const timezoneVal = !canPublish || (!publishing && !form.has('timezone')) ? page.timezone : nullableStr(form.get('timezone'));
   const requestedParent = nullableStr(form.get('page_id'));
   if (requestedParent && !await requestPageAllowed(c, Number(requestedParent), 'read')) return c.notFound();
+  if (requestedParent && await wouldLoop(c.env.DB, pageId, Number(requestedParent))) {
+    return c.text('A page cannot be its own ancestor', 400);
+  }
   const pageIdVal = requestedParent ?? (page.page_id && !await requestPageAllowed(c, page.page_id, 'read') ? page.page_id : null);
   const weightVal = num(form.get('weight'));
   const editorsVal = access?.enabled ? page.editors : editorsFromForm(form);

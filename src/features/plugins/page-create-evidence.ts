@@ -32,6 +32,7 @@ interface Quota {definition:NormalizedLimitDef;scopeValue:string|number|null;sql
 /** Trusted duplication adapter: selected immutable source provenance and SQL
  * checks remain owned by the contributor feature, never supplied by a client. */
 export interface PluginPageCopyEvidence {
+  finish?: PlannedWrite;
   operationId:string;
   sources:Array<{targetUuid:string;id:number;uuid:string;floor:number}>;
   check:()=>D1PreparedStatement[];
@@ -309,6 +310,7 @@ export async function commitPluginPageCreates(c: AppContext, source: PluginPageC
     if (copy) {
       const pairs = plans.map(plan => provenance.get(plan.uuid)!);
       const last = offset + plans.length === source.plans.length;
+      if (last && copy.finish) leadingWrites.push(copy.finish);
       groups.push({
         evidence: {
           entry: {

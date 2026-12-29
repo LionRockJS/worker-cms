@@ -33,13 +33,14 @@ describe('GET /__cms/protocol', () => {
     await register();
     const response = await signedFetch(worker, new Request('http://localhost/__cms/protocol', { headers }));
     expect(response.status).toBe(200);
-    const body = await response.json() as { version: number; modules: string[] };
+    const body = await response.json() as { version: number; modules: string[]; security: { capabilities: string[] } };
+    expect(body.security.capabilities).not.toContain('reliable-withdrawal');
     expect(body).toMatchObject({
       version: 1,
       draft: 1,
       security: {
         version: 1,
-        capabilities: expect.arrayContaining(['tenant-isolation', 'sandboxed-ui', 'operation-receipts', 'reliable-withdrawal', 'audit-log']),
+        capabilities: expect.arrayContaining(['tenant-isolation', 'sandboxed-ui', 'operation-receipts', 'audit-log']),
       },
     });
     expect(body.modules).toEqual(expect.arrayContaining(['core', 'hooks', 'publishing', 'credits', 'enrollment', 'audit-holds']));
@@ -101,8 +102,14 @@ describe('manifest trust and security requirements', () => {
     expect(log).toHaveBeenCalledWith(expect.stringContaining('security_requirements_unmet: future-control'));
   });
 
+  it('keeps a plugin requiring durable withdrawal inactive', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await register(1, { requiresSecurity: ['reliable-withdrawal'] });
+    expect(await pluginById(env, ID)).toBeNull();
+  });
+
   it('accepts supported requirements', async () => {
-    await register(1, { requiresSecurity: ['sandboxed-ui'] });
+    await register(1, { requiresSecurity: ['sandboxed-ui', 'audit-log'] });
     expect((await pluginById(env, ID))?.manifest.id).toBe(ID);
   });
 });

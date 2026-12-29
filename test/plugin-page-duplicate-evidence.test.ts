@@ -93,9 +93,32 @@ it('pins table-classified source content through more than one chunk without inv
 it('does not recursively select new clones when the inherited parent and pointer still match',async()=>{
  const response=await call({}, {...input(),target_page_id:28011,lect:{}});expect(response.status).toBe(200);expect(await response.json()).toEqual({count:3,next_cursor:null,done:true});expect(await events()).toHaveLength(3);
 });
-it('preserves the 1000-copy cap and original-source cursor across requests',async()=>{
- await seed(1001);const first=await call();expect(first.status).toBe(200);expect(await first.json()).toEqual({count:1000,next_cursor:29100,done:false});expect(await events()).toHaveLength(1000);expect(await events('page.duplicate.chunk')).toHaveLength(10);
- const last=await call({}, {...input(),cursor:29100});expect(last.status).toBe(200);expect(await last.json()).toEqual({count:1,next_cursor:null,done:true});expect(await clones()).toHaveLength(1001);expect(await originals()).toHaveLength(1001);
+it('H58/H59 freezes the source set and consumes a bound continuation once', async () => {
+  await seed(1001);
+  const request = { ...input(), target_page_id: 28011 };
+  const first = await call({}, request);
+  expect(first.status).toBe(200);
+  const result = await first.json() as { count: number; next_cursor: number; done: boolean };
+  expect(result).toEqual({ count: 1000, next_cursor: expect.any(Number), done: false });
+  expect(await events()).toHaveLength(1000);
+  expect(await events('page.duplicate.chunk')).toHaveLength(10);
+  await env.DB.prepare(`INSERT INTO pages(id,uuid,name,slug,page_type,lect,page_id)
+    VALUES (29102,'later-29102','Later','later-29102','guest','{}',28011)`).run();
+  const next = { ...request, cursor: result.next_cursor };
+  const invalid = await call({}, { ...next, target_page_id: 28012 });
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toEqual({ error: 'invalid_cursor' });
+  const wrongActor = await call({}, next, await actingAs(pluginId, 28001));
+  expect(wrongActor.status).toBe(400);
+  expect(await wrongActor.json()).toEqual({ error: 'invalid_cursor' });
+  expect(await balance()).toBe(10000);
+  const attempts = await Promise.all([call({}, next), call({}, next)]);
+  expect(attempts.map(response => response.status).sort()).toEqual([200,400]);
+  expect(await attempts.find(response => response.ok)!.json()).toEqual({ count: 1, next_cursor: null, done: true });
+  expect((await call({}, next)).status).toBe(400);
+  expect(await originals()).toHaveLength(2003);
+  expect(await events()).toHaveLength(1001);
+  expect(await env.DB.prepare('SELECT count(*) AS n FROM plugin_duplicate_sources').first('n')).toBe(0);
 },30000);
 it('audits protected look-ahead sources even when they are outside the current 1000-copy cap',async()=>{
  await seed(1001);await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('source-29101',40)").run();expect((await call()).status).toBe(200);const rows=(await env.DB.prepare("SELECT target_count FROM audit_events WHERE action='plugin.page-duplicate-source-read'").all()).results;expect(rows.reduce((sum,row)=>sum+Number(row.target_count),0)).toBe(1001);expect(await events()).toHaveLength(1000);

@@ -137,6 +137,6 @@ export interface DuplicateInput {
   lect?: unknown;
   /** Top-level lect keys stripped from each clone before the override merge. */
   drop_lect?: unknown;
-  /** Resume token from a prior response's `next_cursor` (last source id copied). */
+  /** Resume token from a prior response's `next_cursor` (opaque, single use). */
   cursor?: unknown;
 }

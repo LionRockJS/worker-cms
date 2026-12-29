@@ -135,8 +135,7 @@ Rules:
   except where its operator has explicitly allowed one. It SHOULD check at
   registration and again on every call.
 - The host MUST NOT follow redirects on calls to a plugin, and the plugin MUST NOT
-  follow redirects on calls to the host. Both carry the pairwise secret, and a
-  redirect would hand it to another origin.
+  follow redirects on calls to the host. A redirect could disclose signed data to another origin.
 - The host SHOULD time out plugin calls. 15 seconds is RECOMMENDED.
 - The plugin MUST call the host at its canonical origin. A host MAY answer a
   request on any other origin with `308` (GET, HEAD) or `404` (all other
@@ -144,12 +143,14 @@ Rules:
 
 ### 4.2 The pairwise secret
 
-Each (host, plugin) pair has its own secret. It authenticates both directions
-in the `x-plugin-secret` header.
+Each (host, plugin) pair has its own secret. Both directions use
+[Security §4.7](https://github.com/LionRockJS/worker-cms-protocol/blob/main/en/cms-security-protocol.md)
+request signing. Never send the key in `x-plugin-secret`. The receiver rejects that header.
+Use a fresh timestamp and request ID for each attempt, including retries with a stable operation ID.
 
 - The secret MUST be at least 32 characters from a cryptographically secure
   source.
-- Both sides MUST compare it in constant time and MUST do so before parsing any
+- Both sides MUST verify the signature and enforce replay protection and MUST do so before parsing any
   other trusted header or performing any work.
 - Neither side may log it, place it in a URL, or return it in a response, with
   the single exception of the enrollment claim (section 7).
@@ -160,7 +161,7 @@ in the `x-plugin-secret` header.
 
 | Header | Sent on | Value |
 | --- | --- | --- |
-| `x-plugin-secret` | Every authenticated call | The pairwise secret |
+| `x-cms-signature`, `x-cms-timestamp`, `x-cms-request-id` | Every authenticated call | Security §4.7 |
 | `x-cms-tenant` | Every authenticated call | Tenant id. Omitted only when the host has no canonical origin configured |
 | `x-cms-user` | Admin and view calls | JSON, see 4.4 |
 | `x-cms-ui-locale` | Admin calls | Locale code of the admin interface |
@@ -219,7 +220,7 @@ plugin, not each action inside it.
 | Header | Required | Value |
 | --- | --- | --- |
 | `x-plugin-id` | Yes | The manifest `id` |
-| `x-plugin-secret` | Yes | The pairwise secret |
+| `x-cms-signature`, `x-cms-timestamp`, `x-cms-request-id` | Yes | Security §4.7 |
 | `x-acting-user-token` | No | The `acting_token` from the request being served |
 | `x-acting-user-id` | No | A user id. An unverified claim, see 4.6 |
 | `x-mask-style` | No | `partial` asks for partial masks instead of `***`, see 8.5 |
@@ -2076,11 +2077,10 @@ deployment can serve now. Names defined by this version:
 
 **For plugins**
 
-- Check the secret before anything else, including before parsing `x-cms-user`.
+- Verify the signed request before anything else, including before parsing `x-cms-user`.
 - Keep tenants apart. Partition every cache, queue and stored record by tenant
   id.
-- Never use input to choose the host URL, and never follow a redirect with the
-  pairwise secret.
+- Never use input to choose the host URL, and never follow a redirect on a signed call.
 - Never return a stored setting or credential, not even to the host that set it.
 - Check permissions on each admin action. Navigation visibility is not access
   control.
@@ -2094,66 +2094,10 @@ harm. Hosts SHOULD make that plain at the moment of approval.
 
 ## Appendix A: minimal plugin
 
-A complete server-only plugin, in standard web APIs. It labels each new event by
-reading and updating it through the host API.
-
-```js
-const MANIFEST = {
-  id: 'labeler',
-  name: 'Labeler',
-  version: '1.0.0',
-  protocolVersion: 1,
-  trustLevel: 'server-only',
-  hooks: ['create'],
-  contentTypes: { writeTypes: ['event'] },
-};
-
-function sameSecret(a, b) {
-  const x = new TextEncoder().encode(a);
-  const y = new TextEncoder().encode(b);
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < y.length; i += 1) diff |= (x[i] ?? 0) ^ y[i];
-  return diff === 0;
-}
-
-export default {
-  async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (pathname === '/__plugin/manifest') return Response.json(MANIFEST);
-    if (pathname !== '/__plugin/hooks/create' || request.method !== 'POST') {
-      return new Response('not found', { status: 404 });
-    }
-
-    if (!env.PLUGIN_SECRET) return new Response('not configured', { status: 500 });
-    if (!sameSecret(request.headers.get('x-plugin-secret') ?? '', env.PLUGIN_SECRET)) {
-      return new Response('forbidden', { status: 403 });
-    }
-
-    const headers = {
-      'content-type': 'application/json',
-      'x-plugin-id': MANIFEST.id,
-      'x-plugin-secret': env.PLUGIN_SECRET,
-    };
-    const { pages } = await request.json();
-    for (const { id, page_type: type } of pages) {
-      if (type !== 'event') continue;
-      const response = await fetch(`${env.CMS_URL}/__cms/pages/${id}`, {
-        method: 'PATCH',
-        headers,
-        redirect: 'manual',
-        body: JSON.stringify({ lect: { label: 'new' }, version_action: 'labeled' }),
-      });
-      if (!response.ok) return new Response('update failed', { status: 502 });
-    }
-    return new Response(null, { status: 204 });
-  },
-};
-```
-
-To run it: deploy it, register its URL on the host, store the generated secret as
-`PLUGIN_SECRET` and the host's canonical origin as `CMS_URL`, approve write
-access to `event`, then enable it. It subscribes only to `create`, so its own
-update cannot trigger it again.
+See the [Events Worker source](examples/plugin-events/src/index.ts) and its
+[Worker configuration](examples/plugin-events/wrangler.toml) for signed requests
+and replay storage. The previous inline example sent the shared secret on every
+call and is incompatible with current receivers.
 
 ## Appendix B: implementation checklists
 
@@ -2161,7 +2105,7 @@ update cannot trigger it again.
 
 - [ ] Fetches and validates manifests within the size limit (5, 5.10)
 - [ ] Rejects internal plugin URLs and does not follow redirects (4.1)
-- [ ] Creates one secret per plugin and compares it in constant time (4.2)
+- [ ] Creates one secret per plugin and verifies signed requests (4.2)
 - [ ] Binds manifest ids and takes changed ids offline (6.2)
 - [ ] Stores approvals and checks them on every request (6.3)
 - [ ] Accepts an approval only with proof that plugin pages never receive (6.3)
@@ -2187,7 +2131,7 @@ update cannot trigger it again.
 **Core plugin**
 
 - [ ] Serves a valid public manifest without secrets, with `protocolVersion` (5, 16.1)
-- [ ] Rejects every other `/__plugin` route that lacks a valid secret (4.3)
+- [ ] Rejects every other `/__plugin` route that lacks a valid signature (4.3)
 - [ ] Resolves tenant, secret and host URL from one record (4.3)
 - [ ] Enrolls only listed origins and never returns a setting (7.2, 7.4)
 - [ ] Does not follow redirects from the host (4.1)

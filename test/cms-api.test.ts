@@ -1929,3 +1929,19 @@ it('H27 rejects a raw key and a replay before a second page can be created', asy
   expect((await worker.fetch(request)).status).toBe(403);
   expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM pages WHERE name = 'Once only'").first('n')).toBe(1);
 });
+
+it('refuses a parent loop by local id or UUID before changing the draft', async () => {
+  const create = async (name: string, parent_id?: number) => {
+    const response = await cmsApi('POST', '/__cms/pages', { page_type: 'guest', name, parent_id });
+    return (await response.json() as { page: { id: number; uuid: string } }).page;
+  };
+  const root = await create('Root');
+  const child = await create('Child', root.id);
+  for (const parent_id of [root.id, child.id, child.uuid]) {
+    const result = await cmsApi('PATCH', '/__cms/pages/' + root.id, { parent_id, name: 'Rejected' });
+    expect(result.status).toBe(400);
+    expect(await result.json()).toEqual({ error: 'invalid_parent_id' });
+  }
+  expect(await env.DB.prepare('SELECT name, page_id FROM pages WHERE id=?').bind(root.id).first())
+    .toEqual({ name: 'Root', page_id: null });
+});

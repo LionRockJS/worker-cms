@@ -1,3 +1,4 @@
+import { featureInstalled } from '../services';
 import { signedInit } from './transport';
 import { normalizeUrl } from './registration-form';
 import { listPageTypeApprovals, pageTypeScopeAllows } from './page-types';
@@ -198,18 +199,20 @@ async function readLimitedText(response: Response, limit: number): Promise<strin
 }
 
 // Advertise only independently enforced controls. Never infer a grant from a module.
-export const SECURITY_CAPABILITIES: readonly string[] = [
-  'tenant-isolation',
-  'sandboxed-ui',
-  'operation-receipts',
-];
+export function securityCapabilities(): string[] {
+  // Publication revisions order deliveries but do not persist outstanding
+  // destinations with trash. Do not offer reliable-withdrawal until they do.
+  return ['tenant-isolation', 'sandboxed-ui', 'operation-receipts',
+    ...(featureInstalled('audit') ? ['audit-log'] : [])];
+}
+
 export function unmetPluginRequirements(url: string): string[] {
   const cached = manifestCache.get(url);
   return cached && cached.expires > Date.now() ? missingSecurity(cached.manifest) : [];
 }
 
 function missingSecurity(manifest: PluginManifest): string[] {
-  return (manifest.requiresSecurity ?? []).filter(name => !SECURITY_CAPABILITIES.includes(name));
+  return (manifest.requiresSecurity ?? []).filter(name => !securityCapabilities().includes(name));
 }
 
 function isPluginManifest(value: unknown): value is PluginManifest {
