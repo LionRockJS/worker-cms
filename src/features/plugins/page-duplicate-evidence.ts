@@ -42,8 +42,13 @@ interface CopyRun {
 // Keep numeric cursors compatible with earlier clients, without exposing a
 // source ID. Only the hash of the request and effective scope is persisted.
 function nextToken(): number {
-  const [hi, lo] = crypto.getRandomValues(new Uint32Array(2));
-  return (hi & 0xfffff) * 2 ** 32 + lo + 1;
+  const buf = new BigUint64Array(1);
+  let token = 0;
+  while (token === 0) {
+    crypto.getRandomValues(buf);
+    token = Number(buf[0] >> 11n);
+  }
+  return token;
 }
 
 async function copyBinding(c: AppContext, auth: PluginAuth, body: DuplicateInput, authority: Authority) {

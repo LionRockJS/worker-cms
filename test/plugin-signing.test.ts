@@ -16,7 +16,7 @@ it('accepts each signed write exactly once across concurrent deliveries', async 
   changed.headers.append('x-plugin-id', 'example');
   expect(await verify(changed)).toBe(false);
   expect(await verify(new Request(request.url, { method: 'POST', body: 'changed', headers: request.headers }))).toBe(false);
-  expect(await verify(new Request(request.url.replace('%20', '+'), request.clone()))).toBe(false);
+  expect(await verify(new Request(request.url.replaceAll('%20', '+'), request.clone()))).toBe(false);
   expect((await Promise.all([verify(request), verify(request.clone())])).sort()).toEqual([false, true]);
   expect(await request.text()).toBe('香港');
 });
