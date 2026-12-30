@@ -8,7 +8,7 @@
     "backlog": "尚未归档",
     "chain_broken": "链接中断",
     "classification": "数据分级",
-    "classification_help": "只有列在此处的容器才会记录读取。将容器标为 phi 时，审计写入失败会直接拒绝该请求。",
+    "classification_help": "只有列在此处的容器才会记录读取。由宽至严依次为：pii、confidential（机密）、spi（敏感个人资料）、phi（健康资料）。pii 以上的类别一律不会发布。对于 spi 和 phi，审计写入失败会直接拒绝该请求。",
     "confirm_declassify": "移除此分级？将停止记录读取，其下页面也会失去此保护。",
     "container_key": "容器",
     "container_kind": "种类",

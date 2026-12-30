@@ -1,3 +1,4 @@
+import { pluginHeaders } from './transport';
 import { MASK } from '../../core/render/privacy';
 import { timingSafeEqualStr } from '../../core/http/crypto';
 export { timingSafeEqualStr };
@@ -34,10 +35,9 @@ export function pluginTenantId(env: { CANONICAL_ORIGIN?: string }): string {
   }
 }
 
-/** Sets the plugin auth pair (secret + tenant id) on an outbound header set. */
+/** Bind signing material to the outbound headers until the URL is resolved. */
 export function setPluginAuthHeaders(headers: Headers, pluginSecret: string, tenantId: string): void {
-  headers.set('x-plugin-secret', pluginSecret);
-  if (tenantId) headers.set('x-cms-tenant', tenantId);
+  pluginHeaders(pluginSecret, tenantId, headers);
 }
 
 /**

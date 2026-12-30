@@ -63,7 +63,7 @@ it('restores a selected family and resolves parents within the same transaction'
 it('records the full purge descendant closure even for a filtered selection',async()=>{
   expect((await call('purgeBulk',{}, {type:'article'})).status).toBe(302);const row=(await events())[0];expect(row.target_count).toBe(3);expect(JSON.parse(String(row.detail))).toMatchObject({selected_ids:[11020],cascade_ids:[11021,11022]});expect((await env.DB.prepare('SELECT * FROM trash_pages').all()).results).toEqual([]);
 });
-it('uses a descendants retained PHI floor for the entire purge event',async()=>{await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('trash-uuid-11022',2)").run();expect((await call('purge')).status).toBe(302);expect((await events())[0].data_class).toBe('phi');expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid='trash-uuid-11022'").first()).toEqual({level:2});});
+it('uses a descendants retained PHI floor for the entire purge event',async()=>{await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('trash-uuid-11022',40)").run();expect((await call('purge')).status).toBe(302);expect((await events())[0].data_class).toBe('phi');expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid='trash-uuid-11022'").first()).toEqual({level:40});});
 it('round-trips page, version and association identities through trash',async()=>{
   const page=await env.DB.prepare('SELECT id,uuid,lect FROM pages WHERE id=11010').first();const version=await env.DB.prepare('SELECT id,uuid,lect FROM page_versions WHERE page_id=11010').first();const link=await env.DB.prepare('SELECT id,uuid,tag_id,weight FROM page_tags WHERE page_id=11010').first();expect((await call('trash')).status).toBe(302);
   const ctx=createExecutionContext();const response=await worker.fetch(new Request('https://cms.example.com/admin/trash/11010/restore',{method:'POST',headers:{Cookie:cookie,'Sec-Fetch-Site':'same-origin'}}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined},ctx);await waitOnExecutionContext(ctx);expect(response.status).toBe(302);expect(await env.DB.prepare('SELECT id,uuid,lect FROM pages WHERE id=11010').first()).toEqual(page);expect(await env.DB.prepare('SELECT id,uuid,lect FROM page_versions WHERE page_id=11010').first()).toEqual(version);expect(await env.DB.prepare('SELECT id,uuid,tag_id,weight FROM page_tags WHERE page_id=11010').first()).toEqual(link);
@@ -106,12 +106,28 @@ it('refuses matching history UUIDs with incompatible bodies',async()=>{
 it('refuses matching link UUIDs with incompatible metadata',async()=>{
   await env.DB.prepare("INSERT INTO pages(id,uuid,name,slug,page_type,lect) VALUES (11100,'trash-uuid-11020','Existing','existing','article','{}')").run();await env.DB.prepare("INSERT INTO page_tags(id,uuid,page_id,tag_id,weight) VALUES (16000,'link-11020',11100,11030,99)").run();const before=await state();expect((await call('restore')).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);
 });
-it('inherits taxonomy sensitivity while preserving floors across a move',async()=>{await classify('taxonomy','clinical');expect((await call('trash')).status).toBe(302);expect((await events())[0].data_class).toBe('phi');expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid='draft-uuid-11010'").first()).toEqual({level:2});});
+it('inherits taxonomy sensitivity while preserving floors across a move',async()=>{await classify('taxonomy','clinical');expect((await call('trash')).status).toBe(302);expect((await events())[0].data_class).toBe('phi');expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid='draft-uuid-11010'").first()).toEqual({level:40});});
 it('gives a restored page a free slug when a draft took its own',async()=>{
   await env.DB.prepare("UPDATE pages SET slug=CASE id WHEN 11010 THEN 'private-slug-11020' ELSE 'private-slug-11020-2' END WHERE id IN (11010,11011)").run();
   const response=await call('restore');expect(response.status).toBe(302);
   expect(new URL(response.headers.get('Location')!,'https://cms.example.com').searchParams.get('flash')).toContain('with a new slug');
   expect(await env.DB.prepare('SELECT slug FROM pages WHERE id=11020').first()).toEqual({slug:'private-slug-11020-3'});
+});
+it('keeps the parent uuid through trash and restore, also when the parent is not back yet',async()=>{
+  const uuids=async(table:string)=>(await env.DB.prepare(`SELECT id,page_id,parent_uuid FROM ${table} WHERE id IN (11010,11011) ORDER BY id`).all()).results;
+  await mutatePageLifecycle(env,user,'trash',{ids:[11010,11011]});
+  expect(await uuids('trash_pages')).toEqual([{id:11010,page_id:null,parent_uuid:null},{id:11011,page_id:11010,parent_uuid:'draft-uuid-11010'}]);
+  await mutatePageLifecycle(env,user,'restore',{ids:[11011]});
+  expect(await uuids('pages')).toEqual([{id:11011,page_id:null,parent_uuid:'draft-uuid-11010'}]);
+  await mutatePageLifecycle(env,user,'restore',{ids:[11010]});
+  expect(await uuids('pages')).toEqual([{id:11010,page_id:null,parent_uuid:null},{id:11011,page_id:11010,parent_uuid:'draft-uuid-11010'}]);
+});
+it('finds a restored page its parent by uuid when the parent has another id now',async()=>{
+  await mutatePageLifecycle(env,user,'trash',{ids:[11011]});
+  await env.DB.batch([env.DB.prepare('DELETE FROM pages WHERE id=11010'),
+    env.DB.prepare("INSERT INTO pages(id,uuid,name,slug,page_type,lect) VALUES (11010,'someone-else','Other','other','article','{}'),(11200,'draft-uuid-11010','Same','same','article','{}')")]);
+  await mutatePageLifecycle(env,user,'restore',{ids:[11011]});
+  expect(await env.DB.prepare('SELECT page_id,parent_uuid FROM pages WHERE id=11011').first()).toEqual({page_id:11200,parent_uuid:'draft-uuid-11010'});
 });
 it('keeps slugs unique within one bulk restore',async()=>{
   await env.DB.prepare("UPDATE trash_pages SET slug=CASE id WHEN 11022 THEN 'same-2' ELSE 'same' END").run();
@@ -126,7 +142,7 @@ it('refuses a restore if a draft takes the slug before its write batch',async()=
 it('refuses new matches in a bulk scope after its snapshot',async()=>{const DB=race(()=>env.DB.prepare("INSERT INTO trash_pages(id,uuid,name,slug,page_type,lect) VALUES (11123,'new-uuid','New','new','article','{}')").run());expect((await call('restoreBulk',{DB})).status).toBe(503);expect((await env.DB.prepare('SELECT * FROM trash_pages').all()).results).toHaveLength(4);expect(await events()).toEqual([]);});
 it('refuses a new descendant after the purge closure was captured',async()=>{const DB=race(()=>env.DB.prepare("INSERT INTO trash_pages(id,uuid,name,slug,page_type,lect,page_id) VALUES (11123,'new-child','New','new','article','{}',11022)").run());expect((await call('purge',{DB})).status).toBe(503);expect((await env.DB.prepare('SELECT * FROM trash_pages').all()).results).toHaveLength(4);expect(await events()).toEqual([]);});
 it('rechecks the current destination parent before restoring its child',async()=>{await env.DB.prepare('UPDATE trash_pages SET source_page_id=11010 WHERE id=11020').run();expect((await call('restore',{DB:race(()=>env.DB.prepare('DELETE FROM pages WHERE id=11010').run())})).status).toBe(503);expect(await events()).toEqual([]);});
-it('includes protected current-parent identity in lifecycle classification',async()=>{await env.DB.prepare('UPDATE trash_pages SET source_page_id=11010 WHERE id=11020').run();await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('draft-uuid-11010',2)").run();expect((await call('restore')).status).toBe(302);expect((await events())[0].data_class).toBe('phi');});
+it('includes protected current-parent identity in lifecycle classification',async()=>{await env.DB.prepare('UPDATE trash_pages SET source_page_id=11010 WHERE id=11020').run();await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('draft-uuid-11010',40)").run();expect((await call('restore')).status).toBe(302);expect((await events())[0].data_class).toBe('phi');});
 it('refuses malformed policy without changing lifecycle state',async()=>{await classify('table','trash_pages','invalid');const before=await state();expect((await call('purge')).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it('retains a complete lifecycle target manifest beyond the indexed cap',async()=>{
   await env.DB.prepare('DELETE FROM trash_pages').run();await env.DB.prepare("WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<205) INSERT INTO trash_pages(id,uuid,name,slug,page_type,lect) SELECT n,'many-'||n,'Private '||n,'slug-'||n,'article','{}' FROM seq").run();expect((await call('purgeBulk')).status).toBe(302);const row=(await events())[0];expect(row.target_count).toBe(205);expect(JSON.parse(String(row.target_ids))).toHaveLength(200);expect(JSON.parse(String(row.detail)).sources).toHaveLength(205);

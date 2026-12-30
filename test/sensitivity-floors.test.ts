@@ -1,3 +1,4 @@
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { signJWT, formAuth } from './auth-fixtures';
@@ -62,7 +63,7 @@ async function failAudit() {
   await env.DB.prepare("CREATE TRIGGER floor_audit_fail BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END").run();
 }
 async function admin(path: string, body?: URLSearchParams) {
-  return worker.fetch(new Request(`http://localhost/admin${path}`, { method: body ? 'POST' : 'GET', redirect: 'manual',
+  return authorizedPluginFetch(worker, new Request(`http://localhost/admin${path}`, { method: body ? 'POST' : 'GET', redirect: 'manual',
     headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.95.0.${++requestNo}`, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
     body: body?.toString(),
   }));
@@ -170,6 +171,22 @@ it.each(['pull', 'ingest'])('preserves actual published-only taxonomy sensitivit
   expect((await publishPageToTargets(env, page!.id, actor))?.refused).toBe(true);
 });
 
+it('pulls a page under the draft with the uuid of its published parent', async () => {
+  await env.DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (7040, 'unrelated-draft', 'Unrelated', 'unrelated-draft', 'article', '{}'), (7041, 'pulled-parent', 'Parent', 'pulled-parent', 'article', '{}')").run();
+  // The published parent has the id of the unrelated draft; the second child names a parent nobody has.
+  await env.PUBLISHED_DB.prepare(`INSERT INTO pages (id, uuid, name, slug, page_type, lect, page_id, parent_uuid) VALUES
+    (7040, 'pulled-parent', 'Parent', 'pulled-parent', 'article', '{}', NULL, NULL), (-7031, 'pulled-child', 'Child', 'pulled-child', 'article', '{}', 7040, NULL),
+    (-7032, 'pulled-orphan', 'Orphan', 'pulled-orphan', 'article', '{}', 7040, 'elsewhere')`).run();
+  try {
+    for (const uuid of ['pulled-child', 'pulled-orphan']) expect((await admin(`/pages/pull/${uuid}`, new URLSearchParams())).status).toBe(302);
+    expect((await env.DB.prepare("SELECT uuid, page_id, parent_uuid FROM pages WHERE uuid IN ('pulled-child', 'pulled-orphan') ORDER BY uuid").all()).results)
+      .toEqual([{ uuid: 'pulled-child', page_id: 7041, parent_uuid: 'pulled-parent' }, { uuid: 'pulled-orphan', page_id: null, parent_uuid: 'elsewhere' }]);
+  } finally {
+    await env.PUBLISHED_DB.prepare("DELETE FROM pages WHERE uuid LIKE 'pulled-%'").run();
+    await env.DB.prepare("DELETE FROM pages WHERE uuid LIKE 'pulled-%' OR uuid = 'unrelated-draft'").run();
+  }
+});
+
 async function registerCopyPlugin() {
   await env.DB.prepare("INSERT INTO plugins (label, url, enabled, secret) VALUES ('Floor copy', 'https://floor-copy.local', 1, 'floor-copy-secret')").run();
   __injectPluginFetcher('https://floor-copy.local', { fetch: async (input: RequestInfo | URL) => {
@@ -178,7 +195,7 @@ async function registerCopyPlugin() {
     deliveries++; return new Response('ok');
   } } as Fetcher);
 }
-function clone() { return worker.fetch(new Request('http://localhost/__cms/pages/duplicate', { method: 'POST',
+function clone() { return authorizedPluginFetch(worker, new Request('http://localhost/__cms/pages/duplicate', { method: 'POST',
   headers: { 'x-plugin-id': 'floor-copy', 'x-plugin-secret': 'floor-copy-secret', 'x-acting-user-id': '7002', 'Content-Type': 'application/json' },
   body: JSON.stringify({ source_page_type: 'article', source_page_id: 7090, target_page_id: 7091 }),
 })); }
@@ -222,11 +239,16 @@ it('retains ordinary sparse delete hooks on a core/plugins deployment without tr
 
 it('refuses floor storage outages before disclosing or publishing retained private content', async () => {
   await associate(); await classify('taxonomy', 'clinical'); await env.DB.prepare('DELETE FROM page_tags').run();
+  // A rename rewrites `excluded.level` in the triggers, so they are put back too.
+  const triggers = (await env.DB.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%page_sensitivity_floors%'").all<{ name: string; sql: string }>()).results;
   await env.DB.prepare('ALTER TABLE page_sensitivity_floors RENAME TO sensitivity_floor_away').run();
   try {
     expect((await admin('/pages/7000/read')).status).toBe(503);
     expect((await publishPageToTargets(env, 7000, actor))?.refusedReason).toBe('classification_unavailable');
-  } finally { await env.DB.prepare('ALTER TABLE sensitivity_floor_away RENAME TO page_sensitivity_floors').run(); }
+  } finally {
+    await env.DB.prepare('ALTER TABLE sensitivity_floor_away RENAME TO page_sensitivity_floors').run();
+    for (const { name, sql } of triggers) await env.DB.batch([env.DB.prepare(`DROP TRIGGER ${name}`), env.DB.prepare(sql)]);
+  }
 });
 
 it.each(['sensitivity_link_insert', 'sensitivity_trash_policy_insert'])('fails classification admission when capture trigger %s is missing', async name => {
@@ -280,6 +302,20 @@ it('lowers phi to pii through the edit form and keeps a page at the level its ot
   expect(await floor()).toBe('pii');
   // Tagged into the still-PHI taxonomy, so it stays PHI.
   expect(await floor('other-source')).toBe('phi');
+});
+
+it('lowers one class at a time and raises without a reason', async () => {
+  const set = async (value: string, reason = '') => unsigned((await admin('/audit/classes', new URLSearchParams({ container_kind: 'page_type', container_key: 'article', class: value, reason }))).headers.get('Location'));
+  for (const value of ['pii', 'confidential', 'spi', 'phi']) {
+    expect(await set(value)).toContain('audit.flash.saved');
+    expect(await floor()).toBe(value);
+  }
+  for (const value of ['spi', 'confidential', 'pii']) {
+    expect(await set(value)).toContain('reason_required');
+    expect(await set(value, 'Reviewed')).toContain('declassified');
+    expect(classFor(await resolveDataClasses(env, true), 'page_type', 'article')).toBe(value);
+    expect(await floor()).toBe(value);
+  }
 });
 
 it('declassifies a retained policy-only entry', async () => {

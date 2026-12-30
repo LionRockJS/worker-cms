@@ -473,7 +473,7 @@ export async function transferSharedCredits(
     userId: input.toUserId,
     note: input.note,
     createdBy: input.createdBy,
-  });
+  }, 'transfer');
   if (!debit.ok) return { ok: false, error: 'insufficient_credits', balance: debit.balance, required: amount };
 
   const credit = await adjustCredits(env, {

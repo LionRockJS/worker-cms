@@ -1,3 +1,4 @@
+import { publicationWindow } from '../../../core/pages/publication-window';
 // Page creation for /__cms, shared by POST /pages and POST /pages/batch.
 //
 // Ids/slugs are planned up front. Durable intent precedes the optional credit
@@ -8,14 +9,17 @@ import type { AppContext } from '../../../core/http/context';
 import type { ApiPage, PageInput, PluginAuth, PreparedCreate } from './types';
 import { forbiddenPageTypeBody } from './auth';
 import { asFiniteNumber, asPositiveSafeInteger, coerceLect, hasSubmittedValue } from './serialize';
+import { isUuid, uuidRefs } from '../../../core/db/uuid-refs';
 import { emitPluginHooks } from './hooks';
 import { blueprintToLect } from '../../../core/pages/lect/blueprint';
+import { canonicalLect } from '../../../core/pages/lect/groups';
 import { mergeLects, stringifyLect } from '../../../core/pages/lect/storage';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
-import { slugify } from '../../../core/http/slugs';
+import { draftSlug } from '../../../core/http/slugs';
 import { allocateSlug, existingSlugSet } from '../../../core/pages/database/page-queries';
 import { pageTypeScopeAllows } from '../page-types';
+import { serviceGrant } from '../service-grant';
 import { reservePageCreates, type FeatureReservation } from '../../services';
 import type { PluginPageMutationAuthority } from '../page-update-evidence';
 import { preparePluginPageCreates, commitPluginPageCreates, recordPluginCreateReservationRefusal, recordPluginCreateFailure, PluginPageCreateUnavailableError } from '../page-create-evidence';
@@ -49,7 +53,7 @@ export interface CreateItemError {
 
 export type BatchCreateResult =
   | { ok: true; created: ApiPage[]; errors: CreateItemError[] }
-  | { ok: false; status: 400 | 401 | 402 | 409; body: Record<string, unknown> };
+  | { ok: false; status: 400 | 401 | 402 | 403 | 409; body: Record<string, unknown> };
 
 /**
  * The payer/attribution user for this plugin request: the user a host-signed
@@ -75,31 +79,34 @@ export function prepareCreateInput(
   const name = typeof input.name === 'string' && input.name.trim()
     ? input.name.trim()
     : `Untitled ${pageType.replace(/[_-]/g, ' ')}`;
-  const desiredSlug = typeof input.slug === 'string' && input.slug.trim()
-    ? slugify(input.slug)
-    : slugify(name);
-  const baseSlug = desiredSlug || slugify(name) || pageType;
+  const baseSlug = draftSlug(input.slug, name, pageType);
   const lect = stringifyLect(
     withDraftMetadata(
       mergeLects(
         blueprintToLect(pageType, config.blueprint, config.defaultLanguage),
-        coerceLect(input.lect),
+        canonicalLect(config, pageType, coerceLect(input.lect)),
       ),
       0,
     ),
   );
 
+  const timezone = input.timezone === undefined ? c.env.DEFAULT_TIMEZONE ?? '+0800' : input.timezone;
+  if (!publicationWindow({ start: input.start, end: input.end, timezone })) {
+    return { ok: false, status: 400, error: 'invalid_publication_window' };
+  }
   const id = asPositiveSafeInteger(input.id);
   if (hasSubmittedValue(input.id) && id === null) return { ok: false, status: 400, error: 'invalid_id' };
+  if (hasSubmittedValue(input.uuid) && !isUuid(input.uuid)) return { ok: false, status: 400, error: 'invalid_uuid' };
   const tags = [...new Set(tagIds(input.tags))];
   if (tags.length > 5000 || tags.some(id => !Number.isSafeInteger(id) || id <= 0)) return { ok: false, status: 400, error: 'invalid_tags' };
   const parentId = asPositiveSafeInteger(input.page_id);
-  if (hasSubmittedValue(input.page_id) && parentId === null) return { ok: false, status: 400, error: 'invalid_page_id' };
+  if (hasSubmittedValue(input.page_id) && parentId === null) return { ok: false, status: 400, error: 'invalid_parent_id' };
 
   return {
     ok: true,
     input: {
       id,
+      uuid: isUuid(input.uuid) ? input.uuid : null,
       pageType,
       name,
       baseSlug,
@@ -107,7 +114,7 @@ export function prepareCreateInput(
       weight: asFiniteNumber(input.weight) ?? 5,
       start: typeof input.start === 'string' ? input.start : null,
       end: typeof input.end === 'string' ? input.end : null,
-      timezone: typeof input.timezone === 'string' ? input.timezone : (c.env.DEFAULT_TIMEZONE ?? '+0800'),
+      timezone: typeof timezone === 'string' ? timezone : null,
       parentId,
       tags,
     },
@@ -144,6 +151,19 @@ export async function reservedPageIds(db: D1DatabaseClient, ids: number[]): Prom
     .bind(...(hasTrash ? [values, values] : [values])).all<{ id: number }>();
   for (const row of rows.results) out.add(row.id);
   return out;
+}
+
+/** Which of these uuids name a page already, or named one that left a hold, a
+ *  classification or an access rule behind. */
+async function reservedPageUuids(db: D1DatabaseClient, uuids: string[]): Promise<Set<string>> {
+  if (!uuids.length) return new Set();
+  const trash = await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='trash_pages'").first();
+  const tables = [['pages', 'uuid'], ...(trash ? [['trash_pages', 'uuid']] : []),
+    ['page_sensitivity_floors', 'uuid'], ['page_access_policies', 'page_uuid'], ['record_holds', 'page_uuid']];
+  const rows = await db.prepare(`WITH asked AS (SELECT value AS uuid FROM json_each(?))
+    ${tables.map(([table, column]) => `SELECT ${column} AS uuid FROM ${table} WHERE ${column} IN (SELECT uuid FROM asked)`).join(' UNION ')}`)
+    .bind(JSON.stringify(uuids)).all<{ uuid: string }>();
+  return new Set(rows.results.map((row) => row.uuid));
 }
 
 /** Allocates a whole batch of page ids with one collision query in the normal
@@ -184,8 +204,15 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   const preparedIndexes: number[] = [];
   const created: ApiPage[] = [];
   const errors: CreateItemError[] = [];
+  // An unknown uuid gets an id of its own here, so that an entry can name
+  // another entry of the same batch as its parent.
+  items = items.map(item => item && Object.hasOwn(item, 'parent_id') ? { ...item, page_id: item.parent_id } : item);
+  const pageRef = await uuidRefs(c.env.DB, 'pages', items.flatMap((item) => [item.page_id, item.uuid]));
+  const tagRef = await uuidRefs(c.env.DB, 'tags', items.flatMap((item) => Array.isArray(item.tags) ? item.tags : []));
   for (let i = 0; i < items.length; i++) {
-    const result = prepareCreateInput(c, { ...auth, allowedTypes: authority.allowed }, config, items[i]);
+    const result = prepareCreateInput(c, { ...auth, allowedTypes: authority.allowed }, config, {
+      ...items[i], page_id: pageRef(items[i].page_id), tags: Array.isArray(items[i].tags) ? (items[i].tags as unknown[]).map(tagRef) : items[i].tags,
+    });
     if (result.ok) {
       prepared.push(result.input);
       preparedIndexes.push(i);
@@ -199,6 +226,7 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   const reservedIds = await reservedPageIds(c.env.DB, requestedIds);
   const usedIds = new Set<number>(requestedIds);
   const seenRequestedIds = new Set<number>();
+  const usedUuids = await reservedPageUuids(c.env.DB, prepared.map((item) => item.uuid).filter(isUuid));
   const actualIdByRequestedId = new Map<number, number>();
   const finalized: PreparedCreate[] = [];
   const finalizedIndexes: number[] = [];
@@ -211,6 +239,14 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   let generatedIdIndex = 0;
   for (let i = 0; i < prepared.length; i++) {
     const item = prepared[i];
+    const generatedId = item.id === null ? generatedIds[generatedIdIndex++] : 0;
+    if (item.uuid !== null) {
+      if (usedUuids.has(item.uuid)) {
+        errors.push({ index: preparedIndexes[i], error: 'uuid_conflict', status: 409 });
+        continue;
+      }
+      usedUuids.add(item.uuid);
+    }
     if (item.id !== null) {
       if (reservedIds.has(item.id) || seenRequestedIds.has(item.id)) {
         errors.push({ index: preparedIndexes[i], error: 'id_conflict', status: 409 });
@@ -222,10 +258,12 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
       finalized.push(item);
       finalizedIndexes.push(preparedIndexes[i]);
       allocatedIds.push(item.id);
+      if (item.uuid !== null) actualIdByRequestedId.set(pageRef(item.uuid) as number, item.id);
       continue;
     }
 
-    const id = generatedIds[generatedIdIndex++];
+    const id = generatedId;
+    if (item.uuid !== null) actualIdByRequestedId.set(pageRef(item.uuid) as number, id);
     finalized.push(item);
     finalizedIndexes.push(preparedIndexes[i]);
     allocatedIds.push(id);
@@ -262,7 +300,7 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   if (!finalized.length) { await preparePluginPageCreates(c, authority, [], forbiddenTypes); return { ok: true, created, errors }; }
 
   const usedSlugs = await existingSlugSet(c.env.DB, finalized.map(item => item.baseSlug));
-  const plans = finalized.map((item,index) => ({ ...item, id: allocatedIds[index], uuid: crypto.randomUUID(), slug: allocateSlug(item.baseSlug, usedSlugs) }));
+  const plans = finalized.map((item,index) => ({ ...item, id: allocatedIds[index], uuid: item.uuid ?? crypto.randomUUID(), slug: allocateSlug(item.baseSlug, usedSlugs) }));
   const source = await preparePluginPageCreates(c, authority, plans, forbiddenTypes);
   if (source.violation) return { ok: false, status: 409, body: { error: 'limit_exceeded', violation: source.violation } };
   const typeCounts = new Map<string,number>();
@@ -270,7 +308,7 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   let reservation: FeatureReservation | undefined;
   let saved: Page[];
   try {
-    reservation = await reservePageCreates(c.env, { pageTypes: [...typeCounts].map(([pageType,count]) => ({ pageType,count })), payerUserId: actingUserId(c), payerProven: !!currentActingUser(c)?.verified, contributorId: auth.pluginId, operationId: source.operationId });
+    reservation = await reservePageCreates(c.env, { pageTypes: [...typeCounts].map(([pageType,count]) => ({ pageType,count })), payerUserId: actingUserId(c), serviceJob: !!serviceGrant(c), payerProven: !!currentActingUser(c)?.verified, contributorId: auth.pluginId, operationId: source.operationId });
     if (!reservation.ok) {
       await recordPluginCreateReservationRefusal(c, source, reservation.code);
       return { ok: false, status: reservation.status, body: { error: reservation.code, ...(reservation.details ?? {}) } };

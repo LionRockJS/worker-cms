@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { signJWT, actingAs } from './auth-fixtures';
@@ -10,6 +11,8 @@ let pluginRowId: number;
 let requestNo = 0;
 
 beforeEach(async () => {
+  // Deliberately cover unverified actor attribution on legacy registrations.
+  env.PLUGIN_ACTING_USER_STRICT = 'false';
   clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
   await env.DB.prepare('DROP TRIGGER IF EXISTS coverage_audit_fail').run();
   await env.DB.prepare('DROP TRIGGER IF EXISTS clone_partial_fail').run();
@@ -60,7 +63,7 @@ async function failAudit() {
 }
 
 async function api(method: string, path: string, body?: unknown, as: Record<string, string> = { 'x-acting-user-id': '9701' }) {
-  return worker.fetch(new Request(`http://localhost/__cms${path}`, { method,
+  return signedFetch(worker, new Request(`http://localhost/__cms${path}`, { method,
     headers: { 'x-plugin-id': 'coverage', 'x-plugin-secret': 'coverage-secret', ...as, 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   }));
@@ -68,7 +71,7 @@ async function api(method: string, path: string, body?: unknown, as: Record<stri
 
 function admin(path: string, method = 'GET') {
   requestNo++;
-  return worker.fetch(new Request(`http://localhost/admin${path}`, { method, redirect: 'manual', headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.91.0.${requestNo % 250 + 1}` } }));
+  return signedFetch(worker, new Request(`http://localhost/admin${path}`, { method, redirect: 'manual', headers: { Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.91.0.${requestNo % 250 + 1}` } }));
 }
 
 it.each([
@@ -203,7 +206,7 @@ it('protects a pinned identity even when its plugin is disabled', async () => {
 it('attributes cold and cached contributed schema metadata to the current authenticated API caller', async () => {
   await classify('plugin', 'coverage');
   for (const userId of ['9701', '9709']) {
-    const response = await worker.fetch(new Request('http://localhost/__cms/content-meta', { headers: {
+    const response = await signedFetch(worker, new Request('http://localhost/__cms/content-meta', { headers: {
       'x-plugin-id': 'coverage', 'x-plugin-secret': 'coverage-secret', 'x-acting-user-id': userId,
     } }));
     expect(response.status).toBe(200);
@@ -250,8 +253,9 @@ it.each([
   await classify('taxonomy', 'diagnosis');
   await env.PUBLISHED_DB.batch([
     env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (9710, 'pull-retry', 'Incoming', 'pull-retry', 'default', '{}')"),
-    env.PUBLISHED_DB.prepare("INSERT INTO tags (id, slug, name, taxonomy_slug) VALUES (9706, 'live-diagnosis', 'Diagnosis', 'diagnosis')"),
-    env.PUBLISHED_DB.prepare("INSERT INTO page_tags (uuid, page_id, tag_id, weight) VALUES ('retry-link', 9710, 9706, 9)"),
+    env.PUBLISHED_DB.prepare("INSERT INTO tags (id, uuid, slug, name, taxonomy_slug) VALUES (55, ?, 'live-diagnosis', 'Diagnosis', 'diagnosis')")
+      .bind((await env.DB.prepare('SELECT uuid FROM tags WHERE id = 9706').first<{ uuid: string }>())!.uuid),
+    env.PUBLISHED_DB.prepare("INSERT INTO page_tags (uuid, page_id, tag_id, weight) VALUES ('retry-link', 9710, 55, 9)"),
   ]);
   await env.DB.prepare(`CREATE TRIGGER pull_fault ${fault}`).run();
   try {
@@ -273,7 +277,7 @@ it.each([
   const versions = (await env.DB.prepare("SELECT uuid, lect FROM page_versions WHERE action = 'pull-published'").all<{ uuid: string; lect: string }>()).results;
   expect(versions).toEqual([{ uuid: expect.any(String), lect: '{}' }]);
   expect(await env.DB.prepare("SELECT weight FROM page_tags WHERE uuid = 'retry-link'").first()).toEqual({ weight: 9 });
-  expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid = 'pull-retry'").first()).toEqual({ level: 2 });
+  expect(await env.DB.prepare("SELECT level FROM page_sensitivity_floors WHERE uuid = 'pull-retry'").first()).toEqual({ level: 40 });
   const receipts = (await env.DB.prepare("SELECT actor_user_id, data_class, retention_class, detail FROM audit_events WHERE action = 'page.pull' AND target_id = 'pull-retry'")
     .all<{ actor_user_id: string; data_class: string; retention_class: string; detail: string }>()).results;
   expect(receipts).toEqual([{ actor_user_id: '9701', data_class: 'phi', retention_class: 'phi_mutation', detail: expect.any(String) }]);

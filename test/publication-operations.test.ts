@@ -1,7 +1,9 @@
 import { env, exports } from 'cloudflare:workers';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import type { Env, Page } from '../src/types';
-import { publishPagesToTargets, publishPageToTargets, publishTagToTargets, unpublishPageFromTargets } from '../src/features/publish';
+import { coreExtensions, registerCoreExtensions } from '../src/core/extensions';
+import { dispatchReservedWithdrawals, publishPagesToTargets, reserveWithdrawals, publishPageToTargets, publishTagToTargets, removeTagFromTargets, unpublishPageFromTargets } from '../src/features/publish';
+import { retryWithdrawals } from '../src/features/publish/withdrawals';
 import { r2Adapter } from '../src/features/publish/r2';
 import { pluginAdapter } from '../src/features/publish/plugin-adapter';
 import { MAX_RECONCILE_ATTEMPTS, reconcileOperation, reconcileOperations } from '../src/features/publish/operations';
@@ -21,7 +23,7 @@ const live = () => env.PUBLISHED_DB!.prepare('SELECT name, last_operation_id FRO
 const uncertain = (id: string) => env.DB.prepare("UPDATE external_operations SET state = 'uncertain' WHERE id = ?").bind(id).run();
 
 beforeEach(async () => {
-  for (const table of ['external_operations', 'audit_events', 'page_tags', 'pages', 'tags', 'users', 'data_classes']) {
+  for (const table of ['publish_recipients', 'publish_store_leases', 'publish_withdrawals', 'publish_unannounced', 'publish_page_revisions', 'external_operations', 'audit_events', 'page_tags', 'pages', 'tags', 'users', 'data_classes']) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   for (const table of ['page_tags', 'pages', 'tags']) await env.PUBLISHED_DB!.prepare(`DELETE FROM ${table}`).run();
@@ -38,7 +40,7 @@ it('writes the operation id beside the published page and tag', async () => {
   await env.DB.prepare("INSERT INTO tags (id, name, slug, taxonomy_slug) VALUES (5850, 'Topic', 'topic', 'category')").run();
   await publishTagToTargets(testEnv(), 5850, actor);
   const [tags] = await operations('publish.tags');
-  expect(await env.PUBLISHED_DB!.prepare('SELECT last_operation_id FROM tags WHERE id = 5850').first()).toEqual({ last_operation_id: tags });
+  expect(await env.PUBLISHED_DB!.prepare("SELECT last_operation_id FROM tags WHERE slug = 'topic'").first()).toEqual({ last_operation_id: tags });
 });
 
 it('confirms an uncertain operation whose effect landed', async () => {
@@ -254,4 +256,194 @@ it('lets an administrator close many uncertain operations at once, by filter or 
 
   // Nothing left to close for that selection.
   expect((await bulk({ reason, filter: { destination: 'plugin:events' } })).status).toBe(404);
+});
+
+// Operations stored before tags were named by uuid hold the id of the draft.
+it.each(['uuid', 'id'] as const)('reconciles tag operations that hold a %s', async (form) => {
+  const tagUuid = 'f0000000-0000-4000-8000-000000005850';
+  await env.DB.prepare("INSERT INTO tags (id, uuid, name, slug) VALUES (5850, ?, 'Topic', 'topic')").bind(tagUuid).run();
+  const target = JSON.stringify([form === 'uuid' ? tagUuid : '5850']);
+  const store = (id: string) => env.DB.prepare('UPDATE external_operations SET targets = ? WHERE id = ?').bind(target, id).run();
+  const published = async () => (await env.PUBLISHED_DB!.prepare('SELECT uuid FROM tags').all<{ uuid: string }>()).results.map((row) => row.uuid);
+
+  await publishTagToTargets(testEnv(), 5850, actor);
+  const [publish] = await operations('publish.tags');
+  expect((await operationRecord(env, publish))?.targets).toEqual([tagUuid]);
+  await store(publish);
+  await uncertain(publish);
+  await env.PUBLISHED_DB!.prepare('DELETE FROM tags').run();
+  expect(await reconcileOperation(testEnv(), (await operationRecord(env, publish))!)).toBe('reapplied');
+  expect(await published()).toEqual([tagUuid]);
+
+  await env.DB.prepare('DELETE FROM tags WHERE id = 5850').run();
+  await removeTagFromTargets(testEnv(), 5850, actor, undefined, tagUuid);
+  const [removal] = await operations('publish.remove-tag');
+  expect((await operationRecord(env, removal))?.targets).toEqual([tagUuid]);
+  await store(removal);
+  await uncertain(removal);
+  // The withdrawal was lost. Before the published database gave its own ids, this tag had the id of its draft.
+  await env.PUBLISHED_DB!.prepare("INSERT INTO tags (id, uuid, name, slug) VALUES (5850, ?, 'Topic', 'topic')").bind(tagUuid).run();
+  expect(await reconcileOperation(testEnv(), (await operationRecord(env, removal))!)).toBe('reapplied');
+  expect(await published()).toEqual([]);
+});
+
+it.each(['d1', 'r2'])('resumes %s withdrawal after a busy store, and a newer publication supersedes a pending retry', async target => {
+  const cfg = testEnv(target);
+  const pending = () => env.DB.prepare('SELECT operation_id FROM publish_withdrawals WHERE target_id=?').bind(target).first();
+  const busy = async () => {
+    await env.DB.prepare("INSERT INTO publish_store_leases VALUES (?, 'busy', unixepoch()+900)").bind(target).run();
+    const outcome = await unpublishPageFromTargets(cfg, uuid, false, actor);
+    expect(outcome.failures).toEqual([target]);
+    expect(await pending()).toBeTruthy();
+    await env.DB.prepare("UPDATE publish_store_leases SET expires=0").run();
+    await env.DB.prepare("UPDATE publish_withdrawals SET retry_at=0").run();
+  };
+  const markers = async () => target === 'd1' ? !!(await live()) :
+    (await r2Adapter(env.MEDIA_BUCKET!).operationMarkers!('page', [uuid])).has(uuid);
+  expect((await publishPageToTargets(cfg, 5800, actor))?.failures).toEqual([]);
+  await busy();
+  expect(await markers()).toBe(true);
+  expect(await retryWithdrawals(cfg)).toBe(1);
+  expect(await markers()).toBe(false);
+  expect(await pending()).toBeNull();
+  await busy();
+  expect((await publishPageToTargets(cfg, 5800, actor))?.failures).toEqual([]);
+  expect(await retryWithdrawals(cfg)).toBe(0);
+  expect(await markers()).toBe(true);
+  expect(await pending()).toBeNull();
+});
+
+const story = () => env.DB.prepare('SELECT * FROM pages WHERE id = 5800').all<Page>().then((rows) => rows.results);
+const broken = (binding: object) => new Proxy(binding, { get: () => () => { throw new Error('offline'); } });
+const offline = () => ({ ...testEnv('d1,r2'), PUBLISHED_DB: broken(env.PUBLISHED_DB!), PUBLISH_BUCKET: broken(env.MEDIA_BUCKET!) }) as unknown as Env;
+
+/** Collects the events a run announces. */
+async function announced(run: () => Promise<unknown>): Promise<string[]> {
+  const original = coreExtensions().notifyPageEvent;
+  const events: string[] = [];
+  registerCoreExtensions({ notifyPageEvent: async (_env, _user, event, pages) => { events.push(...pages.map((page) => `${event}:${page.uuid}`)); } });
+  try { await run(); } finally { registerCoreExtensions({ notifyPageEvent: original }); }
+  return events;
+}
+
+it('P23 announces a publication on its first confirmation, and only once', async () => {
+  const outcome = await publishPagesToTargets(offline(), await story(), actor);
+  expect(outcome).toMatchObject({ failures: ['d1', 'r2'], confirmed: [] });
+  expect(outcome.failedTargets.get(5800)).toEqual(['d1', 'r2']);
+  const ids = await operations('publish.page');
+  expect(ids).toHaveLength(2);
+  for (const id of ids) await uncertain(id);
+  expect(await announced(() => reconcileOperations(offline()))).toEqual([]);
+  for (const id of ids) await uncertain(id);
+  expect(await announced(() => reconcileOperations(testEnv('d1,r2')))).toEqual([`publish:${uuid}`]);
+  expect(await env.DB.prepare('SELECT * FROM publish_unannounced').first()).toBeNull();
+});
+
+it('P24 does not announce again when the target that failed recovers', async () => {
+  const cfg = { ...testEnv('d1,r2'), PUBLISH_BUCKET: broken(env.MEDIA_BUCKET!) } as unknown as Env;
+  const outcome = await publishPagesToTargets(cfg, await story(), actor);
+  expect(outcome.confirmed.map((page) => page.id)).toEqual([5800]);
+  expect(outcome.failedTargets.get(5800)).toEqual(['r2']);
+  const [failed] = (await env.DB.prepare("SELECT id FROM external_operations WHERE destination = 'r2'").all<{ id: string }>()).results;
+  await uncertain(failed.id);
+  expect(await announced(() => reconcileOperations(testEnv('d1,r2')))).toEqual([]);
+  expect(await operationRecord(env, failed.id)).toMatchObject({ state: 'resolved' });
+});
+
+it('never announces a publication that was withdrawn before a target confirmed it', async () => {
+  await publishPagesToTargets(offline(), await story(), actor);
+  expect(await env.DB.prepare('SELECT * FROM publish_unannounced').first()).toEqual({ page_uuid: uuid });
+  await unpublishPageFromTargets(testEnv('d1,r2'), uuid, false, actor);
+  expect(await env.DB.prepare('SELECT * FROM publish_unannounced').first()).toBeNull();
+});
+
+it.each(['d1', 'r2', 'plugin'])('P04 keeps a removal from %s through an outage, restart and purge', async (target) => {
+  const cfg = testEnv(target === 'plugin' ? '' : target);
+  const removed: string[] = [];
+  let up = false;
+  const original = coreExtensions().pluginPublishTargets;
+  if (target === 'plugin') registerCoreExtensions({ pluginPublishTargets: async () => [{
+    id: 'mirror', approvalKey: 'plugin:mirror:original', supportsRevisions: true, accepts: () => true, hidesContacts: false,
+    send: async (path) => {
+      if (path === '/publish/remove') { if (!up) throw new Error('offline'); removed.push(path); }
+      return new Response(null, { status: 204 });
+    },
+  }] });
+  try {
+    expect((await publishPageToTargets(cfg, 5800, actor))?.failures).toEqual([]);
+    await env.DB.batch(await reserveWithdrawals(cfg, [uuid]));
+    const away = target === 'plugin' ? cfg : { ...cfg, ...(target === 'd1' ? { PUBLISHED_DB: broken(env.PUBLISHED_DB!) } : { PUBLISH_BUCKET: broken(env.MEDIA_BUCKET!) }) } as unknown as Env;
+    expect((await dispatchReservedWithdrawals(away, [{ uuid }], actor)).failures).toHaveLength(1);
+    await env.DB.prepare('DELETE FROM pages WHERE uuid = ?').bind(uuid).run();
+    const due = () => env.DB.prepare('UPDATE publish_withdrawals SET retry_at = 0').run();
+    await due();
+    expect(await retryWithdrawals(away)).toBe(0);
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM publish_withdrawals').first()).toEqual({ n: 1 });
+    up = true;
+    await due();
+    expect(await retryWithdrawals(cfg)).toBe(1);
+    if (target === 'd1') expect(await live()).toBeNull();
+    if (target === 'r2') expect((await r2Adapter(env.MEDIA_BUCKET!).operationMarkers!('page', [uuid])).size).toBe(0);
+    if (target === 'plugin') expect(removed).toHaveLength(1);
+    for (const table of ['publish_withdrawals', 'publish_recipients']) expect(await env.DB.prepare(`SELECT * FROM ${table}`).first()).toBeNull();
+  } finally { registerCoreExtensions({ pluginPublishTargets: original }); }
+});
+
+it('recovers former recipients from the operation journal, and asks the plugin that has the name now', async () => {
+  const add = (id: string, kind: string, destination: string, page: string, state: string, resolution: string | null = null) => env.DB.prepare(
+    `INSERT INTO external_operations (id, kind, destination, targets, actor, data_class, state, resolution, lease_until)
+     VALUES (?, ?, ?, json_array(?), '{}', 'none', ?, ?, 0)`).bind(id, kind, destination, page, state, resolution).run();
+  await add('1', 'publish.page', 'plugin:gone', 'live', 'done');
+  await add('2', 'publish.page', 'plugin:gone', 'removed', 'done');
+  await add('3', 'publish.unpublish', 'plugin:gone', 'removed', 'done');
+  await add('4', 'publish.page', 'plugin:gone', 'unsure', 'done');
+  await add('5', 'publish.unpublish', 'plugin:gone', 'unsure', 'resolved', 'manual');
+  await add('6', 'publish.page', 'plugin:gone', 'refused', 'withheld');
+  await add('7', 'publish.tags', 'plugin:gone', 'tag', 'done');
+  await add('8', 'publish.page', 'plugin:mirror', 'live', 'uncertain');
+  const migration = env.TEST_MIGRATIONS.find(({ name }) => name === '0036_enable_publish_recipient_history.sql')!;
+  for (const query of migration.queries) await env.DB.prepare(query).run();
+  const recipients = () => env.DB.prepare('SELECT page_uuid, recipient FROM publish_recipients ORDER BY recipient, page_uuid').all().then((rows) => rows.results);
+  expect(await recipients()).toEqual([
+    { page_uuid: 'live', recipient: 'plugin:gone' }, { page_uuid: 'unsure', recipient: 'plugin:gone' }, { page_uuid: 'live', recipient: 'plugin:mirror' },
+  ]);
+
+  const send = vi.fn(async () => new Response(null, { status: 204 }));
+  const original = coreExtensions().pluginPublishTargets;
+  registerCoreExtensions({ pluginPublishTargets: async () => [{ id: 'mirror', approvalKey: 'plugin:mirror:now', supportsRevisions: true, accepts: () => true, hidesContacts: false, send }] });
+  try {
+    await env.DB.batch(await reserveWithdrawals(testEnv(''), ['live']));
+    const outcome = await dispatchReservedWithdrawals(testEnv(''), [{ uuid: 'live' }], actor);
+    expect(outcome.failures).toEqual(['plugin:gone']);
+  } finally { registerCoreExtensions({ pluginPublishTargets: original }); }
+  expect(send).toHaveBeenCalledOnce();
+  expect(await recipients()).toEqual([{ page_uuid: 'live', recipient: 'plugin:gone' }, { page_uuid: 'unsure', recipient: 'plugin:gone' }]);
+});
+
+it('lets an administrator close a removal nobody can deliver, with the reason audited', async () => {
+  await env.DB.prepare("INSERT INTO users (id, oauth_id, name, email, role) VALUES (5804, 'test:5804', 'Operator', 'close@example.com', 'admin')").run();
+  const token = await signJWT({ sub: '5804', name: 'Operator', email: 'close@example.com', role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET);
+  const call = async (path: string, body?: unknown) => worker.fetch(new Request(`http://localhost/admin/settings/${path}`, {
+    method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined, redirect: 'manual',
+    headers: { ...await formAuth(`access_token=${token}`), 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' },
+  }));
+  for (const page of ['a', 'b']) {
+    await env.DB.prepare("INSERT INTO publish_recipients VALUES (?, 'plugin:gone', 'plugin:gone')").bind(page).run();
+    await env.DB.prepare("INSERT INTO publish_withdrawals VALUES ('plugin:gone', 'plugin:gone', ?, ?, 1, 9, 0)").bind(page, `op-${page}`).run();
+  }
+  expect(await (await call('publication-operations')).json()).toMatchObject({ withdrawals: [
+    { recipient: 'plugin:gone', pageUuid: 'a', operationId: 'op-a', attempts: 9 }, { pageUuid: 'b' },
+  ] });
+  const reason = 'The archive host was wiped and its owner confirmed it.';
+  const close = (input: object) => call('publication-withdrawals/close', { reason, recipient: 'plugin:gone', operations: ['op-a'], ...input });
+  expect((await close({ reason: 'short' })).status).toBe(400);
+  expect((await close({ operations: [] })).status).toBe(400);
+  expect((await close({ recipient: 'plugin:other' })).status).toBe(404);
+  expect(await (await close({})).json()).toEqual({ closed: 1 });
+  expect((await close({})).status).toBe(404);
+  for (const table of ['publish_withdrawals', 'publish_recipients']) {
+    expect((await env.DB.prepare(`SELECT page_uuid FROM ${table}`).all()).results).toEqual([{ page_uuid: 'b' }]);
+  }
+  expect(await env.DB.prepare("SELECT json_extract(detail, '$.reason') AS reason FROM audit_events WHERE action = 'publish.withdrawal-close'").all()
+    .then((rows) => rows.results)).toEqual([{ reason }]);
 });

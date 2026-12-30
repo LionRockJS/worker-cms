@@ -17,10 +17,23 @@ import {
   recordOperationOutcome, resolveOperation, supersededTargets, uncertainOperations,
   type OperationRecord, type OperationResolution,
 } from '../../core/compliance/operations/external-operations';
+import { isUuid, uuidRefs } from '../../core/db/uuid-refs';
 import { buildRolePermissions, effectivePermissions } from '../../core/auth/access/roles';
+import { announceConfirmed } from './announcements';
 import {
   getPublishAdapters, publishPagesToTargets, publishTagsToTargets, removeTagFromTargets, unpublishPagesFromTargets,
 } from './index';
+
+/** Tag operations stored before tags were named by uuid hold draft ids. An id
+ *  stays when its tag is gone: the published row then still has that id. */
+async function tagUuids(env: Env, targets: string[]): Promise<string[]> {
+  const ids = targets.filter((target) => /^\d+$/.test(target));
+  if (!ids.length) return targets;
+  const { results } = await env.DB.prepare('SELECT CAST(id AS TEXT) AS id, uuid FROM tags WHERE CAST(id AS TEXT) IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify(ids)).all<{ id: string; uuid: string }>();
+  const uuids = new Map(results.map((row) => [row.id, row.uuid]));
+  return targets.map((target) => uuids.get(target) ?? target);
+}
 
 const draftPagesByUuids = async (env: Env, uuids: string[]): Promise<Page[]> =>
   (await env.DB.prepare('SELECT * FROM pages WHERE uuid IN (SELECT value FROM json_each(?))')
@@ -45,10 +58,11 @@ export type LookupResult =
 export async function lookupOperation(env: Env, operation: OperationRecord, adapter: PublishAdapter | undefined): Promise<LookupResult> {
   const kind = KINDS[operation.kind as ReconcilableKind];
   if (!kind || !adapter?.operationMarkers) return { result: 'unknown', missing: [] };
-  const markers = await adapter.operationMarkers(kind.item, operation.targets);
-  const later = await supersededTargets(env, operation);
+  const targets = kind.item === 'tag' ? await tagUuids(env, operation.targets) : operation.targets;
+  const markers = await adapter.operationMarkers(kind.item, targets);
+  const later = await supersededTargets(env, { ...operation, targets });
   const landed = (target: string) => (kind.removal ? !markers.has(target) : markers.get(target) === operation.id);
-  const pending = operation.targets.filter((target) => !landed(target));
+  const pending = targets.filter((target) => !landed(target));
   if (!pending.length) return { result: 'applied', missing: [] };
   const missing = pending.filter((target) => !later.has(target));
   return missing.length ? { result: 'absent', missing } : { result: 'superseded', missing: [] };
@@ -83,9 +97,13 @@ export async function reconcileOperation(env: Env, operation: OperationRecord, a
   const adapter = (adapters ?? await getPublishAdapters(env)).find(({ id }) => id === operation.destination);
   const lookup = await lookupOperation(env, operation, adapter);
   if (lookup.result === 'unknown') return 'unknown';
+  const announce = async () => {
+    if (operation.kind === 'publish.page') await announceConfirmed(env, operation.targets, { ...operation.actor, roles: null, sessionSid: null });
+  };
   if (lookup.result !== 'absent') {
     const resolution = lookup.result === 'superseded' ? 'superseded' : operation.attempts > 1 ? 'reapplied' : 'confirmed';
     await resolveOperation(env, operation.id, resolution);
+    if (resolution !== 'superseded') await announce();
     return resolution;
   }
   if (operation.attempts >= MAX_RECONCILE_ATTEMPTS) return 'capped';
@@ -123,7 +141,8 @@ export async function reconcileOperation(env: Env, operation: OperationRecord, a
   } else if (operation.kind === 'publish.unpublish') {
     failed = (await unpublishPagesFromTargets(env, ids.map((uuid) => ({ uuid })), actor, undefined, scope)).failures.length > 0;
   } else if (operation.kind === 'publish.tags') {
-    const outcome = await publishTagsToTargets(env, ids.map(Number), actor, scope);
+    const draftId = await uuidRefs(env.DB, 'tags', ids);
+    const outcome = await publishTagsToTargets(env, ids.map((ref) => Number(draftId(ref))), actor, scope);
     if (outcome.refused) return withheld();
     if (!outcome.count) {
       await resolveOperation(env, operation.id, 'abandoned');
@@ -131,13 +150,15 @@ export async function reconcileOperation(env: Env, operation: OperationRecord, a
     }
     failed = outcome.failures.length > 0;
   } else {
-    failed = (await removeTagFromTargets(env, Number(ids[0]), actor, scope)).failures.length > 0;
+    const [ref] = ids;
+    failed = (await removeTagFromTargets(env, isUuid(ref) ? null : Number(ref), actor, scope, isUuid(ref) ? ref : undefined)).failures.length > 0;
   }
   if (failed) return 'retry';
   // The send reported done; confirm at the destination before closing it.
   const confirmed = await lookupOperation(env, { ...operation, targets, attempts: operation.attempts + 1 }, adapter);
   if (confirmed.result === 'applied' || confirmed.result === 'superseded') {
     await resolveOperation(env, operation.id, confirmed.result === 'superseded' ? 'superseded' : 'reapplied');
+    if (confirmed.result === 'applied') await announce();
     return confirmed.result === 'superseded' ? 'superseded' : 'reapplied';
   }
   await recordOperationOutcome(env, operation, 'uncertain');

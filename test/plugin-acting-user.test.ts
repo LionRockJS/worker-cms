@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
@@ -61,10 +62,10 @@ async function seedUser(id: number, credits: number, disabled = false): Promise<
 }
 
 function charge(headers: Record<string, string>): Promise<Response> {
-  return worker.fetch(new Request('http://localhost/__cms/credits/charge', {
+  return signedFetch(worker, new Request('http://localhost/__cms/credits/charge', {
     method: 'POST',
     headers: { 'x-plugin-secret': PLUGIN_SECRET, 'x-plugin-id': PLUGIN_ID, 'content-type': 'application/json', ...headers },
-    body: JSON.stringify({ key: 'send_edm', quantity: 5 }),
+    body: JSON.stringify({ key: 'send_edm', quantity: 5, charge_id: crypto.randomUUID() }),
   }));
 }
 
@@ -88,7 +89,7 @@ beforeEach(async () => {
   savedSecret = testEnv.PLUGIN_SECRET;
   savedStrict = testEnv.PLUGIN_ACTING_USER_STRICT;
   testEnv.PLUGIN_SECRET = PLUGIN_SECRET;
-  delete testEnv.PLUGIN_ACTING_USER_STRICT;
+  testEnv.PLUGIN_ACTING_USER_STRICT = 'false'; // legacy compatibility cases
   await registerPlugin();
   await seedUser(PAYER_ID, 100);
   await seedUser(OTHER_ID, 100);
@@ -131,6 +132,30 @@ describe('acting tokens', () => {
     expect(await verifyActingToken(env, await tokenFor(OTHER_ID, { sid: String(row!.id) }), binding())).toBeNull();
   });
 
+  it('H05 rejects the same acting proof after expiry or revocation', async () => {
+    const row = await env.DB.prepare(
+      "INSERT INTO sessions (user_id, refresh_token_hash, expires_at) VALUES (?, ?, datetime('now', '+1 day')) RETURNING id",
+    ).bind(PAYER_ID, crypto.randomUUID()).first<{ id: number }>();
+    const proof = { 'x-acting-user-token': await tokenFor(PAYER_ID, { sid: String(row!.id) }) };
+    expect((await charge(proof)).status).toBe(200);
+    await env.DB.prepare("UPDATE sessions SET expires_at = datetime('now', '-1 minute') WHERE id = ?").bind(row!.id).run();
+    expect((await charge(proof)).status).toBe(401);
+    await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(row!.id).run();
+    expect(await (await charge(proof)).json()).toEqual({ error: 'invalid_acting_token' });
+  });
+
+  it('H09 rejects mixed contexts and unknown service tokens before charging', async () => {
+    const service = { 'x-cms-service-token': 'unknown' };
+    for (const user of [{ 'x-acting-user-id': String(PAYER_ID) }, { 'x-acting-user-token': await tokenFor(PAYER_ID) }]) {
+      const response = await charge({ ...service, ...user });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'acting_context_conflict' });
+    }
+    const response = await charge(service);
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: 'invalid_service_token' });
+  });
+
   it('travels to the plugin inside x-cms-user', () => {
     const header = JSON.parse(pluginUserHeader({ sub: PAYER_ID, email: 'a@b.c', name: 'A', role: 'viewer' }, [], false, 'v1.token'));
     expect(header.acting_token).toBe('v1.token');
@@ -169,7 +194,7 @@ describe('payer on /__cms', () => {
 
   it('creates and copies priced pages only for a proven user', async () => {
     const post = async (path: string, body: unknown, headers: Record<string, string> = {}) => {
-      const res = await worker.fetch(new Request(`http://localhost/__cms${path}`, { method: 'POST',
+      const res = await signedFetch(worker, new Request(`http://localhost/__cms${path}`, { method: 'POST',
         headers: { 'x-plugin-secret': PLUGIN_SECRET, 'x-plugin-id': PLUGIN_ID, 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }));
       return { status: res.status, body: await res.json() as Record<string, any> };
     };
@@ -185,8 +210,10 @@ describe('payer on /__cms', () => {
     expect(made.status).toBe(201);
     expect((await getCreditBalances(env, PAYER_ID)).credit).toBe(93);
 
-    const copy = { source_page_type: 'broadcast', source_page_id: made.body.page.id, target_page_id: made.body.page.id };
-    await env.DB.prepare('UPDATE pages SET page_id = id WHERE id = ?').bind(made.body.page.id).run();
+    const folder = await post('/pages', { page_type: 'memo', name: 'Broadcast folder' }, proven);
+    expect(folder.status).toBe(201);
+    const copy = { source_page_type: 'broadcast', source_page_id: folder.body.page.id, target_page_id: folder.body.page.id };
+    await env.DB.prepare('UPDATE pages SET page_id = ? WHERE id = ?').bind(folder.body.page.id, made.body.page.id).run();
     expect(await post('/pages/duplicate', copy, bare)).toMatchObject({ status: 401, body: { error: 'acting_token_required' } });
     expect((await getCreditBalances(env, PAYER_ID)).credit).toBe(93);
     expect(await post('/pages/duplicate', copy, proven)).toMatchObject({ body: { count: 1 } });
@@ -200,7 +227,7 @@ describe('payer on /__cms', () => {
 
   it('starts monthly billing only for a proven user, and lets a scheduled report update it', async () => {
     const usage = async (quantity: number, headers: Record<string, string> = {}) => {
-      const res = await worker.fetch(new Request('http://localhost/__cms/credits/usage', { method: 'POST',
+      const res = await signedFetch(worker, new Request('http://localhost/__cms/credits/usage', { method: 'POST',
         headers: { 'x-plugin-secret': PLUGIN_SECRET, 'x-plugin-id': PLUGIN_ID, 'content-type': 'application/json', ...headers },
         body: JSON.stringify({ key: 'storage', quantity, user_id: PAYER_ID }) }));
       return { status: res.status, body: await res.json() };
@@ -224,8 +251,8 @@ describe('payer on /__cms', () => {
   it('ignores the bare header in strict mode', async () => {
     testEnv.PLUGIN_ACTING_USER_STRICT = 'true';
     const bare = await charge({ 'x-acting-user-id': String(PAYER_ID) });
-    expect(bare.status).toBe(400);
-    expect(await bare.json()).toMatchObject({ error: 'acting_user_required' });
+    expect(bare.status).toBe(401);
+    expect(await bare.json()).toMatchObject({ error: 'acting_token_required' });
     expect((await getCreditBalances(env, PAYER_ID)).credit).toBe(100);
     const verified = await charge({ 'x-acting-user-token': await tokenFor(PAYER_ID) });
     expect(verified.status).toBe(200);

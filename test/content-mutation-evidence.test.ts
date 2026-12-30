@@ -93,8 +93,8 @@ it.each(['version-ignore','version-rewrite','tag-ignore','page-rewrite','policy-
     :failure==='version-rewrite'?"AFTER INSERT ON page_versions BEGIN UPDATE page_versions SET lect='altered' WHERE uuid=NEW.uuid; END"
     :failure==='tag-ignore'?"BEFORE INSERT ON page_tags BEGIN SELECT RAISE(IGNORE); END"
     :failure==='page-rewrite'?"AFTER INSERT ON audit_events WHEN NEW.action='page.update' BEGIN UPDATE pages SET name='altered' WHERE id=9981; END"
-    :failure==='policy-rewrite'?"AFTER INSERT ON audit_events WHEN NEW.action='page.update' BEGIN INSERT INTO data_class_floors(container_kind,container_key,level) VALUES ('table','pages',2); END"
-    :"AFTER INSERT ON audit_events WHEN NEW.action='page.update' BEGIN INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('99810000-0000-4000-8000-000000000001',2); END";
+    :failure==='policy-rewrite'?"AFTER INSERT ON audit_events WHEN NEW.action='page.update' BEGIN INSERT INTO data_class_floors(container_kind,container_key,level) VALUES ('table','pages',40); END"
+    :"AFTER INSERT ON audit_events WHEN NEW.action='page.update' BEGIN INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('99810000-0000-4000-8000-000000000001',40); END";
   await env.DB.prepare(`CREATE TRIGGER ${fault} ${sql}`).run();
   expect((await call('update')).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);
 });
@@ -103,7 +103,7 @@ it.each(['create','update','clear'] as Operation[])('does not replay %s after a 
   expect(await events()).toHaveLength(1);
   const rows=await state();expect(operation==='create'?rows[0].length:operation==='clear'?rows[1].length:rows[1].length).toBe(operation==='create'?2:operation==='clear'?0:3);
 });
-it('refuses a changed UUID sensitivity floor at batch admission',async()=>{const before=await state();expect((await call('update',{DB:race(()=>env.DB.prepare('INSERT INTO page_sensitivity_floors(uuid,level) VALUES (?,2)').bind(uuid).run())})).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
+it('refuses a changed UUID sensitivity floor at batch admission',async()=>{const before=await state();expect((await call('update',{DB:race(()=>env.DB.prepare('INSERT INTO page_sensitivity_floors(uuid,level) VALUES (?,40)').bind(uuid).run())})).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 it('refuses stale history or tag memberships at batch admission',async()=>{expect((await call('clear',{DB:race(()=>env.DB.prepare("INSERT INTO page_versions(page_id,lect,action) VALUES (?,'concurrent','update')").bind(id).run())})).status).toBe(503);expect(await events()).toEqual([]);});
 it('rejects a stale version set even if a write trigger would remove the concurrent version', async () => {
   await env.DB.prepare(`CREATE TRIGGER ${fault} AFTER DELETE ON page_versions WHEN OLD.id=99811
@@ -117,6 +117,6 @@ it('rejects a stale version set even if a write trigger would remove the concurr
 it('refuses malformed classification without changing content',async()=>{await classify('table','pages','invalid');const before=await state();expect((await call('update')).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);});
 
 it('rolls back history removal if its receipt trigger changes UUID sensitivity',async()=>{
-  const before=await state();await env.DB.prepare(`CREATE TRIGGER ${fault} AFTER INSERT ON audit_events WHEN NEW.action='page.versions.delete' BEGIN INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('99810000-0000-4000-8000-000000000001',2); END`).run();
+  const before=await state();await env.DB.prepare(`CREATE TRIGGER ${fault} AFTER INSERT ON audit_events WHEN NEW.action='page.versions.delete' BEGIN INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('99810000-0000-4000-8000-000000000001',40); END`).run();
   expect((await call('clear')).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);
 });

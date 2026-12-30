@@ -9,14 +9,13 @@
 // files) afterwards and sets erased_at as the confirmation. Anything left
 // pending, because a store was unreachable, is retried by cron.
 //
-// Plugin targets cannot be looked up: a withdrawal they missed waits in the
-// uncertain operations list (operations.ts).
+// Plugin deliveries are tracked separately in publish_recipients. Purging a
+// draft never clears a plugin removal obligation.
 // ============================================================
 
 import type { Env } from '../../types';
 import { d1Adapter } from './d1';
 import { getPublishAdapters } from './index';
-import { publishedPageKeys } from './projection';
 
 /** Uuids per pass, bounded by D1's cap on bound parameters. */
 const ERASURE_CHUNK = 90;
@@ -24,16 +23,22 @@ const ERASURE_CHUNK = 90;
 /** The published database, also when it is no longer a target, and every other target that can be looked up. */
 async function lookupStores(env: Env) {
   return [
-    ...(env.PUBLISHED_DB ? [d1Adapter(env.PUBLISHED_DB, (pages) => publishedPageKeys(env, pages))] : []),
+    ...(env.PUBLISHED_DB ? [d1Adapter(env.PUBLISHED_DB)] : []),
     ...(await getPublishAdapters(env)).filter((adapter) => adapter.operationMarkers && adapter.id !== 'd1'),
   ];
 }
 
 /** Which of these pages still have a published copy. A store that cannot answer counts as holding them all. */
-export async function publishedCopies(env: Env, uuids: string[]): Promise<string[]> {
+export async function publishedCopies(env: Env, uuids: string[], includeRecipients = false): Promise<string[]> {
   if (!uuids.length) return [];
   const held = await Promise.all((await lookupStores(env)).map((store) => store.operationMarkers!('page', uuids)
     .then((markers) => [...markers.keys()], () => uuids)));
+  // A plugin has no read API. It may hold the copy even if a send timed out.
+  if (includeRecipients) {
+    const known = await env.DB.prepare(`SELECT DISTINCT page_uuid FROM publish_recipients
+      WHERE page_uuid IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(uuids)).all<{ page_uuid: string }>();
+    held.push(known.results.map(row => row.page_uuid));
+  }
   return [...new Set(held.flat())];
 }
 

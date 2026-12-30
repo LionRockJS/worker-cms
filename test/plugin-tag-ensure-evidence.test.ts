@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it } from 'vitest';
@@ -16,14 +17,14 @@ beforeEach(async()=>{
  await env.DB.prepare("INSERT INTO tags(id,uuid,name,slug,taxonomy_slug,lect,created_at,updated_at) VALUES (31031,'existing-tag-uuid','Existing Private Name','old-private-slug','special','{\"private\":\"stored body\"}','2000-01-01','2000-01-01')").run();
  clearManifestCache();__clearInjectedFetchers();__injectPluginFetcher(url,{fetch:async(input:RequestInfo|URL)=>{
   const href=typeof input==='string'?input:input instanceof URL?input.href:input.url;
-  if(new URL(href).pathname==='/__plugin/manifest')return Response.json({id:pluginId,name:'Private Manifest',version:'1',contentTypes:{blueprint:{guest:['name']},writeTypes:['article','*']}});
+  if(new URL(href).pathname==='/__plugin/manifest')return Response.json({id:pluginId,name:'Private Manifest',version:'1', trustLevel: 'trusted-ui',contentTypes:{blueprint:{guest:['name']},writeTypes:['article','*']}});
   return Response.json({ok:true});
  }} as Fetcher);
 });
 afterEach(async()=>{for(const name of [fault,`${fault}_second`])await env.DB.prepare(`DROP TRIGGER IF EXISTS ${name}`).run();clearManifestCache();__clearInjectedFetchers();});
 function input(){return {tags:[{taxonomy:'special',name:'New Private Name'},{taxonomy:'special',name:'Existing Private Name'},{taxonomy:'special',name:'New Private Name'},{taxonomy:'unknown',name:'Private Invalid'},{taxonomy:'special',name:''}]};}
 async function call(overrides:Partial<Env>={},body:unknown=input(),headers:Record<string,string>={}){
- requestNumber++;const ctx=createExecutionContext();const response=await worker.fetch(new Request('https://cms.example.com/__cms/tags/ensure',{method:'POST',headers:{'content-type':'application/json','x-plugin-id':pluginId,'x-plugin-secret':secret,'CF-Ray':`tag-request-${requestNumber}`,'CF-Connecting-IP':`10.111.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`,...headers},body:JSON.stringify(body)}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
+ requestNumber++;const ctx=createExecutionContext();const response=await signedFetch(worker, new Request('https://cms.example.com/__cms/tags/ensure',{method:'POST',headers:{'content-type':'application/json','x-plugin-id':pluginId,'x-plugin-secret':secret,'CF-Ray':`tag-request-${requestNumber}`,'CF-Connecting-IP':`10.111.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`,...headers},body:JSON.stringify(body)}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
 }
 async function events(action='tag.create'){return(await env.DB.prepare('SELECT * FROM audit_events WHERE action=? ORDER BY seq').bind(action).all()).results;}
 async function state(){return(await env.DB.prepare('SELECT * FROM tags ORDER BY id').all()).results;}
@@ -52,7 +53,7 @@ it.each(['secret','enabled','pin','grant','policy','taxonomy','existing name','e
 it('keeps committed tags and exact evidence after a lost acknowledgment without replay',async()=>{expect((await call({DB:race(async()=>{},true)})).status).toBe(503);expect(await state()).toHaveLength(2);expect(await events()).toHaveLength(1);expect(await events('tag.ensure.batch')).toHaveLength(1);expect(JSON.parse(String((await events('tag.ensure.result'))[0].detail))).toMatchObject({commit_state:'unknown'});});
 it('records reuse without claiming another creation on repeat requests',async()=>{expect((await call()).status).toBe(200);const before=await state();expect((await call()).status).toBe(200);expect(await state()).toEqual(before);expect(await events()).toHaveLength(1);expect(await events('tag.ensure')).toHaveLength(3);});
 it('deduplicates exact pairs while keeping normalized slug collisions distinct',async()=>{const response=await call({}, {tags:[{taxonomy:'special',name:'A!'},{taxonomy:'special',name:'A?'},{taxonomy:'other',name:'A!'}]});expect(response.status).toBe(200);const tags=(await state()).filter(t=>t.id!==31031);expect(tags.map(t=>t.slug)).toEqual(['special-a','special-a-2','other-a']);expect(await events()).toHaveLength(3);});
-it('selects the lowest stable identity when legacy duplicate names already exist',async()=>{await env.DB.prepare("INSERT INTO tags(id,name,slug,taxonomy_slug) VALUES (31032,'Existing Private Name','duplicate-name','special')").run();const response=await call({}, {tags:[{taxonomy:'special',name:'Existing Private Name'}]});expect(response.status).toBe(200);expect(await response.json()).toEqual({tags:[{taxonomy:'special',name:'Existing Private Name',id:31031}],errors:[]});expect(await events()).toEqual([]);});
+it('selects the lowest stable identity when legacy duplicate names already exist',async()=>{await env.DB.prepare("INSERT INTO tags(id,name,slug,taxonomy_slug) VALUES (31032,'Existing Private Name','duplicate-name','special')").run();const response=await call({}, {tags:[{taxonomy:'special',name:'Existing Private Name'}]});expect(response.status).toBe(200);expect(await response.json()).toEqual({tags:[{taxonomy:'special',name:'Existing Private Name',id:31031,uuid:'existing-tag-uuid'}],errors:[]});expect(await events()).toEqual([]);});
 it('refuses ignored tag creation',async()=>{const before=await state();await env.DB.prepare(`CREATE TRIGGER ${fault} BEFORE INSERT ON tags BEGIN SELECT RAISE(IGNORE); END`).run();expect((await call()).status).toBe(503);expect(await state()).toEqual(before);});
 it.each(['new tag','reused tag','taxonomy','earlier receipt'])('rechecks %s after later receipt triggers',async target=>{
  const before=await state();const sql=target==='new tag'?"UPDATE tags SET name='rewritten' WHERE id<>31031":target==='reused tag'?"UPDATE tags SET lect='{}' WHERE id=31031":target==='taxonomy'?"UPDATE taxonomies SET name='rewritten' WHERE slug='special'":"UPDATE audit_events SET outcome='denied' WHERE action='tag.create'";

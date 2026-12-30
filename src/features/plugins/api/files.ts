@@ -18,9 +18,13 @@ import { auditReads, auditUnavailable } from '../../../core/compliance/audit/acc
 import type { PendingRead } from '../../../core/compliance/audit/types';
 import { inventoried } from '../../../core/compliance/regulated/profile';
 import { actingUserId } from './create';
+import { serviceGrant } from '../service-grant';
+import { currentActingUser } from '../acting-user';
+import { beginFileDeletion, registrationScope } from '../operation-receipts';
+import { timingSafeEqualStr } from '../../../core/http/crypto';
 import { maxUploadBytes } from '../../../core/http/body-limit';
 import { scanUpload } from '../../../core/security/upload-scan';
-import { classFor, strongestClass } from '../../../core/compliance/classification/model';
+import { classFor, isDataClass, strongestClass } from '../../../core/compliance/classification/model';
 import { classificationPolicyFailureSql } from '../../../core/compliance/classification/guards';
 import { writeBackgroundAuditRows } from '../../../core/compliance/audit/writers';
 import { mutationRow } from '../../../core/compliance/audit/envelope';
@@ -44,6 +48,20 @@ function denied(c: FilesContext): Response {
 
 function notApproved(c: FilesContext): Response {
   return c.json({ error: 'file_storage_not_approved' }, 403, NO_STORE);
+}
+
+/** Null while another upload or deletion of the key is running. An interrupted
+ * one gives the key back when its lease expires. */
+async function leaseFile(env: Env, key: string): Promise<(() => Promise<void>) | null> {
+  const owner = crypto.randomUUID();
+  const claim = await env.DB.prepare(`INSERT INTO plugin_file_leases (file_key, owner, expires)
+    VALUES (?, ?, unixepoch()+300) ON CONFLICT(file_key) DO UPDATE SET
+    owner=excluded.owner, expires=excluded.expires WHERE expires<=unixepoch() RETURNING owner`).bind(key, owner).first();
+  if (!claim) return null;
+  return async () => {
+    await env.DB.prepare('DELETE FROM plugin_file_leases WHERE file_key=? AND owner=?').bind(key, owner).run()
+      .catch(() => console.error('A file lease was not released and will expire'));
+  };
 }
 
 function normalizePath(raw: string, allowTrailingSlash = false): string | null {
@@ -79,7 +97,7 @@ function objectHeaders(object: R2Object): Headers {
   headers.set('cache-control', 'no-store');
   headers.set('etag', object.httpEtag);
   const stored = object.customMetadata?.cmsClassification;
-  if (stored === 'pii' || stored === 'phi') includeClassification(stored);
+  if (isDataClass(stored)) includeClassification(stored);
   labelFile(headers, object.key);
   return headers;
 }
@@ -127,6 +145,53 @@ function listOptions(
     limit: parsedLimit,
     ...(cursor ? { cursor } : {}),
   };
+}
+
+async function signFileCursor(
+  secret: string,
+  binding: { pluginId: string; prefix: string; delimiter: string; limit: number; prefixes: string[] },
+  rawCursor: string,
+): Promise<string> {
+  const payload = btoa(JSON.stringify({ c: rawCursor })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(`files-cursor:${secret}`),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const input = JSON.stringify([binding.pluginId, binding.prefix, binding.delimiter, binding.limit, [...binding.prefixes].sort(), payload]);
+  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(input));
+  const sig = btoa(String.fromCharCode(...new Uint8Array(mac))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `v1.${payload}.${sig}`;
+}
+
+async function verifyFileCursor(
+  secret: string,
+  binding: { pluginId: string; prefix: string; delimiter: string; limit: number; prefixes: string[] },
+  token: string,
+): Promise<string | null> {
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== 'v1' || !parts[1] || !parts[2]) return null;
+  const [, payload, sig] = parts;
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(`files-cursor:${secret}`),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const input = JSON.stringify([binding.pluginId, binding.prefix, binding.delimiter, binding.limit, [...binding.prefixes].sort(), payload]);
+  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(input));
+  const expected = btoa(String.fromCharCode(...new Uint8Array(mac))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  if (!timingSafeEqualStr(sig, expected)) return null;
+  try {
+    const padded = payload.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (payload.length % 4)) % 4);
+    const parsed = JSON.parse(atob(padded)) as { c?: unknown };
+    return typeof parsed.c === 'string' && parsed.c ? parsed.c : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Classify every returned key (including nested delimiter prefixes), grouped
@@ -198,11 +263,31 @@ filesApiRoutes.get('/files', async (c) => {
 
   const options = listOptions(c, access.prefixes);
   if (options instanceof Response) return options;
-  const listed = await access.bucket.list(options);
+  const cursorSecret = c.env.JWT_SECRET || access.auth.plugin.apiSecret || '';
+  const cursorBinding = {
+    pluginId: registrationScope(c.env, access.auth),
+    prefix: options.prefix,
+    delimiter: options.delimiter ?? '',
+    limit: options.limit,
+    prefixes: access.prefixes,
+  };
+  let resolvedCursor: string | undefined;
+  if (options.cursor !== undefined) {
+    const verified = await verifyFileCursor(cursorSecret, cursorBinding, options.cursor);
+    if (!verified) return c.json({ error: 'invalid_cursor' }, 400, NO_STORE);
+    resolvedCursor = verified;
+  }
+  const listed = await access.bucket.list({
+    ...options,
+    ...(resolvedCursor ? { cursor: resolvedCursor } : { cursor: undefined }),
+  });
   const refused = await auditFiles(c, access.auth.pluginId, 'media.list', [
     ...listed.objects.map((object) => object.key), ...listed.delimitedPrefixes,
   ]);
   if (refused) return refused;
+  const nextCursor = listed.truncated && listed.cursor
+    ? await signFileCursor(cursorSecret, cursorBinding, listed.cursor)
+    : null;
   return c.json({
     objects: listed.objects.map((object) => ({
       key: object.key,
@@ -214,7 +299,7 @@ filesApiRoutes.get('/files', async (c) => {
     })),
     delimited_prefixes: listed.delimitedPrefixes,
     truncated: listed.truncated,
-    ...(listed.truncated ? { cursor: listed.cursor } : {}),
+    cursor: nextCursor,
   }, 200, NO_STORE);
 });
 
@@ -245,12 +330,15 @@ filesApiRoutes.put('/files', async (c) => {
   if (scan === 'unavailable') return c.json({ error: 'file_scan_unavailable' }, 503, NO_STORE);
   if (scan === 'rejected') return c.json({ error: 'file_scan_rejected' }, 422, NO_STORE);
 
+  const acting = currentActingUser(c);
+  const job = serviceGrant(c)?.job;
   const operationId = crypto.randomUUID();
   const record = (phase: 'intent' | 'outcome', outcome: 'success' | 'denied' | 'error', result: string) =>
     writeBackgroundAuditRows(c.env, [mutationRow({
       action: `media.plugin-upload-${phase}`, entityType: 'media', entityId: operationId, outcome,
       detail: { result, scan, size: bytes.byteLength, classification_policy_version: policy.version },
-    }, dataClass)], { userId: null, roles: null, sessionSid: null, via: pluginId }, true);
+    }, dataClass)], { userId: acting?.verified ? String(acting.id) : null, roles: null, sessionSid: null,
+      via: job ? `plugin:${pluginId}:job:${job}` : pluginId }, true);
   try {
     await record('intent', 'success', 'requested');
   } catch {
@@ -266,6 +354,11 @@ filesApiRoutes.put('/files', async (c) => {
   } catch {
     return auditUnavailable(c);
   }
+  const release = await leaseFile(c.env, key).catch(() => null);
+  if (!release) {
+    await record('outcome', 'error', 'busy').catch(() => {});
+    return c.json({ error: 'file_busy' }, 503, { ...NO_STORE, 'retry-after': '5' });
+  }
   try {
     await access.bucket.put(key, bytes, {
       customMetadata: { cmsPrivate: '1', cmsUploadId: operationId, ...(dataClass !== 'none' ? { cmsClassification: dataClass } : {}) },
@@ -274,6 +367,8 @@ filesApiRoutes.put('/files', async (c) => {
   } catch {
     await record('outcome', 'error', 'uncertain').catch(() => {});
     return c.json({ error: 'file_upload_unconfirmed', operation_id: operationId }, 503, NO_STORE);
+  } finally {
+    await release();
   }
   try {
     await record('outcome', 'success', 'stored');
@@ -281,4 +376,71 @@ filesApiRoutes.put('/files', async (c) => {
     return c.json({ error: 'file_upload_unconfirmed', operation_id: operationId }, 503, NO_STORE);
   }
   return c.json({ ok: true, key, size: bytes.byteLength }, 200, NO_STORE);
+});
+
+filesApiRoutes.delete('/files', async (c) => {
+  if (regulatedWritesBlocked(c.env)) return c.json({ error: 'regulated_writes_unavailable' }, 503, NO_STORE);
+  const access = await authenticateFiles(c);
+  if (access instanceof Response) return access;
+
+  const acting = currentActingUser(c);
+  const job = serviceGrant(c)?.job;
+  if (!job && !acting?.verified) return c.json({ error: 'acting_token_required' }, 401, NO_STORE);
+
+  const key = validateKey(c.req.query('key') || '', access.prefixes);
+  if (!key) return c.json({ error: 'invalid_key' }, 400, NO_STORE);
+
+  const policy = await resolveDataClasses(c.env, true);
+  if (!policy.ok || !inventoried(c.env, 'media_prefix', key)) return auditUnavailable(c);
+  const { pluginId } = access.auth;
+  const dataClass = strongestClass([classFor(policy, 'media_prefix', key), classFor(policy, 'plugin', pluginId)]);
+  const url = new URL(c.req.url);
+  const receipt = await beginFileDeletion({
+    env: c.env,
+    auth: access.auth,
+    operationId: c.req.header('x-cms-operation-id'),
+    actorKey: job ? `job:${job}` : `user:${acting!.id}`,
+    method: 'DELETE',
+    path: url.pathname,
+    query: url.search,
+    bodyBytes: await c.req.arrayBuffer(),
+  }, key, (await access.bucket.head(key))?.version ?? null);
+  if (receipt.kind === 'response') return receipt.response;
+
+  const record = (action: string, outcome: 'success' | 'error' | 'denied') =>
+    writeBackgroundAuditRows(c.env, [mutationRow({
+      action, entityType: 'media', entityId: receipt.operationId, outcome,
+      detail: { key, classification_policy_version: policy.version },
+    }, dataClass)], { userId: acting ? String(acting.id) : null, roles: null, sessionSid: null,
+      via: job ? `plugin:${pluginId}:job:${job}` : pluginId }, true);
+  // Only a finished deletion is final. Every other answer leaves the operation
+  // open, so a retry with the same id resumes it against the same generation.
+  const release = await leaseFile(c.env, key).catch(() => null);
+  if (!release) return c.json({ error: 'operation_in_progress' }, 409, NO_STORE);
+  try {
+    try {
+      await record('media.plugin-delete-intent', 'success');
+      const current = await authenticateFiles(c);
+      const changed = await c.env.DB.prepare(`SELECT 1 WHERE ${classificationPolicyFailureSql(policy)}`).first();
+      if (current instanceof Response || !isAllowedPath(key, current.prefixes) || changed || regulatedWritesBlocked(c.env)) {
+        await record('media.plugin-delete', 'denied');
+        return c.json({ error: 'forbidden' }, 403, NO_STORE);
+      }
+    } catch {
+      return c.json({ error: 'file_delete_withheld' }, 503, NO_STORE);
+    }
+    try {
+      // A different version is a later upload: the bound object is already gone.
+      if (receipt.generation !== null && (await access.bucket.head(key))?.version === receipt.generation) {
+        await access.bucket.delete(key);
+        if ((await access.bucket.head(key))?.version === receipt.generation) throw new Error('File deletion unconfirmed');
+      }
+      await record('media.plugin-delete', 'success');
+      return await receipt.commit(200, { ok: true, key });
+    } catch {
+      return c.json({ error: 'file_delete_unconfirmed', operation_id: receipt.operationId }, 503, NO_STORE);
+    }
+  } finally {
+    await release();
+  }
 });

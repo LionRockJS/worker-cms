@@ -1,6 +1,6 @@
-# Field encryption for PII and PHI
+# Field encryption for PII, SPI and PHI
 
-Selected values inside a page's `lect` are encrypted at rest. A page type declares which of its fields are personal (PII) or health (PHI) data. From then on, every way a page is written stores those values sealed, every way it is read opens them for people allowed to see them, and search, publication, backfill, key rotation and erasure all work on the sealed form.
+Selected values inside a page's `lect` are encrypted at rest. A page type declares which of its fields are personal (PII), sensitive personal (SPI, such as an identity document number, religion or bank account) or health (PHI) data. From then on, every way a page is written stores those values sealed, every way it is read opens them for people allowed to see them, and search, publication, backfill, key rotation and erasure all work on the sealed form.
 
 This page is the reference for operators and assessors. The design was built in seven commits on 30 November and 1 December 2026: `7dbe9ce`, `ff42bd2`, `49fb6ca`, `aa189b2`, `b8ee7b2`, `94ed442` and `6a1d61b`. Code lives in [`src/core/compliance/field-crypto/`](../src/core/compliance/field-crypto/), [`src/core/search/blind-index.ts`](../src/core/search/blind-index.ts), [`src/core/pages/sealed-field-sweep.ts`](../src/core/pages/sealed-field-sweep.ts) and [`src/core/pages/sealed-erasure.ts`](../src/core/pages/sealed-erasure.ts).
 
@@ -10,7 +10,7 @@ Nothing is encrypted until a page type declares fields. A deployment with no dec
 
 Declarations live in `cmsConfig.sensitiveFields` ([cms-config.ts](../src/cms-config.ts)), or in a plugin manifest under `contentTypes.sensitiveFields` for page types whose blueprint that plugin owns. The deployment's declaration of a type wins over a plugin's. The database config layer cannot declare or remove one: what is encrypted is a reviewed code or manifest change, not an admin edit.
 
-The CMS keeps its own copy of a plugin's declarations in `plugin_type_rules` ([type-rules.ts](../src/features/plugins/type-rules.ts)). They keep applying while the plugin is unreachable or disabled. A plugin can add a label or make one stricter at any time. A label it removes or weakens (`phi` to `pii`, or `strip` to `ciphertext`) stays in force until an administrator approves the change under Admin → Plugins → Page types.
+The CMS keeps its own copy of a plugin's declarations in `plugin_type_rules` ([type-rules.ts](../src/features/plugins/type-rules.ts)). They keep applying while the plugin is unreachable or disabled. A plugin can add a label or make one stricter at any time. A label it removes or weakens (`phi` to `spi` or `pii`, `spi` to `pii`, or `strip` to `ciphertext`) stays in force until an administrator approves the change under Admin → Plugins → Page types.
 
 ```ts
 sensitiveFields: {
@@ -20,7 +20,7 @@ sensitiveFields: {
       name:  { class: 'pii', search: 'ngram', kind: 'name' },
       email: { class: 'pii', search: 'exact+ngram', kind: 'email' },
       phone: { class: 'pii', search: 'exact', kind: 'phone' },
-      'items[*].id_no': { class: 'phi', search: 'exact', kind: 'id' },
+      'items[*].id_no': { class: 'spi', search: 'exact', kind: 'id' },
       diagnosis: { class: 'phi' },         // search defaults to 'none'
     },
   },
@@ -29,12 +29,12 @@ sensitiveFields: {
 
 | Setting | Values | Meaning |
 |---|---|---|
-| `class` | `pii`, `phi` | PHI allows only `exact` or `none` search, and is never published |
+| `class` | `pii`, `spi`, `phi` | SPI and PHI allow only `exact` or `none` search, and are never published. `confidential` classifies page types and other containers, not fields |
 | `search` | `none`, `exact`, `ngram`, `exact+ngram` | How the blind index covers the field |
 | `kind` | `text`, `name`, `email`, `phone`, `id` | How values are normalized for search |
 | `publish` | `strip`, `ciphertext` | Per page type. See [Publication](#publication) |
 
-Field keys are lect paths. `[*]` walks an item array. A field holding a language map (`name.en`, `name.zh-hant`) has each language sealed separately. Fields starting with `_` are system fields and cannot be declared. An invalid deployment declaration stops writes rather than storing a value in clear. A plugin manifest with an invalid declaration is rejected.
+Field keys are lect paths. `[*]` walks an item array. `contact__email` and `contact.email` name the same field, in either stored form, but keep the spelling of a field that is already sealed. A field holding a language map (`name.en`, `name.zh-hant`) has each language sealed separately. Fields starting with `_` are system fields and cannot be declared. An invalid deployment declaration stops writes rather than storing a value in clear. A plugin manifest with an invalid declaration is rejected.
 
 ## Keys
 
@@ -61,7 +61,7 @@ Set it with `wrangler secret put PII_KEYRING`, and `PII_PUBLISH_KEK` the same wa
 
 In regulated mode, startup fails if any field is declared and `PII_KEYRING` is missing or invalid, if a `ciphertext` type exists without `PII_PUBLISH_KEK`, or if a declaring page type is classified less strictly than its strongest field.
 
-Declaring a field also classifies its page type. Each cron tick, before the regulated-readiness check, a page type classified below its strongest field is raised to that class: unclassified becomes `pii`, and `pii` becomes `phi` once a `phi` field is declared. The raise is an ordinary `data_classes` row, written with a `data_class.set` audit event attributed to `system:sensitive-field-classes`. It sets a floor like any other classification, so removing the declaration later does not lower the class. See [`sensitive-field-classes.ts`](../src/core/compliance/evidence/classification/sensitive-field-classes.ts).
+Declaring a field also classifies its page type. Each cron tick, before the regulated-readiness check, a page type classified below its strongest field is raised to that class: unclassified becomes `pii`, and a lower class becomes `spi` or `phi` once such a field is declared. The raise is an ordinary `data_classes` row, written with a `data_class.set` audit event attributed to `system:sensitive-field-classes`. It sets a floor like any other classification, so removing the declaration later does not lower the class. See [`sensitive-field-classes.ts`](../src/core/compliance/evidence/classification/sensitive-field-classes.ts).
 
 ## The sealed value
 
@@ -85,7 +85,7 @@ enc:1:<page key version>:<base64url(iv ‖ ciphertext ‖ tag)>
 | Plugin API create, update, duplicate | The host seals complete replacements and preserves echoed masks on update. A duplicate is re-sealed under the new page's own key |
 | Submission ingest, publish pull | The draft copy is sealed |
 | Admin read and edit views, version previews and diffs | Opened for `pii:reveal`, else shown as `***`. Opening is recorded as a `page.pii-reveal` read |
-| Plugin API responses | Masked as `***` even for page-type owners, unless an admin approved `reveal:<type>` for the plugin. Then `pii` fields are opened when no user is named, or when the signed-in user holds `pii:reveal`. `phi` fields always stay masked. Opening is recorded as a `page.pii-reveal` read |
+| Plugin API responses | Masked as `***` even for page-type owners, unless an admin approved `reveal:<type>` for the plugin. Then `pii` fields are opened when no user is named, or when the signed-in user holds `pii:reveal`. `spi` fields are opened only for such a signed-in user, never for a background task. `phi` fields always stay masked. Opening is recorded as a `page.pii-reveal` read |
 | Find and replace | Never edits a sealed value |
 
 If `PII_KEYRING` is missing when a declared type is written, the write fails with 503 and nothing is stored.
@@ -111,7 +111,7 @@ Declared fields with `search` other than `none` are indexed in `DB.page_blind_to
 |---|---|
 | `strip` (default) | Declared fields are removed from the published lect, R2 snapshots and plugin publish targets |
 | `ciphertext` | PII fields are published sealed. The D1 target writes the page's live keys, re-wrapped under `PII_PUBLISH_KEK`, to `PUBLISHED_DB.published_page_keys` with the page, and removes them on unpublish. R2 and plugin targets never receive keys |
-| Either | PHI fields are always stripped |
+| Either | SPI and PHI fields are always stripped |
 
 The same projection feeds the dashboard's draft/live comparison, so drift badges stay correct. Publishing ciphertext without the publish root fails rather than going out without keys.
 
@@ -162,7 +162,7 @@ After erasure, every sealed value of those pages can no longer be opened: drafts
 - **Plaintext before declaration** stays in Time Travel the same way, until the window passes after the sweep sealed it.
 - **Exports** (`wrangler d1 export`) contain sealed values and wrapped page keys, but not `PII_KEYRING`. An export opens only with the keyring. Keep the two apart.
 - **The admin advanced search sends terms in the URL** (GET). Terms on sealed fields can therefore reach browser history and request logs. The erasure screen does not have this problem.
-- **The index leaks some shape.** Tokens reveal how many grams a value has and which pages share a gram, but not the grams themselves. Truncated tokens and per-field keys limit linking. PHI fields allow exact search only.
+- **The index leaks some shape.** Tokens reveal how many grams a value has and which pages share a gram, but not the grams themselves. Truncated tokens and per-field keys limit linking. SPI and PHI fields allow exact search only.
 - **Retyping a page** to a type that declares nothing leaves its old values sealed and shown as stored. Changing a declaration on purpose is a migration.
 - **A plugin's declarations disappear when the plugin is disabled.** New writes to its types are then stored in clear until it returns. Values already sealed stay sealed.
 - **Switching a type from `strip` to `ciphertext`** does not restore stripped values on live pages. They return when each page is next published.

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { signJWT } from './auth-fixtures';
 import { verifyJWT } from '../src/core/auth/sessions/jwt';
 
-it('closes a live socket before delivering a snapshot after its page becomes PHI', async () => {
+it.each(['spi', 'phi', 'confidential'])('closes a live socket before delivering a snapshot after its page becomes %s, unless only confidential', async (dataClass) => {
   const id = 72071;
   await env.DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (?, 'sync-policy-test', 'Test', 'sync-policy-test', 'sync_policy', '{}')").bind(id).run();
   const exp = Math.floor(Date.now() / 1000) + 900;
@@ -18,7 +18,12 @@ it('closes a live socket before delivering a snapshot after its page becomes PHI
   let messages = 0;
   ws.addEventListener('message', () => { messages++; });
   try {
-    await env.DB.prepare("INSERT INTO data_classes (container_kind, container_key, class) VALUES ('page_type', 'sync_policy', 'phi')").run();
+    await env.DB.prepare("INSERT INTO data_classes (container_kind, container_key, class) VALUES ('page_type', 'sync_policy', ?)").bind(dataClass).run();
+    if (dataClass === 'confidential') {
+      ws.send(JSON.stringify({ type: 'sync' }));
+      await expect.poll(() => messages, { timeout: 2000 }).toBeGreaterThan(0);
+      return;
+    }
     const closed = new Promise<number>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('socket did not close')), 2000);
       ws.addEventListener('close', (event: CloseEvent) => { clearTimeout(timer); resolve(event.code); }, { once: true });
@@ -29,6 +34,8 @@ it('closes a live socket before delivering a snapshot after its page becomes PHI
   } finally {
     ws.close();
     await env.DB.prepare("DELETE FROM data_classes WHERE container_key = 'sync_policy'").run();
+    await env.DB.prepare("DELETE FROM data_class_floors WHERE container_key = 'sync_policy'").run();
+    await env.DB.prepare("DELETE FROM page_sensitivity_floors WHERE uuid = 'sync-policy-test'").run();
     await env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id).run();
   }
 });

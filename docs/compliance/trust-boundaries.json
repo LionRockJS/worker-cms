@@ -59,7 +59,7 @@
       "direction": "inbound",
       "counterpart": "Signed-in staff browsers, and feature routers mounted under /admin",
       "trust": "A valid, unrevoked access token whose account and role are re-read on every request, then a capability check per route.",
-      "data": ["all CMS content, including PII/PHI", "configuration"],
+      "data": ["all CMS content, including PII, SPI and PHI", "configuration"],
       "entries": ["route /admin"],
       "guards": [
         { "file": "src/routes/admin/index.ts", "contains": "adminRoutes.use('*', authMiddleware)" },
@@ -144,6 +144,21 @@
       ],
       "tests": [
         { "file": "test/security-hardening.test.ts", "title": "rejects a WebSocket handshake from a sibling origin" }
+      ]
+    },
+    {
+      "id": "TB-11",
+      "name": "Signed plugin writes",
+      "direction": "inbound",
+      "counterpart": "Plugin requests relayed to the CmsReplay Durable Object",
+      "trust": "The receiver verifies the signature and time before claiming a request ID.",
+      "data": ["request UUIDs"],
+      "entries": ["durable-object CmsReplay"],
+      "guards": [
+        { "file": "src/core/security/plugin-signing.ts", "contains": "INSERT OR IGNORE INTO seen" }
+      ],
+      "tests": [
+        { "file": "test/plugin-signing.test.ts", "title": "accepts each signed write exactly once across concurrent deliveries" }
       ]
     },
     {
@@ -306,15 +321,15 @@
       "name": "Publication to the public copy",
       "direction": "data-flow",
       "counterpart": "Public sites reading PUBLISHED_DB and publish targets",
-      "trust": "Only the publication projection leaves: declared and PHI fields are stripped unless a type publishes ciphertext, and approvals apply where required.",
+      "trust": "Only the publication projection leaves: private fields, ciphertext and page keys are withheld, and approvals apply where required.",
       "data": ["published page content"],
       "entries": [],
       "guards": [
         { "file": "src/features/publish/projection.ts", "contains": "export function projectLect" }
       ],
       "tests": [
-        { "file": "test/field-crypto-publish.test.ts", "title": "strips declared fields, keeps ciphertext only for PII of a ciphertext type, and leaves other types untouched" },
-        { "file": "test/field-crypto-publish.test.ts", "title": "refuses to publish ciphertext without the publish root" },
+        { "file": "test/field-crypto-publish.test.ts", "title": "strips declared fields, rejects legacy ciphertext publication, and leaves other types untouched" },
+        { "file": "test/field-crypto-publish.test.ts", "title": "publishes only public fields without a publish root" },
         { "file": "test/publish.test.ts", "title": "drop-mode strips secrets from event pages; unowned rules are ignored" }
       ]
     }

@@ -3,7 +3,7 @@ import { pageAccessGuard, pageAccessFilter } from '../../core/auth/access/page-a
 import { contextActor } from '../../core/compliance/audit/envelope';
 import { mutationAuditEvidence } from '../../core/compliance/audit/receipts';
 import { guard, json, snapshot } from '../../core/db/bounded-mutation';
-import { classFor, strongestClass } from '../../core/compliance/classification/model';
+import { classAtLevel, classFor, classLevel, isClassLevel, strongestClass } from '../../core/compliance/classification/model';
 import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import { pinSensitivityStatement } from '../../core/compliance/classification/sensitivity-floors';
 import { abortIf } from '../../core/db/transaction-guard';
@@ -17,9 +17,9 @@ import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields'
 import { reindexAfterWrite } from '../../core/search/blind-index';
 
 const pageFields = ['uuid', 'created_at', 'updated_at', 'name', 'slug', 'weight', 'start', 'end', 'timezone',
-  'page_type', 'lect', 'page_id', 'creator', 'editors'] as const;
+  'page_type', 'lect', 'page_id', 'parent_uuid', 'creator', 'editors'] as const;
 const draftPageId = '(SELECT id FROM pages WHERE uuid = ?)';
-type PublishedLink = Pick<PageTag, 'uuid' | 'tag_id'> & { weight: number | null; taxonomy_slug: string | null };
+type PublishedLink = Pick<PageTag, 'uuid'> & { tag_uuid: string | null; weight: number | null; taxonomy_slug: string | null };
 
 type PullResult = { page: Page; created: true } | { page: Pick<Page, 'id'>; created: false };
 
@@ -47,19 +47,20 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
   }
 
   // Capture links and their taxonomy provenance in the same source snapshot.
-  const source = await publishedDb.prepare(`SELECT p.*, (SELECT json_group_array(json_object(
-    'uuid', link.uuid, 'tag_id', link.tag_id, 'weight', link.weight, 'taxonomy_slug',
+  const source = await publishedDb.prepare(`SELECT p.*, COALESCE(p.parent_uuid,
+    (SELECT parent.uuid FROM pages parent WHERE parent.id = p.page_id)) AS known_parent, (SELECT json_group_array(json_object(
+    'uuid', link.uuid, 'tag_uuid', t.uuid, 'weight', link.weight, 'taxonomy_slug',
     CASE WHEN t.id IS NULL THEN NULL ELSE COALESCE(t.taxonomy_slug, 'default') END))
     FROM (SELECT uuid, tag_id, weight FROM page_tags WHERE page_id = p.id ORDER BY weight, id LIMIT 5001) link
     LEFT JOIN tags t ON t.id = link.tag_id) AS links_json FROM pages p WHERE p.uuid = ?`)
-    .bind(uuid).first<Page & { links_json: string }>();
+    .bind(uuid).first<Page & { links_json: string; known_parent: string | null }>();
   if (!source) return null;
   // A published copy may hold declared values in clear (published before they
   // were declared) or sealed for this same page; either way the draft stores
   // them sealed.
   source.lect = await (await LectFieldCrypto.forEnv(env)).seal({ pageType: source.page_type, pageUuid: uuid, lect: source.lect });
   const links = JSON.parse(source.links_json) as PublishedLink[];
-  if (links.length > 5000 || links.some(link => !Number.isSafeInteger(link.tag_id))) throw new Error('Published links require review');
+  if (links.length > 5000) throw new Error('Published links require review');
   const taxonomySlugs = links.every(link => link.taxonomy_slug)
     ? [...new Set(links.map(link => link.taxonomy_slug!))] : undefined;
   const reads = await liveSourceReads(env, { id: 'd1' }, [
@@ -67,30 +68,37 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
   ], actor, 'page.pull-read');
   const evidence = await auditBackgroundReads(env, reads, actor, { exact: true });
 
-  const tagArgs = [json([...new Set(links.map(link => link.tag_id))])];
-  const tagWhere = 'id IN (SELECT value FROM json_each(?))';
-  const tagFields = ['id', 'taxonomy_slug'];
+  const tagArgs = [json([...new Set(links.map(link => link.tag_uuid))])];
+  const tagWhere = 'uuid IN (SELECT value FROM json_each(?))';
+  const tagFields = ['id', 'uuid', 'taxonomy_slug'];
   const parentFields = ['id', 'uuid'];
+  const parentWhere = 'uuid = ? AND uuid <> ?';
+  const parentArgs = [source.known_parent, uuid];
   const [tags, parent, floors] = await Promise.all([
-    snapshot<{ id: number; taxonomy_slug: string | null }>(c, 'tags', tagFields, tagWhere, tagArgs),
-    snapshot<{ id: number; uuid: string }>(c, 'pages', parentFields, 'id = ? AND uuid <> ?', [source.page_id, uuid]),
+    snapshot<{ id: number; uuid: string; taxonomy_slug: string | null }>(c, 'tags', tagFields, tagWhere, tagArgs),
+    snapshot<{ id: number; uuid: string }>(c, 'pages', parentFields, parentWhere, parentArgs),
     snapshot<{ level: number }>(c, 'page_sensitivity_floors', ['level'], 'uuid = ?', [uuid]),
   ]);
   const retained = floors[0]?.level;
-  if (retained !== undefined && retained !== 1 && retained !== 2) throw new Error('Invalid draft sensitivity floor');
+  if (retained !== undefined && !isClassLevel(retained)) throw new Error('Invalid draft sensitivity floor');
   const pageClass = strongestClass([
     ...evidence.map(row => row.dataClass),
     classFor(policy, 'page_type', source.page_type ?? 'default'),
     ...tags.map(tag => classFor(policy, 'taxonomy', tag.taxonomy_slug ?? 'default')),
-    retained === 2 ? 'phi' : retained === 1 ? 'pii' : 'none',
+    classAtLevel(retained),
   ]);
   const receiptClass = strongestClass([pageClass, ...['pages', 'page_versions', 'page_tags', 'tags',
     'taxonomies', 'page_sensitivity_floors', 'audit_events'].map(table => classFor(policy, 'table', table))]);
 
   const parentId = parent[0]?.id ?? null;
-  const draft = { ...source, page_id: parentId };
+  const draft = { ...source, page_id: parentId, parent_uuid: parent[0]?.uuid ?? source.known_parent };
   const values = pageFields.map(field => draft[field]);
-  const plannedLinks = links.map(({ uuid, tag_id, weight }) => ({ uuid, tag_id, weight }));
+  // A tag that these drafts do not have, such as one of another CMS, is left out.
+  const tagIds = new Map(tags.map(tag => [tag.uuid, tag.id]));
+  const plannedLinks = links.flatMap(({ uuid, tag_uuid, weight }) => {
+    const tag_id = tagIds.get(tag_uuid ?? '');
+    return tag_id === undefined ? [] : [{ uuid, tag_id, weight }];
+  });
   const linkManifest = json(plannedLinks);
   const versionUuid = crypto.randomUUID();
   const receipt = mutationAuditEvidence(c, { action: 'page.pull', entityType: 'page', entityId: uuid,
@@ -98,7 +106,7 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
   receiptClass, { policy });
 
   const localChecks = () => [
-    guard(c, 'pages', parentFields, parent, 'id = ? AND uuid <> ?', [source.page_id, uuid]),
+    guard(c, 'pages', parentFields, parent, parentWhere, parentArgs),
     guard(c, 'tags', tagFields, tags, tagWhere, tagArgs),
   ];
   const result = await db.batch([
@@ -119,7 +127,7 @@ export async function pullPublishedPageToDraft(c: AppContext, uuid: string): Pro
     ...authorityChecks(),
     ...localChecks(),
     guard(c, 'page_sensitivity_floors', ['level'],
-      pageClass === 'none' ? [] : [{ level: pageClass === 'phi' ? 2 : 1 }], 'uuid = ?', [uuid]),
+      pageClass === 'none' ? [] : [{ level: classLevel(pageClass) }], 'uuid = ?', [uuid]),
     abortIf(env, `NOT EXISTS (SELECT 1 FROM pages WHERE ${pageFields.map(field => `${field} IS ?`).join(' AND ')}
       AND id BETWEEN 1 AND 9007199254740991)`, values),
     abortIf(env, `(SELECT COUNT(*) FROM page_tags WHERE page_id = ${draftPageId}) <> ?

@@ -25,6 +25,12 @@ import { auditBackgroundReads, recordRead, recordTableReads } from '../../../cor
 import { recordWalletReads } from '../read-audit';
 import type { CreditCurrency } from '../currencies';
 import {
+  adjustCredits,
+  adjustSharedCredits,
+  writePluginCredits,
+  type CreditSource,
+} from '../balances';
+import {
   effectiveCreditsForId,
   getCreditBalance,
   getCreditBalances,
@@ -131,9 +137,9 @@ creditApiRoutes.get('/credits/quote', async (c) => {
   if (auth instanceof Response) return auth;
 
   const key = (c.req.query('key') ?? '').trim();
-  const quantity = Math.trunc(asFiniteNumber(c.req.query('quantity')) ?? 1);
+  const quantity = asFiniteNumber(c.req.query('quantity') ?? '1') ?? NaN;
   if (!key) return c.json({ error: 'key_required' }, 400);
-  if (quantity < 1 || quantity > 1_000_000) return c.json({ error: 'invalid_quantity' }, 400);
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1_000_000) return c.json({ error: 'invalid_quantity' }, 400);
 
   const credit = (await effectiveCreditsForId(c.env, auth.callerId)).find((entry) => entry.def.key === key);
   if (!credit) return c.json({ error: 'unknown_credit_key' }, 400);
@@ -180,26 +186,26 @@ creditApiRoutes.post('/credits/charge', async (c) => {
 
   const key = typeof body.key === 'string' ? body.key.trim() : '';
   if (!key) return c.json({ error: 'key_required' }, 400);
-  const quantity = Math.trunc(asFiniteNumber(body.quantity) ?? 1);
-  if (quantity < 1 || quantity > 1_000_000) return c.json({ error: 'invalid_quantity' }, 400);
+  const quantity = body.quantity === undefined ? 1 : asFiniteNumber(body.quantity) ?? NaN;
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1_000_000) return c.json({ error: 'invalid_quantity' }, 400);
 
   const chargeId = body.charge_id;
-  if (chargeId !== undefined && (typeof chargeId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(chargeId))) {
+  if (typeof chargeId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(chargeId)) {
     return c.json({ error: 'invalid_charge_id' }, 400);
   }
   // Only a host-signed token proves who pays. A bare x-acting-user-id would
   // let a plugin spend the balance of a user who never asked it for anything.
   const acting = coreExtensions().actingUser?.(c) ?? null;
-  if (!acting) return c.json({ error: 'acting_user_required' }, 400);
-  if (!acting.verified) return c.json({ error: 'acting_token_required' }, 401);
+  if (!acting?.verified) return c.json({ error: 'acting_token_required' }, 401);
   const payer = acting.id;
   const entityType = typeof body.entity_type === 'string' ? body.entity_type.slice(0, 60) : undefined;
   const entityId = typeof body.entity_id === 'string' || typeof body.entity_id === 'number' ? String(body.entity_id).slice(0, 60) : undefined;
   const note = typeof body.note === 'string' ? body.note.slice(0, 300) : undefined;
-  const receipt = chargeId === undefined ? undefined : {
+  const receipt = {
     pluginId: auth.callerId,
     chargeId,
     fingerprint: await fingerprint(JSON.stringify([payer, key, quantity, entityType, entityId, note])),
+    quantity,
   };
   const authority = await auth.captureMutationAuthority?.().catch(() => { throw new ServiceMutationUnavailableError(); });
   if (!authority) throw new ServiceMutationUnavailableError();
@@ -209,7 +215,6 @@ creditApiRoutes.post('/credits/charge', async (c) => {
     ...['plugin_charge_receipts', 'credit_wallets', 'users'].map(table => classFor(policy, 'table', table))]);
   const checks = () => [...authority.check(), classificationPolicyGuard(c.env, policy)];
   const replay = async () => {
-    if (!receipt) return null;
     const saved = await readChargeReceipt(c.env, receipt);
     if (!saved) return null;
     await auditBackgroundReads(c.env, [{ action: 'credit.charge-receipt-read', kind: 'table', key: 'plugin_charge_receipts',
@@ -229,7 +234,7 @@ creditApiRoutes.post('/credits/charge', async (c) => {
   const total = credit.value * quantity;
   if (!Number.isSafeInteger(total) || total < 0) throw new ServiceMutationUnavailableError();
   const target = crypto.randomUUID();
-  const detail = { plugin_id: auth.callerId, credit_key: key, quantity, keyed: !!receipt };
+  const detail = { plugin_id: auth.callerId, credit_key: key, quantity, keyed: true };
   announceBalances(c, auth.callerId, [currency]);
   announceContributor(c, auth.callerId);
   const spend = () => spendCredits(c.env, {
@@ -252,10 +257,6 @@ creditApiRoutes.post('/credits/charge', async (c) => {
   let charge: Awaited<ReturnType<typeof spendCredits>>;
   try {
     if (total === 0) {
-      if (!receipt) {
-        await c.env.DB.batch(checks());
-        return c.json({ ok: true, charged: 0, currency, balance: await getCreditBalance(c.env, payer, currency) });
-      }
       const evidence = serviceMutationAuditEvidence(c.env, { action: 'credit.metered-charge', entityType: 'credit_charge', entityId: target,
         detail: { ...detail, billed_user_id: payer, amount: 0, currency } }, authority.actor, dataClass, policy, c);
       await c.env.DB.batch([...checks(),
@@ -275,30 +276,24 @@ creditApiRoutes.post('/credits/charge', async (c) => {
   // Read even after a decline. A concurrent debit may have used the last funds.
   const saved = await replay();
   if (saved) return saved;
-  if (receipt && charge.ok) throw new Error('Metered charge receipt unavailable');
-  if (!charge.ok) {
-    if (charge.error === 'unknown_user') return c.json({ error: 'unknown_acting_user' }, 400);
-    // The error code is the same for every wallet — `currency` says which one
-    // fell short, so a caller can tell "buy diamonds" from "buy credits".
-    return c.json(
-      {
-        error: 'insufficient_credits',
-        credit: {
-          currency,
-          required: charge.required,
-          balance: charge.balance,
-          shared_balance: charge.sharedBalance,
-          plugin_balance: charge.pluginBalance ?? 0,
-          ...(charge.pluginOnly ? { plugin_only: true } : {}),
-        },
+  if (charge.ok) throw new Error('Metered charge receipt unavailable');
+  if (charge.error === 'unknown_user') return c.json({ error: 'unknown_acting_user' }, 400);
+  // The error code is the same for every wallet — `currency` says which one
+  // fell short, so a caller can tell "buy diamonds" from "buy credits".
+  return c.json(
+    {
+      error: 'insufficient_credits',
+      credit: {
+        currency,
+        required: charge.required,
+        balance: charge.balance,
+        shared_balance: charge.sharedBalance,
+        plugin_balance: charge.pluginBalance ?? 0,
+        ...(charge.pluginOnly ? { plugin_only: true } : {}),
       },
-      402,
-    );
-  }
-  // `balance` stays the user's own balance either way; when the shared pool
-  // paid, the user's balance is unchanged and must be re-read.
-  const balance = charge.source === 'user' ? charge.balanceAfter : await getCreditBalance(c.env, payer, currency);
-  return c.json({ ok: true, charged: total, currency, balance, source: charge.source });
+    },
+    402,
+  );
 });
 
 // A plugin's creator supplies credits to this site (positive amount) or takes
@@ -322,7 +317,7 @@ creditApiRoutes.post('/credits/plugin-grant', async (c) => {
   }
   const currency = body.currency === undefined ? undefined : body.currency;
   if (currency !== undefined && !isCreditCurrency(currency)) return c.json({ error: 'unknown_currency' }, 400);
-  const grantId = typeof body.grant_id === 'string' ? body.grant_id.trim() : '';
+  const grantId = typeof body.grant_id === 'string' ? body.grant_id : '';
   if (!/^[A-Za-z0-9._:-]{1,100}$/.test(grantId)) return c.json({ error: 'invalid_grant_id' }, 400);
 
   const result = await grantPluginCredits(c.env, {
@@ -330,7 +325,7 @@ creditApiRoutes.post('/credits/plugin-grant', async (c) => {
     delta: amount,
     currency,
     grantId,
-    note: typeof body.note === 'string' ? body.note.slice(0, 300) : undefined,
+    note: typeof body.note === 'string' ? body.note : undefined,
     createdBy: `plugin:${auth.callerId}`,
   });
   announceContributor(c, auth.callerId);
@@ -345,6 +340,115 @@ creditApiRoutes.post('/credits/plugin-grant', async (c) => {
     amount: result.delta,
     plugin_balance: result.balanceAfter,
   });
+});
+
+// Refund all or part of a metered charge made by this plugin (Plugin §10.6, F09).
+creditApiRoutes.post('/credits/refund', async (c) => {
+  const auth = await authenticateCaller(c);
+  if (auth instanceof Response) return auth;
+
+  const body = await c.req.json().catch(() => null) as {
+    charge_id?: unknown; refund_id?: unknown; quantity?: unknown; note?: unknown;
+  } | null;
+  if (!body || typeof body !== 'object') return c.json({ error: 'invalid_body' }, 400);
+
+  const chargeId = body.charge_id;
+  if (typeof chargeId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(chargeId)) {
+    return c.json({ error: 'invalid_charge_id' }, 400);
+  }
+  const refundId = body.refund_id;
+  if (typeof refundId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(refundId)) {
+    return c.json({ error: 'invalid_refund_id' }, 400);
+  }
+  const quantity = body.quantity === undefined ? undefined : asFiniteNumber(body.quantity) ?? NaN;
+  if (quantity !== undefined && (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1_000_000)) {
+    return c.json({ error: 'invalid_quantity' }, 400);
+  }
+  const note = typeof body.note === 'string' ? body.note.slice(0, 300) : undefined;
+  const refundFp = await fingerprint(JSON.stringify([chargeId, quantity ?? null, note ?? null]));
+
+  const existingRefund = await c.env.DB.prepare(
+    'SELECT fingerprint, refunded, currency FROM plugin_refund_receipts WHERE plugin_id = ? AND refund_id = ?',
+  ).bind(auth.callerId, refundId).first<{ fingerprint: string; refunded: number; currency: string }>();
+  if (existingRefund) {
+    if (existingRefund.fingerprint !== refundFp) return c.json({ error: 'refund_id_conflict' }, 409);
+    return c.json({ ok: true, duplicate: true, refunded: existingRefund.refunded, currency: existingRefund.currency });
+  }
+
+  const chargeRow = await c.env.DB.prepare(
+    'SELECT response, payer_user_id, quantity FROM plugin_charge_receipts WHERE plugin_id = ? AND charge_id = ?',
+  ).bind(auth.callerId, chargeId).first<{ response: string; payer_user_id: number | null; quantity: number }>();
+  if (!chargeRow) return c.json({ error: 'unknown_charge' }, 404);
+
+  const chargeResp = JSON.parse(chargeRow.response) as { charged: number; currency: CreditCurrency; source?: CreditSource };
+  const prior = await c.env.DB.prepare(
+    'SELECT COALESCE(SUM(refunded), 0) AS total FROM plugin_refund_receipts WHERE plugin_id = ? AND charge_id = ?',
+  ).bind(auth.callerId, chargeId).first<{ total: number }>();
+  const alreadyRefunded = prior?.total ?? 0;
+  const remaining = chargeResp.charged - alreadyRefunded;
+  const originalQty = Math.max(1, chargeRow.quantity || 1);
+
+  let refundAmount: number;
+  if (quantity === undefined) {
+    if (remaining <= 0) return c.json({ error: 'refund_exceeds_charge' }, 409);
+    refundAmount = remaining;
+  } else {
+    if (quantity > originalQty) return c.json({ error: 'refund_exceeds_charge' }, 409);
+    refundAmount = chargeResp.charged === 0 ? 0 : Math.floor((chargeResp.charged * quantity) / originalQty);
+    if (refundAmount > remaining) return c.json({ error: 'refund_exceeds_charge' }, 409);
+  }
+
+  const inserted = await c.env.DB.prepare(
+    `INSERT OR IGNORE INTO plugin_refund_receipts (plugin_id, refund_id, charge_id, fingerprint, refunded, currency)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).bind(auth.callerId, refundId, chargeId, refundFp, refundAmount, chargeResp.currency).run();
+  if (!inserted.meta.changes) {
+    const raced = await c.env.DB.prepare(
+      'SELECT fingerprint, refunded, currency FROM plugin_refund_receipts WHERE plugin_id = ? AND refund_id = ?',
+    ).bind(auth.callerId, refundId).first<{ fingerprint: string; refunded: number; currency: string }>();
+    if (!raced || raced.fingerprint !== refundFp) return c.json({ error: 'refund_id_conflict' }, 409);
+    return c.json({ ok: true, duplicate: true, refunded: raced.refunded, currency: raced.currency });
+  }
+
+  if (refundAmount > 0) {
+    const source = chargeResp.source ?? 'user';
+    const payer = chargeRow.payer_user_id;
+    const createdBy = `plugin:${auth.callerId}`;
+    if (source === 'plugin') {
+      await writePluginCredits(c.env, auth.callerId, refundAmount, false, {
+        currency: chargeResp.currency,
+        action: `${auth.callerId}:refund`,
+        userId: payer ?? undefined,
+        note: note ?? `Refund for ${chargeId}`,
+        createdBy,
+      });
+    } else if (source === 'shared') {
+      if (payer === null) return c.json({ error: 'wallet_unavailable' }, 409);
+      await adjustSharedCredits(c.env, {
+        userId: payer,
+        delta: refundAmount,
+        currency: chargeResp.currency,
+        action: `${auth.callerId}:refund`,
+        note: note ?? `Refund for ${chargeId}`,
+        createdBy,
+      });
+    } else {
+      if (payer === null) return c.json({ error: 'wallet_unavailable' }, 409);
+      const userExists = await c.env.DB.prepare('SELECT 1 FROM users WHERE id = ?').bind(payer).first();
+      if (!userExists) return c.json({ error: 'wallet_unavailable' }, 409);
+      await adjustCredits(c.env, {
+        userId: payer,
+        delta: refundAmount,
+        currency: chargeResp.currency,
+        action: `${auth.callerId}:refund`,
+        note: note ?? `Refund for ${chargeId}`,
+        createdBy,
+      });
+    }
+  }
+
+  announceContributor(c, auth.callerId);
+  return c.json({ ok: true, duplicate: false, refunded: refundAmount, currency: chargeResp.currency });
 });
 
 /** The subscription fields exposed to plugins (host bookkeeping omitted). */
@@ -368,7 +472,7 @@ function subscriptionJson(row: CreditSubscriptionRow) {
 // says whose usage this is. When a host-signed acting token proves the user,
 // a body user_id must name the same user. Starting a subscription needs that
 // proof. Without it (a scheduled report) a plugin can only update one the user
-// already has, and under PLUGIN_ACTING_USER_STRICT not even that.
+// already has, and where proof is enforced only a `usage-report` job can.
 creditApiRoutes.post('/credits/usage', async (c) => {
   const auth = await authenticateCaller(c);
   if (auth instanceof Response) return auth;
@@ -380,8 +484,8 @@ creditApiRoutes.post('/credits/usage', async (c) => {
 
   const key = typeof body.key === 'string' ? body.key.trim() : '';
   if (!key) return c.json({ error: 'key_required' }, 400);
-  const quantity = Math.trunc(asFiniteNumber(body.quantity) ?? -1);
-  if (quantity < 0 || quantity > 1_000_000_000) return c.json({ error: 'invalid_quantity' }, 400);
+  const quantity = asFiniteNumber(body.quantity) ?? NaN;
+  if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > 1_000_000_000) return c.json({ error: 'invalid_quantity' }, 400);
 
   const credit = (await effectiveCreditsForId(c.env, auth.callerId)).find((entry) => entry.def.key === key);
   if (!credit) return c.json({ error: 'unknown_credit_key' }, 400);
@@ -390,8 +494,7 @@ creditApiRoutes.post('/credits/usage', async (c) => {
   const bodyUserId = Math.trunc(asFiniteNumber(body.user_id) ?? 0);
   const acting = coreExtensions().actingUser?.(c) ?? null;
   if (acting?.verified && bodyUserId > 0 && bodyUserId !== acting.id) return c.json({ error: 'acting_user_conflict' }, 400);
-  const strict = (c.env.PLUGIN_ACTING_USER_STRICT ?? '').trim().toLowerCase() === 'true';
-  const userId = acting?.verified || strict ? acting?.id ?? null : bodyUserId > 0 ? bodyUserId : acting?.id ?? null;
+  const userId = acting?.verified ? acting.id : bodyUserId > 0 ? bodyUserId : acting?.id ?? null;
   if (userId === null || userId <= 0) return c.json({ error: 'user_required' }, 400);
 
   const report = await reportSubscriptionUsage(c, auth, { userId, proven: !!acting?.verified, credit, quantity });

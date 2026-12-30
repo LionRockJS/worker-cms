@@ -5,7 +5,7 @@ import { prepareReadAudits } from '../../core/compliance/audit/read-classificati
 import type { PendingRead } from '../../core/compliance/audit/types';
 import type { PublishAdapter, PublishedTag, PublishSnapshot } from '../../contracts/publish';
 import { auditOutboundIntent } from '../../core/compliance/audit/outbound-audit';
-import { strongestClass, type DataClassMap } from '../../core/compliance/classification/model';
+import { publishable, strongestClass, type DataClassMap } from '../../core/compliance/classification/model';
 import { classificationPolicyFailureSql } from '../../core/compliance/classification/guards';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
@@ -77,13 +77,13 @@ export async function auditPublishTransfer(
   const groups = await prepareReadAudits(env, reads, actor, true, policy);
   // Recheck at transfer time as well as at the earlier publication gate.
   // Contributor classification records the destination; it does not grant an
-  // exception to the host's blanket prohibition on publishing PHI content.
-  if (groups.some(group => group.rows.some(row => row.dataClass === 'phi' && row.targetType !== 'plugin'))) {
+  // exception to the host's blanket prohibition on publishing confidential, SPI or PHI content.
+  if (groups.some(group => group.rows.some(row => !publishable(row.dataClass) && row.targetType !== 'plugin'))) {
     throw new Error('Regulated publication refused');
   }
   for (const group of groups) await writeBackgroundAuditRows(env, group.rows, group.actor, true);
   const delivery = { actor, destination: adapter.id, operation, id: detail.delivery_id, targetCount, policy, approvalVersion,
-    targets: operation === 'page' ? pages.map(page => page.uuid) : tags.map(tag => String(tag.id)),
+    targets: operation === 'page' ? pages.map(page => page.uuid) : tags.map(tag => tag.uuid),
     dataClass: strongestClass(groups.flatMap(group => group.rows.map(row => row.dataClass))) };
   await writeBackgroundAuditRows(env, [deliveryEvent(delivery, 'intent', 'success')], actor, true);
   // Audit preparation/persistence awaits I/O. Do not hand bytes to an adapter
@@ -98,7 +98,8 @@ export interface WithdrawalRead extends PendingRead { withdrawalUuid?: string }
 
 export async function withdrawalReads(env: Env, operation: 'unpublish' | 'remove-tag', ids: string[]): Promise<WithdrawalRead[]> {
   if (operation === 'remove-tag') {
-    const rows = await env.DB.prepare('SELECT id, taxonomy_slug FROM tags WHERE id IN (SELECT value FROM json_each(?))')
+    const rows = await env.DB.prepare(`SELECT id, taxonomy_slug FROM tags
+      WHERE uuid IN (SELECT value FROM json_each(?1)) OR CAST(id AS TEXT) IN (SELECT value FROM json_each(?1))`)
       .bind(JSON.stringify(ids)).all<{ id: number; taxonomy_slug: string | null }>();
     if (rows.results.length !== ids.length) throw new Error('Withdrawal tag classification unavailable');
     return rows.results.map(row => ({ action: 'tag.withdrawal', kind: 'taxonomy', key: row.taxonomy_slug ?? 'default',
@@ -153,7 +154,7 @@ interface PublicationDelivery {
   operation: string;
   id: string;
   targetCount: number;
-  /** Page UUIDs or tag ids, recorded on the W4b R5 operation row. */
+  /** Page or tag uuids, recorded on the W4b R5 operation row. */
   targets: string[];
   dataClass: AuditRow['dataClass'];
   policy?: DataClassMap;

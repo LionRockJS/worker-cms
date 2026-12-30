@@ -12,7 +12,7 @@
 //   - Mounted at the reserved /__cms prefix, OUTSIDE the /admin auth stack
 //     (there is no signed-in user — this is server-to-server).
 //   - Authenticated by the calling plugin row's dedicated secret
-//     (x-plugin-secret header). The legacy env PLUGIN_SECRET is never accepted
+//     (directional request signature). The legacy env PLUGIN_SECRET is never accepted
 //     inbound because it would let one compromised plugin impersonate another.
 //   - The caller names itself via x-plugin-id; writes are scoped to that
 //     plugin's manifest blueprint page types plus explicit, admin-approved

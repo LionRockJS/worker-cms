@@ -1,12 +1,12 @@
 import { cmsConfig } from '../../../cms-config';
 import type { Env } from '../../../types';
-import { CONTAINER_KINDS, classFor, type ContainerKind, type DataClassMap } from '../classification/model';
+import { CONTAINER_KINDS, classFor, classLevel, isDataClass, type ContainerKind, type DataClass, type DataClassMap } from '../classification/model';
 import { resolveDataClasses } from '../classification/resolve';
 import { parseSessionIdleTtl } from './session-idle';
 import { parseKeyring, parsePublishKek } from '../field-crypto/keyring';
 import { parseSensitiveFields, resolveSensitiveFields, strongestFieldClass } from '../field-crypto/sensitive-fields';
 
-export interface InventoryEntry { kind: ContainerKind; key: string; class: 'public' | 'pii' | 'phi' }
+export interface InventoryEntry { kind: ContainerKind; key: string; class: 'public' | DataClass }
 
 /** Deployment-owned inventory; an empty/malformed profile never means public. */
 export function regulatedInventory(env: Env): InventoryEntry[] | null {
@@ -18,7 +18,7 @@ export function regulatedInventory(env: Env): InventoryEntry[] | null {
     for (const entry of entries) {
       if (!entry || typeof entry !== 'object' || !CONTAINER_KINDS.includes(entry.kind)
           || typeof entry.key !== 'string' || !entry.key.trim() || entry.key !== entry.key.trim()
-          || !['public', 'pii', 'phi'].includes(entry.class)) return null;
+          || !(entry.class === 'public' || isDataClass(entry.class))) return null;
       const id = `${entry.kind}:${entry.key}`;
       if (seen.has(id)) return null;
       seen.add(id);
@@ -73,8 +73,7 @@ export async function assertRegulatedReady(
     parseKeyring(env.PII_KEYRING);
     if (declarations.some(([, declaration]) => declaration.publish === 'ciphertext')) parsePublishKek(env.PII_PUBLISH_KEK);
     for (const [pageType, declaration] of declarations) {
-      const container = classFor(classes, 'page_type', pageType);
-      if (!container || (strongestFieldClass(declaration) === 'phi' && container !== 'phi')) {
+      if (classLevel(classFor(classes, 'page_type', pageType)) < classLevel(strongestFieldClass(declaration))) {
         throw new Error('Regulated page type is classified below its sensitive fields');
       }
     }

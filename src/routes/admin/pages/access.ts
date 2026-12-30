@@ -16,13 +16,14 @@ import type { BaseTemplateProps } from '../../../core/render/layout-types';
 import { renderView } from '../../../core/render/client-view';
 import { fetchEditorUsers } from '../../../core/auth/accounts/database/user-display';
 import { recordPageReads, recordTableReads } from '../../../core/compliance/audit/access-log';
+import { pageIdParam } from '../../../core/db/uuid-refs';
 import { isFamilyMember } from '../../../core/auth/accounts/login-account';
 
 type Account = { id: number; name: string };
 export const pageAccessRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
 
 async function loadPage(c: AppContext) {
-  const id = Number(c.req.param('id'));
+  const id = await pageIdParam(c);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   const page = await c.env.DB.prepare('SELECT id, uuid, name, page_type, creator, editors FROM pages WHERE id = ?')
     .bind(id).first<{ id: number; uuid: string; name: string; page_type: string | null; creator: number | null; editors: string | null }>();

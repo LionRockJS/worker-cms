@@ -25,7 +25,7 @@
       "reviewer": "@kohanajs",
       "reviewDue": "2027-03-01",
       "tests": [
-        { "file": "test/publish-regulated.test.ts", "name": "publishing one page > refuses a page whose type is classified phi" },
+        { "file": "test/publish-regulated.test.ts", "name": "publishing one page > refuses a page whose type is classified %s" },
         { "file": "test/publish-regulated.test.ts", "name": "publishing one page > refuses everything when the classification cannot be read" }
       ]
     },

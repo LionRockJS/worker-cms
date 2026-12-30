@@ -1,4 +1,4 @@
-import { readNotice } from '../../core/http/notice';
+import { notice, readNotice } from '../../core/http/notice';
 import { TagParentCycleError,saveTag,deleteTag,saveTaxonomy,deleteTaxonomy,updateTagWeights } from '../../core/compliance/evidence/taxonomy/mutations';
 import { contentMutationUnavailable } from '../../core/compliance/evidence/pages/draft-content';
 import { recordTagReads, recordTaxonomyReads } from '../../core/compliance/audit/access-log';
@@ -154,6 +154,12 @@ tagsRoutes.post('/tags/batch-weight', requirePermission('tag:write'), async (c) 
   return c.json({ success: true });
 });
 
+/** Pushes a saved tag to readers. A slug that another published tag has is the user's to solve. */
+async function tagSaved(c: AppContext, id: number) {
+  const outcome = await publication()?.publishTagToTargets(c.env, id, contextActor(c));
+  return c.redirect(outcome?.conflict ? `/admin/tags?${await notice(c, outcome.conflict, 'error')}` : '/admin/tags');
+}
+
 tagsRoutes.post('/tags', requirePermission('tag:write'), async (c) => {
   const form = await c.req.formData();
   const config = await resolveCmsConfig(c.env);
@@ -170,8 +176,7 @@ tagsRoutes.post('/tags', requirePermission('tag:write'), async (c) => {
     if (error instanceof TagParentCycleError) return c.text(error.message, 400);
     return contentMutationUnavailable(c, error);
   }
-  await publication()?.publishTagToTargets(c.env,id,contextActor(c));
-  return c.redirect('/admin/tags');
+  return tagSaved(c,id);
 });
 
 tagsRoutes.get('/tags/:id/edit', async (c) => {
@@ -200,14 +205,14 @@ tagsRoutes.post('/tags/:id', requirePermission('tag:write'), async (c) => {
     if (error instanceof TagParentCycleError) return c.text(error.message, 400);
     return contentMutationUnavailable(c, error);
   }
-  await publication()?.publishTagToTargets(c.env,id,contextActor(c));
-  return c.redirect('/admin/tags');
+  return tagSaved(c,id);
 });
 
 tagsRoutes.post('/tags/:id/delete', requirePermission('tag:write'), async (c) => {
   const id = parseInt(c.req.param('id'), 10);
-  try{await deleteTag(c,id);}catch(error){return contentMutationUnavailable(c,error);}
-  await publication()?.removeTagFromTargets(c.env,id,contextActor(c));
+  let uuid: string | undefined;
+  try{uuid=await deleteTag(c,id);}catch(error){return contentMutationUnavailable(c,error);}
+  if(uuid)await publication()?.removeTagFromTargets(c.env,id,contextActor(c),undefined,uuid);
   return c.redirect('/admin/tags');
 });
 

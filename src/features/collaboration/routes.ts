@@ -1,8 +1,10 @@
 import { Hono } from 'hono';
 import type { Env, Variables, Page } from '../../types';
 import type { AppContext } from '../../core/http/context';
+import { pageIdParam } from '../../core/db/uuid-refs';
 import { requirePageSync } from '../../core/auth/access/guards';
 import { recordPageReads } from '../../core/compliance/audit/access-log';
+import { failsClosed } from '../../core/compliance/classification/model';
 import { regulatedPages } from '../../core/compliance/regulated/pages';
 import { rejectCrossSiteRequest } from '../../core/security/request/origin';
 
@@ -26,14 +28,14 @@ collaborationRoutes.get('/api/sync/:pageId', requirePageSync('content:write'), a
     return c.text('Expected WebSocket upgrade', 426);
   }
 
-  const pageId = parseInt(c.req.param('pageId'), 10);
+  const pageId = await pageIdParam(c, 'pageId');
   if (!Number.isFinite(pageId) || pageId <= 0) return c.text('Invalid page ID', 400);
   const page = await c.env.DB.prepare('SELECT * FROM pages WHERE id = ?').bind(pageId).first<Page>();
   if (!page) return c.text('Page not found', 404);
-  const regulated = await regulatedPages(c.env, [page]);
+  const regulated = await regulatedPages(c.env, [page], failsClosed);
   if (regulated.unavailable) return c.text('Classification unavailable', 503);
   // Session validation is already implemented in the DO, but durable per-delivery
-  // PHI auditing is not. Keep regulated streams closed until that exists.
+  // SPI and PHI auditing is not. Keep regulated streams closed until that exists.
   if (c.env.REGULATED_MODE === 'true' || regulated.ids.size > 0) {
     return c.text('Regulated live sync unavailable', 503);
   }
@@ -58,7 +60,7 @@ collaborationRoutes.get('/api/sync/:pageId', requirePageSync('content:write'), a
 // ── Presence ─────────────────────────────────────────────────────────────────
 
 collaborationRoutes.post('/api/presence/:pageId', requirePageSync('content:write'), async (c) => {
-  const pageId = parseInt(c.req.param('pageId'), 10);
+  const pageId = await pageIdParam(c, 'pageId');
   if (!Number.isFinite(pageId) || pageId <= 0) return c.json({ error: 'invalid_page_id' }, 400);
   if (!(await draftPageExists(c, pageId))) return c.json({ error: 'page_not_found' }, 404);
 
@@ -94,7 +96,7 @@ collaborationRoutes.post('/api/presence/:pageId', requirePageSync('content:write
 });
 
 collaborationRoutes.get('/api/presence/:pageId', requirePageSync('content:read'), async (c) => {
-  const pageId = parseInt(c.req.param('pageId'), 10);
+  const pageId = await pageIdParam(c, 'pageId');
   if (!Number.isFinite(pageId) || pageId <= 0) return c.json({ error: 'invalid_page_id' }, 400);
   const page = await c.env.DB.prepare('SELECT id, page_type FROM pages WHERE id = ?').bind(pageId).first<{ id: number; page_type: string }>();
   if (!page) return c.json({ error: 'page_not_found' }, 404);
@@ -106,7 +108,7 @@ collaborationRoutes.get('/api/presence/:pageId', requirePageSync('content:read')
 });
 
 collaborationRoutes.delete('/api/presence/:pageId', requirePageSync('content:write'), async (c) => {
-  const pageId = parseInt(c.req.param('pageId'), 10);
+  const pageId = await pageIdParam(c, 'pageId');
   if (!Number.isFinite(pageId) || pageId <= 0) return c.json({ error: 'invalid_page_id' }, 400);
   if (!(await draftPageExists(c, pageId))) return c.json({ error: 'page_not_found' }, 404);
 

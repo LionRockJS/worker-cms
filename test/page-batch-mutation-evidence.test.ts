@@ -64,7 +64,7 @@ for(const operation of Object.keys(operations) as Operation[]){
     const DB=race(async()=>{
       if(change==='policy')return classify();if(change==='session')return env.DB.prepare('DELETE FROM sessions').run();if(change==='role')return env.DB.prepare("UPDATE users SET role='viewer' WHERE id=9990").run();
       if(change==='target')return env.DB.prepare("UPDATE pages SET name='Concurrent' WHERE id=9991").run();if(change==='taxonomy')return env.DB.prepare('UPDATE tags SET taxonomy_slug=NULL WHERE id=9994').run();
-      return env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('private-uuid-9991',2)").run();
+      return env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('private-uuid-9991',40)").run();
     });
     expect(await call(operation,{DB})).toBe(503);expect(await events()).toEqual([]);
   });
@@ -271,8 +271,8 @@ it.each(['page','version','tags','policy','floor','second-event'])('rolls back t
   const before=await state();const sql=failure==='page'?"AFTER INSERT ON audit_events WHEN NEW.action='page.update' BEGIN UPDATE pages SET lect='altered' WHERE id=9991; END"
     :failure==='version'?"AFTER INSERT ON page_versions BEGIN UPDATE page_versions SET lect='altered' WHERE uuid=NEW.uuid; END"
     :failure==='tags'?"BEFORE INSERT ON page_tags BEGIN SELECT RAISE(IGNORE); END"
-    :failure==='policy'?"AFTER INSERT ON audit_events WHEN NEW.action='page.update' BEGIN INSERT INTO data_class_floors(container_kind,container_key,level) VALUES ('table','pages',2); END"
-    :failure==='floor'?"AFTER INSERT ON audit_events WHEN NEW.action='page.update' BEGIN INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('private-uuid-9991',2); END"
+    :failure==='policy'?"AFTER INSERT ON audit_events WHEN NEW.action='page.update' BEGIN INSERT INTO data_class_floors(container_kind,container_key,level) VALUES ('table','pages',40); END"
+    :failure==='floor'?"AFTER INSERT ON audit_events WHEN NEW.action='page.update' BEGIN INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('private-uuid-9991',40); END"
     :"BEFORE INSERT ON audit_events WHEN NEW.action='page.update' AND NEW.target_id='9992' BEGIN SELECT RAISE(IGNORE); END";
   await env.DB.prepare(`CREATE TRIGGER ${trigger} ${sql}`).run();expect(await call(failure==='tags'?'add_tag':'replace_text')).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);
 });

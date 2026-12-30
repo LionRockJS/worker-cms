@@ -76,6 +76,9 @@ export default defineConfig({
     })),
   ],
   test: {
+    // Each file starts an isolated workerd with both database schemas.
+    maxWorkers: 4,
+    testTimeout: 20_000,
     setupFiles: ['./test/setup.ts'],
     include: profile ? [`test/profiles/${profile}.ts`] : ['test/**/*.test.ts'],
   },

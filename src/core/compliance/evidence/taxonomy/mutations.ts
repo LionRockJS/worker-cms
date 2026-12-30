@@ -3,6 +3,7 @@ import { guard, json, type Row } from '../../../db/bounded-mutation';
 import { nextIdSql } from '../../../db/snapshot-id';
 import { abortIf } from '../../../db/transaction-guard';
 import type { AppContext } from '../../../http/context';
+import { classLevel } from '../../classification/model';
 import { assertRegulatedWritesAllowed } from '../../regulated/writes';
 import type { PlannedWrite } from '../audited-mutation/contracts';
 import { beginAuditedMutation } from '../audited-mutation/runner';
@@ -13,7 +14,7 @@ function beginTaxonomyMutation(c: AppContext, permission: 'tag:write' | 'taxonom
 }
 function finalGuards(c:AppContext,s:TaxonomySnapshot,tags:TagMetadata[],taxonomies:Taxonomy[],links:Row[],trashLinks:Row[],
   created: { tagUuid?:string; taxonomySlug?:string } = {}) {
-  const level=s.dataClass==='phi'?2:s.dataClass==='pii'?1:0;
+  const level=classLevel(s.dataClass);
   const tagScope = `(${s.where}) OR id IN (SELECT value FROM json_each(?))`;
   const tagBindings = [...s.bindings,json(s.tagRows.map(t=>t.id))];
   const statements=[
@@ -96,14 +97,15 @@ export async function saveTag(c:AppContext,values:TagValues,before?:Tag):Promise
   return row.id;
 }
 
-export async function deleteTag(c:AppContext,id:number):Promise<boolean> {
+/** Answers the uuid of the tag it deleted, which its published copies are known by. */
+export async function deleteTag(c:AppContext,id:number):Promise<string|undefined> {
   const mutation=await beginTaxonomyMutation(c,'tag:write');
-  let removedTag=false;
+  let removedTag:string|undefined;
   await mutation.commit(async (_rows,tools)=>{
     const s=await tools.source(taxonomySource({ids:[id],childrenOf:id}));
     const target=s.tagRows.find(t=>t.id===id);
     if(!target)return null;
-    removedTag=true;
+    removedTag=target.uuid;
     const children=s.tagRows.filter(t=>t.parent_tag===id).map(t=>t.id);
     const removed=s.links.filter(l=>l.tag_id===id);
     const removedTrash=s.trashLinks.filter(l=>l.tag_id===id);
@@ -121,7 +123,10 @@ export async function deleteTag(c:AppContext,id:number):Promise<boolean> {
         s.taxRows,s.links.filter(l=>l.tag_id!==id),s.trashLinks.filter(l=>l.tag_id!==id)),
     };
   });
-  return removedTag;
+  // Asked again after an answer that was lost: the tag is gone, and its uuid,
+  // which withdraws the published copy, is only in the evidence of that delete.
+  return removedTag??(await c.env.DB.prepare(`SELECT target_id FROM audit_events
+    WHERE action='tag.delete' AND outcome='success' AND json_extract(detail,'$.tag_id')=? ORDER BY seq DESC LIMIT 1`).bind(id).first<{target_id:string}>())?.target_id;
 }
 
 export async function saveTaxonomy(c:AppContext,values:Pick<Taxonomy,'name'|'slug'>,before?:Taxonomy):Promise<number[]> {

@@ -1,3 +1,4 @@
+import { publicationWindow } from '../../../core/pages/publication-window';
 import { notice, readNotice } from '../../../core/http/notice';
 import { canManagePageAccess, pagePolicy, requestPageAllowed, requestPageFilter } from '../../../core/auth/access/page-access';
 import { updateDraftWeights } from '../../../core/compliance/evidence/pages/batch';
@@ -16,14 +17,16 @@ import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { announcePageEvent } from '../../../core/pages/events';
 import { viewSourceFor } from '../../../core/render/view-source';
 import { coreExtensions } from '../../../core/extensions';
-import { publication, reservePageCreate, type FeatureReservation } from '../../../features/services';
+import { publication, reachedTarget, reservePageCreate, type FeatureReservation } from '../../../features/services';
 import { blueprintToLect } from '../../../core/pages/lect/blueprint';
+import { canonicalLect } from '../../../core/pages/lect/groups';
 import { safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import type { Env, Variables, Page, PageVersion } from '../../../types';
 import { appendQuery, safeAdminReturnPath } from '../../../core/http/urls';
 import { dashboardPageNumber, dashboardPageSize } from '../../../core/http/list-query';
 import { nullableStr, num, str } from '../../../core/http/forms';
 import { userIdFromContext } from '../../../core/http/context';
+import { draftSlug } from '../../../core/http/slugs';
 import { validatePageBasics } from '../../../core/pages/validation';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
 import {
@@ -39,7 +42,9 @@ import {
   ensureUniqueDraftSlug,
   parentPageOption,
   resolveParentPageId,
+  wouldLoop,
 } from '../../../core/pages/database/page-queries';
+import { isUuid, pageIdParam, uuidRefs } from '../../../core/db/uuid-refs';
 import { fetchEditorUsers, fetchUserName } from '../../../core/auth/accounts/database/user-display';
 import { renderPage } from '../../../core/render/chrome';
 import { MASK, isMasked, retainMaskedContacts, maskLectContactFields, maskPrivateValue, pageTypeHasPrivacyFields } from '../../../core/render/privacy';
@@ -84,6 +89,16 @@ function parseRawLect(text: string): string | null {
   }
 }
 
+/** Turns the uuids in a posted `page_id` and `tag_ids` into ids. */
+async function formRefs(c: AppContext, form: FormData): Promise<void> {
+  const parent = form.get('page_id'), tags = form.getAll('tag_ids');
+  if (isUuid(parent)) form.set('page_id', String((await uuidRefs(c.env.DB, 'pages', [parent]))(parent)));
+  if (!tags.some(isUuid)) return;
+  const ref = await uuidRefs(c.env.DB, 'tags', tags);
+  form.delete('tag_ids');
+  for (const tag of tags) form.append('tag_ids', String(ref(tag)));
+}
+
 // ── New page form ─────────────────────────────────────────────────────────────
 
 pageCrudRoutes.get('/pages/new', requirePermission('content:write'), async (c) => {
@@ -103,6 +118,7 @@ pageCrudRoutes.get('/pages/new', requirePermission('content:write'), async (c) =
     pageType,
     page: {
       id: '',
+      uuid: '',
       name: '',
       slug: '',
       pageType,
@@ -139,6 +155,7 @@ pageCrudRoutes.get('/pages/new', requirePermission('content:write'), async (c) =
 
 pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
   const form = await c.req.formData();
+  await formRefs(c, form);
   const canRaw = await canEditRawLect(c);
   if (!canRaw) form.delete('lect_json');
   const pageIdVal = nullableStr(form.get('page_id'));
@@ -148,7 +165,7 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
   const language = languageFromRequest(c, form, config);
 
   const name = str(form.get('name'));
-  const slug = str(form.get('slug'));
+  const slug = draftSlug(form.get('slug'), name, nullableStr(form.get('page_type')) ?? 'default');
   const errors = validatePageBasics(name, slug);
   const backHref = safeAdminReturnPath(form.get('return_to'));
 
@@ -199,7 +216,7 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
       backHref,
       language,
       pageType,
-      page: pluginPageFromForm(form, { id: '', name, slug, pageType }, lect, defaultTimezone(c)),
+      page: pluginPageFromForm(form, { id: '', uuid: '', name, slug, pageType }, lect, defaultTimezone(c)),
       errors,
     });
     if (pluginView) return pluginView;
@@ -231,6 +248,9 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
   const startVal = nullableStr(form.get('start'));
   const endVal = nullableStr(form.get('end'));
   const timezoneVal = nullableStr(form.get('timezone')) ?? defaultTimezone(c);
+  if ((startVal || endVal || timezoneVal !== defaultTimezone(c)) && !await userCan(c, 'content:publish')) {
+    return c.text('Forbidden', 403);
+  }
   const weightVal = num(form.get('weight'));
   const creator = userIdFromContext(c);
   const editorsVal = editorsFromForm(form);
@@ -248,6 +268,9 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
   );
 
   try {
+  if (!publicationWindow({ start: startVal, end: endVal, timezone: timezoneVal })) {
+    return c.json({ error: 'invalid_publication_window' }, 422);
+  }
   const uniqueSlug = await ensureUniqueDraftSlug(c.env.DB, slug);
   const saved = await saveDraftContent(c, {name,slug:uniqueSlug,weight:weightVal,start:startVal,end:endVal,timezone:timezoneVal,
     page_type:pageTypeVal,lect:lectVal,page_id:await resolveParentPageId(c.env.DB,pageIdVal),creator:creator || null,editors:editorsVal},form.getAll('tag_ids'));
@@ -263,14 +286,15 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
 });
 
 pageCrudRoutes.post('/pages/batch-weight', requirePermission('content:write'), async (c) => {
-  const body = await c.req.json<{ updates: { id: number; weight: number }[] }>();
+  const body = await c.req.json<{ updates: { id: number | string; weight: number }[] }>();
   const { updates } = body;
 
   if (!Array.isArray(updates)) return c.json({ error: 'Invalid input' }, 400);
+  const ref = await uuidRefs(c.env.DB, 'pages', updates.map((update) => update?.id));
 
   const weights: Array<{id:number;weight:number}> = [];
   for (const update of updates) {
-    const id = Number(update?.id);
+    const id = Number(ref(update?.id));
     const weight = Number(update?.weight);
     if (!Number.isSafeInteger(id) || id <= 0 || !Number.isFinite(weight)) return c.json({error:'Invalid input'},400);
     weights.push({id,weight});
@@ -391,7 +415,7 @@ async function openViewedLects(
 }
 
 pageCrudRoutes.get('/pages/:id/read', async (c) => {
-  const pageId = parseInt(c.req.param('id'), 10);
+  const pageId = await pageIdParam(c);
   const config = await resolveCmsConfig(c.env);
   const language = languageFromRequest(c, undefined, config);
   const requestedVersionId = parseInt(c.req.query('version') ?? '', 10);
@@ -424,6 +448,7 @@ pageCrudRoutes.get('/pages/:id/read', async (c) => {
     pageType,
     page: {
       id: page.id,
+      uuid: page.uuid,
       name: page.name,
       slug: page.slug,
       pageType,
@@ -469,7 +494,7 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
   // must never receive an editable form (or its collaboration client). Keep the
   // complete query string so language, version previews, native views, and the
   // caller's return path survive the redirect.
-  const pageId = parseInt(c.req.param('id'), 10);
+  const pageId = await pageIdParam(c);
   const config = await resolveCmsConfig(c.env);
   const language = languageFromRequest(c, undefined, config);
   const requestedVersionId = parseInt(c.req.query('version') ?? '', 10);
@@ -507,6 +532,7 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
     pageType,
     page: {
       id: page.id,
+      uuid: page.uuid,
       name: page.name,
       slug: page.slug,
       pageType,
@@ -564,7 +590,7 @@ pageCrudRoutes.get('/pages/:id/edit', async (c) => {
 });
 
 pageCrudRoutes.post('/pages/:id/weight', requirePermission('content:write'), async (c) => {
-  const pageId = parseInt(c.req.param('id'), 10);
+  const pageId = await pageIdParam(c);
   const form = await c.req.formData();
   const weight = num(form.get('weight'));
   const returnPath = safeAdminReturnPath(form.get('return_to'));
@@ -578,9 +604,10 @@ pageCrudRoutes.post('/pages/:id/weight', requirePermission('content:write'), asy
 // ── Update page ───────────────────────────────────────────────────────────────
 
 pageCrudRoutes.post('/pages/:id', async (c) => {
-  const pageId = parseInt(c.req.param('id'), 10);
+  const pageId = await pageIdParam(c);
   if (!await requestPageAllowed(c, pageId, 'write')) return c.notFound();
   const form = await c.req.formData();
+  await formRefs(c, form);
   const canRaw = await canEditRawLect(c);
   if (!canRaw) form.delete('lect_json');
   const config = await resolveCmsConfig(c.env);
@@ -605,7 +632,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     return c.text('Forbidden', 403);
   }
   const name = hidden && isMasked(form.get('name')) ? page.name : str(form.get('name'));
-  const slug = hidden && isMasked(form.get('slug')) ? page.slug : str(form.get('slug'));
+  const slug = hidden && isMasked(form.get('slug')) ? page.slug : draftSlug(form.get('slug'), name, page.page_type ?? 'default', page.slug);
   const errors = validatePageBasics(name, slug);
   const access = await pagePolicy(c.env, page.uuid);
 
@@ -626,13 +653,16 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
 
 
   if (action.startsWith('revert:')) {
-    const versionId = parseInt(action.split(':')[1], 10);
+    if (!/^revert:[1-9]\d*$/.test(action)) return c.notFound();
+    const versionId = Number(action.slice('revert:'.length));
+    if (!Number.isSafeInteger(versionId)) return c.notFound();
     const version = await c.env.DB.prepare('SELECT * FROM page_versions WHERE page_id = ? AND id = ?')
       .bind(pageId, versionId)
       .first<PageVersion>();
     if (!version) return c.notFound();
+    if (!version.lect || !parseRawLect(version.lect)) return c.text('Invalid version content', 409);
     const revertedLect = stringifyLect(
-      withDraftMetadata(safeParseLect(version.lect ?? page.lect), userIdFromContext(c)),
+      withDraftMetadata(canonicalLect(config, page.page_type ?? 'default', safeParseLect(version.lect)), userIdFromContext(c)),
     );
     // Restoring is an ordinary edit: the old snapshot becomes the working copy
     // and is appended to history. The pre-revert content stays in history as
@@ -679,7 +709,7 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
       backHref,
       language,
       pageType,
-      page: pluginPageFromForm(form, { id: pageId, name, slug, pageType }, lect, page.timezone),
+      page: pluginPageFromForm(form, { id: pageId, uuid: page.uuid, name, slug, pageType }, lect, page.timezone),
       versions: viewed.versions,
       errors,
     });
@@ -717,11 +747,26 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
   }
 
   const pageTypeVal = nullableStr(form.get('page_type')) ?? page.page_type ?? 'default';
+  if (publishing && pageTypeVal !== (page.page_type ?? 'default')) {
+    const submissionTypes = await publishing.submissionTypes(c.env);
+    if (submissionTypes.has(pageTypeVal) || submissionTypes.has(page.page_type ?? '')) {
+      return c.text('The type of a page cannot be changed from or to a submission type', 409);
+    }
+  }
+  // A page grant authorizes content edits only. Reject the whole mutation
+  // when a form tries to change the publication window.
+  if (!canPublish && (['start', 'end', 'timezone'] as const).some(field =>
+    form.has(field) && nullableStr(form.get(field)) !== (page[field] ?? null))) {
+    return c.text('Forbidden', 403);
+  }
   const startVal = !canPublish || (!publishing && !form.has('start')) ? page.start : nullableStr(form.get('start'));
   const endVal = !canPublish || (!publishing && !form.has('end')) ? page.end : nullableStr(form.get('end'));
   const timezoneVal = !canPublish || (!publishing && !form.has('timezone')) ? page.timezone : nullableStr(form.get('timezone'));
   const requestedParent = nullableStr(form.get('page_id'));
   if (requestedParent && !await requestPageAllowed(c, Number(requestedParent), 'read')) return c.notFound();
+  if (requestedParent && await wouldLoop(c.env.DB, pageId, Number(requestedParent))) {
+    return c.text('A page cannot be its own ancestor', 400);
+  }
   const pageIdVal = requestedParent ?? (page.page_id && !await requestPageAllowed(c, page.page_id, 'read') ? page.page_id : null);
   const weightVal = num(form.get('weight'));
   const editorsVal = access?.enabled ? page.editors : editorsFromForm(form);
@@ -736,6 +781,9 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
   );
   const lectVal = stringifyLect(withDraftMetadata(lect, userIdFromContext(c)));
 
+  if (!publicationWindow({ start: startVal, end: endVal, timezone: timezoneVal })) {
+    return c.json({ error: 'invalid_publication_window' }, 422);
+  }
   const uniqueSlug = await ensureUniqueDraftSlug(c.env.DB, slug, pageId);
   try {
     await saveDraftContent(c,{name,slug:uniqueSlug,weight:weightVal,start:startVal,end:endVal,timezone:timezoneVal,
@@ -754,15 +802,15 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     && await (coreExtensions().autoPublishesPageType?.(c.env, pageTypeVal) ?? false)
     && await publishing.isD1Live(c.env, page.uuid);
 
-  // An auto-republish that was refused must not report a publish that did not
+  // An auto-republish that was refused, or that no target took, must not report a publish that did not
   // happen — a regulated page saved here is updated in draft and nowhere else.
   let republishRefused = false;
   if (publishing && (action === 'publish' || autoRepublish)) {
     if (!await requestPageAllowed(c, pageId, 'write')) return c.notFound();
     const outcome = await publishing.publishPageToTargets(c.env, pageId, contextActor(c));
     if (!outcome) return c.notFound();
-    republishRefused = !!outcome.refused;
-    if (!outcome.refused) announcePageEvent(c, 'publish', { id: pageId, uuid: page.uuid, page_type: pageTypeVal, name, slug: uniqueSlug });
+    republishRefused = !reachedTarget(outcome);
+    if (!republishRefused) announcePageEvent(c, 'publish', { id: pageId, uuid: page.uuid, page_type: pageTypeVal, name, slug: uniqueSlug });
     if (action === 'publish') {
       return c.redirect(`/admin/pages/${pageId}/edit?language=${encodeURIComponent(language)}&${await notice(c, publishing.publishFlash(outcome))}${returnToParam}${nativeParam}`);
     }

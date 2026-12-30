@@ -1591,13 +1591,14 @@ describe('admin routes', () => {
         page_type: 'default',
       });
     expect(await env.PUBLISHED_DB.prepare(
-      `SELECT lpt.tag_id
+      `SELECT t.slug
        FROM page_tags lpt
        JOIN pages lp ON lp.id = lpt.page_id
+       JOIN tags t ON t.id = lpt.tag_id
        WHERE lp.uuid = ?`,
     )
       .bind('page-uuid-101')
-      .first<{ tag_id: number }>()).toEqual({ tag_id: 302 });
+      .first<{ slug: string }>()).toEqual({ slug: 'updates' });
 
     const editor = bodyData(await (await fetchWorker('/admin/pages/101/edit', {
       headers: { Cookie: await authCookie() },
@@ -2331,7 +2332,7 @@ describe('admin routes', () => {
       .bind(920, 'live-only-uuid', 'Live Only', 'live-only', 12, 'default', basePageLect, 1, '1')
       .run();
     await env.PUBLISHED_DB.prepare('INSERT INTO page_tags (id, page_id, tag_id, weight) VALUES (?, ?, ?, ?)')
-      .bind(921, 920, 301, 4)
+      .bind(921, 920, await publishedNewsTag(), 4)
       .run();
 
     const response = await fetchWorker('/admin/pages/pull/live-only-uuid', {
@@ -2649,7 +2650,7 @@ describe('admin routes', () => {
       .bind(930, 'dashboard-live-only-uuid', 'Dashboard Live Only', 'dashboard-live-only', 8, 'default', basePageLect, 1, '1')
       .run();
     await env.PUBLISHED_DB.prepare('INSERT INTO page_tags (id, page_id, tag_id, weight) VALUES (?, ?, ?, ?)')
-      .bind(931, 930, 301, 4)
+      .bind(931, 930, await publishedNewsTag(), 4)
       .run();
 
     const response = await fetchWorker('/admin?status=live', { headers: { Cookie: await authCookie() } });
@@ -4156,7 +4157,7 @@ describe('structured editor weights', () => {
   it('renders item and block weights as compact header controls', async () => {
     const lect = JSON.parse(basePageLect) as Record<string, unknown>;
     const items = lect.items as Array<Record<string, unknown>>;
-    items[0]._weight = 4;
+    items.push({ _id: 'first-item', _weight: 4, name: { en: 'First item' } });
     lect._blocks = [{ _type: 'label', _weight: 7, subject: { en: 'Featured' } }];
     await env.DB.prepare('UPDATE pages SET lect = ? WHERE id = ?')
       .bind(JSON.stringify(lect), 101)
@@ -4168,7 +4169,7 @@ describe('structured editor weights', () => {
     let structuredModel = singleItemData.structuredModel as {
       itemGroups: Array<{ rows: Array<{ deleteAction: string; showDelete: boolean }> }>;
     };
-    expect(structuredModel.itemGroups[0].rows[0]).toMatchObject({ deleteAction: 'item-delete:items|0', showDelete: false });
+    expect(structuredModel.itemGroups[0].rows[0]).toMatchObject({ id: 'first-item', idInputName: '.items[0]@_id', deleteAction: 'item-delete:items|0', showDelete: true });
 
     items.push({ _weight: 8, name: { en: 'Second item' } });
     await env.DB.prepare('UPDATE pages SET lect = ? WHERE id = ?')
@@ -4485,10 +4486,18 @@ async function resetData(): Promise<void> {
   const publishedTables = [
     'page_tags',
     'pages',
+    'tags',
   ];
   for (const table of publishedTables) {
     await env.PUBLISHED_DB.prepare(`DELETE FROM ${table}`).run();
   }
+}
+
+/** The seeded tag as published, under another id than its draft. */
+async function publishedNewsTag(): Promise<number> {
+  const { uuid } = (await env.DB.prepare('SELECT uuid FROM tags WHERE id = 301').first<{ uuid: string }>())!;
+  await env.PUBLISHED_DB.prepare("INSERT INTO tags (id, uuid, name, slug) VALUES (77, ?, 'News', 'news')").bind(uuid).run();
+  return 77;
 }
 
 async function seedBaseData(): Promise<void> {

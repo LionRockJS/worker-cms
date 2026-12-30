@@ -12,6 +12,8 @@ export const HOT_DAYS: Record<string, number> = {
   phi_access: 90,
   phi_mutation: 365,
   content_mutation: 365,
+  spi_access: 90,
+  confidential_access: 90,
   pii_access: 90,
   auth: 90,
   admin_config: 365,

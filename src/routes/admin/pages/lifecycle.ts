@@ -5,6 +5,7 @@ import { announcePageEvent } from '../../../core/pages/events';
 import type { Env, Variables } from '../../../types';
 import { requirePermission } from '../../../core/auth/access/guards';
 import { contextActor } from '../../../core/compliance/audit/envelope';
+import { pageIdParam } from '../../../core/db/uuid-refs';
 import { publication, requireTrashLifecycle } from '../../../features/services';
 
 export const pageLifecycleRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -12,7 +13,7 @@ export const pageLifecycleRoutes = new Hono<{ Bindings: Env; Variables: Variable
 // ── Delete page → move to TRASH (soft-delete) ────────────────────────────────
 
 pageLifecycleRoutes.post('/pages/:id/delete', requirePermission('content:delete'), async (c) => {
-  const pageId = parseInt(c.req.param('id'), 10);
+  const pageId = await pageIdParam(c);
 
   if (!await requestPageAllowed(c, pageId, 'write', true)) return c.notFound();
 
@@ -22,7 +23,7 @@ pageLifecycleRoutes.post('/pages/:id/delete', requirePermission('content:delete'
   if (!page) return c.notFound();
 
   // Unpublish from every publish target now that the draft copy is gone.
-  await publication()?.unpublishPageFromTargets(c.env, page.uuid, !!page.submission_origin, contextActor(c));
+  const withdrawal = await publication()?.dispatchReservedWithdrawals(c.env, [page], contextActor(c));
 
   announcePageEvent(c, 'delete', {
     id: page.id,
@@ -32,5 +33,5 @@ pageLifecycleRoutes.post('/pages/:id/delete', requirePermission('content:delete'
     page_type: page.page_type,
   },{durableEvidence:true});
 
-  return c.redirect(`/admin?${await notice(c, 'Page moved to trash')}`);
+  return c.redirect(`/admin?${await notice(c, withdrawal?.failures.length ? 'Page moved to trash. Withdrawal pending.' : 'Page moved to trash')}`);
 });

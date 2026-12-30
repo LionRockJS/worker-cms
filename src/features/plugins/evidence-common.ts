@@ -3,7 +3,8 @@
 // and the registration/credential snapshot that binds a request to the exact
 // registry row and identity pin that authenticated it.
 
-import { currentActingUser } from './acting-user';
+import { serviceGuards, serviceGrant } from './service-grant';
+import { actingTokenGuards, currentActingUser } from './acting-user';
 import type { AppContext } from '../../core/http/context';
 import { ServiceMutationUnavailableError } from '../../core/compliance/audit/receipts';
 import type { AuditActor } from '../../core/compliance/audit/types';
@@ -56,9 +57,11 @@ export async function snapshotPluginCredential(c: AppContext, auth: PluginAuth) 
   const pins = await snapshot<Row>(c, 'plugin_identity_approvals', IDENTITY, 'plugin_row_id=?', [registration.id]);
   const row = rows[0];
   if (!row || row.uuid !== registration.uuid || row.enabled !== 1 || row.url !== auth.plugin.binding || pins[0]?.manifest_id !== auth.pluginId || !row.secret
-    || !timingSafeEqualStr(String(row.secret), auth.plugin.apiSecret) || !timingSafeEqualStr(String(row.secret), c.req.header('x-plugin-secret') ?? '')) throw new Error('Plugin credential changed');
-  const actor: AuditActor = { userId: null, roles: null, sessionSid: null, via: `plugin:${registration.uuid}` };
-  const check = () => [guard(c, 'plugins', REGISTRY, rows, 'id=?', [registration.id]), guard(c, 'plugin_identity_approvals', IDENTITY, pins, 'plugin_row_id=?', [registration.id])];
+    || !timingSafeEqualStr(String(row.secret), auth.plugin.apiSecret)) throw new Error('Plugin credential changed');
+  const job = serviceGrant(c)?.job;
+  const via = job ? `plugin:${registration.uuid}:job:${job}` : `plugin:${registration.uuid}`;
+  const actor: AuditActor = { userId: null, roles: null, sessionSid: null, via };
+  const check = () => [...serviceGuards(c), ...actingTokenGuards(c), guard(c, 'plugins', REGISTRY, rows, 'id=?', [registration.id]), guard(c, 'plugin_identity_approvals', IDENTITY, pins, 'plugin_row_id=?', [registration.id])];
   return { registration, rows, pins, actor, check };
 }
 

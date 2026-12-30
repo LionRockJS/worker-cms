@@ -63,7 +63,7 @@ export function structuredEditorProps(
 /** EditViewContext.page built from a submitted editor form (validation re-renders). */
 export function pluginPageFromForm(
   form: FormData,
-  base: { id: number | string; name: string; slug: string; pageType: string },
+  base: { id: number | string; uuid: string; name: string; slug: string; pageType: string },
   lect: Lect,
   fallbackTimezone: string | null,
 ): EditViewContext['page'] {

@@ -2,6 +2,7 @@
 
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../../types';
+import { uuidRefs } from '../../../core/db/uuid-refs';
 import { authenticatePlugin } from './auth';
 import { asFiniteNumber } from './serialize';
 import { countLimitUsage, effectiveLimitsForPlugin } from '../limits';
@@ -24,7 +25,11 @@ limitsApiRoutes.get('/limits', async (c) => {
 
   const limits = await effectiveLimitsForPlugin(c.env, auth.plugin);
   const pointerValue = (c.req.query('pointer_value') ?? '').trim();
-  const parentId = asFiniteNumber(c.req.query('page_id'));
+  const parentRef = c.req.query('parent_id') ?? c.req.query('page_id');
+  const parentId = asFiniteNumber((await uuidRefs(c.env.DB, 'pages', [parentRef]))(parentRef));
+  if (parentRef !== undefined && (parentId === null || !Number.isSafeInteger(parentId) || parentId <= 0)) {
+    return c.json({ error: 'invalid_parent_id' }, 400);
+  }
   const actor = pluginReadActor(c, auth.pluginId);
 
   const out = [];

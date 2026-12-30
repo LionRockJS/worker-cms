@@ -34,6 +34,7 @@ export const PERMISSIONS = [
   'blocktype:write',  // create / edit / delete database-defined block types
   'users:manage',     // view users and assign their roles
   'roles:manage',     // create / edit / delete roles and their permissions
+  'credits:spend-shared',
   'credits:share',    // transfer a shared wallet balance to a user
   'audit:read',       // read the audit log (the reading is itself audited)
   'pii:reveal',       // see personal data in clear rather than masked
@@ -65,6 +66,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'blocktype:write': 'Manage block types',
   'users:manage': 'Manage users and their roles',
   'roles:manage': 'Manage roles and permissions',
+  'credits:spend-shared': 'Pay charges from the shared wallet',
   'credits:share': 'Transfer a shared wallet balance to a user',
   'audit:read': 'Read the audit log',
   'pii:reveal': 'See personal data in clear (names, email, phone) rather than masked',
@@ -128,6 +130,9 @@ export interface Page {
    */
   lect: string | null;
   page_id: number | null;
+  /** The parent's uuid, which other databases know it by. Kept in step by the
+   *  triggers in migrations/0025_parent_uuid.sql. */
+  parent_uuid: string | null;
   /** Original draft parent id retained while a child page sits in trash. */
   source_page_id?: number | null;
   creator: number | null;
@@ -166,6 +171,8 @@ export interface Tag {
   weight: number;
   taxonomy_slug: string | null;
   parent_tag: number | null;
+  /** See Page.parent_uuid. */
+  parent_uuid: string | null;
   lect: string | null;
   /** W4b R5: see Page.last_operation_id. */
   last_operation_id?: string | null;
@@ -217,7 +224,8 @@ export interface BlockType {
 // re-export them; import from there in compliance code.
 
 export type ContainerKind = 'page_type' | 'taxonomy' | 'media_prefix' | 'plugin' | 'table';
-export type DataClass = 'pii' | 'phi';
+/** Strictest last. What each one changes is in compliance/classification/model.ts. */
+export type DataClass = 'pii' | 'confidential' | 'spi' | 'phi';
 
 /** Exact matches keyed `kind:key`, plus retained media prefixes. */
 export interface DataClassMap {
@@ -296,7 +304,7 @@ export interface Env {
   REGULATED_MODE?: string;
   /** G4 (A.5.3): 'true' requires a second administrator to approve plugin trust grants (always on with REGULATED_MODE). */
   INDEPENDENT_APPROVAL_REQUIRED?: string;
-  /** JSON array of {kind,key,class: public|pii|phi}; must match live classification. */
+  /** JSON array of {kind,key,class: public|pii|confidential|spi|phi}; must match live classification. */
   REGULATED_INVENTORY?: string;
   DB: D1DatabaseClient;
   PUBLISHED_DB?: D1DatabaseClient;
@@ -310,6 +318,8 @@ export interface Env {
   MEDIA_BUCKET?: R2Bucket;
   MEDIA_SCANNER?: Fetcher;
   MAX_UPLOAD_MB?: string | number;
+  /** Settings import changes applied per request (default 25). */
+  MAX_IMPORT_CHANGES?: string | number;
   MEDIA_SCAN_REQUIRED?: string;
   /** Private cache for plugin Liquid/JSON views; enabled per plugin. */
   PLUGIN_VIEWS_BUCKET?: R2Bucket;
@@ -346,29 +356,37 @@ export interface Env {
   PUBLISH_APPROVALS_REQUIRED?: string;
   PAGE_SYNC: DurableObjectNamespace;
   /** Sharded single-use admin form-token coordinators. */
+  CMS_REPLAY?: DurableObjectNamespace;
   FORM_ONCE: DurableObjectNamespace;
   /** Comma-separated list of plugin service-binding names, e.g. "PLUGIN_EVENTS,PLUGIN_SEO". */
   PLUGINS?: string;
-  /** Shared secret forwarded to plugin Workers so they can trust CMS-originated calls. */
+  /** Fallback key for signing outbound requests to legacy plugin registrations. */
   PLUGIN_SECRET?: string;
   /** Decoy x-plugin-secret no real plugin holds. Presenting it to /__cms is
    *  recorded as a canary_credential denial and bans the caller's IP from /auth. */
   CANARY_PLUGIN_SECRET?: string;
-  /** "true" ignores a bare x-acting-user-id from plugins: only a host-signed
+  /** Protected actions require proof unless explicitly set to "false" for legacy registrations. Only a host-signed
    *  x-acting-user-token names the acting user (and payer). See plugins/acting-user.ts. */
   PLUGIN_ACTING_USER_STRICT?: string;
+  /** "true" once copies delivered before recipients were recorded are accounted for. */
+  PUBLISH_WITHDRAWALS_RECONCILED?: string;
+  /** Operator-provisioned service job policy. Contains token digests, never credentials. */
+  PLUGIN_SERVICE_GRANTS?: string;
   /** Comma-separated permissions a family member's roles may grant (profiles feature). */
   PROFILE_MEMBER_PERMISSIONS?: string;
   /** "true" pauses all database writes for maintenance: requests other than
    *  static assets get 503, scheduled work is skipped, queued jobs are retried. */
   WRITE_PAUSE?: string;
+  /** "true" lets the cron sweep store grouped fields of old pages as single keys.
+   *  Without it the sweep only logs how many would change. See core/pages/flat-key-sweep.ts. */
+  FLAT_KEY_SWEEP?: string;
   /** Queue for CMS-owned admin background jobs, such as long plugin actions. */
   ADMIN_JOBS_QUEUE?: Queue<CmsAdminJobMessage>;
   /** HMAC-SHA256 secret for signing JWTs – set via `wrangler secret put JWT_SECRET` */
   JWT_SECRET: string;
   /** JSON keyring for sealed lect fields: {kek:{current,keys}, idx:{current,keys}} (field-crypto/keyring.ts). */
   PII_KEYRING?: string;
-  /** base64url 32-byte root wrapping page keys copied to the published DB for ciphertext-publishing types. */
+  /** Legacy setting. Publication no longer exports keys. */
   PII_PUBLISH_KEK?: string;
   /**
    * Comma-separated list of enabled OAuth providers,

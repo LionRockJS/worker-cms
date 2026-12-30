@@ -18,6 +18,7 @@ import { effectivePermissions, resolveRolePermissions } from '../../../core/auth
 import { mutationRow } from '../../../core/compliance/audit/envelope';
 import { writeAuditRows } from '../../../core/compliance/audit/writers';
 import type { SensitiveFieldMap } from '../../../contracts/sensitive-fields';
+import { dottedPath } from '../../../core/compliance/field-crypto/sensitive-fields';
 import { pluginReadActor } from './read-audit';
 
 export const SENSITIVE_SEARCHES_PER_HOUR = 600;
@@ -26,9 +27,9 @@ export function maskedField(c: AppContext, field: string): Response {
   return c.json({ error: 'masked_field', field }, 403);
 }
 
-/** A lect path without its item indexes, as the search code reads it: `$.a[0].b` and `a[*].b` are both `a.b`. */
+/** A lect path without its item indexes, as the search code reads it: `$.a[0].b`, `a[*].b` and `a__b` are all `a.b`. */
 function pathSegments(path: string): string[] {
-  return path.split('.').map((segment) => segment.replace(/\[[^\]]*\]/g, '').replace(/^\$/, '')).filter(Boolean);
+  return dottedPath(path).split('.').map((segment) => segment.replace(/\[[^\]]*\]/g, '').replace(/^\$/, '')).filter(Boolean);
 }
 
 /** Whether `path` is, or leads into, a labelled field of any of these page types. */

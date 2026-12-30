@@ -110,8 +110,8 @@ describe('the public media routes', () => {
     expect(response.headers.get('Cache-Control')).toBe('public, max-age=31536000');
   });
 
-  it('withholds an object under a phi prefix', async () => {
-    await classify('records/', 'phi');
+  it.each(['confidential', 'spi', 'phi'])('withholds an object under a %s prefix', async (dataClass) => {
+    await classify('records/', dataClass);
     expect((await fetchPath(`/media/${CHART_KEY}`)).status).toBe(404);
   });
 
@@ -122,7 +122,7 @@ describe('the public media routes', () => {
     expect((await fetchPath(`/media-preview/${CHART_KEY}`)).status).toBe(404);
   });
 
-  it('still serves a pii prefix — only phi is withheld', async () => {
+  it('still serves a pii prefix — only the stricter classes are withheld', async () => {
     // Withholding pii would take every public photograph of a person with it.
     await classify('contacts/', 'pii');
     const response = await fetchPath(`/media/${CONTACT_KEY}`);
@@ -213,15 +213,15 @@ describe('the authenticated route for withheld objects', () => {
 });
 
 describe('uploading into a classified prefix', () => {
-  it('marks the object private as it lands, so the marker outlives the table', async () => {
-    await classify('records/', 'phi');
+  it.each(['confidential', 'spi', 'phi'])('marks a %s object private as it lands, so the marker outlives the table', async (dataClass) => {
+    await classify('records/', dataClass);
 
     const response = await uploadTo('records');
     const payload = await response.json<{ success: boolean; files: string[] }>();
     expect(payload.success).toBe(true);
 
     const key = payload.files[0].replace(/^\/media\//, '');
-    expect((await env.MEDIA_BUCKET.head(key))?.customMetadata).toMatchObject({ cmsPrivate: '1', cmsClassification: 'phi' });
+    expect((await env.MEDIA_BUCKET.head(key))?.customMetadata).toMatchObject({ cmsPrivate: '1', cmsClassification: dataClass });
 
     // Withheld by classification now, and by the marker even if it is dropped.
     expect((await fetchPath(`/media/${key}`)).status).toBe(404);

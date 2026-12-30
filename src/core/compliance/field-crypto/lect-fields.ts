@@ -15,11 +15,12 @@
 // ============================================================
 
 import type { Env } from '../../../types';
-import type { SensitiveFieldMap, SensitiveTypeDeclaration } from '../../../contracts/sensitive-fields';
+import type { SensitiveFieldClass, SensitiveFieldMap, SensitiveTypeDeclaration } from '../../../contracts/sensitive-fields';
+import { classLevel } from '../classification/model';
 import { FieldCryptoError, parseKeyring } from './keyring';
 import { PageKeys } from './page-keys';
 import { isSealed, openValue, sealValue, type FieldContext } from './seal';
-import { fieldPublishMode, resolveSensitiveFields } from './sensitive-fields';
+import { dottedPath, resolveSensitiveFields } from './sensitive-fields';
 
 type Scalar = string | number | boolean | null;
 type Record_ = Record<string, unknown>;
@@ -50,6 +51,8 @@ export interface Opened {
   lect: string | null;
   /** A declared field held a value, so this read touched sensitive data. */
   sensitive: boolean;
+  /** The strictest class whose values were opened, not masked. */
+  opened?: SensitiveFieldClass;
 }
 
 const isRecord = (value: unknown): value is Record_ => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -63,6 +66,37 @@ function parse(json: string | null | undefined): Record_ | null {
     return isRecord(value) ? value : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * The paths where a declared field can be stored: the last part of `a.b` is
+ * also found as `a__b`, and the other way round. The declared spelling is what
+ * a value is sealed for, so it opens in either place.
+ */
+function storedPaths(field: string): string[][] {
+  const cut = field.lastIndexOf('[*].') < 0 ? 0 : field.lastIndexOf('[*].') + 4;
+  const items = field.slice(0, cut).split('.').filter(Boolean);
+  const nested = dottedPath(field.slice(cut)).split('.');
+  return nested.length > 1 ? [[...items, nested.join('__')], [...items, ...nested]] : [[...items, ...nested]];
+}
+
+/** Copies the values of a field between its stored forms, so that a value that moved finds the one it replaces. */
+function mirrorForms(node: unknown, [flat, nested]: string[][]): void {
+  if (!nested || !isRecord(node)) return;
+  if (flat.length > 1) {
+    const inner = node[flat[0].replace('[*]', '')];
+    for (const child of Array.isArray(inner) ? inner : [inner]) mirrorForms(child, [flat.slice(1), nested.slice(1)]);
+    return;
+  }
+  const inside = nested.reduce<unknown>((value, key) => isRecord(value) ? value[key] : undefined, node);
+  if (node[flat[0]] === undefined) {
+    if (inside !== undefined) node[flat[0]] = inside;
+  } else if (inside === undefined) {
+    const value = node[flat[0]];
+    const group = nested.slice(1).reduceRight<unknown>((child, key) => ({ [key]: child }), value) as Record_;
+    const existing = node[nested[0]];
+    node[nested[0]] = isRecord(existing) ? { ...group, ...existing } : group;
   }
 }
 
@@ -116,6 +150,8 @@ function leavesAt(node: unknown, path: string[]): Scalar[] {
   if (array) return Array.isArray(value) ? value.flatMap((item) => leavesAt(item, rest)) : [];
   return leavesAt(value, rest);
 }
+
+const leavesOf = (node: unknown, field: string): Scalar[] => storedPaths(field).flatMap((path) => leavesAt(node, path));
 
 /** Empties the non-empty scalar leaves under `path` in place; returns how many. */
 function blankPath(node: unknown, path: string[]): number {
@@ -192,19 +228,16 @@ export class LectFieldCrypto {
     if (uuids.length) await this.keys.preload(uuids);
   }
 
-  /**
-   * The lect as it may be published: declared fields of a `strip` type, and
-   * PHI fields of any type, are removed; PII fields of a `ciphertext` type stay
-   * sealed. Undeclared types are returned byte-identical, so their draft and
-   * live copies keep comparing equal.
-   */
-  projectForPublish(pageType: string | null, lect: string | null): string | null {
+  /** Only host-approved ordinary PII may survive projection. Production defaults to no approvals. */
+  projectForPublish(pageType: string | null, lect: string | null, approved: readonly string[] = []): string | null {
     const declaration = this.declaration(pageType);
     const parsed = parse(lect);
     if (!declaration || !parsed) return lect;
-    const stripped = Object.keys(declaration.fields).filter((field) => fieldPublishMode(declaration, field) === 'strip');
+    // Approvals are supplied by the host only. No manifest can opt into disclosure.
+    const stripped = Object.keys(declaration.fields).filter(field =>
+      declaration.fields[field].class !== 'pii' || !approved.includes(field));
     if (!stripped.length) return lect;
-    for (const field of stripped) deletePath(parsed, field.split('.'));
+    for (const path of stripped.flatMap(storedPaths)) deletePath(parsed, path);
     return JSON.stringify(parsed);
   }
 
@@ -224,12 +257,12 @@ export class LectFieldCrypto {
     const declaration = this.declaration(pageType);
     const parsed = parse(lect);
     if (!declaration || !parsed) return false;
-    return Object.keys(declaration.fields).some((field) => leavesAt(parsed, field.split('.')).some((leaf) => !isSealed(leaf)));
+    return Object.keys(declaration.fields).some((field) => leavesOf(parsed, field).some((leaf) => !isSealed(leaf)));
   }
 
   /** The values of one field that this lect still holds in clear. */
   clearValues(lect: string | null, field: string): Scalar[] {
-    return leavesAt(parse(lect), field.split('.')).filter((leaf) => !isSealed(leaf));
+    return leavesOf(parse(lect), field).filter((leaf) => !isSealed(leaf));
   }
 
   /**
@@ -240,10 +273,7 @@ export class LectFieldCrypto {
     const declaration = this.declaration(pageType);
     const parsed = parse(lect);
     if (!declaration || !parsed) return false;
-    return Object.keys(declaration.fields).some((field) => {
-      const leaves = leavesAt(parsed, field.split('.'));
-      return fieldPublishMode(declaration, field) === 'strip' ? leaves.length > 0 : leaves.some((leaf) => !isSealed(leaf));
-    });
+    return Object.keys(declaration.fields).some(field => leavesOf(parsed, field).length > 0);
   }
 
   /** The lect with every declared value emptied, for erasure; null when nothing was declared there. */
@@ -252,14 +282,8 @@ export class LectFieldCrypto {
     const parsed = parse(lect);
     if (!declaration || !parsed) return { lect, cleared: 0 };
     let cleared = 0;
-    for (const field of Object.keys(declaration.fields)) cleared += blankPath(parsed, field.split('.'));
+    for (const field of Object.keys(declaration.fields)) for (const path of storedPaths(field)) cleared += blankPath(parsed, path);
     return { lect: cleared ? JSON.stringify(parsed) : lect, cleared };
-  }
-
-  /** Whether published copies of this type carry sealed values, and so need keys. */
-  publishesCiphertext(pageType: string | null): boolean {
-    const declaration = this.declaration(pageType);
-    return !!declaration && Object.keys(declaration.fields).some((field) => fieldPublishMode(declaration, field) === 'ciphertext');
   }
 
   /** Seals many pages: their keys are made in one batch first. */
@@ -282,7 +306,9 @@ export class LectFieldCrypto {
     const previous = parse(input.previous);
     let next: unknown = lect;
     for (const field of Object.keys(declaration.fields)) {
-      next = await mapPath(next, previous, field.split('.'), async (value, before, lang) => {
+      const paths = storedPaths(field);
+      mirrorForms(previous, paths);
+      for (const path of paths) next = await mapPath(next, previous, path, async (value, before, lang) => {
         const context: FieldContext = { pageUuid: input.pageUuid, field, lang };
         if (input.keepPrevious && value === SEALED_MASK && before !== undefined) return before;
         if (isSealed(value) && input.sourceUuid && input.sourceUuid !== input.pageUuid) {
@@ -299,19 +325,22 @@ export class LectFieldCrypto {
    * Opens declared values for a viewer who may see them, or replaces them with
    * SEALED_MASK for one who may not. Masking needs no key, and covers
    * plaintext a declared field still holds from before it was declared.
-   * A value whose key was shredded opens as ''. 'pii' opens personal data only.
+   * A value whose key was shredded opens as ''. A class
+   * name opens fields up to that class.
    */
-  async open(input: OpenInput, reveal: boolean | 'pii'): Promise<Opened> {
+  async open(input: OpenInput, reveal: boolean | SensitiveFieldClass): Promise<Opened> {
     const declaration = this.declaration(input.pageType);
     const lect = parse(input.lect);
     if (!declaration || !lect) return { lect: input.lect, sensitive: false };
     let sensitive = false;
+    let strictest: SensitiveFieldClass | undefined;
     let next: unknown = lect;
     for (const [field, rule] of Object.entries(declaration.fields)) {
-      next = await mapPath(next, undefined, field.split('.'), async (value, _before, lang) => {
+      for (const path of storedPaths(field)) next = await mapPath(next, undefined, path, async (value, _before, lang) => {
         if (value === null || value === '') return value;
         sensitive = true;
-        if (!reveal || (reveal === 'pii' && rule.class !== 'pii')) return SEALED_MASK;
+        if (!reveal || (reveal !== true && classLevel(rule.class) > classLevel(reveal))) return SEALED_MASK;
+        if (classLevel(rule.class) > classLevel(strictest)) strictest = rule.class;
         try {
           return await openValue(this.keys, { pageUuid: input.pageUuid, field, lang }, value);
         } catch (error) {
@@ -320,7 +349,7 @@ export class LectFieldCrypto {
         }
       });
     }
-    return { lect: JSON.stringify(next), sensitive };
+    return { lect: JSON.stringify(next), sensitive, opened: strictest };
   }
 
   /**
@@ -334,7 +363,7 @@ export class LectFieldCrypto {
     if (!declaration || !lect) return [];
     const leaves: Array<{ field: string; lang?: string; value: string | number | boolean }> = [];
     for (const field of Object.keys(declaration.fields)) {
-      await mapPath(lect, undefined, field.split('.'), async (value, _before, lang) => {
+      for (const path of storedPaths(field)) await mapPath(lect, undefined, path, async (value, _before, lang) => {
         if (value === null || value === '') return value;
         try {
           const opened = await openValue(this.keys, { pageUuid: input.pageUuid, field, lang }, value);

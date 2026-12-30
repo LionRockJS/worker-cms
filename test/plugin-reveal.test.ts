@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 // `reveal:<type>`: a plugin an administrator approved is sent real names and
 // contact details for that page type, unless the user it acts for may not see them.
 import { env } from 'cloudflare:workers';
@@ -14,7 +15,9 @@ import type { Env } from '../src/types';
 import { signJWT, formAuth } from './auth-fixtures';
 
 const root = () => base64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
+// Legacy reveal behavior remains covered separately from strict authorization.
 const keyed = {
+  PLUGIN_ACTING_USER_STRICT: 'false',
   ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined,
   PII_KEYRING: JSON.stringify({ kek: { current: 1, keys: { 1: root() } }, idx: { current: 1, keys: { 1: root() } } }),
 } as Env;
@@ -24,7 +27,7 @@ let manifest: Record<string, unknown>, rowId: number, count = 0;
 async function send(url: string, init: RequestInit, headers: Record<string, string>): Promise<Response> {
   count++;
   const ctx = createExecutionContext();
-  const response = await worker.fetch(new Request(url, { redirect: 'manual', ...init, headers: { 'CF-Connecting-IP': `10.97.${Math.floor(count / 250)}.${count % 250 + 1}`, ...headers } }), keyed, ctx);
+  const response = await signedFetch(worker, new Request(url, { redirect: 'manual', ...init, headers: { 'CF-Connecting-IP': `10.97.${Math.floor(count / 250)}.${count % 250 + 1}`, ...headers } }), keyed, ctx);
   await waitOnExecutionContext(ctx);
   return response;
 }
@@ -58,7 +61,7 @@ beforeEach(async () => {
     env.DB.prepare("INSERT INTO sessions (id, user_id, refresh_token_hash, expires_at) VALUES (?, ?, 'hash-75010', datetime('now', '+1 day'))").bind(SESSION, VIEWER),
   ]);
   clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
-  manifest = { id: 'mailer', name: 'Mailer', version: '1', capabilities: ['reveal:invitee'], contentTypes: {
+  manifest = { id: 'mailer', name: 'Mailer', version: '1', trustLevel: 'trusted-ui', capabilities: ['reveal:invitee'], contentTypes: {
     blueprint: { invitee: ['@email', '@phone', '@diagnosis', '@status'], sponsor: ['@email'] },
     sensitiveFields: { invitee: { fields: { email: { class: 'pii', search: 'exact', kind: 'email' }, diagnosis: { class: 'phi', search: 'none' } } } },
   } };
@@ -143,6 +146,24 @@ it('stays hidden from a user who may not reveal personal data', async () => {
   expect(await show({ 'x-acting-user-id': String(VIEWER) })).toMatchObject(HIDDEN);
 });
 
+it('sends an spi field only to a signed-in user who may reveal, and logs it as spi', async () => {
+  const contentTypes = manifest.contentTypes as any;
+  contentTypes.blueprint.invitee.push('@id_no');
+  contentTypes.sensitiveFields.invitee.fields.id_no = { class: 'spi', search: 'exact', kind: 'id' };
+  clearConfigCache(); clearManifestCache();
+  await api('PUT', `/pages/${ada}`, { lect: { id_no: 'A1234567' } });
+  expect(await show(await as('admin'))).toMatchObject(HIDDEN);
+  await decide('approve');
+  const idNo = async (headers?: Record<string, string>) => (await show(headers)).lect.id_no;
+  // Neither the plugin alone nor a background job for the user is enough.
+  expect(await idNo()).toBe('***');
+  expect(await idNo(await as('admin', null))).toBe('***');
+  expect(await idNo(await as('contact_viewer_none'))).toBe('***');
+  await env.DB.prepare('DELETE FROM audit_events').run();
+  expect(await show(await as('admin'))).toMatchObject({ lect: { ...REAL.lect, id_no: 'A1234567' } });
+  expect((await env.DB.prepare("SELECT data_class FROM audit_events WHERE action = 'page.pii-reveal'").all()).results).toEqual([{ data_class: 'spi' }]);
+});
+
 it('logs each reveal', async () => {
   const reveals = async () => (await env.DB.prepare("SELECT acting_via, detail FROM audit_events WHERE action = 'page.pii-reveal'").all<Record<string, unknown>>()).results;
   const before = (await reveals()).length;
@@ -177,4 +198,16 @@ it('shows an event whose form has an email label by its name, without any approv
   expect(made.body.page.lect._blocks[0].label_email.en).toBe('Your email');
   const real = await api('POST', '/pages', { page_type: 'sponsor', name: 'Launch Party', slug: 'launch-2', lect: { ...lect, email: 'ada@example.com' } });
   expect(real.body.page).toMatchObject({ name: '***', slug: '***', lect: { email: '***' } });
+});
+
+it('keeps approved personal fields masked without proof after cutover', async () => {
+  await decide('approve');
+  const saved = keyed.PLUGIN_ACTING_USER_STRICT;
+  try {
+    keyed.PLUGIN_ACTING_USER_STRICT = 'true';
+    expect(await show()).toMatchObject(HIDDEN);
+    expect(await show(await as('admin'))).toMatchObject(REAL);
+  } finally {
+    keyed.PLUGIN_ACTING_USER_STRICT = saved;
+  }
 });

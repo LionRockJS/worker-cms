@@ -53,7 +53,7 @@ async function mutate(c:AppContext,{id,action,key='',access=''}:PluginApprovalCh
   if(pin&&!safeId(pin.manifest_id))throw new Error('Unsafe identity pin');
   // Removing a host grant needs only the pinned local identity, even if the plugin is offline.
   const revokingCapability = action === 'plugin.capability.revoke';
-  const inspected = revokingCapability ? null : await inspectPluginManifest(row);
+  const inspected = revokingCapability ? null : await inspectPluginManifest(c.env, row);
   if (!revokingCapability && !inspected) return 'unreachable';
   const manifest = inspected?.manifest;
   const pluginId = revokingCapability ? pin?.manifest_id : manifest?.id;

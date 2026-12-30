@@ -13,9 +13,9 @@
 
 import type { Env } from '../../types';
 import { coreExtensions } from '../../core/extensions';
+import { dropField } from '../../core/pages/lect/groups';
 import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
-import { parsePublishKek } from '../../core/compliance/field-crypto/keyring';
 
 /** What survives publication for a page type: an allow-list, a deny-list, or
  *  neither (the whole lect is published). */
@@ -57,8 +57,7 @@ export function sealedFields(env: Env): SealedFields {
 
 /**
  * Everything publication does to a lect: the owning plugin's keep/drop rule,
- * then the host's sealed-field rule — declared fields are stripped unless the
- * type publishes ciphertext, and PHI is always stripped. The host rule runs
+ * then the host strips all declared private fields. The host rule runs
  * last, so no plugin rule can bring a stripped field back.
  * Throws for a page whose rule is not known, rather than publish it whole.
  */
@@ -76,37 +75,21 @@ export async function publishProjector(
 }
 
 /**
- * Wrapped page keys the published database needs: those of pages whose type
- * publishes ciphertext, re-wrapped under PII_PUBLISH_KEK. Every listed page
- * gets an entry (empty for the rest), so a writer can replace what was there.
- * Null when no page type declares sealed fields: the published database is
- * then left exactly as before, and need not have the keys table.
- * Throws when ciphertext is due and the publish root is missing.
- */
-export async function publishedPageKeys(
-  env: Env,
-  pages: Array<{ uuid: string; page_type: string | null }>,
-  sealed: SealedFields = sealedFields(env),
-): Promise<Map<string, Array<{ version: number; wrapped_dek: string }>> | null> {
-  const fields = await sealed();
-  if (!fields.hasDeclarations) return null;
-  const keys = new Map(pages.map((page) => [page.uuid, [] as Array<{ version: number; wrapped_dek: string }>]));
-  const ciphertext = pages.filter((page) => fields.publishesCiphertext(page.page_type)).map((page) => page.uuid);
-  if (!ciphertext.length) return keys;
-  for (const row of await fields.keys.exportForPublish(ciphertext, parsePublishKek(env.PII_PUBLISH_KEK))) {
-    keys.get(row.page_uuid)?.push({ version: row.version, wrapped_dek: row.wrapped_dek });
-  }
-  return keys;
-}
-
-/**
  * Applies one rule to a stored lect string. Without a rule (or with an empty
  * lect) the input is returned byte-identical, so non-projected types keep
- * exact string equality with their live copy. Structural `_`-prefixed keys
- * (`_type`, `_pointers`, draft metadata) always survive `keep` mode.
+ * exact string equality with their live copy. A rule for `link` covers the
+ * whole group: `link__url` and `link.url`. Structural `_`-prefixed keys
+ * (`_type`, `_pointers`) always survive `keep` mode.
  */
 export function projectLect(lect: string | null, rule: PublishLectRule | undefined): string | null {
-  if (!rule || !lect) return lect;
+  if (!lect) return lect;
+  // Apply before any keep rule and on unfiltered types, including tag lects.
+  if (/_modifier|_updated_at|_draft|\\u/.test(lect)) {
+    const cleaned = JSON.parse(lect, (key, value) =>
+      key === '_modifier' || key === '_updated_at' || key === '_draft' ? undefined : value);
+    lect = JSON.stringify(cleaned);
+  }
+  if (!rule) return lect;
   const keep = rule.keep;
   const drop = rule.drop;
   if (!keep && !drop?.length) return lect;
@@ -115,10 +98,10 @@ export function projectLect(lect: string | null, rule: PublishLectRule | undefin
   if (keep) {
     const allowed = new Set(keep);
     for (const key of Object.keys(parsed)) {
-      if (!['_type', '_pointers', '_draft'].includes(key) && !allowed.has(key)) delete parsed[key];
+      if (!['_type', '_pointers'].includes(key) && !allowed.has(key) && !allowed.has(key.split('__')[0])) delete parsed[key];
     }
   } else if (drop?.length) {
-    for (const key of drop) delete parsed[key];
+    for (const key of drop) dropField(parsed, key);
   }
   return stringifyLect(parsed);
 }

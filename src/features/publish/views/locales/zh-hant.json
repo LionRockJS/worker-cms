@@ -24,5 +24,22 @@
     "sections_editor.until": "結束：",
     "sections_tags.sync_published": "同步至已發佈",
     "sections_tags.sync_published_help": "將所有索引複製到已發佈資料庫，讓線上頁面可以解析索引。"
+  },
+  "settings": {
+    "submission_types": {
+      "title": "提交類型",
+      "help": "由網站寫入、此 CMS 只會匯入的頁面類型。這些類型的頁面永遠不會發佈。",
+      "none": "尚無提交類型。",
+      "page_type": "頁面類型",
+      "add": "新增類型",
+      "remove": "移除類型",
+      "from_plugin": "來自外掛",
+      "refused": "外掛要求使用以下類型，但此 CMS 已發佈這些類型的頁面：",
+      "unknown": "以下類型的已發佈頁面未被匯入，在這裏也沒有草稿：",
+      "saved": "提交類型已儲存。",
+      "invalid": "這不是有效的頁面類型。",
+      "published": "此 CMS 已發佈這個類型的頁面，因此不能用作提交類型。",
+      "declared": "有外掛使用此提交類型，因此不能在這裏移除。"
+    }
   }
 }

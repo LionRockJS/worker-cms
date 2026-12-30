@@ -5,7 +5,8 @@
 // someone else placed is left alone. Admins still change or release any hold
 // under Admin → Holds.
 
-import { currentActingUser } from './acting-user';
+import { currentActingUser, pluginPageFilter } from './acting-user';
+import { serviceAllowsPage } from './service-grant';
 import type { AppContext } from '../../core/http/context';
 import { beginServiceAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import type { MutationGroup } from '../../core/compliance/evidence/audited-mutation/contracts';
@@ -21,7 +22,7 @@ export const MAX_HOLDS = 100;
 export interface HoldInput { page_id: number; keep_until: string; reason: string }
 export type HoldOutcome = 'placed' | 'extended' | 'unchanged' | 'held_by_other' | 'not_found' | 'forbidden_page_type';
 
-type HoldResult = { page_id: number; status: HoldOutcome; keep_until?: string };
+type HoldResult = { page_id: number; page_uuid?: string; status: HoldOutcome; keep_until?: string };
 
 /** Parses `{ holds: [...] }`; null when the body is malformed. */
 export function readHoldInputs(body: unknown): HoldInput[] | null {
@@ -39,7 +40,8 @@ export function readHoldInputs(body: unknown): HoldInput[] | null {
   return new Set(holds.map((hold) => hold.page_id)).size === holds.length ? holds : null;
 }
 
-export async function placePluginHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[]): Promise<HoldResult[]> {
+/** Null when a job's grant does not cover every page it names. */
+export async function placePluginHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[]): Promise<HoldResult[] | null> {
   assertRegulatedWritesAllowed(c.env);
   const authority = await capturePluginStoreAuthority(c, auth, 'record_holds', 'plugin.hold-authority-read');
   try {
@@ -48,10 +50,10 @@ export async function placePluginHolds(c: AppContext, auth: PluginAuth, holds: H
 }
 
 async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
-  authority: Awaited<ReturnType<typeof capturePluginStoreAuthority>>, retriesLeft: number): Promise<HoldResult[]> {
+  authority: Awaited<ReturnType<typeof capturePluginStoreAuthority>>, retriesLeft: number): Promise<HoldResult[] | null> {
   const { actor, dataClass, pluginId } = authority;
   const ids = JSON.stringify(holds.map((hold) => hold.page_id));
-  const pages = (await c.env.DB.prepare('SELECT id, uuid, page_type FROM pages WHERE id IN (SELECT value FROM json_each(?))').bind(ids)
+  const pages = (await c.env.DB.prepare(`SELECT id, uuid, page_type FROM pages WHERE id IN (SELECT value FROM json_each(?)) AND ${pluginPageFilter(c, 'uuid', 'write')}`).bind(ids)
     .all<{ id: number; uuid: string; page_type: string | null }>()).results;
   const uuids = JSON.stringify(pages.map((page) => page.uuid));
   const existing = (await c.env.DB.prepare(`SELECT id, page_uuid, placed_by_plugin, keep_until FROM record_holds WHERE page_uuid IN (SELECT value FROM json_each(?)) AND ${ACTIVE_HOLD}`).bind(uuids)
@@ -61,6 +63,7 @@ async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
     { action: 'plugin.hold-source-read', kind: 'table', key: 'record_holds', targetType: 'record_hold', ids: existing.map((hold) => String(hold.id)), count: existing.length, minimumClass: dataClass === 'none' ? undefined : dataClass },
   ], actor);
   if (await flushReadAudit(c)) throw new Error('Hold source evidence unavailable');
+  if (pages.some((page) => !serviceAllowsPage(c, page))) return null;
 
   const placedBy = currentActingUser(c)?.id ?? 0;
   const results: HoldResult[] = [];
@@ -69,14 +72,14 @@ async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
   for (const hold of holds) {
     const page = pages.find((entry) => entry.id === hold.page_id);
     if (!page) { results.push({ page_id: hold.page_id, status: 'not_found' }); continue; }
-    if (!pageTypeScopeAllows(auth.allowedTypes, page.page_type ?? '')) { results.push({ page_id: hold.page_id, status: 'forbidden_page_type' }); continue; }
+    if (!pageTypeScopeAllows(auth.allowedTypes, page.page_type ?? '')) { results.push({ page_id: hold.page_id, page_uuid: page.uuid, status: 'forbidden_page_type' }); continue; }
     const current = existing.find((entry) => entry.page_uuid === page.uuid);
     const detail: Record<string, unknown> = { plugin_id: pluginId, page_id: page.id, reason: hold.reason, keep_until: hold.keep_until, principal: 'credential_authenticated_plugin' };
     noteActingUser(c, detail);
-    if (current && current.placed_by_plugin !== pluginId) { results.push({ page_id: hold.page_id, status: 'held_by_other', keep_until: current.keep_until ?? undefined }); continue; }
+    if (current && current.placed_by_plugin !== pluginId) { results.push({ page_id: hold.page_id, page_uuid: page.uuid, status: 'held_by_other', keep_until: current.keep_until ?? undefined }); continue; }
     if (current) {
       if (current.keep_until === null || current.keep_until >= hold.keep_until) {
-        results.push({ page_id: hold.page_id, status: 'unchanged', keep_until: current.keep_until ?? undefined });
+        results.push({ page_id: hold.page_id, page_uuid: page.uuid, status: 'unchanged', keep_until: current.keep_until ?? undefined });
         continue;
       }
       extensions.push({ id: current.id, keep_until: current.keep_until });
@@ -92,7 +95,7 @@ async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
           detail: { ...detail, hold_id: current.id, keep_until_before: current.keep_until },
         } },
       });
-      results.push({ page_id: hold.page_id, status: 'extended', keep_until: hold.keep_until });
+      results.push({ page_id: hold.page_id, page_uuid: page.uuid, status: 'extended', keep_until: hold.keep_until });
       continue;
     }
     // An expired hold still holds the page's one unreleased slot: close it first.
@@ -107,7 +110,7 @@ async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
       ],
       evidence: { dataClass, entry: { action: 'hold.place', entityType: 'page', entityId: page.uuid, detail } },
     });
-    results.push({ page_id: hold.page_id, status: 'placed', keep_until: hold.keep_until });
+    results.push({ page_id: hold.page_id, page_uuid: page.uuid, status: 'placed', keep_until: hold.keep_until });
   }
   if (!groups.length) return results;
   const mutation = await beginServiceAuditedMutation(c, { classify: [], snapshot: {} }, authority);

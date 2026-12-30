@@ -1,3 +1,4 @@
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 // Phase 2 of field encryption: declared lect fields are sealed wherever a page
 // is written and opened (or masked) wherever one is read.
 import { env } from 'cloudflare:workers';
@@ -97,7 +98,7 @@ describe('admin pages', () => {
   async function request(path: string, role = 'admin', body?: Record<string, string>, overrides: Partial<Env> = {}) {
     count++;
     const ctx = createExecutionContext();
-    const response = await worker.fetch(new Request(`https://cms.example.com${path}`, {
+    const response = await authorizedPluginFetch(worker, new Request(`https://cms.example.com${path}`, {
       method: body ? 'POST' : 'GET', redirect: 'manual', body: body ? new URLSearchParams(body) : undefined,
       headers: { Cookie: await cookie(role), 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.93.${Math.floor(count / 250)}.${count % 250 + 1}` },
     }), { ...keyed, ...overrides }, ctx);
@@ -238,7 +239,7 @@ describe('plugin API', () => {
   async function call(method: string, path: string, body?: unknown) {
     count++;
     const ctx = createExecutionContext();
-    const response = await worker.fetch(new Request(`https://cms.example.com/__cms${path}`, {
+    const response = await authorizedPluginFetch(worker, new Request(`https://cms.example.com/__cms${path}`, {
       method, body: body === undefined ? undefined : JSON.stringify(body),
       headers: { 'content-type': 'application/json', 'x-plugin-id': pluginId, 'x-plugin-secret': secret, 'CF-Connecting-IP': `10.94.${Math.floor(count / 250)}.${count % 250 + 1}` },
     }), keyed, ctx);
@@ -257,7 +258,7 @@ describe('plugin API', () => {
     clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
     __injectPluginFetcher(url, { fetch: async (input: RequestInfo | URL) => {
       const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (new URL(href).pathname === '/__plugin/manifest') return Response.json({ id: pluginId, name: 'Guests', version: '1',
+      if (new URL(href).pathname === '/__plugin/manifest') return Response.json({ id: pluginId, name: 'Guests', version: '1', trustLevel: 'trusted-ui',
         contentTypes: { blueprint: { guest: ['@status', 'email'] }, sensitiveFields: { guest: { fields: { email: { class: 'pii', search: 'exact' } } } } } });
       return new Response('ok');
     } } as Fetcher);

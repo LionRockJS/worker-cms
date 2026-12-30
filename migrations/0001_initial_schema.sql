@@ -156,6 +156,7 @@ CREATE TABLE IF NOT EXISTS tags(
     parent_tag INTEGER REFERENCES tags(id) ON DELETE SET NULL,
     lect TEXT
     -- W4b R5: last_operation_id TEXT is added by migrations/0016_external_operations.sql; see pages.
+    -- parent_uuid TEXT is added by migrations/0025_parent_uuid.sql; see pages.
 );
 
 -- 6. Pages (the draft/working copy)
@@ -204,6 +205,8 @@ CREATE TABLE IF NOT EXISTS pages(
     -- column idempotently, so it lives only in the numbered migration). It names
     -- the external operation that last wrote this row's content into this
     -- database from outside it; local edits never set it. Same in both databases.
+    -- parent_uuid TEXT (uuid of the parent, valid outside this database) is added
+    -- the same way, by migrations/0025_parent_uuid.sql with the triggers that keep it.
 );
 
 -- 7. Page Versions – supports version browsing and snapshots
@@ -275,7 +278,7 @@ CREATE TABLE IF NOT EXISTS audit_events (
     event_id TEXT NOT NULL UNIQUE,           -- uuid; the same id in D1, the archive and any SIEM
     occurred_at TEXT NOT NULL,               -- ISO-8601 UTC with ms, set in code, never CURRENT_TIMESTAMP
     event_class TEXT NOT NULL,               -- 'auth' | 'read' | 'mutation' | 'export' | 'admin'
-    data_class TEXT NOT NULL DEFAULT 'none', -- 'none' | 'pii' | 'phi'; set once containers are classified
+    data_class TEXT NOT NULL DEFAULT 'none', -- 'none' | 'pii' | 'confidential' | 'spi' | 'phi'; set once containers are classified
     retention_class TEXT NOT NULL,           -- what the retention sweep goes by
     action TEXT NOT NULL,                    -- e.g. 'page.create', 'auth.login', 'media.upload'
     outcome TEXT NOT NULL DEFAULT 'success', -- 'success' | 'denied' | 'error'
@@ -315,8 +318,9 @@ CREATE TABLE IF NOT EXISTS data_classes (
     container_kind TEXT NOT NULL,
     -- the page type slug, R2 key prefix, contributor id or table name
     container_key TEXT NOT NULL,
-    -- 'pii' | 'phi'. 'phi' additionally makes a failed audit write fail the
-    -- request, so ePHI is never served without a record of who received it.
+    -- 'pii' | 'confidential' | 'spi' | 'phi', strictest last. 'spi' and 'phi'
+    -- additionally make a failed audit write fail the request, so neither is
+    -- served without a record of who received it.
     class TEXT NOT NULL,
     note TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -510,15 +514,16 @@ END;
 
 -- Sensitivity is monotonic until a governed declassification workflow exists.
 -- No foreign key: floors survive deletion, trashing and restoration of a UUID.
+-- Levels: pii 10, confidential 20, spi 30, phi 40 (classification/model.ts).
 CREATE TABLE IF NOT EXISTS data_class_floors (
   container_kind TEXT NOT NULL,
   container_key TEXT NOT NULL,
-  level INTEGER NOT NULL CHECK(level IN (1, 2)),
+  level INTEGER NOT NULL CHECK(level IN (10, 20, 30, 40)),
   PRIMARY KEY(container_kind, container_key)
 );
 CREATE TABLE IF NOT EXISTS page_sensitivity_floors (
   uuid TEXT PRIMARY KEY NOT NULL,
-  level INTEGER NOT NULL CHECK(level IN (1, 2))
+  level INTEGER NOT NULL CHECK(level IN (10, 20, 30, 40))
 );
 
 -- Per-page data keys for sealed lect fields (src/core/compliance/field-crypto).
@@ -556,20 +561,20 @@ JOIN pages p ON p.id = pt.page_id JOIN tags t ON t.id = pt.tag_id
 JOIN data_class_floors f ON f.container_kind = 'taxonomy' AND f.container_key = COALESCE(t.taxonomy_slug, 'default');
 
 CREATE TRIGGER IF NOT EXISTS sensitivity_class_insert AFTER INSERT ON data_classes
-WHEN NEW.class IN ('pii', 'phi') AND NEW.container_kind IN ('page_type', 'taxonomy', 'media_prefix', 'plugin', 'table')
+WHEN NEW.class IN ('pii', 'confidential', 'spi', 'phi') AND NEW.container_kind IN ('page_type', 'taxonomy', 'media_prefix', 'plugin', 'table')
 AND length(trim(NEW.container_key)) > 0
 BEGIN
   INSERT INTO data_class_floors (container_kind, container_key, level)
-  VALUES (NEW.container_kind, NEW.container_key, CASE NEW.class WHEN 'phi' THEN 2 ELSE 1 END)
+  VALUES (NEW.container_kind, NEW.container_key, CASE NEW.class WHEN 'phi' THEN 40 WHEN 'spi' THEN 30 WHEN 'confidential' THEN 20 ELSE 10 END)
   ON CONFLICT(container_kind, container_key) DO UPDATE SET level = MAX(data_class_floors.level, excluded.level);
 END;
 
 CREATE TRIGGER IF NOT EXISTS sensitivity_class_update AFTER UPDATE ON data_classes
-WHEN NEW.class IN ('pii', 'phi') AND NEW.container_kind IN ('page_type', 'taxonomy', 'media_prefix', 'plugin', 'table')
+WHEN NEW.class IN ('pii', 'confidential', 'spi', 'phi') AND NEW.container_kind IN ('page_type', 'taxonomy', 'media_prefix', 'plugin', 'table')
 AND length(trim(NEW.container_key)) > 0
 BEGIN
   INSERT INTO data_class_floors (container_kind, container_key, level)
-  VALUES (NEW.container_kind, NEW.container_key, CASE NEW.class WHEN 'phi' THEN 2 ELSE 1 END)
+  VALUES (NEW.container_kind, NEW.container_key, CASE NEW.class WHEN 'phi' THEN 40 WHEN 'spi' THEN 30 WHEN 'confidential' THEN 20 ELSE 10 END)
   ON CONFLICT(container_kind, container_key) DO UPDATE SET level = MAX(data_class_floors.level, excluded.level);
 END;
 
@@ -643,8 +648,8 @@ BEGIN
 END;
 
 INSERT INTO data_class_floors (container_kind, container_key, level)
-SELECT container_kind, container_key, CASE class WHEN 'phi' THEN 2 ELSE 1 END FROM data_classes
-WHERE class IN ('pii', 'phi') AND container_kind IN ('page_type', 'taxonomy', 'media_prefix', 'plugin', 'table')
+SELECT container_kind, container_key, CASE class WHEN 'phi' THEN 40 WHEN 'spi' THEN 30 WHEN 'confidential' THEN 20 ELSE 10 END FROM data_classes
+WHERE class IN ('pii', 'confidential', 'spi', 'phi') AND container_kind IN ('page_type', 'taxonomy', 'media_prefix', 'plugin', 'table')
 AND length(trim(container_key)) > 0
 ON CONFLICT(container_kind, container_key) DO UPDATE SET level = MAX(data_class_floors.level, excluded.level);
 INSERT INTO page_sensitivity_floors (uuid, level)
@@ -949,8 +954,23 @@ CREATE TABLE IF NOT EXISTS plugin_charge_receipts(
     charge_id TEXT NOT NULL,
     fingerprint TEXT NOT NULL,
     response TEXT NOT NULL,
+    payer_user_id INTEGER,
+    quantity INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (plugin_id, charge_id)
 );
+
+-- Completed credit refunds, scoped to the authenticated plugin (Plugin §10.6, F09).
+CREATE TABLE IF NOT EXISTS plugin_refund_receipts(
+    plugin_id TEXT NOT NULL,
+    refund_id TEXT NOT NULL,
+    charge_id TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    refunded INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (plugin_id, refund_id)
+);
+CREATE INDEX IF NOT EXISTS idx_plugin_refund_receipts_charge ON plugin_refund_receipts(plugin_id, charge_id);
 
 -- Feature: jobs — durable admin background jobs backed by the queue binding.
 -- feature: jobs
@@ -1159,6 +1179,38 @@ CREATE TABLE IF NOT EXISTS plugin_sequences(
     PRIMARY KEY (plugin_id, key)
 );
 
+-- Idempotent operation receipts for POST /__cms/pages/unpublish and
+-- DELETE /__cms/files (Plugin §15.3, H42/H43/H56).
+CREATE TABLE IF NOT EXISTS plugin_operation_receipts(
+    plugin_id TEXT NOT NULL,
+    operation_id TEXT NOT NULL,
+    actor_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    status INTEGER,
+    response_json TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    completed_at DATETIME,
+    PRIMARY KEY (plugin_id, operation_id)
+);
+
+-- The object generation a file deletion may remove (Plugin §15.3, F9). R2 and D1
+-- commit separately: a retry resumes against this generation, never a replacement.
+CREATE TABLE IF NOT EXISTS plugin_file_deletions (
+    plugin_id TEXT NOT NULL,
+    operation_id TEXT NOT NULL,
+    file_key TEXT NOT NULL,
+    generation TEXT,
+    PRIMARY KEY (plugin_id, operation_id)
+);
+
+-- R2 has no conditional delete. One writer per file key at a time keeps an
+-- upload from landing between a deletion's check and its effect.
+CREATE TABLE IF NOT EXISTS plugin_file_leases (
+    file_key TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    expires INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_plugins_enabled ON plugins(enabled, sort_order);
 CREATE INDEX IF NOT EXISTS idx_plugin_asset_approvals_plugin ON plugin_asset_approvals(plugin_id);
 CREATE INDEX IF NOT EXISTS idx_plugin_page_type_approvals_plugin ON plugin_page_type_approvals(plugin_id);
@@ -1176,6 +1228,22 @@ WHERE permission NOT IN (
     'trash:restore', 'trash:purge', 'tag:write', 'taxonomy:write', 'media:upload',
     'plugin:access', 'plugin:manage', 'menu:manage', 'pagetype:write', 'blocktype:write',
     'users:manage', 'roles:manage', 'credits:share'
+);
+
+-- Single-use continuations for §9.8. Store identities, never source content.
+CREATE TABLE IF NOT EXISTS plugin_duplicate_runs(
+    run_id TEXT PRIMARY KEY,
+    binding TEXT NOT NULL,
+    cursor INTEGER UNIQUE,
+    after_id INTEGER NOT NULL DEFAULT 0,
+    expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_plugin_duplicate_expiry ON plugin_duplicate_runs(expires);
+CREATE TABLE IF NOT EXISTS plugin_duplicate_sources(
+    run_id TEXT NOT NULL REFERENCES plugin_duplicate_runs(run_id) ON DELETE CASCADE,
+    source_id INTEGER NOT NULL,
+    source_uuid TEXT NOT NULL,
+    PRIMARY KEY(run_id, source_id)
 );
 
 -- Feature: plugin-pointer-indexes — expression indexes for the JSON pointer
@@ -1268,6 +1336,49 @@ CREATE TABLE IF NOT EXISTS publication_approvals (
     approved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Monotonic per-(target, page_uuid) delivery revision counters (Plugin §12).
+-- Never reset on trash or restore; retries reuse the revision stored for last_operation_id.
+CREATE TABLE IF NOT EXISTS publish_page_revisions (
+    target_id TEXT NOT NULL,
+    page_uuid TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK (revision >= 1),
+    last_operation_id TEXT NOT NULL,
+    PRIMARY KEY (target_id, page_uuid)
+);
+-- Keep possible recipients even when a plugin or store is unavailable.
+CREATE TABLE IF NOT EXISTS publish_recipients (
+    page_uuid TEXT NOT NULL,
+    recipient TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    PRIMARY KEY (page_uuid, recipient)
+);
+
+-- A store-wide lease serializes page changes, including the shared R2 index.
+CREATE TABLE IF NOT EXISTS publish_store_leases (
+    destination TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    expires INTEGER NOT NULL
+);
+
+-- The revision row owns ordering. This row survives loss of the draft or acknowledgement.
+CREATE TABLE IF NOT EXISTS publish_withdrawals (
+    recipient TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    page_uuid TEXT NOT NULL,
+    operation_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    retry_at INTEGER NOT NULL,
+    PRIMARY KEY (recipient, page_uuid)
+);
+CREATE INDEX IF NOT EXISTS idx_publish_withdrawals_due ON publish_withdrawals(retry_at);
+
+-- Pages sent to targets whose publication nobody has confirmed yet. The first
+-- confirmation removes the row and announces the publish event (P23, P24).
+CREATE TABLE IF NOT EXISTS publish_unannounced (
+    page_uuid TEXT PRIMARY KEY
+);
+
 -- Feature: runtime-content-types — runtime-editable page and block types.
 -- feature: runtime-content-types
 -- Without it the CMS still works, using only the compiled cms-config.ts
@@ -1337,6 +1448,7 @@ CREATE TABLE IF NOT EXISTS trash_pages(
     -- Original draft parent id, retained so a trashed child can be restored
     -- under a parent that remains live (page_id references another trash row).
     source_page_id INTEGER,
+    -- parent_uuid TEXT is added by migrations/feature-enables/0026_enable_trash_parent_uuid.sql.
     creator INTEGER,
     editors TEXT,
     FOREIGN KEY (page_id) REFERENCES trash_pages (id) ON DELETE CASCADE

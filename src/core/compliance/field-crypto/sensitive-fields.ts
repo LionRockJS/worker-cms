@@ -8,34 +8,42 @@
 // code or manifest change, not an admin edit.
 //
 //   guest: {
-//     publish: 'ciphertext',       // default 'strip'
+//     publish: 'strip',
 //     fields: {
 //       name:  { class: 'pii', search: 'ngram', kind: 'name' },
 //       email: { class: 'pii', search: 'exact+ngram', kind: 'email' },
-//       'items[*].id_no': { class: 'phi', search: 'exact', kind: 'id' },
+//       'items[*].id_no': { class: 'spi', search: 'exact', kind: 'id' },
+//       diagnosis: { class: 'phi' },
 //     },
 //   }
 //
 // Field keys are lect paths; `[*]` marks an item array. Fields starting with
-// `_` are system fields (ids, pointers, blocks) and cannot be declared. PHI
-// allows only exact search and is never published, whatever the type's mode.
+// `_` are system fields (ids, pointers, blocks) and cannot be declared. SPI
+// and PHI allow only exact search and are never published, whatever the type's
+// mode.
 // ============================================================
 
 import { cmsConfig, type CmsConfig } from '../../../cms-config';
 import type {
-  SensitiveFieldMap, SensitiveFieldRule, SensitiveKind, SensitivePublishMode, SensitiveSearch, SensitiveTypeDeclaration,
+  SensitiveFieldClass, SensitiveFieldMap, SensitiveFieldRule, SensitiveKind, SensitivePublishMode, SensitiveSearch, SensitiveTypeDeclaration,
 } from '../../../contracts/sensitive-fields';
-import type { DataClass, Env } from '../../../types';
+import type { Env } from '../../../types';
 import { coreExtensions } from '../../extensions';
+import { isDataClass, publishable, strongestClass } from '../classification/model';
 import { FieldCryptoError } from './keyring';
 
-export type { SensitiveFieldMap, SensitiveFieldRule, SensitiveTypeDeclaration };
+export type { SensitiveFieldClass, SensitiveFieldMap, SensitiveFieldRule, SensitiveTypeDeclaration };
 
 const PAGE_TYPE = /^[a-z][a-z0-9_-]{0,63}$/;
 const FIELD_PATH = /^[a-z][a-z0-9_]{0,63}(\[\*\])?(\.[a-z][a-z0-9_]{0,63}(\[\*\])?){0,3}$/;
 const SEARCHES = new Set<SensitiveSearch>(['none', 'exact', 'ngram', 'exact+ngram']);
 const KINDS = new Set<SensitiveKind>(['text', 'name', 'email', 'phone', 'id']);
 const MAX_FIELDS = 64;
+
+/** One spelling for comparing paths: `link__url` and `link.url` are the same field. */
+export function dottedPath(path: string): string {
+  return path.replaceAll('__', '.');
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -45,14 +53,18 @@ function invalid(detail: string): never {
   throw new FieldCryptoError('sensitive_fields_invalid', `sensitiveFields: ${detail}`);
 }
 
+function isFieldClass(value: unknown): value is SensitiveFieldClass {
+  return isDataClass(value) && value !== 'confidential';
+}
+
 function parseRule(path: string, value: unknown): SensitiveFieldRule {
   if (!FIELD_PATH.test(path) || path.endsWith('[*]')) invalid(`field "${path}" is not a lect field path`);
   if (!isRecord(value)) invalid(`field "${path}" must be an object`);
   const { class: dataClass, search = 'none', kind = 'text' } = value;
-  if (dataClass !== 'pii' && dataClass !== 'phi') invalid(`field "${path}" class must be pii or phi`);
+  if (!isFieldClass(dataClass)) invalid(`field "${path}" class must be pii, spi or phi`);
   if (!SEARCHES.has(search as SensitiveSearch)) invalid(`field "${path}" search is invalid`);
   if (!KINDS.has(kind as SensitiveKind)) invalid(`field "${path}" kind is invalid`);
-  if (dataClass === 'phi' && search !== 'none' && search !== 'exact') invalid(`PHI field "${path}" allows only exact search`);
+  if (!publishable(dataClass) && search !== 'none' && search !== 'exact') invalid(`${dataClass.toUpperCase()} field "${path}" allows only exact search`);
   return { class: dataClass, search: search as SensitiveSearch, kind: kind as SensitiveKind };
 }
 
@@ -64,6 +76,9 @@ export function parseSensitiveFields(value: unknown): SensitiveFieldMap {
   for (const [pageType, declaration] of Object.entries(value)) {
     if (!PAGE_TYPE.test(pageType)) invalid(`page type "${pageType}" is invalid`);
     if (!isRecord(declaration) || !isRecord(declaration.fields)) invalid(`page type "${pageType}" needs a fields object`);
+    // H37. This host does not advertise personal-page-names. Never silently
+    // discard a name label just because the declaration also has lect fields.
+    if (Object.hasOwn(declaration, 'pageName')) invalid(`page type "${pageType}" requires personal-page-names`);
     const publish = declaration.publish ?? 'strip';
     if (publish !== 'strip' && publish !== 'ciphertext') invalid(`page type "${pageType}" publish must be strip or ciphertext`);
     const entries = Object.entries(declaration.fields);
@@ -90,13 +105,13 @@ export async function resolveSensitiveFields(env: Env, config: CmsConfig = cmsCo
   return resolved;
 }
 
-/** How one field leaves on publish. PHI is stripped whatever the type says. */
-export function fieldPublishMode(declaration: SensitiveTypeDeclaration, field: string): SensitivePublishMode {
-  const rule = declaration.fields[field];
-  return !rule || rule.class === 'phi' ? 'strip' : declaration.publish;
+/** Legacy declarations cannot override the publication policy. */
+export function fieldPublishMode(_declaration: SensitiveTypeDeclaration, _field: string): SensitivePublishMode {
+  // Publish §12 forbids distributing ciphertext or page keys, including legacy declarations.
+  return 'strip';
 }
 
 /** The strictest class among a type's sealed fields. */
-export function strongestFieldClass(declaration: SensitiveTypeDeclaration): DataClass {
-  return Object.values(declaration.fields).some((rule) => rule.class === 'phi') ? 'phi' : 'pii';
+export function strongestFieldClass(declaration: SensitiveTypeDeclaration): SensitiveFieldClass {
+  return strongestClass(Object.values(declaration.fields).map((rule) => rule.class)) as SensitiveFieldClass;
 }

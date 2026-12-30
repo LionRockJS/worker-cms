@@ -58,7 +58,7 @@ contentApiRoutes.get('/content-meta', async (c) => {
     taxonomies: taxonomy.taxonomies.map(({ name, slug }) => ({ name, slug })),
     path_specs: pathSpecs,
     sensitive_fields: sensitiveFields,
-    ...(tagTaxonomies.length ? { tags: tags.map(({ id, name, taxonomy_slug }) => ({ id, name, taxonomy_slug })) } : {}),
+    ...(tagTaxonomies.length ? { tags: tags.map(({ id, uuid, name, taxonomy_slug }) => ({ id, uuid, name, taxonomy_slug })) } : {}),
   });
 });
 

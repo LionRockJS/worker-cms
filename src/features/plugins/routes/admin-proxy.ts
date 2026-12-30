@@ -14,6 +14,7 @@ import { limitedBytes } from '../../../core/http/body-limit';
 // so the plugin never sees CMS session credentials.
 // ============================================================
 
+import { uuidRefs } from '../../../core/db/uuid-refs';
 import { Hono } from 'hono';
 import type { Env, Permission, Variables } from '../../../types';
 import { pluginById, PLUGIN_ORIGIN, PLUGIN_PREFIX } from '../registry';
@@ -369,7 +370,8 @@ async function proxyToPlugin(c: AppContext): Promise<Response> {
     const base = await buildBaseProps(c);
     // Bespoke plugin screens opt into the page editor's collaboration client.
     // Identity and content permissions remain host-controlled.
-    const pageId = Number(upstreamResponse.headers.get('x-cms-editor-page-id'));
+    const editorPage = upstreamResponse.headers.get('x-cms-editor-page-id');
+    const pageId = Number((await uuidRefs(c.env.DB, 'pages', [editorPage]))(editorPage));
     let editPresence: { pageId: string; currentUserId: string; userAvatar: string } | null = null;
     if (coreExtensions().collaboration && clientView && Number.isSafeInteger(pageId) && pageId > 0) {
       // A family member edits only pages their own page access allows.

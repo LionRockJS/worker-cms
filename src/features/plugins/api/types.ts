@@ -14,7 +14,9 @@ export interface ApiPage {
   start: string | null;
   end: string | null;
   timezone: string | null;
+  parent_id: number | null;
   page_id: number | null;
+  parent_uuid: string | null;
   created_at: string;
   updated_at: string;
   lect: Lect;
@@ -26,6 +28,7 @@ export interface ApiPage {
 
 export interface ApiPageTag {
   id: number;
+  uuid: string;
   name: string;
   taxonomy: string;
   taxonomy_slug: string;
@@ -33,11 +36,13 @@ export interface ApiPageTag {
 
 export interface ApiPageResourceTag {
   id: number;
+  uuid: string;
   slug: string;
   name: string;
   weight: number;
   taxonomy_slug: string;
   parent_tag: number | null;
+  parent_uuid: string | null;
   created_at: string;
   updated_at: string;
   lect: Lect;
@@ -60,12 +65,16 @@ export interface PluginAuth {
   allowedTypes: Set<string>;
   /** Writable types plus any declared `readTypes`; `*` means any concrete page type. */
   readableTypes: Set<string>;
+  /** Types approved for the plugin that this user may not use through it (`permit:own-pages`). */
+  withheldTypes: Set<string>;
 }
 
 /** Body accepted by create/update. All fields optional on update; `page_type` required on create. */
 
 export interface PageInput {
   id?: unknown;
+  /** Create only: a uuid the caller chose. */
+  uuid?: unknown;
   page_type?: unknown;
   name?: unknown;
   slug?: unknown;
@@ -74,6 +83,7 @@ export interface PageInput {
   start?: unknown;
   end?: unknown;
   timezone?: unknown;
+  parent_id?: unknown;
   page_id?: unknown;
   tags?: unknown;
   version_action?: unknown;
@@ -100,6 +110,7 @@ export interface PageListBatchInput {
 
 export interface PreparedCreate {
   id: number | null;
+  uuid: string | null;
   pageType: string;
   name: string;
   baseSlug: string;
@@ -128,6 +139,6 @@ export interface DuplicateInput {
   lect?: unknown;
   /** Top-level lect keys stripped from each clone before the override merge. */
   drop_lect?: unknown;
-  /** Resume token from a prior response's `next_cursor` (last source id copied). */
+  /** Resume token from a prior response's `next_cursor` (opaque, single use). */
   cursor?: unknown;
 }

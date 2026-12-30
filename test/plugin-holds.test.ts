@@ -1,3 +1,4 @@
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import cms from '../src/index';
@@ -39,7 +40,7 @@ async function place(holds: unknown[], beforeExtension?: () => Promise<void>): P
     headers: { 'x-plugin-id': PLUGIN_ID, 'x-plugin-secret': SECRET, 'content-type': 'application/json', 'x-acting-user-id': '42' },
     body: JSON.stringify({ holds }),
   });
-  if (!beforeExtension) return worker.fetch(request);
+  if (!beforeExtension) return authorizedPluginFetch(worker, request);
 
   // Commit the competing request after this request read the hold, just before its write.
   const session = env.DB.withSession('first-primary');
@@ -61,7 +62,7 @@ async function place(holds: unknown[], beforeExtension?: () => Promise<void>): P
     }),
   } as D1Database;
   const ctx = createExecutionContext();
-  const response = await cms.fetch(request, { ...env, DB }, ctx);
+  const response = await authorizedPluginFetch(cms, request, { ...env, DB }, ctx);
   await waitOnExecutionContext(ctx);
   return response;
 }
@@ -83,7 +84,7 @@ describe('Plugin holds API', () => {
     const id = await page('form-1');
     const placed = await place([{ page_id: id, keep_until: '2033-06-30', reason: 'Completed form: 7-year retention' }]);
     expect(placed.status).toBe(200);
-    expect(await placed.json()).toEqual({ holds: [{ page_id: id, status: 'placed', keep_until: '2033-06-30' }] });
+    expect(await placed.json()).toEqual({ holds: [{ page_id: id, page_uuid: 'form-1', status: 'placed', keep_until: '2033-06-30' }] });
     expect(await holdOf('form-1')).toMatchObject({ placed_by: 42, placed_by_plugin: PLUGIN_ID, keep_until: '2033-06-30', released_at: null });
 
     expect((await (await place([{ page_id: id, keep_until: '2030-01-01', reason: 'Shorter' }])).json() as any).holds[0]).toMatchObject({ status: 'unchanged', keep_until: '2033-06-30' });
@@ -100,7 +101,7 @@ describe('Plugin holds API', () => {
     await env.DB.prepare('UPDATE record_holds SET keep_until = NULL WHERE page_uuid = ?').bind(uuid).run();
 
     const response = await place([{ page_id: id, keep_until: '2040-01-01', reason: 'Renewal' }]);
-    expect(await response.json()).toEqual({ holds: [{ page_id: id, status: 'unchanged' }] });
+    expect(await response.json()).toEqual({ holds: [{ page_id: id, page_uuid: uuid, status: 'unchanged' }] });
     expect(await holdOf(uuid)).toMatchObject({ keep_until: null, reason: 'Original', released_at: null });
     expect(await env.DB.prepare("SELECT COUNT(*) FROM audit_events WHERE action = 'hold.extend' AND target_id = ?")
       .bind(uuid).first('COUNT(*)')).toBe(0);
@@ -114,11 +115,11 @@ describe('Plugin holds API', () => {
     expect((await place([{ page_id: id, keep_until: original, reason: 'Original' }])).status).toBe(200);
     const response = await place([{ page_id: id, keep_until: requested, reason: 'Requested' }], async () => {
       const competing = await place([{ page_id: id, keep_until: competingDate, reason: 'Competing' }]);
-      expect(await competing.json()).toEqual({ holds: [{ page_id: id, status: 'extended', keep_until: competingDate }] });
+      expect(await competing.json()).toEqual({ holds: [{ page_id: id, page_uuid: uuid, status: 'extended', keep_until: competingDate }] });
     });
     const extended = requested > competingDate;
     const finalDate = extended ? requested : competingDate;
-    expect(await response.json()).toEqual({ holds: [{ page_id: id, status: extended ? 'extended' : 'unchanged', keep_until: finalDate }] });
+    expect(await response.json()).toEqual({ holds: [{ page_id: id, page_uuid: uuid, status: extended ? 'extended' : 'unchanged', keep_until: finalDate }] });
     expect(await holdOf(uuid)).toMatchObject({ keep_until: finalDate, reason: extended ? 'Requested' : 'Competing' });
     const events = await env.DB.prepare(`SELECT json_extract(detail, '$.keep_until_before') AS previous,
       json_extract(detail, '$.keep_until') AS next FROM audit_events
@@ -155,8 +156,8 @@ describe('Plugin holds API', () => {
     expect((await place([{ page_id: 1, keep_until: '31/12/2030', reason: 'x' }])).status).toBe(400);
     expect((await place([{ page_id: 1, keep_until: '2030-12-31', reason: '' }])).status).toBe(400);
     expect((await place(Array.from({ length: 101 }, (_, n) => ({ page_id: n + 1, keep_until: '2030-12-31', reason: 'x' })))).status).toBe(400);
-    expect((await worker.fetch(new Request('http://localhost/__cms/holds', { method: 'POST', body: '{}' }))).status).toBe(400);
-    const wrongSecret = await worker.fetch(new Request('http://localhost/__cms/holds', { method: 'POST', headers: { 'x-plugin-id': PLUGIN_ID, 'x-plugin-secret': 'wrong' }, body: JSON.stringify({ holds: [{ page_id: 1, keep_until: '2030-12-31', reason: 'x' }] }) }));
+    expect((await authorizedPluginFetch(worker, new Request('http://localhost/__cms/holds', { method: 'POST', body: '{}' }))).status).toBe(400);
+    const wrongSecret = await authorizedPluginFetch(worker, new Request('http://localhost/__cms/holds', { method: 'POST', headers: { 'x-plugin-id': PLUGIN_ID, 'x-plugin-secret': 'wrong' }, body: JSON.stringify({ holds: [{ page_id: 1, keep_until: '2030-12-31', reason: 'x' }] }) }));
     expect(wrongSecret.status).toBe(403);
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM record_holds').first<{ n: number }>())?.n).toBe(0);
   });

@@ -1,3 +1,5 @@
+import { pluginHeaders } from '../transport';
+import { userCan } from '../../../core/auth/access/permissions';
 import { pluginViewSource } from '../view-source';
 import { readForm } from '../registration-form';
 import { mutatePluginSettings,PluginSettingsUnavailableError } from '../settings-evidence';
@@ -26,7 +28,7 @@ import { flushReadAudit, recordContributorReads, recordMetadataReads, recordTabl
 import { recordPolicyDenial } from '../../../core/compliance/audit/denials';
 import { getIdentityForRow, listIdentityApprovals } from '../identity';
 import { str } from '../../../core/http/forms';
-import { getPlugins, clearManifestCache, pluginIdentityStates } from '../registry';
+import { getPlugins, clearManifestCache, pluginIdentityStates, unmetPluginRequirements } from '../registry';
 import { clearConfigCache, resolveCmsConfig } from '../../../core/content-types/content-config';
 import {
   listPlugins,
@@ -34,7 +36,7 @@ import {
 } from '../store';
 import { computeIntegrity, inspectAssetHealth, listApprovals } from '../assets';
 import { isPageTypeWildcard } from '../page-types';
-import { IDENTITY, isGrantableCapability, LOOKUP, PUBLISH_CONTACTS, PUBLISH_RECEIVE, PUBLISH_TRIGGER, receives, REVEAL, REVEAL_ANY } from '../capabilities';
+import { IDENTITY, isGrantableCapability, LOOKUP, PERMIT, PUBLISH_CONTACTS, PUBLISH_RECEIVE, PUBLISH_TRIGGER, receives, REVEAL, REVEAL_ANY } from '../capabilities';
 import {
   findFilePrefixConflict,
   listFilePrefixApprovals,
@@ -89,6 +91,7 @@ pluginsManageRoutes.post('/plugins-manage/proposals/:proposal/approve', async c 
   const item = await proposal(c.env, c.req.param('proposal'));
   if (!item) return c.json({ error: 'proposal_not_found' }, 404, proposalHeaders);
   if (item.state !== 'pending') return c.json({ error: 'proposal_not_pending', state: item.state }, 409, proposalHeaders);
+  if (await personalGrantDenied(c, item.action, item.key)) return c.json({ error: 'grant_exceeds_authority' }, 403, proposalHeaders);
   const approver = Number(c.get('user').sub);
   if (item.proposedBy === approver) {
     await recordPolicyDenial(c, 'self_approval');
@@ -161,10 +164,7 @@ async function readPluginTenantConfig(
   await auditPluginManagement(c.env, plugin.manifest.id, 'tenant-config-read', contextActor(c));
   try {
     const response = await plugin.fetcher.fetch(`${PLUGIN_ORIGIN}${TENANT_CONFIG_PATH}`, {
-      headers: {
-        'x-plugin-secret': secret,
-        'x-cms-tenant': tenantId,
-      },
+      headers: pluginHeaders(secret, tenantId),
     });
     if (!response.ok) {
       await response.body?.cancel();
@@ -255,7 +255,7 @@ pluginsManageRoutes.get('/plugins-manage', async (c) => {
     const granted = grants.get(row.id) ?? new Set<string>();
     const requestsTrigger = manifest?.capabilities?.includes(PUBLISH_TRIGGER);
     const requestsAnyReveal = manifest?.capabilities?.includes(REVEAL_ANY);
-    const typeGrants = [...typeRows(IDENTITY, manifest, granted), ...typeRows(LOOKUP, manifest, granted), ...typeRows(REVEAL, manifest, granted)];
+    const typeGrants = [...typeRows(IDENTITY, manifest, granted), ...typeRows(PERMIT, manifest, granted), ...typeRows(LOOKUP, manifest, granted), ...typeRows(REVEAL, manifest, granted)];
     if (plugin && (readTypes.size || writeTypes.size || requestsTaxonomies || requestsTrigger || requestsAnyReveal || typeGrants.length || manifest?.publishTarget)) {
       const approvals = pageTypeApprovalIndex(plugin.pageTypeApprovals);
       const pending = (requestsTaxonomies && !granted.has('taxonomy:create'))
@@ -271,6 +271,7 @@ pluginsManageRoutes.get('/plugins-manage', async (c) => {
       url: row.url,
       enabled: !!row.enabled,
       status,
+      missingSecurity: row.enabled && !manifest ? unmetPluginRequirements(c.env, row.url) : [],
       manifestId: manifest?.id ?? identity?.servedId,
       manifestName: manifest?.name,
       version: manifest?.version,
@@ -407,11 +408,7 @@ pluginsManageRoutes.post('/plugins-manage/:id/tenant-config', async (c) => {
   try {
     const response = await resolved.fetcher.fetch(`${PLUGIN_ORIGIN}${TENANT_CONFIG_PATH}`, {
       method: 'PUT',
-      headers: {
-        'content-type': 'application/json',
-        'x-plugin-secret': secret,
-        'x-cms-tenant': tenantId,
-      },
+      headers: pluginHeaders(secret, tenantId, new Headers({ 'content-type': 'application/json' })),
       // `clear` is the instruction; the null is for a plugin on an SDK before 0.5.
       body: JSON.stringify({ vars, clear }),
     });
@@ -642,6 +639,14 @@ pluginsManageRoutes.get('/plugins-manage/:id/assets', async (c) => {
 });
 
 // Keep each route and its action explicit. Bulk approvals have no form body.
+async function personalGrantDenied(c: AppContext, action: string, key?: string | null) {
+  if (action !== 'plugin.capability.approve' || !key ||
+      !(key.startsWith(REVEAL) || key.startsWith(LOOKUP) || key.startsWith(IDENTITY) || key === PUBLISH_CONTACTS)) return false;
+  if (await userCan(c, 'pii:reveal')) return false;
+  await recordPolicyDenial(c, 'grant_exceeds_authority');
+  return true;
+}
+
 function approvalHandler(action: PluginApprovalChange['action'], section: 'assets' | 'files' | 'page-types', field?: 'path' | 'prefix' | 'page_type' | 'capability' | 'labels') {
   return async (c: AppContext) => {
     const id = Number(c.req.param('id'));
@@ -651,6 +656,7 @@ function approvalHandler(action: PluginApprovalChange['action'], section: 'asset
       change.key = str(form.get(field));
       if (field === 'page_type') change.access = str(form.get('access'));
     }
+    if (await personalGrantDenied(c, action, change.key)) return c.json({ error: 'grant_exceeds_authority' }, 403);
     const result = await mutatePluginApproval(c, change);
     if (result === 'missing' || result === 'unreachable') return c.notFound();
     if (result === 'invalid' && (field || section === 'page-types')) {
@@ -890,7 +896,13 @@ pluginsManageRoutes.get('/plugins-manage/:id/credits', async (c) => {
 
 pluginsManageRoutes.post('/plugins-manage/:id/credits', async (c) => {
   const id = Number(c.req.param('id'));
-  if(!await mutatePluginSettings(c,id,'pricing',await c.req.formData()))return c.notFound();
+  const form = await c.req.formData();
+  for (const [key, raw] of form) {
+    if (!key.startsWith('value_') || !String(raw).trim()) continue;
+    const price = Number(raw);
+    if (!Number.isSafeInteger(price) || price < 0) return c.json({ error: 'invalid_price' }, 400);
+  }
+  if (!await mutatePluginSettings(c, id, 'pricing', form)) return c.notFound();
   return c.redirect(`/admin/plugins-manage/${id}/credits?flash=saved`);
 });
 
@@ -909,7 +921,7 @@ pluginsManageRoutes.get('/plugins-manage/:id/page-types', async (c) => {
     return renderPage(c, pluginPageTypesPage, {
       pluginId: id,
       pluginLabel: row.label || row.url,
-      unreachable: true, taxonomyApproved, publishing: publishingRows(undefined, granted, []), lookups: typeRows(LOOKUP, undefined, granted), reveals: typeRows(REVEAL, undefined, granted), identity: typeRows(IDENTITY, undefined, granted),
+      unreachable: true, taxonomyApproved, publishing: publishingRows(undefined, granted, []), lookups: typeRows(LOOKUP, undefined, granted), reveals: typeRows(REVEAL, undefined, granted), identity: typeRows(IDENTITY, undefined, granted), permits: typeRows(PERMIT, undefined, granted),
       definedPageTypes: [],
       definedTaxonomies: [],
       pageTypes: [],
@@ -965,6 +977,7 @@ pluginsManageRoutes.get('/plugins-manage/:id/page-types', async (c) => {
     lookups: typeRows(LOOKUP, declaredManifest, granted),
     reveals: typeRows(REVEAL, declaredManifest, granted, declaredManifest.capabilities?.includes(REVEAL_ANY) ? siteTypes : []),
     identity: typeRows(IDENTITY, declaredManifest, granted),
+    permits: typeRows(PERMIT, declaredManifest, granted),
     definedPageTypes,
     definedTaxonomies,
     pageTypes,
@@ -990,7 +1003,7 @@ function publishingRows(manifest: PluginManifest | undefined, granted: Set<strin
   }));
 }
 
-/** The grants of one kind the plugin asks for or still holds, one per page type (or, for identity, per detail).
+/** The grants of one kind the plugin asks for or still holds, one per page type (or, for identity and permits, per detail).
  * `offered` are the page types to list for a plugin that asks for any. */
 function typeRows(prefix: string, manifest: PluginManifest | undefined, granted: Set<string>, offered: string[] = []): PluginPublishingRow[] {
   return [...new Set([...manifest?.capabilities ?? [], ...offered.map(type => prefix + type), ...granted])]

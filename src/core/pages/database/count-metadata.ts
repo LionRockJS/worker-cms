@@ -1,3 +1,4 @@
+import { classAtLevel, isClassLevel } from '../../compliance/classification/model';
 import { queryFingerprint } from '../../compliance/audit/read-classification';
 import { recordRead, ReadAuditUnavailableError } from '../../compliance/audit/access-log';
 
@@ -14,11 +15,11 @@ export async function countPageMetadata(db: D1DatabaseClient, where: string, par
     SELECT level FROM data_class_floors WHERE container_kind = 'page_type' ${scope}
     UNION ALL SELECT f.level FROM ${source} sp JOIN page_sensitivity_floors f ON f.uuid = sp.uuid ${pageScope}
   )), 0) AS source_level FROM ${source} p WHERE ${where || '1'}`).bind(...bindings).first<{ total: number; source_level: number }>();
-  if (!row || ![0, 1, 2].includes(row.source_level)) throw new ReadAuditUnavailableError();
+  if (!row || !(row.source_level === 0 || isClassLevel(row.source_level))) throw new ReadAuditUnavailableError();
   const single = options.types?.length === 1 ? options.types[0] : undefined;
   recordRead({ action: options.action ?? (source === 'trash_pages' ? 'page.trash-count' : 'page.count'),
     kind: single ? 'page_type' : 'table', key: single ?? source, targetType: 'query', ids: [], count: row.total,
-    minimumClass: row.source_level === 2 ? 'phi' : row.source_level === 1 ? 'pii' : undefined,
+    minimumClass: classAtLevel(row.source_level),
     queryFingerprint: await queryFingerprint(JSON.stringify([source, where, params, options.types])),
   });
   return row.total;

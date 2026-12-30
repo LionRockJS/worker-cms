@@ -161,6 +161,38 @@ CREATE TABLE IF NOT EXISTS plugin_sequences(
     PRIMARY KEY (plugin_id, key)
 );
 
+-- Idempotent operation receipts for POST /__cms/pages/unpublish and
+-- DELETE /__cms/files (Plugin §15.3, H42/H43/H56).
+CREATE TABLE IF NOT EXISTS plugin_operation_receipts(
+    plugin_id TEXT NOT NULL,
+    operation_id TEXT NOT NULL,
+    actor_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    status INTEGER,
+    response_json TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    completed_at DATETIME,
+    PRIMARY KEY (plugin_id, operation_id)
+);
+
+-- The object generation a file deletion may remove (Plugin §15.3, F9). R2 and D1
+-- commit separately: a retry resumes against this generation, never a replacement.
+CREATE TABLE IF NOT EXISTS plugin_file_deletions (
+    plugin_id TEXT NOT NULL,
+    operation_id TEXT NOT NULL,
+    file_key TEXT NOT NULL,
+    generation TEXT,
+    PRIMARY KEY (plugin_id, operation_id)
+);
+
+-- R2 has no conditional delete. One writer per file key at a time keeps an
+-- upload from landing between a deletion's check and its effect.
+CREATE TABLE IF NOT EXISTS plugin_file_leases (
+    file_key TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    expires INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_plugins_enabled ON plugins(enabled, sort_order);
 CREATE INDEX IF NOT EXISTS idx_plugin_asset_approvals_plugin ON plugin_asset_approvals(plugin_id);
 CREATE INDEX IF NOT EXISTS idx_plugin_page_type_approvals_plugin ON plugin_page_type_approvals(plugin_id);
@@ -178,4 +210,20 @@ WHERE permission NOT IN (
     'trash:restore', 'trash:purge', 'tag:write', 'taxonomy:write', 'media:upload',
     'plugin:access', 'plugin:manage', 'menu:manage', 'pagetype:write', 'blocktype:write',
     'users:manage', 'roles:manage', 'credits:share'
+);
+
+-- Single-use continuations for §9.8. Store identities, never source content.
+CREATE TABLE IF NOT EXISTS plugin_duplicate_runs(
+    run_id TEXT PRIMARY KEY,
+    binding TEXT NOT NULL,
+    cursor INTEGER UNIQUE,
+    after_id INTEGER NOT NULL DEFAULT 0,
+    expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_plugin_duplicate_expiry ON plugin_duplicate_runs(expires);
+CREATE TABLE IF NOT EXISTS plugin_duplicate_sources(
+    run_id TEXT NOT NULL REFERENCES plugin_duplicate_runs(run_id) ON DELETE CASCADE,
+    source_id INTEGER NOT NULL,
+    source_uuid TEXT NOT NULL,
+    PRIMARY KEY(run_id, source_id)
 );

@@ -30,7 +30,7 @@ beforeEach(async () => {
   await approvePageTypeAccess(env.DB, 'reader', 'chart', 'read', 'test');
   __injectPluginFetcher(url, { fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).pathname;
-    if (path === '/__plugin/manifest') return Response.json({ id: 'reader', name: 'Reader', version: '1', hooks: ['update', 'submission'], contentTypes: { readTypes: ['chart'] } });
+    if (path === '/__plugin/manifest') return Response.json({ id: 'reader', name: 'Reader', version: '1', trustLevel: 'trusted-ui', hooks: ['update', 'submission'], contentTypes: { readTypes: ['chart'] } });
     const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE event_class IN ('read', 'export')").first<{ n: number }>();
     deliveries.push({ destination: path, auditRows: row?.n ?? 0, body: String(init?.body ?? '') });
     await onDelivery?.();

@@ -289,7 +289,7 @@ describe('page scheduling window and timezone', () => {
 // ── §04 · Server-side validation ──────────────────────────────────────────────
 
 describe('editor server-side validation', () => {
-  it('re-renders the form with 422 and the full error list', async () => {
+  it('re-renders with 422 for a missing name after normalizing the slug', async () => {
     const response = await fetchWorker('/admin/pages', {
       method: 'POST',
       body: form({ name: '', slug: 'Bad Slug!', page_type: 'default' }),
@@ -298,10 +298,7 @@ describe('editor server-side validation', () => {
 
     expect(response.status).toBe(422);
     const data = bodyData(await response.text());
-    expect(data.errors).toEqual(expect.arrayContaining([
-      'Page name is required.',
-      'Slug may only contain lowercase letters, numbers and hyphens.',
-    ]));
+    expect(data.errors).toEqual(['Page name is required.']);
     // The re-rendered form still posts back to the create endpoint.
     expect(data.action).toBe('/admin/pages');
   });
@@ -335,9 +332,14 @@ describe('version revert', () => {
     }
   });
 
-  it('rolls the draft back to a prior version and keeps the full history', async () => {
-    const lectV1 = lectWithName('Original');
-    const lectV2 = lectWithName('Changed');
+  it('C14/C15 replaces the editable lect and keeps current metadata, tags and history', async () => {
+    const original = { _id: crypto.randomUUID(), name: { en: 'First' } };
+    const lectV1 = JSON.stringify({ ...JSON.parse(lectWithName('Original')),
+      preserved: { nested: 'saved' }, speakers: [original] });
+    const lectV2 = JSON.stringify({ ...JSON.parse(lectWithName('Changed')),
+      preserved: { nested: 'changed', added: 'later' }, extra: 'later',
+      speakers: [{ ...original, name: { en: 'Edited' } }, { _id: crypto.randomUUID(), name: { en: 'Second' } }],
+      _blocks: [{ _type: 'text', _id: crypto.randomUUID(), text: { en: 'Later' } }] });
     await env.DB.prepare(
       `INSERT INTO pages (id, uuid, name, slug, weight, page_type, lect, creator, editors)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -351,6 +353,8 @@ describe('version revert', () => {
       .bind(512, 111, lectV2, 'update')
       .run();
 
+    await env.DB.prepare("INSERT INTO tags (id, name, slug) VALUES (511, 'Current', 'current-511')").run();
+    await env.DB.prepare('INSERT INTO page_tags (page_id, tag_id) VALUES (111, 511)').run();
     const response = await fetchWorker('/admin/pages/111', {
       method: 'POST',
       body: form({ action: 'revert:511', name: 'Changed', slug: 'revert-page' }),
@@ -365,6 +369,13 @@ describe('version revert', () => {
     ).first<{ lect: string }>();
     const lect = JSON.parse(page?.lect ?? '{}') as { name?: Record<string, string> };
     expect(lect.name?.[cmsConfig.defaultLanguage]).toBe('Original');
+    expect(lect).not.toHaveProperty('extra');
+    expect(lect).not.toHaveProperty('_blocks');
+    expect(lect).toHaveProperty('preserved', { nested: 'saved' });
+    expect(lect).toHaveProperty('speakers', [original]);
+    expect(await env.DB.prepare('SELECT name, slug, weight, editors FROM pages WHERE id=111').first())
+      .toEqual({ name: 'Changed', slug: 'revert-page', weight: 5, editors: '1' });
+    expect(await env.DB.prepare('SELECT tag_id FROM page_tags WHERE page_id=111').first('tag_id')).toBe(511);
 
     // A restore is an ordinary edit: the two existing snapshots are untouched
     // (so the pre-revert content is still recoverable) and the restore is

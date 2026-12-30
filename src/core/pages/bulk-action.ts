@@ -14,7 +14,8 @@ import { coreExtensions, type BulkPageAction, type PageEvent, type PageEventPage
 import { publication, requireTrashLifecycle } from '../../features/services';
 import type { Env, JWTPayload, Page } from '../../types';
 import type { TrashedPageRef } from './trash-lifecycle';
-import { advancedSearchMatchingPageIds, type AdvancedSearchCriterion, type AdvancedSearchOperator } from '../search/database/search';
+import { resolveCmsConfig } from '../content-types/content-config';
+import { advancedSearchMatchingPageIds, withPathForms, type AdvancedSearchCriterion, type AdvancedSearchOperator } from '../search/database/search';
 import { logAuditBatch } from '../compliance/audit/writers';
 import type { AuditActor } from '../compliance/audit/types';
 import { withDraftMetadata } from './draft-metadata';
@@ -70,7 +71,9 @@ export interface BulkTargetQuery {
  * while the action runs cannot slip in or out of the set half way through.
  */
 export async function resolveBulkTargetIds(env: Env, query: BulkTargetQuery, actor?: AuditActor, access?: PageAccessFilter): Promise<number[]> {
-  const ids = await advancedSearchMatchingPageIds(env.DB, query.pageTypes, query.criteria, query.operator, access,
+  const criteria = query.criteria.some((criterion) => criterion.path)
+    ? withPathForms(query.criteria, query.pageTypes, await resolveCmsConfig(env)) : query.criteria;
+  const ids = await advancedSearchMatchingPageIds(env.DB, query.pageTypes, criteria, query.operator, access,
     await BlindSearch.forEnv(env, !!query.revealSensitive));
   if (!query.status) return ids;
 
@@ -161,7 +164,7 @@ export async function applyBulkPageAction(
       const trashed=local.pages;
       if (!trashed.length) continue;
       // Withdraw the whole committed slice with one batch per target.
-      const outcome = await publishing?.unpublishPagesFromTargets(env, trashed, { userId: user.sub, roles: user.role, sessionSid: user.sid ?? null, via: null });
+      const outcome = await publishing?.dispatchReservedWithdrawals(env, trashed, { userId: user.sub, roles: user.role, sessionSid: user.sid ?? null, via: null });
       refused += outcome?.refusedCount ?? 0;
       outcome?.failures.forEach((target) => failedTargets.add(target));
       deleted.push(...trashed);
@@ -186,11 +189,12 @@ export async function applyBulkPageAction(
       userId: user.sub, roles: user.role, sessionSid: user.sid ?? null, via: null,
     }, context.job?.authorizePublication);
     outcome.failures.forEach((target) => failedTargets.add(target));
-    succeeded.push(...outcome.published);
+    if (outcome.conflict) failedTargets.add(outcome.conflict);
+    succeeded.push(...outcome.confirmed);
     updated += outcome.published.length;
     refused += pages.length - outcome.published.length;
   } else {
-    const mirrors = await publishing.submissionMirrorIds(env.DB, pages.map((page) => page.id));
+    const mirrors = await publishing.submissionMirrorIds(env, pages.map((page) => page.id));
     const outcome = await publishing.unpublishPagesFromTargets(
       env,
       pages.map((page) => ({ uuid: page.uuid, submission_origin: mirrors.has(page.id) ? 1 : 0 })),

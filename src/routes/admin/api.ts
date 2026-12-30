@@ -11,6 +11,7 @@ import { plainTextMatch } from '../../core/search/text-match';
 import type { Env, Variables, Tag, Taxonomy } from '../../types';
 import { num } from '../../core/http/forms';
 import { requirePageListing, requirePermission } from '../../core/auth/access/guards';
+import { uuidRefs } from '../../core/db/uuid-refs';
 import { resolveCmsConfig } from '../../core/content-types/content-config';
 
 export const apiRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -134,7 +135,8 @@ apiRoutes.get('/api/users', requirePermission('content:write'), async (c) => {
 apiRoutes.get('/api/pages/:type', requirePageListing, async (c) => {
   const pageType = c.req.param('type');
   const query = c.req.query('q')?.trim() ?? '';
-  const id = num(c.req.query('id'), 0);
+  const ref = c.req.query('id');
+  const id = num((await uuidRefs(c.env.DB, 'pages', [ref]))(ref), 0);
 
   const access = await requestPageFilter(c, 'read', 'pages.uuid');
   const conditions = ['page_type = ?', access.sql];

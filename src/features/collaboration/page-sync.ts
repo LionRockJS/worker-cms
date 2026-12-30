@@ -1,5 +1,6 @@
 import { pageAllowed, pagePolicy } from '../../core/auth/access/page-access';
 import { writesPaused } from '../../core/http/write-pause';
+import { failsClosed } from '../../core/compliance/classification/model';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { regulatedPages } from '../../core/compliance/regulated/pages';
 import { sessionIdleTtl, validateAccessSession } from '../../core/auth/sessions/sessions';
@@ -402,11 +403,11 @@ export class PageSyncDO implements DurableObject {
     if (attachment.pageId) {
       page = await this.env.DB.prepare('SELECT * FROM pages WHERE id = ?').bind(attachment.pageId).first<Page>();
       if (!page) return false;
-      const regulated = await regulatedPages(this.env, [page]);
+      const regulated = await regulatedPages(this.env, [page], failsClosed);
       if (regulated.unavailable || regulated.ids.size) return false;
-    } else if ([...classes.exact.values(), ...classes.prefixes.map(p => p.class)].includes('phi')) {
+    } else if ([...classes.exact.values(), ...classes.prefixes.map(p => p.class)].some(failsClosed)) {
       // Older attachments have no page identity. Do not guess which policy
-      // applies once PHI is present; reconnect through the checked HTTP route.
+      // applies once SPI or PHI is present; reconnect through the checked HTTP route.
       return false;
     }
 

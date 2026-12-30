@@ -13,6 +13,7 @@ export interface PluginListItem {
    *  'identity' means the manifest resolved but its id is pinned elsewhere or
    *  no longer matches this row's pin — see registry.pluginIdentityStates. */
   status: 'active' | 'unreachable' | 'disabled' | 'identity';
+  missingSecurity?: string[];
   manifestId?: string;
   manifestName?: string;
   version?: string;
@@ -49,7 +50,9 @@ export async function pluginsManagePage(views: Fetcher, opts: BaseTemplateProps 
     hasPlugins: plugins.length > 0,
     plugins: plugins.map((plugin) => ({
       title: plugin.manifestName || plugin.label || plugin.manifestId || plugin.url,
-      subtitle: plugin.manifestId ? `${plugin.manifestId}${plugin.version ? ` · v${plugin.version}` : ''}` : plugin.url,
+      subtitle: plugin.missingSecurity?.length
+        ? `security_requirements_unmet (${plugin.missingSecurity.join(', ')})`
+        : plugin.manifestId ? `${plugin.manifestId}${plugin.version ? ` · v${plugin.version}` : ''}` : plugin.url,
       url: plugin.url,
       enabled: plugin.enabled,
       status: plugin.status,
@@ -483,6 +486,7 @@ export async function pluginPageTypesPage(views: Fetcher, opts: BaseTemplateProp
   lookups: PluginPublishingRow[];
   reveals: PluginPublishingRow[];
   identity: PluginPublishingRow[];
+  permits: PluginPublishingRow[];
   labelChanges: LabelChange[];
   flash?: string;
 }): Promise<string> {
@@ -510,7 +514,7 @@ export async function pluginPageTypesPage(views: Fetcher, opts: BaseTemplateProp
       helpKey: row.pageType ? '' : `view_strings.sections_plugin_page_types.${PUBLISHING_LABELS[row.capability]}_help`,
       action: `/admin/plugins-manage/${opts.pluginId}/capabilities/${row.approved ? 'revoke' : 'approve'}`,
     })),
-    typeGrants: (['identity', 'reveals', 'lookups'] as const).filter((kind) => opts[kind].length > 0).map((kind) => ({
+    typeGrants: (['identity', 'permits', 'reveals', 'lookups'] as const).filter((kind) => opts[kind].length > 0).map((kind) => ({
       titleKey: `view_strings.sections_plugin_page_types.${kind}`,
       helpKey: `view_strings.sections_plugin_page_types.${kind}_help`,
       rows: opts[kind].map((row) => ({ ...row, action: `/admin/plugins-manage/${opts.pluginId}/capabilities/${row.approved ? 'revoke' : 'approve'}` })),

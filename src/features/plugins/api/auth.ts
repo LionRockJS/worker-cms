@@ -4,6 +4,7 @@
 // x-plugin-id and prove it with that row's own secret. Writes are scoped to
 // the plugin's manifest blueprint types plus admin-approved writeTypes.
 
+import { verifyRequest } from '../../../core/security/plugin-signing';
 import type { AppContext } from '../../../core/http/context';
 import type { PluginAuth } from './types';
 import { pluginById } from '../registry';
@@ -13,8 +14,13 @@ import { requestContext } from '../../../core/http/request-context';
 import { pluginReadActor } from './read-audit';
 import { recordAuthDenial } from '../../../core/compliance/audit/denials';
 import { banRequestIp } from '../../../core/security/request/bait-paths';
+import { authorizeService, serviceGrant, authorizeActor, userTypes } from '../service-grant';
 import { resolveActingUser } from '../acting-user';
 import { pluginTenantId } from '../proxy';
+
+// Upload policy is checked twice within a single Hono dispatch. Reuse
+// only the proof, never the registration, permissions or actor resolution.
+const verified = new WeakMap<AppContext, { id: string; secret: string }>();
 
 // ── Auth + scoping ────────────────────────────────────────────────────────────
 
@@ -48,11 +54,24 @@ export async function authenticatePlugin(c: AppContext): Promise<PluginAuth | Re
     console.error(`Plugin ${pluginId} called the write-back API but has no secret configured`);
     return c.json({ error: 'plugin_api_unavailable' }, 503);
   }
-  if (canary || !timingSafeEqualStr(c.req.header('x-plugin-secret') ?? '', plugin.apiSecret)) {
+  const proof = verified.get(c);
+  const valid = proof
+    ? proof.id === pluginId && timingSafeEqualStr(proof.secret, plugin.apiSecret)
+    : await verifyRequest(c.req.raw, plugin.apiSecret, 'plugin-to-host', pluginId, c.env);
+  if (canary || !valid) {
     return c.json({ error: 'forbidden' }, 403);
   }
-  const refusedActor = await resolveActingUser(c, pluginId, pluginTenantId(c.env));
-  if (refusedActor) return refusedActor;
+  verified.set(c, { id: pluginId, secret: plugin.apiSecret });
+  const serviceError = await authorizeService(c, plugin);
+  if (serviceError) return serviceError;
+  if (serviceGrant(c)) {
+    c.set('actingUser', null);
+  } else {
+    const refusedActor = await resolveActingUser(c, pluginId, pluginTenantId(c.env));
+    if (refusedActor) return refusedActor;
+    const denial = await authorizeActor(c, plugin);
+    if (denial) return denial;
+  }
   const context = requestContext.getStore();
   if (context) context.readActor = pluginReadActor(c, pluginId);
 
@@ -69,7 +88,9 @@ export async function authenticatePlugin(c: AppContext): Promise<PluginAuth | Re
   for (const type of contentTypes?.readTypes ?? []) {
     if (approvedReadTypes.has(type)) readableTypes.add(type);
   }
-  return { plugin, pluginId, allowedTypes, readableTypes };
+  const allowed = userTypes(c, 'write', allowedTypes), readable = userTypes(c, 'read', readableTypes);
+  const withheldTypes = new Set([...readableTypes].filter(type => !readable.has(type) || (allowedTypes.has(type) && !allowed.has(type))));
+  return { plugin, pluginId, allowedTypes: allowed, readableTypes: readable, withheldTypes };
 }
 
 /**
@@ -81,7 +102,13 @@ export async function authenticatePlugin(c: AppContext): Promise<PluginAuth | Re
  * them under Plugins → (plugin) → Page types, which is easy to miss right
  * after installing a plugin.
  */
-export function forbiddenPageTypeBody(auth: PluginAuth, pageType: string) {
+export function forbiddenPageTypeBody(auth: PluginAuth, pageType: string): { error: 'forbidden_page_type' | 'forbidden_user_action'; page_type: string; message: string } {
+  // Approved for the plugin, but this user has no content permission of their own.
+  if (auth.withheldTypes.has(pageType) || auth.withheldTypes.has('*')) return {
+    error: 'forbidden_user_action',
+    page_type: pageType,
+    message: `The signed-in user may not do this to page type '${pageType}'.`,
+  };
   return {
     error: 'forbidden_page_type' as const,
     page_type: pageType,

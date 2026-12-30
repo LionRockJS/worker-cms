@@ -1,6 +1,7 @@
 // Wires page-reference comboboxes ([data-page-ref], see
 // snippets/pagefield/page/basic.liquid): searches /admin/api/pages/<type>?q=…
-// and writes the chosen page id into the hidden pointer input. Loaded as a
+// and writes the chosen page id into the hidden pointer input. A stored pointer may
+// also be a uuid: it is labelled the same way and saved unchanged. Loaded as a
 // core admin asset so it also runs where inline scripts don't: the client
 // renderer re-executes nonce'd layout scripts after replacing the DOM, and
 // plugin-rendered views have all inline scripts stripped by sanitizePluginHtml.
@@ -90,8 +91,8 @@
     search.addEventListener('focus', function () { fetchPages(stripLabel(search.value)); });
     search.addEventListener('input', function () {
       var value = stripLabel(search.value);
-      // Allow typing a raw page id directly.
-      if (/^\d+$/.test(value)) hidden.value = value;
+      // Allow typing a raw page id or uuid directly.
+      if (/^\d+$/.test(value) || /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value)) hidden.value = value;
       if (!value) { hidden.value = ''; toggleClear(); }
       fetchPages(value);
     });

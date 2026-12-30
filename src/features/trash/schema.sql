@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS trash_pages(
     -- Original draft parent id, retained so a trashed child can be restored
     -- under a parent that remains live (page_id references another trash row).
     source_page_id INTEGER,
+    -- parent_uuid TEXT is added by migrations/feature-enables/0026_enable_trash_parent_uuid.sql.
     creator INTEGER,
     editors TEXT,
     FOREIGN KEY (page_id) REFERENCES trash_pages (id) ON DELETE CASCADE

@@ -272,3 +272,21 @@ it('enforces the existing-grant ceiling in direct role deletion', async () => {
   expect(await env.DB.prepare("SELECT name FROM roles WHERE name = 'protected'").first()).toEqual({ name: 'protected' });
   expect(await successes()).toEqual([]);
 });
+
+it('C17 denies account changes across equal-sized but incomparable grants', async () => {
+  await env.DB.prepare("INSERT INTO role_permissions(role,permission) VALUES ('care','content:write'),('care','content:publish')").run();
+  expect((await grants()).length).toBe((await grants('delegated')).length);
+  const path = `/admin/users/${targetId}`;
+  const read = () => env.DB.prepare('SELECT role,email,oauth_id FROM users WHERE id=?').bind(targetId).first();
+  const original = await read();
+  for (const attempt of [
+    () => call(path + '/delete'),
+    () => call(path, { roles: 'viewer' }),
+    () => call(path, { email: 'changed@example.invalid' }),
+    () => call(path, { oauth_id: 'fixture:replacement' }),
+  ]) {
+    expect((await attempt()).status).toBe(403);
+    expect(await read()).toEqual(original);
+  }
+  expect(await successes()).toEqual([]);
+});

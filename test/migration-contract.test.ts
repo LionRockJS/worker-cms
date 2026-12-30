@@ -35,7 +35,8 @@ describe('flattened migration contract', () => {
       '0001_initial_schema.sql', '0008_page_access.sql', '0013_user_sign_ins.sql', '0014_page_keys.sql', '0015_page_blind_tokens.sql',
       '0016_external_operations.sql', '0017_plugin_approval_proposals.sql', '0018_security_reports.sql', '0019_login_accounts.sql',
       '0020_session_pin_verification.sql',
-      '0022_family_page_policy.sql', '0023_pending_users.sql', '0024_plugin_type_rules.sql',
+      '0022_family_page_policy.sql', '0023_pending_users.sql', '0024_plugin_type_rules.sql', '0025_parent_uuid.sql',
+      '0027_data_class_levels.sql', '0032_parent_loops.sql',
     ]);
     expect(names[0]).toBe('0001_initial_schema.sql');
     // The published database has no feature switches, so an additive file there
@@ -45,16 +46,16 @@ describe('flattened migration contract', () => {
     // src/features/publish/published.sql) is what fresh installs get. A published
     // database that has not applied that table needs it created by hand.
     expect(env.TEST_PUBLISHED_MIGRATIONS.map((migration) => migration.name))
-      .toEqual(['0001_published_schema.sql', '0003_published_page_keys.sql', '0004_operation_markers.sql']);
+      .toEqual(['0001_published_schema.sql', '0003_published_page_keys.sql', '0004_operation_markers.sql', '0005_parent_uuid.sql', '0006_parent_id.sql']);
   });
 
   it('creates the complete private schema without transitional tables', async () => {
     expect(await objectNames(env.DB, 'table')).toEqual([
       'admin_jobs', 'audit_archive_intents', 'audit_archive_orphans', 'audit_archive_state', 'audit_events', 'audit_log', 'audit_mutation_outbox', 'audit_seals', 'block_types', 'classification_policy_version', 'credit_ledger', 'credit_subscriptions', 'credit_wallets',
       'data_class_floors', 'data_classes', 'external_operations', 'locale_messages', 'locales', 'login_accounts', 'login_challenges', 'media_files', 'page_access_policies', 'page_blind_tokens', 'page_edit_grants', 'page_keys', 'page_sensitivity_floors', 'page_tags', 'page_types',
-      'page_versions', 'pages', 'pending_users', 'plugin_approval_proposals', 'plugin_asset_approvals', 'plugin_capability_approvals', 'plugin_charge_receipts', 'plugin_credit_ledger', 'plugin_credits',
-      'plugin_file_prefix_approvals', 'plugin_identity_approvals', 'plugin_page_type_approvals',
-      'plugin_sequences', 'plugin_state', 'plugin_type_rules', 'plugins', 'profile_pins', 'profile_recovery_codes', 'publication_approvals', 'record_holds', 'role_permissions', 'roles', 'security_reports', 'sessions', 'settings',
+      'page_versions', 'pages', 'pending_users', 'plugin_approval_proposals', 'plugin_asset_approvals', 'plugin_capability_approvals', 'plugin_charge_receipts', 'plugin_credit_ledger', 'plugin_credits', 'plugin_duplicate_runs', 'plugin_duplicate_sources',
+      'plugin_file_deletions', 'plugin_file_leases', 'plugin_file_prefix_approvals', 'plugin_identity_approvals', 'plugin_operation_receipts', 'plugin_page_type_approvals',
+      'plugin_refund_receipts', 'plugin_sequences', 'plugin_state', 'plugin_type_rules', 'plugins', 'profile_pins', 'profile_recovery_codes', 'publication_approvals', 'publish_page_revisions', 'publish_recipients', 'publish_store_leases', 'publish_unannounced', 'publish_withdrawals', 'record_holds', 'role_permissions', 'roles', 'security_reports', 'sessions', 'settings',
       'shared_credit_ledger', 'shared_credits', 'submission_erasures', 'tags', 'taxonomies',
       'trash_page_tags', 'trash_page_versions', 'trash_pages',
       'user_oauth_identities', 'user_sign_ins', 'users',
@@ -73,6 +74,7 @@ describe('flattened migration contract', () => {
       'idx_sessions_previous_refresh', 'idx_tags_taxonomy_slug_weight_name',
     ]));
     expect(await objectNames(env.DB, 'trigger')).toEqual(expect.arrayContaining([
+      'pages_no_parent_loop_insert', 'pages_no_parent_loop_update', 'tags_no_parent_loop_insert', 'tags_no_parent_loop_update',
       'locales_updated_at', 'locale_messages_updated_at', 'user_oauth_identities_updated_at',
     ]));
   });

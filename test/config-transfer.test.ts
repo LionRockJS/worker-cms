@@ -8,7 +8,7 @@ import { __clearInjectedFetchers, __injectPluginFetcher, clearManifestCache } fr
 import { clearRolePermissionsCache } from '../src/core/auth/access/roles';
 import { APP_BRANDING_SETTING_KEY, SYSTEM_TIMEZONE_SETTING_KEY } from '../src/core/settings/keys';
 import { MAX_CONFIG_BUNDLE_BYTES } from '../src/core/config-transfer/bundle';
-import { MAX_CHANGES_PER_REQUEST } from '../src/routes/admin/config-transfer';
+import { DEFAULT_IMPORT_CHANGES, maxImportChanges } from '../src/routes/admin/config-transfer';
 
 const TABLES = ['audit_events', 'data_classes', 'plugin_identity_approvals', 'plugins', 'settings', 'sessions', 'user_oauth_identities',
   'users', 'role_permissions', 'roles', 'page_types', 'block_types', 'page_tags', 'tags', 'taxonomies', 'locale_messages'];
@@ -49,12 +49,12 @@ async function seed(): Promise<void> {
   clearConfigCache(); clearRolePermissionsCache();
 }
 
-async function call(path: string, body: BodyInit, role = 'admin'): Promise<Response> {
+async function call(path: string, body: BodyInit, role = 'admin', vars: Partial<typeof env> = {}): Promise<Response> {
   const ctx = createExecutionContext(); counter++;
   const response = await worker.fetch(new Request(`https://cms.example.com${path}`, {
     method: 'POST', body,
     headers: { ...await formAuth(await cookieFor(role)), 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.97.${Math.floor(counter / 250)}.${counter % 250 + 1}` },
-  }), { ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined }, ctx);
+  }), { ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined, ...vars }, ctx);
   await waitOnExecutionContext(ctx);
   return response;
 }
@@ -98,7 +98,7 @@ async function snapshot() {
 const eventsUrl = 'https://events.example.com';
 function eventsManifest(fields?: unknown) {
   __injectPluginFetcher(eventsUrl, { fetch: async () => Response.json({
-    id: 'events', name: 'Events', version: '1', portableConfigFields: fields,
+    id: 'events', name: 'Events', version: '1', trustLevel: 'trusted-ui', portableConfigFields: fields,
   }) } as Fetcher);
 }
 
@@ -176,19 +176,21 @@ it('uses the exact UTF-8 file limit and resumes across and within sections', asy
   }
   const initial = await download('taxonomies');
   expect(initial.status).toBe(200);
-  const padding = MAX_CONFIG_BUNDLE_BYTES - size(await initial.text());
+  // An export leaves room for the longest class name.
+  const limit = MAX_CONFIG_BUNDLE_BYTES - ('confidential'.length - 'none'.length);
+  const padding = limit - size(await initial.text());
   await env.DB.prepare("UPDATE taxonomies SET name = name || ? WHERE slug = 'four'").bind('a'.repeat(padding)).run();
   const exact = await download('taxonomies');
   expect(exact.status).toBe(200);
   const file = new File([await exact.arrayBuffer()], 'settings.json');
-  expect(file.size).toBe(MAX_CONFIG_BUNDLE_BYTES);
+  expect(file.size).toBe(limit);
   const upload = new FormData();
   upload.set('bundle', file);
   expect((await call('/admin/settings/transfer/preview', upload)).status).toBe(200);
 
   const combined = await download('taxonomies', 'tags');
   expect(combined.status).toBe(200);
-  expect((await combined.arrayBuffer()).byteLength).toBe(MAX_CONFIG_BUNDLE_BYTES);
+  expect((await combined.arrayBuffer()).byteLength).toBe(limit);
   const resume = (cursor: string) => call('/admin/settings/transfer/export', new URLSearchParams({ cursor }));
   const tail = await resume(combined.headers.get('X-Next-Cursor')!);
   expect(await tail.json()).toMatchObject({ sections: { tags: [] } });
@@ -202,7 +204,7 @@ it('uses the exact UTF-8 file limit and resumes across and within sections', asy
   expect(Math.max(size(head), size(rest))).toBeLessThanOrEqual(MAX_CONFIG_BUNDLE_BYTES);
   expect([...JSON.parse(head).sections.taxonomies, ...JSON.parse(rest).sections.taxonomies].map(row => row.slug))
     .toEqual(['four', 'one', 'three', 'two']);
-  upload.set('bundle', new File([file, ' '], 'oversized.json'));
+  upload.set('bundle', new File([file, ' '.repeat(MAX_CONFIG_BUNDLE_BYTES - limit + 1)], 'oversized.json'));
   expect((await call('/admin/settings/transfer/preview', upload)).status).toBe(400);
 });
 
@@ -322,16 +324,35 @@ it('recreates exported settings on an empty CMS through the audited save paths, 
 });
 
 it('applies at most one batch of changes per request and continues on the next', async () => {
-  const taxonomies = Array.from({ length: MAX_CHANGES_PER_REQUEST + 3 }, (_, index) => ({ slug: `t-${index}`, name: `Topic ${index}` }));
+  const taxonomies = Array.from({ length: DEFAULT_IMPORT_CHANGES + 3 }, (_, index) => ({ slug: `t-${index}`, name: `Topic ${index}` }));
   const bundle = { format: '0xcms-config', version: 1, exportedAt: '', source: 'https://source.example.com', sections: { taxonomies } };
   const first = await (await call('/admin/settings/transfer/apply', applyForm(bundle, ['taxonomies']))).text();
-  expect(first).toContain(`"applied":${MAX_CHANGES_PER_REQUEST}`);
+  expect(first).toContain(`"applied":${DEFAULT_IMPORT_CHANGES}`);
   expect(first).toContain('"remaining":3');
   expect(first).toContain('"autoContinue":true');
   const second = await (await call('/admin/settings/transfer/apply', applyForm(bundle, ['taxonomies']))).text();
   expect(second).toContain('"applied":3');
   expect(second).toContain('"autoContinue":false');
   expect((await env.DB.prepare('SELECT COUNT(*) n FROM taxonomies').first<{ n: number }>())!.n).toBe(taxonomies.length);
+});
+
+it('lets the host set the changes per request with MAX_IMPORT_CHANGES', async () => {
+  for (const value of [undefined, '', '0', '-1', '2.5', '1e3', 'abc']) {
+    expect(maxImportChanges({ MAX_IMPORT_CHANGES: value })).toBe(DEFAULT_IMPORT_CHANGES);
+  }
+  expect(maxImportChanges({ MAX_IMPORT_CHANGES: ' 200 ' })).toBe(200);
+  expect(maxImportChanges({ MAX_IMPORT_CHANGES: 10 })).toBe(10);
+
+  const taxonomies = Array.from({ length: DEFAULT_IMPORT_CHANGES + 5 }, (_, index) => ({ slug: `t-${index}`, name: `Topic ${index}` }));
+  const bundle = { format: '0xcms-config', version: 1, exportedAt: '', source: 'https://source.example.com', sections: { taxonomies } };
+  const apply = async (limit: string) =>
+    (await call('/admin/settings/transfer/apply', applyForm(bundle, ['taxonomies']), 'admin', { MAX_IMPORT_CHANGES: limit })).text();
+  const lower = await apply('2');
+  expect(lower).toContain('"applied":2');
+  expect(lower).toContain(`"remaining":${DEFAULT_IMPORT_CHANGES + 3}`);
+  const higher = await apply('100');
+  expect(higher).toContain(`"applied":${DEFAULT_IMPORT_CHANGES + 3}`);
+  expect(higher).toContain('"remaining":0');
 });
 
 it('gives imported taxonomies and tags ids above the stored maximum, not the same-second random default', async () => {
@@ -408,7 +429,7 @@ it('stops subsequent role items after the import actor loses menu management', a
 });
 
 it('keeps the previous section selection and only auto-continues ticked sections that still have changes', async () => {
-  const taxonomies = Array.from({ length: MAX_CHANGES_PER_REQUEST + 1 }, (_, index) => ({ slug: `t-${index}`, name: `Topic ${index}` }));
+  const taxonomies = Array.from({ length: DEFAULT_IMPORT_CHANGES + 1 }, (_, index) => ({ slug: `t-${index}`, name: `Topic ${index}` }));
   const tags = [{ slug: 'news', name: 'News', weight: 5, taxonomy: null, parent: null, lect: {} }];
   const bundle = { format: '0xcms-config', version: 1, exportedAt: '', source: 'https://source.example.com', sections: { taxonomies, tags } };
   const preview = await (await call('/admin/settings/transfer/preview', applyForm(bundle, []))).text();

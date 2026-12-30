@@ -1,3 +1,6 @@
+import { fingerprint } from '../../../core/db/bounded-mutation';
+import { serviceDenied, serviceAllowsPage, serviceAllowsCreate, serviceAllowsWindow } from '../service-grant';
+import { publicationWindow } from '../../../core/pages/publication-window';
 import { isMasked, maskLectContactFields } from '../../../core/render/privacy';
 import { isLabelledPath, maskedField, sensitiveSearchAccess } from './sensitive-search';
 import { pluginPageFilter } from '../acting-user';
@@ -43,17 +46,19 @@ import {
   versionAction,
 } from './serialize';
 import { createPages } from './create';
+import { isUuid, pageNames, pointerForms, uuidRefs } from '../../../core/db/uuid-refs';
 import { emitPluginHooks } from './hooks';
 import { jsonSearchTerm } from '../../../core/search/chinese';
 import { textMatch } from '../../../core/search/text-match';
-import { advancedSearchOperator, advancedSearchOrder, advancedSearchSort, advancedSearchSortPath, performAdvancedSearch } from '../../../core/search/database/search';
-import { blueprintToLect } from '../../../core/pages/lect/blueprint';
+import { advancedSearchOperator, advancedSearchOrder, advancedSearchSort, advancedSearchSortPaths, performAdvancedSearch, withPathForms, withTagIds } from '../../../core/search/database/search';
+import { lectForPage } from '../../../core/pages/editor';
+import { canonicalLect } from '../../../core/pages/lect/groups';
 import { mergeLects, safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
 import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { resolveSensitiveFields } from '../../../core/compliance/field-crypto/sensitive-fields';
 import { withDraftMetadata } from '../../../core/pages/draft-metadata';
-import { ensureUniqueDraftSlug } from '../../../core/pages/database/page-queries';
-import { slugify } from '../../../core/http/slugs';
+import { ensureUniqueDraftSlug, wouldLoop } from '../../../core/pages/database/page-queries';
+import { draftSlug } from '../../../core/http/slugs';
 import { pageTypeScopeAllows } from '../page-types';
 import { publication } from '../../services';
 import { deletePluginPages } from '../page-delete-evidence';
@@ -118,11 +123,13 @@ interface PageListBatchQuery {
 
 interface PageResourceRow extends Page {
   resource_tag_id?: number | null;
+  resource_tag_uuid?: string | null;
   resource_tag_slug?: string | null;
   resource_tag_name?: string | null;
   resource_tag_weight?: number | null;
   resource_tag_taxonomy_slug?: string | null;
   resource_tag_parent_tag?: number | null;
+  resource_tag_parent_uuid?: string | null;
   resource_tag_created_at?: string | null;
   resource_tag_updated_at?: string | null;
   resource_tag_lect?: string | null;
@@ -171,7 +178,18 @@ pagesApiRoutes.get('/pages', async (c) => {
   const offset = Math.max(asFiniteNumber(c.req.query('offset')) ?? 0, 0);
   const q = (c.req.query('q') ?? '').trim();
   // Optional parent filter: e.g. all `guest` pages belonging to one event.
-  const parentId = asFiniteNumber(c.req.query('page_id'));
+  const query = new URL(c.req.url).searchParams;
+  for (const key of ['ids', 'slugs', 'field_values', 'pointer_values']) {
+    const values = query.getAll(key);
+    if (values.length > 1 || (values.length && !stringList(values[0]).length)) {
+      return c.json({ error: 'invalid_query' }, 400);
+    }
+  }
+  const parentRef = c.req.query('parent_id') ?? c.req.query('page_id');
+  const parentId = asFiniteNumber((await uuidRefs(c.env.DB, 'pages', [parentRef]))(parentRef));
+  if (parentRef !== undefined && (parentId === null || !Number.isSafeInteger(parentId) || parentId <= 0)) {
+    return c.json({ error: 'invalid_parent_id' }, 400);
+  }
 
   // Optional column projection, e.g. fields=id — the same criteria/limit/offset
   // but without reading (or JSON-parsing) lect, which dominates the cost of
@@ -244,15 +262,16 @@ pagesApiRoutes.get('/pages', async (c) => {
 
   // Optional direct lookup: ids=1,2&slugs=a,b matches pages whose id OR slug is
   // listed — bulk import target resolution without one GET per row.
-  const idsParam = stringList(c.req.query('ids'));
-  const slugsParam = stringList(c.req.query('slugs'));
+  const idsParam = [...new Set(stringList(query.get('ids')))];
+  const slugsParam = [...new Set(stringList(query.get('slugs')))];
   if (idsParam.length > 500 || slugsParam.length > 500) {
     return c.json({ error: 'too_many_lookup_values' }, 400);
   }
-  if (idsParam.some((value) => !/^-?\d+$/.test(value))) {
+  if (idsParam.some((value) => !/^-?\d+$/.test(value) && !isUuid(value))) {
     return c.json({ error: 'invalid_ids' }, 400);
   }
-  const lookupIds = idsParam.map((value) => parseInt(value, 10));
+  const lookupRef = await uuidRefs(c.env.DB, 'pages', idsParam);
+  const lookupIds = idsParam.map((value) => Number(lookupRef(value)));
 
   const params: unknown[] = [pageType];
   let where = `WHERE page_type = ? AND ${pluginPageFilter(c, 'p.uuid', 'read')}`;
@@ -280,12 +299,8 @@ pagesApiRoutes.get('/pages', async (c) => {
     // initial schema when the indexed expression appears verbatim in the
     // query — a bound parameter would force a full scan.
     const pointerPath = `'$._pointers.${pointerKey}'`;
-    if (pointerValues.length === 1) {
-      where += ` AND json_extract(lect, ${pointerPath}) = ?`;
-    } else {
-      where += ` AND json_extract(lect, ${pointerPath}) IN (${pointerValues.map(() => '?').join(',')})`;
-    }
-    params.push(...pointerValues);
+    where += ` AND json_extract(lect, ${pointerPath}) IN (SELECT value FROM json_each(?))`;
+    params.push(JSON.stringify(pointerForms(pointerValues, await pageNames(c.env.DB, pointerValues))));
   }
   const sensitive = await sensitiveSearchAccess(c, auth.pluginId, labels, {
     fields: fieldKey ? [{ pageTypes: [pageType], path: fieldKey }] : [], textTypes: q ? [pageType] : [],
@@ -327,7 +342,7 @@ pagesApiRoutes.get('/pages', async (c) => {
   const skipCount = c.req.query('count') === '0';
 
   // Identity projections also need the lect to recognize contact records.
-  const select = fields ? [...new Set(['id', 'uuid', ...(fields.some(key => ['name', 'slug', 'lect'].includes(key)) ? ['page_type', 'lect'] : []), ...fields])].join(', ') : '*';
+  const select = fields ? [...new Set(['id', 'uuid', ...(fields.some(key => ['name', 'slug', 'lect'].includes(key)) ? ['page_type', 'lect'] : []), ...fields.map(key => key === 'parent_id' ? 'page_id' : key)])].join(', ') : '*';
   const [rows, totalRow] = await Promise.all([
     // Ids first: sorting whole rows would read every skipped page's lect, so each
     // step further into a long list would cost more than the last.
@@ -447,10 +462,11 @@ pagesApiRoutes.post('/pages/list-batch', async (c) => {
     let ids: number[] | null = null;
     if (input.ids !== undefined) {
       if (!Array.isArray(input.ids) || input.ids.length === 0 || input.ids.length > 500
-        || input.ids.some((id) => !Number.isSafeInteger(id))) {
+        || input.ids.some((id) => !Number.isSafeInteger(id) && !isUuid(id))) {
         return c.json({ error: 'invalid_query' }, 400);
       }
-      ids = [...new Set(input.ids as number[])];
+      const ref = await uuidRefs(c.env.DB, 'pages', input.ids);
+      ids = [...new Set(input.ids.map(ref) as number[])];
     }
     if (keys.has(key)) return c.json({ error: 'duplicate_key', key }, 400);
     if (!pageTypeScopeAllows(auth.readableTypes, pageType)) return forbiddenPageType(c, auth, pageType);
@@ -510,18 +526,20 @@ pagesApiRoutes.post('/pages/list-batch', async (c) => {
        )
        SELECT p.*,
               resource_tag.id AS resource_tag_id,
+              resource_tag.uuid AS resource_tag_uuid,
               resource_tag.slug AS resource_tag_slug,
               resource_tag.name AS resource_tag_name,
               resource_tag.weight AS resource_tag_weight,
               resource_tag.taxonomy_slug AS resource_tag_taxonomy_slug,
               resource_tag.parent_tag AS resource_tag_parent_tag,
+              resource_tag.parent_uuid AS resource_tag_parent_uuid,
               resource_tag.created_at AS resource_tag_created_at,
               resource_tag.updated_at AS resource_tag_updated_at,
               resource_tag.lect AS resource_tag_lect
        FROM selected p
        LEFT JOIN (
-         SELECT pt.page_id, t.id, t.slug, t.name, t.weight, t.taxonomy_slug,
-                t.parent_tag, t.created_at, t.updated_at, t.lect
+         SELECT pt.page_id, t.id, t.uuid, t.slug, t.name, t.weight, t.taxonomy_slug,
+                t.parent_tag, t.parent_uuid, t.created_at, t.updated_at, t.lect
          FROM page_tags pt
          JOIN tags t ON t.id = pt.tag_id
          WHERE t.taxonomy_slug = ?
@@ -566,11 +584,13 @@ function pageResourceCollection(
     if (!tags.has(tagId)) {
       tags.set(tagId, {
         id: tagId,
+        uuid: row.resource_tag_uuid ?? '',
         slug: row.resource_tag_slug ?? '',
         name: row.resource_tag_name ?? '',
         weight: row.resource_tag_weight ?? 0,
         taxonomy_slug: row.resource_tag_taxonomy_slug ?? query.groupBy.tagTaxonomy,
         parent_tag: row.resource_tag_parent_tag ?? null,
+        parent_uuid: row.resource_tag_parent_uuid ?? null,
         created_at: row.resource_tag_created_at ?? '',
         updated_at: row.resource_tag_updated_at ?? '',
         lect: maskLectContactFields(safeParseLect(row.resource_tag_lect)).lect,
@@ -612,9 +632,8 @@ pagesApiRoutes.post('/pages/search', async (c) => {
   const body = await c.req.json().catch(() => null) as AdvancedSearchInput | null;
   if (!body || typeof body !== 'object') return c.json({ error: 'invalid_body' }, 400);
 
-  const criteria = parseApiSearchCriteria(body.criteria);
-  if (!criteria) return c.json({ error: 'invalid_criteria' }, 400);
-
+  const parsedCriteria = parseApiSearchCriteria(body.criteria);
+  if (!parsedCriteria) return c.json({ error: 'invalid_criteria' }, 400);
   const config = await resolveCmsConfig(c.env);
   const requestedPageTypes = requestedSearchPageTypes(body);
   const pageTypes = requestedPageTypes.length === 0 || requestedPageTypes.includes('all')
@@ -625,6 +644,7 @@ pagesApiRoutes.post('/pages/search', async (c) => {
   for (const pageType of pageTypes) {
     if (!pageTypeScopeAllows(auth.readableTypes, pageType)) return forbiddenPageType(c, auth, pageType);
   }
+  const criteria = withPathForms(await withTagIds(c.env.DB, parsedCriteria), pageTypes, config);
 
   const limit = Math.min(Math.max(Math.trunc(asFiniteNumber(body.limit ?? body.pagesize) ?? 20), 1), 500);
   const page = Math.max(Math.trunc(asFiniteNumber(body.page) ?? 1), 1);
@@ -648,7 +668,7 @@ pagesApiRoutes.post('/pages/search', async (c) => {
     limit,
     page,
     sort,
-    sortPath: advancedSearchSortPath(body.sort, pageTypes, config, labels),
+    sortPaths: advancedSearchSortPaths(body.sort, pageTypes, config, labels),
     order,
   });
 
@@ -680,7 +700,7 @@ pagesApiRoutes.get('/pages/:id', async (c) => {
   const auth = await authenticatePlugin(c);
   if (auth instanceof Response) return auth;
 
-  const id = asFiniteNumber(c.req.param('id'));
+  const id = asFiniteNumber((await uuidRefs(c.env.DB, 'pages', [c.req.param('id')]))(c.req.param('id')));
   if (id === null) return c.json({ error: 'invalid_id' }, 400);
 
   const page = await c.env.DB.prepare(`SELECT * FROM pages WHERE id = ? AND ${pluginPageFilter(c, 'pages.uuid', 'read')}`).bind(id).first<Page>();
@@ -688,23 +708,38 @@ pagesApiRoutes.get('/pages/:id', async (c) => {
   if (!pageTypeScopeAllows(auth.readableTypes, page.page_type ?? '')) return forbiddenPageType(c, auth, page.page_type ?? '');
   recordPageReads('page.read', [page], { actor: apiActor(c, auth.pluginId) });
 
-  const tags = await c.env.DB.prepare('SELECT tag_id FROM page_tags WHERE page_id = ?')
-    .bind(id)
-    .all<{ tag_id: number }>();
-  const includeLiveStatus = c.req.query('include_live_status') === '1';
-  const liveMap = includeLiveStatus ? await publication()?.liveMapForDraftPages(c.env, [page], apiActor(c, auth.pluginId)) ?? null : null;
-  const liveRefusal = liveSourceRefusal(c, auth, liveMap);
-  if (liveRefusal) return liveRefusal;
+  const result = await pageRepresentation(c, auth, page);
+  if (result instanceof Response) return result;
+  return c.json(result.body, 200, { ETag: result.etag, 'Cache-Control': 'no-store' });
+});
 
+type PageTagRef = { tag_id: number; uuid: string };
+
+async function pageRepresentation(c: AppContext, auth: PluginAuth, page: Page, capturedTags?: PageTagRef[]) {
+  const tags = capturedTags ?? (await c.env.DB.prepare(
+    'SELECT pt.tag_id, t.uuid FROM page_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.page_id = ? ORDER BY pt.id',
+  ).bind(page.id).all<PageTagRef>()).results;
+  let liveMap: Map<string, LivePageSnapshot> | null = null;
+  if (c.req.query('include_live_status') === '1') {
+    try {
+      liveMap = await publication()?.liveMapForDraftPages(c.env, [page], apiActor(c, auth.pluginId)) ?? null;
+    } catch {
+      return c.json({ error: 'live_source_unavailable' }, 503, { 'Cache-Control': 'no-store' });
+    }
+    const refusal = liveSourceRefusal(c, auth, liveMap);
+    if (refusal) return refusal;
+  }
   const [opened] = await openPluginPages(c, auth, [page]);
-  return c.json({
+  const body = {
     page: {
       ...serializePage(opened),
-      tags: tags.results.map((t) => t.tag_id),
+      tags: tags.map(t => t.tag_id),
+      tag_uuids: tags.map(t => t.uuid),
       ...(liveMap ? { isPublished: liveMap.has(page.uuid) } : {}),
     },
-  });
-});
+  };
+  return { body, etag: '"' + await fingerprint(JSON.stringify(body)) + '"' };
+}
 
 // Create a page.
 pagesApiRoutes.post('/pages', async (c) => {
@@ -715,6 +750,7 @@ pagesApiRoutes.post('/pages', async (c) => {
   const body = await c.req.json().catch(() => null) as PageInput | null;
   if (!body || typeof body !== 'object') return c.json({ error: 'invalid_body' }, 400);
 
+  if (!serviceAllowsCreate(c, body)) return serviceDenied(c);
   const result = await createPages(c, auth, authority, [body]);
   if (!result.ok) return c.json(result.body, result.status);
   recordPageReads('page.create-result', result.created, { actor: authority.actor });
@@ -738,6 +774,7 @@ pagesApiRoutes.post('/pages/batch', async (c) => {
   if (!items) return c.json({ error: 'invalid_body' }, 400);
   if (items.length > MAX_BATCH) return c.json({ error: 'batch_too_large', max: MAX_BATCH }, 413);
 
+  if (items.some(item => !serviceAllowsCreate(c, item))) return serviceDenied(c);
   const result = await createPages(c, auth, authority, items.map((item) => (item ?? {}) as PageInput));
   if (!result.ok) return c.json(result.body, result.status);
   recordPageReads('page.create-result', result.created, { actor: authority.actor });
@@ -768,6 +805,7 @@ pagesApiRoutes.post('/pages/duplicate', async (c) => {
   const authority = await capturePluginPageMutationAuthority(c, auth, 'duplicate');
   const body = await c.req.json().catch(() => null) as DuplicateInput | null;
   if (!body || typeof body !== 'object') return c.json({ error: 'invalid_body' }, 400);
+  if (!serviceAllowsCreate(c, body)) return serviceDenied(c);
   return duplicatePluginPages(c, auth, authority, body);
 });
 
@@ -783,6 +821,7 @@ pagesApiRoutes.post('/pages/duplicate', async (c) => {
 pagesApiRoutes.patch('/pages/batch', async (c) => {
   const auth = await authenticatePlugin(c);
   if (auth instanceof Response) return auth;
+  if (c.req.header('If-Match') !== undefined) return c.json({ error: 'invalid_precondition' }, 400);
   const authority = await capturePluginPageMutationAuthority(c, auth);
   const body = await c.req.json().catch(() => null) as { pages?: unknown } | null;
   const items = body && Array.isArray(body.pages) ? body.pages : null;
@@ -791,10 +830,11 @@ pagesApiRoutes.patch('/pages/batch', async (c) => {
   const candidates: Array<{ index: number; id: number; input: PageInput }> = [];
   const errors: Array<{ index: number; error: string }> = [];
   const seenIds = new Set<number>();
+  const ref = await uuidRefs(c.env.DB, 'pages', items.map((item) => (item as PageInput | null)?.id));
   for (let index = 0; index < items.length; index++) {
     const raw = items[index];
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { errors.push({ index, error: 'invalid_item' }); continue; }
-    const input = raw as PageInput, id = asPositiveSafeInteger(input.id);
+    const input = raw as PageInput, id = asPositiveSafeInteger(ref(input.id));
     if (id === null) { errors.push({ index, error: 'invalid_id' }); continue; }
     if (seenIds.has(id)) { errors.push({ index, error: 'duplicate_id' }); continue; }
     seenIds.add(id);
@@ -803,6 +843,7 @@ pagesApiRoutes.patch('/pages/batch', async (c) => {
   }
   if (!candidates.length) return c.json({ updated: [], errors, count: 0 });
   const source = await readPluginPageUpdateSources(c, authority, candidates.map(row => row.id));
+  if (source.pages.some(page => !serviceAllowsPage(c, page))) return serviceDenied(c);
   const config = await resolveCmsConfig(c.env);
   const changes: PluginPageUpdate[] = [], denied: PluginPageUpdateDenial[] = [];
   for (const candidate of candidates) {
@@ -811,7 +852,7 @@ pagesApiRoutes.patch('/pages/batch', async (c) => {
     if (!pageTypeScopeAllows(authority.allowed, page.page_type ?? '')) {
       errors.push({ index: candidate.index, error: 'forbidden_page_type' }); denied.push({ page, reason: 'forbidden_page_type' }); continue;
     }
-    const merged = mergeLects(mergeLects(blueprintToLect(page.page_type ?? 'default', config.blueprint, config.defaultLanguage), safeParseLect(page.lect)), coerceLect(candidate.input.lect));
+    const merged = mergeLects(lectForPage(config, page.page_type ?? 'default', page.lect), canonicalLect(config, page.page_type ?? 'default', coerceLect(candidate.input.lect)));
     changes.push({ before: page, next: { ...page, lect: stringifyLect(withDraftMetadata(merged, 0)) }, action: versionAction(candidate.input.version_action, 'update') });
   }
   const saved = await commitPluginPageUpdates(c, source, changes, denied);
@@ -829,7 +870,7 @@ async function updatePage(c: AppContext): Promise<Response> {
   const auth = await authenticatePlugin(c);
   if (auth instanceof Response) return auth;
   const authority = await capturePluginPageMutationAuthority(c, auth);
-  const id = asPositiveSafeInteger(c.req.param('id'));
+  const id = asPositiveSafeInteger((await uuidRefs(c.env.DB, 'pages', [c.req.param('id')]))(c.req.param('id')));
   if (id === null) return c.json({ error: 'invalid_id' }, 400);
   const source = await readPluginPageUpdateSources(c, authority, [id]);
   const page = source.pages[0];
@@ -841,8 +882,24 @@ async function updatePage(c: AppContext): Promise<Response> {
     await commitPluginPageUpdates(c, source, [], [{ page, reason: 'forbidden_page_type' }]);
     return c.json(forbiddenPageTypeBody(auth, page.page_type ?? ''), 403);
   }
+  if (!serviceAllowsPage(c, page)) return serviceDenied(c);
   const body = await c.req.json().catch(() => null) as PageInput | null;
   if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'invalid_body' }, 400);
+  if (!serviceAllowsWindow(c, body)) return serviceDenied(c);
+  const ifMatch = c.req.header('If-Match');
+  if (ifMatch !== undefined && !/^"[!#-~]*"$/.test(ifMatch)) return c.json({ error: 'invalid_precondition' }, 400);
+  // Use the same snapshot of page and links that the final D1 transaction guards.
+  const tagUuid = new Map(source.tags.map(tag => [tag.id, String(tag.uuid)]));
+  const captured = [...source.links].sort((a, b) => Number(a.id) - Number(b.id))
+    .map(link => ({ tag_id: Number(link.tag_id), uuid: tagUuid.get(link.tag_id)! }));
+  if (ifMatch !== undefined || (c.req.method === 'PATCH' && c.req.query('include_live_status') === '1')) {
+    const current = await pageRepresentation(c, auth, page, captured);
+    if (current instanceof Response) return current;
+    if (ifMatch !== undefined && current.etag !== ifMatch) {
+      await commitPluginPageUpdates(c, source, [], [{ page, reason: 'version_precondition' }]);
+      return c.json({ error: 'precondition_failed' }, 412);
+    }
+  }
   if (Object.hasOwn(body, 'if_lect')) {
     if (!body.if_lect || typeof body.if_lect !== 'object' || Array.isArray(body.if_lect)) return c.json({ error: 'invalid_if_lect' }, 400);
     // The plugin's snapshot is what it read: the masked projection.
@@ -854,35 +911,49 @@ async function updatePage(c: AppContext): Promise<Response> {
   }
   let tags: number[] | undefined;
   if (Array.isArray(body.tags)) {
-    tags = [...new Set(body.tags.map(Number).filter(Number.isFinite))];
+    tags = [...new Set(body.tags.map(await uuidRefs(c.env.DB, 'tags', body.tags)).map(Number).filter(Number.isFinite))];
     if (tags.length > 5000 || tags.some(tag => !Number.isSafeInteger(tag) || tag <= 0)) return c.json({ error: 'invalid_tags' }, 400);
   }
-  const parentId = 'page_id' in body ? asFiniteNumber(body.page_id) : page.page_id;
-  if (parentId !== null && (!Number.isSafeInteger(parentId) || parentId <= 0)) return c.json({ error: 'invalid_page_id' }, 400);
+  const parent = 'parent_id' in body ? body.parent_id : 'page_id' in body ? body.page_id : page.page_id;
+  const parentId = parent === null ? null : asPositiveSafeInteger((await uuidRefs(c.env.DB, 'pages', [parent]))(parent));
+  if (parent !== null && parentId === null) return c.json({ error: 'invalid_parent_id' }, 400);
+  if (parentId !== null && parentId !== page.page_id && await wouldLoop(c.env.DB, id, parentId)) {
+    return c.json({ error: 'invalid_parent_id' }, 400);
+  }
   const config = await resolveCmsConfig(c.env);
   const pageType = page.page_type ?? 'default';
   const name = typeof body.name === 'string' && body.name.trim() && !isMasked(body.name) ? body.name.trim() : page.name;
-  const slug = typeof body.slug === 'string' && body.slug.trim() && !isMasked(body.slug) ? await ensureUniqueDraftSlug(c.env.DB, slugify(body.slug), id) : page.slug;
-  const merged = 'lect' in body ? mergeLects(mergeLects(blueprintToLect(pageType, config.blueprint, config.defaultLanguage), safeParseLect(page.lect)), coerceLect(body.lect)) : safeParseLect(page.lect);
+  const slug = typeof body.slug === 'string' && body.slug.trim() && !isMasked(body.slug) ? await ensureUniqueDraftSlug(c.env.DB, draftSlug(body.slug, page.name, page.page_type ?? 'default', page.slug), id) : page.slug;
+  const merged = 'lect' in body ? mergeLects(lectForPage(config, pageType, page.lect), canonicalLect(config, pageType, coerceLect(body.lect))) : safeParseLect(page.lect);
   const next: Page = { ...page, name, slug, lect: stringifyLect(withDraftMetadata(merged, 0)), weight: asFiniteNumber(body.weight) ?? page.weight,
     start: 'start' in body ? (typeof body.start === 'string' ? body.start : null) : page.start,
     end: 'end' in body ? (typeof body.end === 'string' ? body.end : null) : page.end,
     timezone: 'timezone' in body ? (typeof body.timezone === 'string' ? body.timezone : null) : page.timezone, page_id: parentId };
+  if (['start', 'end', 'timezone'].some(key => Object.hasOwn(body, key)) && !publicationWindow({ ...page, ...body })) {
+    return c.json({ error: 'invalid_publication_window' }, 400);
+  }
   const [saved] = await commitPluginPageUpdates(c, source, [{ before: page, next, tags, action: versionAction(body.version_action, 'update') }]);
   await coreExtensions().collaboration?.notify(c.env, id, 'saved');
   emitPluginHooks(c, 'update', [{ id, uuid: page.uuid, page_type: pageType, name, slug }], auth.pluginId, { evidenceCommitted: true, actor: authority.actor });
   recordPageReads('page.update-result', [saved], { actor: authority.actor });
+  if (c.req.method === 'PATCH') {
+    const updated = await pageRepresentation(c, auth, saved, tags === undefined ? captured : undefined);
+    if (updated instanceof Response) return updated;
+    return c.json(updated.body, 200, { ETag: updated.etag, 'Cache-Control': 'no-store' });
+  }
   return c.json({ page: serializePage((await openPluginPages(c, auth, [saved]))[0]) });
 }
 
 // Static deletion routes must precede the single-ID catch-all.
 for (const mode of ['batch','children'] as const) {
-  pagesApiRoutes.delete(`/pages/${mode}`, async c => {
+  const remove = async (c: AppContext) => {
     const auth=await authenticatePlugin(c);if(auth instanceof Response)return auth;
     const authority=await capturePluginPageMutationAuthority(c,auth,'delete');
     const body=await c.req.json().catch(()=>null);
     return deletePluginPages(c,auth,authority,mode,body);
-  });
+  };
+  pagesApiRoutes.delete(`/pages/${mode}`, remove);
+  pagesApiRoutes.post(`/pages/delete-${mode}`, remove);
 }
 
 pagesApiRoutes.delete('/pages/:id', async c => {

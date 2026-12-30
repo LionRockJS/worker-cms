@@ -1,6 +1,6 @@
 import type { Env } from '../../../types';
 import { requestContext } from '../../http/request-context';
-import { classFor, failsClosed, retentionClassFor, type DataClass, type DataClassMap } from '../classification/model';
+import { classFor, failsClosed, retentionClassFor, strongestClass, type DataClass, type DataClassMap } from '../classification/model';
 import { resolveDataClasses } from '../classification/resolve';
 import { inventoried } from '../regulated/profile';
 import { pageSensitivityFloors, typeSensitivityFloors } from '../classification/sensitivity-floors';
@@ -19,7 +19,7 @@ export async function queryFingerprint(value: string): Promise<string> {
   return [...new Uint8Array(digest)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function rowFor(read: PendingRead, dataClass: 'pii' | 'phi'): AuditRow {
+function rowFor(read: PendingRead, dataClass: DataClass): AuditRow {
   const single = read.ids.length === 1 && read.count === 1;
   return {
     action: read.action,
@@ -35,6 +35,11 @@ function rowFor(read: PendingRead, dataClass: 'pii' | 'phi'): AuditRow {
     queryFingerprint: read.queryFingerprint ?? null,
     detail: read.detail ?? null,
   };
+}
+
+function strictest(...classes: Array<DataClass | null | undefined>): DataClass | undefined {
+  const strongest = strongestClass(classes);
+  return strongest === 'none' ? undefined : strongest;
 }
 
 /** Build the same classified evidence for HTTP and background work. */
@@ -61,7 +66,7 @@ export async function prepareReadAudits(env: Env, pending: PendingRead[], fallba
   for (const read of pending) {
     if (read.kind === 'page_type' && read.targetType === 'query') {
       const floor = (read.action.startsWith('page.trash') ? trashFloors : typeFloors).get(read.key);
-      reads.push({ ...read, minimumClass: floor === 'phi' || read.minimumClass === 'phi' ? 'phi' : floor ?? read.minimumClass });
+      reads.push({ ...read, minimumClass: strictest(floor, read.minimumClass) });
       continue;
     }
     const source = sourceFor(read);
@@ -73,8 +78,7 @@ export async function prepareReadAudits(env: Env, pending: PendingRead[], fallba
     const partitions = new Map<DataClass | undefined, string[]>();
     for (const id of read.ids) {
       const uuidFloor = read.uuidById?.[id] ? bySource.get('uuid')?.get(read.uuidById[id]) : undefined;
-      const floor = floors.get(id) === 'phi' || uuidFloor === 'phi' ? 'phi' : floors.get(id) ?? uuidFloor;
-      const minimum = floor === 'phi' || read.minimumClass === 'phi' ? 'phi' : floor ?? read.minimumClass;
+      const minimum = strictest(floors.get(id), uuidFloor, read.minimumClass);
       const ids = partitions.get(minimum) ?? []; ids.push(id); partitions.set(minimum, ids);
     }
     for (const [minimumClass, ids] of partitions) reads.push({ ...read, ids, count: ids.length, minimumClass });
@@ -107,8 +111,7 @@ export async function prepareReadAudits(env: Env, pending: PendingRead[], fallba
   const groups = new Map<string, { actor: AuditActor; rows: AuditRow[]; strict: boolean }>();
   for (const read of reads) {
     if (!inventoried(env, read.kind, read.key)) throw new Error('Container not inventoried');
-    const policyClass = classFor(classes, read.kind, read.key);
-    const dataClass = policyClass === 'phi' || read.minimumClass === 'phi' ? 'phi' : policyClass ?? read.minimumClass;
+    const dataClass = strictest(classFor(classes, read.kind, read.key), read.minimumClass);
     if (!dataClass) continue;
     if (read.eventClass === 'export' && read.targetType !== 'query' && read.count !== read.ids.length) {
       throw new Error('Export identifier manifest incomplete');

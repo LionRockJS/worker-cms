@@ -1,3 +1,4 @@
+import { numberedSlug } from '../../http/slugs';
 import type { PageAccessFilter } from '../../auth/access/page-access';
 import type { Page, Tag, Taxonomy } from '../../../types';
 import { recordPageReads } from '../../compliance/audit/access-log';
@@ -24,7 +25,7 @@ export async function ensureUniqueDraftSlug(
   slug: string,
   excludeId?: number,
 ): Promise<string> {
-  let candidate = slug;
+  let candidate = slug.slice(0, 200);
   let suffix = 2;
   while (
     await db
@@ -32,7 +33,7 @@ export async function ensureUniqueDraftSlug(
       .bind(candidate, excludeId ?? null, excludeId ?? null)
       .first()
   ) {
-    candidate = `${slug}-${suffix}`;
+    candidate = numberedSlug(slug, suffix);
     suffix += 1;
   }
   return candidate;
@@ -40,7 +41,14 @@ export async function ensureUniqueDraftSlug(
 
 /** Every draft slug equal to a base, or a base followed by `-` and more. */
 export async function existingSlugSet(db: D1DatabaseClient, baseSlugs: string[]): Promise<Set<string>> {
-  const bases = [...new Set(baseSlugs)];
+  // Suffixes up to a safe integer can replace the last 17 characters.
+  // Include shortened prefixes in the indexed range scan as well.
+  const bases = [...new Set(baseSlugs.flatMap(raw => {
+    const base = raw.slice(0, 200);
+    const keys = [base];
+    for (let n = 198; n >= 183 && n < base.length; n--) keys.push(base.slice(0, n));
+    return keys;
+  }))];
   const out = new Set<string>();
   for (let index = 0; index < bases.length; index += 25) {
     const chunk = bases.slice(index, index + 25);
@@ -59,10 +67,10 @@ export async function existingSlugSet(db: D1DatabaseClient, baseSlugs: string[])
 }
 
 export function allocateSlug(baseSlug: string, used: Set<string>): string {
-  let candidate = baseSlug;
+  let candidate = baseSlug.slice(0, 200);
   let suffix = 2;
   while (used.has(candidate)) {
-    candidate = `${baseSlug}-${suffix}`;
+    candidate = numberedSlug(baseSlug, suffix);
     suffix += 1;
   }
   used.add(candidate);
@@ -125,6 +133,16 @@ export async function resolveParentPageId(
     .bind(id)
     .first<{ id: number }>();
   return parent?.id ?? null;
+}
+
+// Preflight for interactive edits. Migration 0032 also checks the final
+// graph at commit, including imports and concurrent moves.
+export async function wouldLoop(db: D1DatabaseClient, child: number, parent: number): Promise<boolean> {
+  return !!await db.prepare(`WITH RECURSIVE ancestors(id) AS (
+    SELECT ? UNION
+    SELECT COALESCE(p.page_id, (SELECT id FROM pages WHERE uuid = p.parent_uuid))
+    FROM pages p JOIN ancestors a ON p.id = a.id
+  ) SELECT 1 FROM ancestors WHERE id = ? LIMIT 1`).bind(parent, child).first();
 }
 
 export async function editorTaxonomy(db: D1DatabaseClient): Promise<{ tags: Tag[]; taxonomies: Taxonomy[] }> {

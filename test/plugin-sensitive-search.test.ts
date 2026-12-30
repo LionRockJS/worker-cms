@@ -1,3 +1,4 @@
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 // A plugin is shown *** for a field labelled pii or phi. It must not be able to
 // work the value out from which pages a filter, a range or a search returns.
 // The labels decide, whatever the field is called.
@@ -27,7 +28,7 @@ let count = 0;
 async function api(method: string, path: string, body?: unknown, token?: string | null, headers: Record<string, string> = {}): Promise<{ status: number; body: any }> {
   count++;
   const ctx = createExecutionContext();
-  const response = await worker.fetch(new Request(`https://cms.example.com/__cms${path}`, {
+  const response = await authorizedPluginFetch(worker, new Request(`https://cms.example.com/__cms${path}`, {
     method, body: body === undefined ? undefined : JSON.stringify(body),
     headers: {
       'content-type': 'application/json', 'x-plugin-id': PLUGIN_ID, 'x-plugin-secret': SECRET, ...headers,
@@ -76,10 +77,12 @@ beforeEach(async () => {
       "INSERT INTO plugin_page_type_approvals(plugin_id,page_type,access,approved_by) VALUES (?,?,'write','admin')").bind(PLUGIN_ID, type)),
   ]);
   clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
-  __injectPluginFetcher(URL_, { fetch: async () => Response.json({ id: PLUGIN_ID, name: 'People', version: '1', contentTypes: {
+  __injectPluginFetcher(URL_, { fetch: async () => Response.json({ id: PLUGIN_ID, name: 'People', version: '1', trustLevel: 'trusted-ui', contentTypes: {
     blueprint: { own: ['@code', '@email'], plain: ['@email', '@mobile'] }, writeTypes: ['person'],
     sensitiveFields: { own: { fields: { code: { class: 'pii', search: 'exact+ngram' } } } },
   } }) } as unknown as Fetcher);
+  await env.DB.prepare("INSERT OR IGNORE INTO roles(name,label) VALUES ('contact_viewer','Contact Viewer')").run();
+  await env.DB.prepare("INSERT OR IGNORE INTO role_permissions(role,permission) VALUES ('contact_viewer','content:read')").run();
   revealer = await token(REVEALER, String(SESSION));
   viewer = await token(VIEWER, String(SESSION + 1));
   background = await token(REVEALER, null);

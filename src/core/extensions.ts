@@ -91,6 +91,8 @@ export interface EditViewContext {
   page: {
     /** Numeric id when editing; '' when creating. */
     id: number | string;
+    /** Names the page outside this CMS; '' when creating. */
+    uuid: string;
     name: string;
     slug: string;
     pageType: string;
@@ -183,6 +185,8 @@ export interface AdvancedSearchCriterion {
   index: number;
   term: string;
   path: string;
+  /** Every path where the value can be stored, when that is more than `path` (withPathForms). */
+  paths?: string[];
   tags: string[];
 }
 
@@ -253,6 +257,8 @@ export interface CoreExtensions {
   lectRules?(env: Env): Promise<Record<string, PublishLectRule | null>>;
   /** Sealed-field declarations for contributed page types the contributor owns. */
   sensitiveFields?(env: Env): Promise<SensitiveFieldMap>;
+  /** Contributed page types that public sites write into the published database. */
+  submissionTypes?(env: Env): Promise<string[]>;
   /** Announce a page lifecycle event. Must never throw or block the response. */
   notifyPageEvent?(env: Env, user: JWTPayload | undefined, event: PageEvent, pages: PageEventPage[], actor?: AuditActor): Promise<void>;
   /**

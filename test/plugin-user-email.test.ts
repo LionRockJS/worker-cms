@@ -39,7 +39,7 @@ beforeEach(async () => {
     env.DB.prepare("INSERT INTO users (id, oauth_id, email, name, role, login_account_id) VALUES (?, 'test:7601', 'pat@example.com', 'Pat Person', 'admin', ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email").bind(USER, ACCOUNT),
   ]);
   clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
-  manifest = { id: 'desk', name: 'Desk', version: '1', capabilities: ['identity:email'] };
+  manifest = { id: 'desk', name: 'Desk', version: '1', trustLevel: 'trusted-ui', capabilities: ['identity:email'] };
   const url = 'https://desk.invalid/plugin';
   rowId = (await env.DB.prepare("INSERT INTO plugins (label, url, enabled, secret) VALUES ('desk', ?, 1, 'desk-secret') RETURNING id").bind(url).first<{ id: number }>())!.id;
   await env.DB.prepare("INSERT INTO plugin_identity_approvals (plugin_row_id, manifest_id) VALUES (?, 'desk')").bind(rowId).run();
@@ -101,4 +101,16 @@ it('shows the request on the approval page', async () => {
   const page = await (await visit(`plugins-manage/${rowId}/page-types`)).text();
   expect(page).toContain('"titleKey":"view_strings.sections_plugin_page_types.identity"');
   expect(page).toContain('{"capability":"identity:email","approved":false');
+});
+
+it('offers the permits a plugin asks for on its approval screen, and no other', async () => {
+  const permit = async (capability: string) => (await visit(`plugins-manage/${rowId}/capabilities/approve`, { capability })).status;
+  expect(await permit('permit:own-pages')).toBe(400);
+  manifest = { ...manifest, capabilities: ['permit:own-pages'] };
+  clearManifestCache();
+  const page = await (await visit(`plugins-manage/${rowId}/page-types`)).text();
+  expect(page).toContain('"titleKey":"view_strings.sections_plugin_page_types.permits"');
+  expect(await permit('permit:own-pages')).toBe(302);
+  expect(await permit('permit:everything')).toBe(400);
+  expect((await env.DB.prepare('SELECT capability FROM plugin_capability_approvals').all()).results).toEqual([{ capability: 'permit:own-pages' }]);
 });

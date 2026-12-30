@@ -1,4 +1,5 @@
 import type { PageAccessFilter } from '../../core/auth/access/page-access';
+import { classAtLevel, isClassLevel } from '../../core/compliance/classification/model';
 import { recordRead, ReadAuditUnavailableError } from '../../core/compliance/audit/access-log';
 
 /** Each returned type summary carries sensitivity from the same grouped read. */
@@ -11,9 +12,9 @@ export async function countTrashMetadataByType(db: D1DatabaseClient, access?: Pa
     )), 0) AS source_level
     FROM trash_pages p WHERE ${access?.sql ?? '1'} GROUP BY p.page_type ORDER BY cnt DESC`).bind(...(access?.args ?? [])).all<{ page_type: string | null; cnt: number; source_level: number }>();
   for (const row of rows.results) {
-    if (![0, 1, 2].includes(row.source_level)) throw new ReadAuditUnavailableError();
+    if (!(row.source_level === 0 || isClassLevel(row.source_level))) throw new ReadAuditUnavailableError();
     recordRead({ action: 'page.trash-summary', kind: 'page_type', key: row.page_type ?? 'default', targetType: 'query', ids: [], count: row.cnt,
-      minimumClass: row.source_level === 2 ? 'phi' : row.source_level === 1 ? 'pii' : undefined });
+      minimumClass: classAtLevel(row.source_level) });
   }
   return rows.results.map(({ page_type, cnt }) => ({ page_type, cnt }));
 }

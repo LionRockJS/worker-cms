@@ -1,3 +1,4 @@
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -39,13 +40,13 @@ async function readExports() {
   return (await env.DB.prepare("SELECT actor_user_id, acting_via, action, data_class, detail, target_id FROM audit_events WHERE event_class = 'export' ORDER BY seq").all()).results;
 }
 async function post(path: string, body = '{}', method = 'POST') {
-  return worker.fetch(new Request(`http://localhost${path}`, { method, body,
+  return authorizedPluginFetch(worker, new Request(`http://localhost${path}`, { method, body,
     headers: { ...await formAuth(cookie), 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' }, redirect: 'manual' }));
 }
 
 beforeEach(async () => {
   clearManifestCache(); __clearInjectedFetchers(); calls = []; onDelivery = undefined; manifestReads = 0;
-  for (const table of ['plugins', 'plugin_page_type_approvals', 'audit_events', 'data_classes', 'page_tags', 'pages', 'tags', 'users', 'publication_approvals']) {
+  for (const table of ['publish_recipients', 'publish_withdrawals', 'plugins', 'plugin_page_type_approvals', 'audit_events', 'data_classes', 'page_tags', 'pages', 'tags', 'users', 'publication_approvals']) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   for (const table of ['page_tags', 'pages', 'tags']) await env.PUBLISHED_DB.prepare(`DELETE FROM ${table}`).run();
@@ -66,7 +67,7 @@ beforeEach(async () => {
     const path = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).pathname;
     if (path === '/__plugin/manifest') {
       manifestReads++;
-      return Response.json({ id: pluginId, name: 'Target', version: '1', publishTarget: true, capabilities: ['publish:trigger'],
+      return Response.json({ id: pluginId, name: 'Target', version: '1', trustLevel: 'trusted-ui', publishTarget: true, pageRevisions: true, staleRevisionErrors: true, capabilities: ['publish:trigger'],
         readViews: ['story'], editViews: ['story'], newViews: ['story'], contentTypes: { readTypes: ['story'], writeTypes: ['story'] } });
     }
     const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE event_class = 'export'").first<{ n: number }>();
@@ -84,14 +85,14 @@ const d1Rules = [
   { destination: 'd1', scope: 'page', key: 'story', shape: {
     page: { id: 'number', uuid: 'string', created_at: 'string', updated_at: 'string', page_type: 'string',
       name: 'string', slug: 'string', weight: 'number', start: nullableText, end: nullableText,
-      timezone: nullableText, page_id: nullableNumber, creator: nullableNumber, editors: nullableText,
+      timezone: nullableText, page_id: nullableNumber, parent_uuid: nullableText, creator: nullableNumber, editors: nullableText,
       lect: { body: 'string' } },
-    tags: [{ uuid: 'string', tag_id: 'number', weight: 'number', slug: nullableText, name: nullableText }],
+    tags: [{ uuid: 'string', tag_id: 'number', tag_uuid: 'string', weight: 'number', slug: nullableText, name: nullableText }],
     publishedAt: 'string',
   } },
   { destination: 'd1', scope: 'taxonomy', key: 'category', shape: {
     id: 'number', uuid: 'string', name: 'string', slug: 'string', weight: 'number',
-    taxonomy_slug: nullableText, parent_tag: nullableNumber, lect: 'null',
+    taxonomy_slug: nullableText, parent_tag: nullableNumber, parent_uuid: nullableText, lect: 'null',
   } },
 ];
 
@@ -170,13 +171,13 @@ it('enforces containment for an already-built payload at the transfer audit boun
 
 it('rechecks containment after audit persistence before handing the snapshot to a target', async () => {
   const cfg = publishEnv('d1');
-  // Saved now, so that the audit is the first batch below.
+  // Wait for persisted export intent, skipping read-only submission checks.
   await publishLectRules(cfg);
   cfg.DB = {
     prepare: sql => env.DB.prepare(sql),
     async batch<T>(statements: D1PreparedStatement[]) {
       const results = await env.DB.batch<T>(statements);
-      cfg.REGULATED_MODE = 'true';
+      if ((await readExports()).length) cfg.REGULATED_MODE = 'true';
       return results;
     },
   };
@@ -234,10 +235,10 @@ it('returns containment correctly when the contributor router is mounted without
   await getPlugins(publishEnv()); // Prepare the reviewed identity before containment.
   const app = new Hono<{ Bindings: Env; Variables: Variables }>();
   app.route('/__cms', pluginPublishRoutes);
-  const response = await app.request('https://cms.example.com/__cms/pages/publish', {
+  const response = await authorizedPluginFetch(app, new Request('https://cms.example.com/__cms/pages/publish', {
     method: 'POST', headers: { 'x-plugin-id': pluginId, 'x-plugin-secret': 'test-secret', 'content-type': 'application/json' },
     body: JSON.stringify({ ids: [5700] }),
-  }, { ...publishEnv(), REGULATED_MODE: 'true' });
+  }), { ...publishEnv(), REGULATED_MODE: 'true' });
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: 'regulated_writes_unavailable' });
   expect(response.headers.get('Cache-Control')).toContain('no-store');
@@ -274,7 +275,7 @@ it('withholds PHI catalogue rows while syncing public tags', async () => {
   await env.DB.prepare("INSERT INTO tags (id, name, slug, taxonomy_slug) VALUES (5751, 'Public label', 'public-label', 'public')").run();
   const outcome = await publishTagsToTargets(publishEnv(), [5750, 5751], actor);
   expect(outcome).toMatchObject({ count: 1, refusedCount: 1, failures: [] });
-  expect((await env.PUBLISHED_DB.prepare('SELECT id FROM tags ORDER BY id').all()).results).toEqual([{ id: 5751 }]);
+  expect((await env.PUBLISHED_DB.prepare('SELECT slug FROM tags').all()).results).toEqual([{ slug: 'public-label' }]);
   expect(calls).toHaveLength(1);
   expect(JSON.parse(calls[0].body).tags.map((tag: { id: number }) => tag.id)).toEqual([5751]);
   expect(calls[0].body).not.toContain('Private diagnosis');
@@ -398,7 +399,7 @@ it('retains the initiating HTTP user on publication intent', async () => {
 });
 
 it('keeps source plugin attribution separate from the publish destination', async () => {
-  const response = await worker.fetch(new Request('http://localhost/__cms/pages/publish', { method: 'POST',
+  const response = await authorizedPluginFetch(worker, new Request('http://localhost/__cms/pages/publish', { method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-plugin-id': pluginId, 'x-plugin-secret': 'test-secret', 'x-acting-user-id': '5701' }, body: JSON.stringify({ ids: [5700] }) }));
   expect(response.status).toBe(200); await response.text();
   const rows = (await readExports()).filter(row => row.action === 'page.publish-disclosure');
@@ -442,13 +443,13 @@ it.each([
   await policy('table', 'users', 'pii');
   await env.DB.prepare('ALTER TABLE audit_events RENAME TO audit_events_away').run();
   try {
-    const response = await worker.fetch(new Request(`http://localhost${path}`, { headers: { Cookie: cookie }, redirect: 'manual' }));
+    const response = await authorizedPluginFetch(worker, new Request(`http://localhost${path}`, { headers: { Cookie: cookie }, redirect: 'manual' }));
     expect(response.status).toBe(503); await response.text(); expect(calls).toEqual([]);
   } finally { await env.DB.prepare('ALTER TABLE audit_events_away RENAME TO audit_events').run(); }
 });
 
 it('records PII renderer context as destination-attributed intent before dispatch', async () => {
-  const response = await worker.fetch(new Request('http://localhost/admin/pages/5700/read', { headers: { Cookie: cookie }, redirect: 'manual' }));
+  const response = await authorizedPluginFetch(worker, new Request('http://localhost/admin/pages/5700/read', { headers: { Cookie: cookie }, redirect: 'manual' }));
   expect(response.status).toBe(200); await response.text();
   const row = (await readExports()).find(row => row.action === 'page.read');
   expect(row).toBeDefined();
@@ -459,7 +460,7 @@ it('records PII renderer context as destination-attributed intent before dispatc
 it('releases the single-submit claim after an audit refusal so the form can retry', async () => {
   await policy('plugin', pluginId, 'pii');
   const token = `${await mintFormOnceToken(env.JWT_SECRET)}:export`;
-  const request = () => worker.fetch(new Request(`http://localhost/admin/plugins/${pluginId}/export`, { method: 'POST',
+  const request = () => authorizedPluginFetch(worker, new Request(`http://localhost/admin/plugins/${pluginId}/export`, { method: 'POST',
     headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Site': 'same-origin' }, body: new URLSearchParams({ [FORM_ONCE_FIELD]: token }), redirect: 'manual' }));
   await env.DB.prepare('ALTER TABLE audit_events RENAME TO audit_events_away').run();
   try { const response = await request(); expect(response.status).toBe(503); await response.text(); }

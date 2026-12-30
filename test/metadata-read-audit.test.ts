@@ -112,7 +112,7 @@ it('merges cold configuration and shared-loader evidence for the same source', a
 
 it.each([false, true])('captures private count sensitivity before source removal (zero-result probe: %s)', async zero => {
   await env.DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (8110, 'private-count-source', 'Private', 'private', 'article', '{}')").run();
-  await env.DB.prepare("INSERT INTO page_sensitivity_floors (uuid, level) VALUES ('private-count-source', 2)").run();
+  await env.DB.prepare("INSERT INTO page_sensitivity_floors (uuid, level) VALUES ('private-count-source', 40)").run();
   const response = await request(async () => {
     const total = await countPageMetadata(env.DB, 'p.name = ?', [zero ? 'unmatched-private-term' : 'Private'], { types: ['article'] });
     await env.DB.prepare('DELETE FROM pages WHERE id = 8110').run();
@@ -127,7 +127,7 @@ it.each([false, true])('captures private count sensitivity before source removal
 
 it('withholds captured private count metadata after deletion when evidence cannot persist', async () => {
   await env.DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (8110, 'private-count-source', 'Private', 'private', 'article', '{}')").run();
-  await env.DB.prepare("INSERT INTO page_sensitivity_floors (uuid, level) VALUES ('private-count-source', 2)").run();
+  await env.DB.prepare("INSERT INTO page_sensitivity_floors (uuid, level) VALUES ('private-count-source', 40)").run();
   const response = await request(async () => {
     const total = await countPageMetadata(env.DB, '1', [], { types: ['article'] });
     await env.DB.prepare('DELETE FROM pages WHERE id = 8110').run();
@@ -140,7 +140,7 @@ it('withholds captured private count metadata after deletion when evidence canno
 
 it.each(['total', 'recent', 'summary'])('captures trash %s sensitivity before its source is purged', async kind => {
   await env.DB.prepare("INSERT INTO trash_pages (id, uuid, name, slug, page_type, lect) VALUES (8120, 'private-trash-count', 'Private trash', 'private-trash-count', 'article', '{}')").run();
-  await env.DB.prepare("INSERT INTO page_sensitivity_floors (uuid, level) VALUES ('private-trash-count', 2)").run();
+  await env.DB.prepare("INSERT INTO page_sensitivity_floors (uuid, level) VALUES ('private-trash-count', 40)").run();
   const response = await request(async () => {
     const value = kind === 'summary' ? await countTrashMetadataByType(env.DB)
       : await countPageMetadata(env.DB, kind === 'recent' ? "p.created_at >= datetime('now', '-1 hour')" : '1', [],
@@ -155,7 +155,7 @@ it.each(['total', 'recent', 'summary'])('captures trash %s sensitivity before it
 
 it('withholds a purged trash summary when its captured evidence fails', async () => {
   await env.DB.prepare("INSERT INTO trash_pages (id, uuid, name, slug, page_type, lect) VALUES (8120, 'private-trash-count', 'Private trash', 'private-trash-count', 'article', '{}')").run();
-  await env.DB.prepare("INSERT INTO page_sensitivity_floors (uuid, level) VALUES ('private-trash-count', 2)").run();
+  await env.DB.prepare("INSERT INTO page_sensitivity_floors (uuid, level) VALUES ('private-trash-count', 40)").run();
   const response = await request(async () => {
     const summary = await countTrashMetadataByType(env.DB);
     await env.DB.prepare('DELETE FROM trash_pages').run();

@@ -15,6 +15,7 @@ const PLUGIN_SECRET = 'test-plugin-secret-value';
 const CURSOR_KEY = 'submissions.ingest.cursor';
 
 const GUEST_ID = 77001;
+const LIVE_GUEST_ID = 41;
 const EVENT_ID = 77002;
 
 interface LiveSubmissionSeed {
@@ -97,7 +98,7 @@ async function cleanup(): Promise<void> {
   __clearInjectedFetchers();
   hookCalls.length = 0;
   await env.DB.prepare('DELETE FROM plugins').run();
-  await env.DB.prepare('DELETE FROM settings WHERE key = ?').bind(CURSOR_KEY).run();
+  await env.DB.prepare("DELETE FROM settings WHERE key IN (?, 'submissions.types')").bind(CURSOR_KEY).run();
   await env.DB.prepare("DELETE FROM pages WHERE uuid LIKE 'facade01-%'").run();
   await env.DB.prepare('DELETE FROM pages WHERE id IN (?, ?)').bind(GUEST_ID, EVENT_ID).run();
   await env.PUBLISHED_DB.prepare("DELETE FROM pages WHERE uuid LIKE 'facade01-%'").run();
@@ -119,13 +120,15 @@ afterEach(async () => {
 describe('ingestSubmissions', () => {
   it('pulls a live-only page of any type into draft as a submission', async () => {
     await registerHookPlugin();
-    await seedDraftPage(GUEST_ID, 'guest');
+    // The guest has another id among the drafts. An older site writes only the published one.
+    await seedDraftPage(GUEST_ID, 'guest', 'facade01-0001-4001-8001-0000000000aa');
+    await env.PUBLISHED_DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type) VALUES (?, 'facade01-0001-4001-8001-0000000000aa', 'Guest', 'guest', 'guest')").bind(LIVE_GUEST_ID).run();
     await seedLiveSubmission({
       id: -100001,
       uuid: 'facade01-0001-4001-8001-000000000001',
       created_at: '2026-07-07 10:00:00',
       page_type: 'contact_request',
-      page_id: GUEST_ID,
+      page_id: LIVE_GUEST_ID,
       lect: { _type: 'contact_request', status: 'new', message: 'Hello' },
     });
 
@@ -139,7 +142,7 @@ describe('ingestSubmissions', () => {
     expect(draft).not.toBeNull();
     expect(draft!.id).toBeGreaterThan(0); // draft mints its own positive id
     expect(draft!.page_type).toBe('contact_request');
-    expect(await isSubmissionMirror(env.DB, draft!.id)).toBe(true);
+    expect(await isSubmissionMirror(env, draft!.id)).toBe(true);
     expect(draft!.page_id).toBe(GUEST_ID);
     expect(JSON.parse(draft!.lect).message).toBe('Hello');
     expect(draft!.created_at).toBe('2026-07-07 10:00:00'); // submission time preserved
@@ -213,7 +216,7 @@ describe('ingestSubmissions', () => {
     });
     expect((await ingestSubmissions(env)).created).toBe(1);
 
-    await env.DB.prepare('DELETE FROM settings WHERE key = ?').bind(CURSOR_KEY).run();
+    await env.DB.prepare("DELETE FROM settings WHERE key IN (?, 'submissions.types')").bind(CURSOR_KEY).run();
     const rerun = await ingestSubmissions(env);
     expect(rerun.scanned).toBe(1); // scanned again from the reset cursor
     expect(rerun.created).toBe(0); // …but the uuid already exists in draft
@@ -240,7 +243,7 @@ describe('ingestSubmissions', () => {
     expect((await ingestSubmissions(env)).created).toBe(1);
     const mirrored = await env.DB.prepare('SELECT id FROM pages WHERE uuid = ?')
       .bind(uuid).first<{ id: number }>();
-    expect(await isSubmissionMirror(env.DB, mirrored!.id)).toBe(true);
+    expect(await isSubmissionMirror(env, mirrored!.id)).toBe(true);
   });
 
   it('writes nothing on idle ticks after a completed pass', async () => {
@@ -307,6 +310,69 @@ describe('ingestSubmissions', () => {
     const drafts = await env.DB.prepare("SELECT COUNT(*) AS n FROM pages WHERE page_type = 'rsvp_response'")
       .first<{ n: number }>();
     expect(drafts?.n).toBe(10);
+  });
+});
+
+describe('submission types and parents', () => {
+  const setTypes = (...types: string[]) => env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('submissions.types', ?)")
+    .bind(JSON.stringify(types)).run();
+  const draftOf = (uuid: string) => env.DB.prepare('SELECT id, page_id, parent_uuid FROM pages WHERE uuid = ?')
+    .bind(uuid).first<{ id: number; page_id: number | null; parent_uuid: string | null }>();
+  const PARENT = 'facade01-2000-4000-8000-000000000001';
+  const CHILD = 'facade01-2000-4000-8000-000000000002';
+
+  it('imports a positive row only when its type is a submission type', async () => {
+    await seedLiveSubmission({ id: 880001, uuid: PARENT, created_at: '2026-07-08 10:00:00', page_type: 'survey_answer', page_id: null });
+    expect(await ingestSubmissions(env)).toEqual({ scanned: 0, created: 0, more: false });
+
+    await setTypes('survey_answer');
+    expect((await ingestSubmissions(env)).created).toBe(1);
+  });
+
+  it('scans older rows again when a type is added', async () => {
+    await setTypes('rsvp_response');
+    await seedLiveSubmission({ id: 880001, uuid: PARENT, created_at: '2026-07-08 10:00:00', page_type: 'survey_answer', page_id: null });
+    await seedLiveSubmission({ id: 880002, uuid: CHILD, created_at: '2026-07-08 11:00:00', page_type: 'rsvp_response', page_id: null });
+    expect((await ingestSubmissions(env)).created).toBe(1);
+    expect(await draftOf(PARENT)).toBeNull();
+
+    await setTypes('rsvp_response', 'survey_answer');
+    expect((await ingestSubmissions(env)).created).toBe(1);
+    expect(await draftOf(PARENT)).not.toBeNull();
+  });
+
+  it('finds the parent by uuid when its id means another page here', async () => {
+    // The published parent has the id of an unrelated draft.
+    await seedDraftPage(GUEST_ID, 'guest');
+    await seedDraftPage(EVENT_ID, 'event', PARENT);
+    await seedLiveSubmission({ id: GUEST_ID, uuid: PARENT, created_at: '2026-07-08 09:00:00', page_type: 'event', page_id: null });
+    await seedLiveSubmission({ id: -100200, uuid: CHILD, created_at: '2026-07-08 10:00:00', page_type: 'survey_answer', page_id: GUEST_ID });
+    expect((await ingestSubmissions(env)).created).toBe(1);
+    expect(await draftOf(CHILD)).toMatchObject({ page_id: EVENT_ID, parent_uuid: PARENT });
+  });
+
+  it('links a child that is imported before its parent', async () => {
+    await seedLiveSubmission({ id: -100202, uuid: CHILD, created_at: '2026-07-08 10:00:00', page_type: 'survey_answer', page_id: -100201 });
+    await seedLiveSubmission({ id: -100201, uuid: PARENT, created_at: '2026-07-08 11:00:00', page_type: 'survey_answer', page_id: null });
+    expect((await ingestSubmissions(env)).created).toBe(2);
+    expect(await draftOf(CHILD)).toMatchObject({ page_id: (await draftOf(PARENT))!.id, parent_uuid: PARENT });
+  });
+
+  it('remembers the uuid of a parent that is not here yet', async () => {
+    await seedLiveSubmission({ id: GUEST_ID, uuid: PARENT, created_at: '2026-07-08 09:00:00', page_type: 'event', page_id: null });
+    await seedLiveSubmission({ id: -100202, uuid: CHILD, created_at: '2026-07-08 10:00:00', page_type: 'survey_answer', page_id: GUEST_ID });
+    expect((await ingestSubmissions(env)).created).toBe(1);
+    expect(await draftOf(CHILD)).toMatchObject({ page_id: null, parent_uuid: PARENT });
+
+    await seedDraftPage(EVENT_ID, 'event', PARENT);
+    expect(await draftOf(CHILD)).toMatchObject({ page_id: EVENT_ID, parent_uuid: PARENT });
+  });
+
+  it('never publishes a page of a submission type, whoever made it', async () => {
+    await setTypes('survey_answer');
+    await seedDraftPage(GUEST_ID, 'survey_answer', CHILD);
+    expect(await publishPageToTargets(env, GUEST_ID)).toMatchObject({ refused: true, refusedReason: 'submission' });
+    expect(await env.PUBLISHED_DB.prepare('SELECT 1 FROM pages WHERE uuid = ?').bind(CHILD).first()).toBeNull();
   });
 });
 
@@ -428,7 +494,7 @@ it('keeps the mirror, version and cursor after a lost batch acknowledgment', asy
   });
   await expect(ingestSubmissions({ ...env, DB })).rejects.toThrow('Lost batch acknowledgment');
   const draft = await env.DB.prepare('SELECT id FROM pages WHERE uuid=?').bind(uuid).first<{ id: number }>();
-  expect(await isSubmissionMirror(env.DB, draft!.id)).toBe(true);
+  expect(await isSubmissionMirror(env, draft!.id)).toBe(true);
   expect((await cursor()).uuid).toBe(uuid);
   expect(await ingestSubmissions(env)).toEqual({ scanned: 0, created: 0, more: false });
   expect(hookCalls).toEqual([]);

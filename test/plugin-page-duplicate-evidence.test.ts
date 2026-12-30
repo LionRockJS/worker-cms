@@ -1,3 +1,5 @@
+// Legacy registration fixture: verifies audit evidence for unverified, asserted identities.
+import { signedFetch } from './signed-fetch';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
@@ -34,7 +36,7 @@ beforeEach(async()=>{
  hooks=vi.fn(async()=>new Response('ok'));clearConfigCache();clearManifestCache();__clearInjectedFetchers();
  __injectPluginFetcher(url,{fetch:async(input:RequestInfo|URL)=>{
   const href=typeof input==='string'?input:input instanceof URL?input.href:input.url;
-  if(new URL(href).pathname==='/__plugin/manifest')return Response.json({id:pluginId,name:'Private Manifest',version:'1',hooks:['create'],contentTypes:{blueprint:{guest:['@status','name']},writeTypes:['article','*']},limits:[{key:'total',page_type:'guest',scope:'total',default:10000},{key:'parent',page_type:'guest',scope:'per_parent',default:10000},{key:'collection',page_type:'guest',scope:'per_pointer',pointer_key:'list',default:10000}],credits:[{key:'create_guest',charge:'page_create',page_type:'guest',default:5}]});
+  if(new URL(href).pathname==='/__plugin/manifest')return Response.json({id:pluginId,name:'Private Manifest',version:'1', trustLevel: 'trusted-ui',hooks:['create'],contentTypes:{blueprint:{guest:['@status','name']},writeTypes:['article','*']},limits:[{key:'total',page_type:'guest',scope:'total',default:10000},{key:'parent',page_type:'guest',scope:'per_parent',default:10000},{key:'collection',page_type:'guest',scope:'per_pointer',pointer_key:'list',default:10000}],credits:[{key:'create_guest',charge:'page_create',page_type:'guest',default:5}]});
   return hooks(input);
  }} as Fetcher);
 });
@@ -42,7 +44,7 @@ afterEach(async()=>{for(const name of [fault,`${fault}_second`])await env.DB.pre
 function input(){return {source_page_type:'guest',source_page_id:28011,target_page_id:28012,lect:{status:'private-new',_pointers:{list:'target-list'}},drop_lect:['privateDrop']};}
 async function call(overrides:Partial<Env>={},body:unknown=input(),headers:Record<string,string>={}){
  const ctx=createExecutionContext();requestNumber++;
- const response=await worker.fetch(new Request('https://cms.example.com/__cms/pages/duplicate',{method:'POST',headers:{'content-type':'application/json','x-plugin-id':pluginId,'x-plugin-secret':secret,'CF-Ray':`duplicate-request-${requestNumber}`,'CF-Connecting-IP':`10.109.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`,...headers},body:JSON.stringify(body)}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
+ const response=await signedFetch(worker, new Request('https://cms.example.com/__cms/pages/duplicate',{method:'POST',headers:{'content-type':'application/json','x-plugin-id':pluginId,'x-plugin-secret':secret,'CF-Ray':`duplicate-request-${requestNumber}`,'CF-Connecting-IP':`10.109.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`,...headers},body:JSON.stringify(body)}),{...env,PLUGIN_ACTING_USER_STRICT:"false",REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
 }
 async function events(action='page.duplicate'){return(await env.DB.prepare('SELECT * FROM audit_events WHERE action=? ORDER BY seq').bind(action).all()).results;}
 async function state(){return Promise.all(['pages','page_versions','page_tags','page_sensitivity_floors'].map(async table=>(await env.DB.prepare(`SELECT * FROM ${table} ORDER BY ${table==='page_sensitivity_floors'?'uuid':'id'}`).all()).results));}
@@ -71,33 +73,56 @@ for(const action of ['page.duplicate.intent','page.duplicate','page.duplicate.ch
  });
 }
 it.each(['pages','page_versions','page_sensitivity_floors'])('refuses ignored %s writes in a copy transaction',async table=>{
- await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('source-28101',2)").run();const before=await state();
+ await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('source-28101',40)").run();const before=await state();
  await env.DB.prepare(`CREATE TRIGGER ${fault} BEFORE INSERT ON ${table} ${table==='page_sensitivity_floors'?"WHEN NEW.uuid NOT LIKE 'source-%'":table==='pages'?'WHEN NEW.page_id=28012':''} BEGIN SELECT RAISE(IGNORE); END`).run();expect((await call()).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);
 });
 it.each(['policy','secret','disable','pin','approval','registry','source','selection-add','selection-remove','link','tag','floor','target','limit','price'])('refuses a concurrent %s change before a chunk commit',async kind=>{
  let concurrent:Awaited<ReturnType<typeof state>>;const DB=race(async()=>{
-  if(kind==='policy')await classify();else if(kind==='secret')await env.DB.prepare("UPDATE plugins SET secret='rotated'").run();else if(kind==='disable')await env.DB.prepare('UPDATE plugins SET enabled=0').run();else if(kind==='pin')await env.DB.prepare('DELETE FROM plugin_identity_approvals').run();else if(kind==='approval')await env.DB.prepare('DELETE FROM plugin_page_type_approvals').run();else if(kind==='registry')await env.DB.prepare("UPDATE plugins SET uuid='replacement'").run();else if(kind==='source')await env.DB.prepare("UPDATE pages SET name='Changed' WHERE id=28101").run();else if(kind==='selection-add')await env.DB.prepare("INSERT INTO pages(id,uuid,name,slug,page_type,page_id,lect) VALUES (28104,'concurrent','New','new-source','guest',28011,'{}')").run();else if(kind==='selection-remove')await env.DB.prepare('UPDATE pages SET page_id=NULL WHERE id=28103').run();else if(kind==='link')await env.DB.prepare('DELETE FROM page_tags').run();else if(kind==='tag')await env.DB.prepare("UPDATE tags SET taxonomy_slug='changed'").run();else if(kind==='floor')await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('source-28101',2)").run();else if(kind==='target')await env.DB.prepare('DELETE FROM pages WHERE id=28012').run();else if(kind==='limit')await limits({total:3});else await env.DB.prepare('INSERT INTO settings(key,value) VALUES (?,?)').bind(`plugin.credits.${pluginId}`,'{"create_guest":10}').run();concurrent=await state();
+  if(kind==='policy')await classify();else if(kind==='secret')await env.DB.prepare("UPDATE plugins SET secret='rotated'").run();else if(kind==='disable')await env.DB.prepare('UPDATE plugins SET enabled=0').run();else if(kind==='pin')await env.DB.prepare('DELETE FROM plugin_identity_approvals').run();else if(kind==='approval')await env.DB.prepare('DELETE FROM plugin_page_type_approvals').run();else if(kind==='registry')await env.DB.prepare("UPDATE plugins SET uuid='replacement'").run();else if(kind==='source')await env.DB.prepare("UPDATE pages SET name='Changed' WHERE id=28101").run();else if(kind==='selection-add')await env.DB.prepare("INSERT INTO pages(id,uuid,name,slug,page_type,page_id,lect) VALUES (28104,'concurrent','New','new-source','guest',28011,'{}')").run();else if(kind==='selection-remove')await env.DB.prepare('UPDATE pages SET page_id=NULL WHERE id=28103').run();else if(kind==='link')await env.DB.prepare('DELETE FROM page_tags').run();else if(kind==='tag')await env.DB.prepare("UPDATE tags SET taxonomy_slug='changed'").run();else if(kind==='floor')await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('source-28101',40)").run();else if(kind==='target')await env.DB.prepare('DELETE FROM pages WHERE id=28012').run();else if(kind==='limit')await limits({total:3});else await env.DB.prepare('INSERT INTO settings(key,value) VALUES (?,?)').bind(`plugin.credits.${pluginId}`,'{"create_guest":10}').run();concurrent=await state();
  });expect((await call({DB})).status).toBe(503);expect(await state()).toEqual(concurrent!);expect(await events()).toEqual([]);expect(hooks).not.toHaveBeenCalled();
 });
 it.each(['clone','history','source','link','tag','floor','target','policy','approval','prior-receipt'])('rolls back a receipt-triggered %s mutation',async kind=>{
- const before=await state();const sql=kind==='clone'?"UPDATE pages SET name='Rewritten' WHERE uuid=NEW.target_id;":kind==='history'?"UPDATE page_versions SET lect='{}' WHERE uuid=json_extract(NEW.detail,'$.version_uuid');":kind==='source'?"UPDATE pages SET name='Changed' WHERE id=28101;":kind==='link'?'DELETE FROM page_tags WHERE page_id=28101;':kind==='tag'?"UPDATE tags SET taxonomy_slug='changed';":kind==='floor'?"INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('source-28101',2);":kind==='target'?'DELETE FROM pages WHERE id=28012;':kind==='policy'?"INSERT INTO data_classes(container_kind,container_key,class) VALUES ('page_type','guest','phi');":kind==='approval'?'DELETE FROM plugin_page_type_approvals;':"UPDATE audit_events SET target_count=99 WHERE action='page.duplicate';";
+ const before=await state();const sql=kind==='clone'?"UPDATE pages SET name='Rewritten' WHERE uuid=NEW.target_id;":kind==='history'?"UPDATE page_versions SET lect='{}' WHERE uuid=json_extract(NEW.detail,'$.version_uuid');":kind==='source'?"UPDATE pages SET name='Changed' WHERE id=28101;":kind==='link'?'DELETE FROM page_tags WHERE page_id=28101;':kind==='tag'?"UPDATE tags SET taxonomy_slug='changed';":kind==='floor'?"INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('source-28101',40);":kind==='target'?'DELETE FROM pages WHERE id=28012;':kind==='policy'?"INSERT INTO data_classes(container_kind,container_key,class) VALUES ('page_type','guest','phi');":kind==='approval'?'DELETE FROM plugin_page_type_approvals;':"UPDATE audit_events SET target_count=99 WHERE action='page.duplicate';";
  await env.DB.prepare(`CREATE TRIGGER ${fault} AFTER INSERT ON audit_events WHEN NEW.action='page.duplicate' BEGIN ${sql} END`).run();expect((await call()).status).toBe(503);expect(await state()).toEqual(before);expect(await events()).toEqual([]);
 });
 it('carries retained source protection while omitting physical source tag links',async()=>{
- await classify('taxonomy','special');expect((await call()).status).toBe(200);const receipt=(await events()).find(row=>JSON.parse(String(row.detail)).source_id===28101)!;expect(receipt.data_class).toBe('phi');expect((await env.DB.prepare('SELECT level FROM page_sensitivity_floors WHERE uuid=?').bind(receipt.target_id).first())?.level).toBe(2);expect((await env.DB.prepare('SELECT COUNT(*) n FROM page_tags WHERE page_id IN (SELECT id FROM pages WHERE page_id=28012)').first())?.n).toBe(0);
+ await classify('taxonomy','special');expect((await call()).status).toBe(200);const receipt=(await events()).find(row=>JSON.parse(String(row.detail)).source_id===28101)!;expect(receipt.data_class).toBe('phi');expect((await env.DB.prepare('SELECT level FROM page_sensitivity_floors WHERE uuid=?').bind(receipt.target_id).first())?.level).toBe(40);expect((await env.DB.prepare('SELECT COUNT(*) n FROM page_tags WHERE page_id IN (SELECT id FROM pages WHERE page_id=28012)').first())?.n).toBe(0);
 });
 it('pins table-classified source content through more than one chunk without inventing a stale count-floor conflict',async()=>{
- await seed(101);await classify('table','pages');expect((await call()).status).toBe(200);expect(await events()).toHaveLength(101);expect(await events('page.duplicate.chunk')).toHaveLength(2);expect((await env.DB.prepare('SELECT COUNT(*) n FROM page_sensitivity_floors f JOIN pages p ON p.uuid=f.uuid WHERE p.page_id=28012 AND f.level=2').first())?.n).toBe(101);
+ await seed(101);await classify('table','pages');expect((await call()).status).toBe(200);expect(await events()).toHaveLength(101);expect(await events('page.duplicate.chunk')).toHaveLength(2);expect((await env.DB.prepare('SELECT COUNT(*) n FROM page_sensitivity_floors f JOIN pages p ON p.uuid=f.uuid WHERE p.page_id=28012 AND f.level=40').first())?.n).toBe(101);
 });
 it('does not recursively select new clones when the inherited parent and pointer still match',async()=>{
  const response=await call({}, {...input(),target_page_id:28011,lect:{}});expect(response.status).toBe(200);expect(await response.json()).toEqual({count:3,next_cursor:null,done:true});expect(await events()).toHaveLength(3);
 });
-it('preserves the 1000-copy cap and original-source cursor across requests',async()=>{
- await seed(1001);const first=await call();expect(first.status).toBe(200);expect(await first.json()).toEqual({count:1000,next_cursor:29100,done:false});expect(await events()).toHaveLength(1000);expect(await events('page.duplicate.chunk')).toHaveLength(10);
- const last=await call({}, {...input(),cursor:29100});expect(last.status).toBe(200);expect(await last.json()).toEqual({count:1,next_cursor:null,done:true});expect(await clones()).toHaveLength(1001);expect(await originals()).toHaveLength(1001);
+it('H58/H59 freezes the source set and consumes a bound continuation once', async () => {
+  await seed(1001);
+  const request = { ...input(), target_page_id: 28011 };
+  const first = await call({}, request);
+  expect(first.status).toBe(200);
+  const result = await first.json() as { count: number; next_cursor: number; done: boolean };
+  expect(result).toEqual({ count: 1000, next_cursor: expect.any(Number), done: false });
+  expect(await events()).toHaveLength(1000);
+  expect(await events('page.duplicate.chunk')).toHaveLength(10);
+  await env.DB.prepare(`INSERT INTO pages(id,uuid,name,slug,page_type,lect,page_id)
+    VALUES (29102,'later-29102','Later','later-29102','guest','{}',28011)`).run();
+  const next = { ...request, cursor: result.next_cursor };
+  const invalid = await call({}, { ...next, target_page_id: 28012 });
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toEqual({ error: 'invalid_cursor' });
+  const wrongActor = await call({}, next, await actingAs(pluginId, 28001));
+  expect(wrongActor.status).toBe(400);
+  expect(await wrongActor.json()).toEqual({ error: 'invalid_cursor' });
+  expect(await balance()).toBe(10000);
+  const attempts = await Promise.all([call({}, next), call({}, next)]);
+  expect(attempts.map(response => response.status).sort()).toEqual([200,400]);
+  expect(await attempts.find(response => response.ok)!.json()).toEqual({ count: 1, next_cursor: null, done: true });
+  expect((await call({}, next)).status).toBe(400);
+  expect(await originals()).toHaveLength(2003);
+  expect(await events()).toHaveLength(1001);
+  expect(await env.DB.prepare('SELECT count(*) AS n FROM plugin_duplicate_sources').first('n')).toBe(0);
 },30000);
 it('audits protected look-ahead sources even when they are outside the current 1000-copy cap',async()=>{
- await seed(1001);await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('source-29101',2)").run();expect((await call()).status).toBe(200);const rows=(await env.DB.prepare("SELECT target_count FROM audit_events WHERE action='plugin.page-duplicate-source-read'").all()).results;expect(rows.reduce((sum,row)=>sum+Number(row.target_count),0)).toBe(1001);expect(await events()).toHaveLength(1000);
+ await seed(1001);await env.DB.prepare("INSERT INTO page_sensitivity_floors(uuid,level) VALUES ('source-29101',40)").run();expect((await call()).status).toBe(200);const rows=(await env.DB.prepare("SELECT target_count FROM audit_events WHERE action='plugin.page-duplicate-source-read'").all()).results;expect(rows.reduce((sum,row)=>sum+Number(row.target_count),0)).toBe(1001);expect(await events()).toHaveLength(1000);
 },30000);
 it('retains a fully committed single chunk after an uncertain acknowledgment without replay or refund',async()=>{
  expect((await call({DB:race(async()=>{},true)},undefined,await actingAs(pluginId,28001))).status).toBe(503);expect(await clones()).toHaveLength(3);expect(await events()).toHaveLength(3);expect(await events('page.duplicate.chunk')).toHaveLength(1);expect(await balance()).toBe(9985);expect(hooks).not.toHaveBeenCalled();expect(JSON.parse(String((await events('page.duplicate.result'))[0].detail))).toMatchObject({commit_state:'unknown',acknowledged_count:0,refund_state:'withheld_commit_unknown'});

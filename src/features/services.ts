@@ -14,6 +14,7 @@ import type { Env } from '../types';
 import { featureServiceEntries } from '../generated/services';
 import { regulatedWritesBlocked } from '../core/compliance/regulated/writes';
 
+export { reachedTarget } from './publication';
 export type { DashboardPageRow, DashboardStatusFilterLink } from './publication';
 
 export type AdminScreenTarget =
@@ -27,6 +28,7 @@ export interface PageCreateReservationInput {
   payerUserId: number | null;
   /** The host verified the payer. An unproven one is refused if there is a cost. */
   payerProven: boolean;
+  serviceJob?: boolean;
   contributorId?: string;
   /** Correlates a guarded creation intent; not a client retry token. */
   operationId?: string;
@@ -40,7 +42,7 @@ export type FeatureReservation =
   }
   | {
     ok: false;
-    status: 400 | 401 | 402;
+    status: 400 | 401 | 402 | 403;
     code: string;
     message: string;
     details?: Record<string, unknown>;

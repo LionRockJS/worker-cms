@@ -2,7 +2,7 @@ import type { Tag, Taxonomy } from '../../../../types';
 import { guard, json, type Row } from '../../../db/bounded-mutation';
 import { abortIf } from '../../../db/transaction-guard';
 import { recordTagReads, recordTaxonomyReads } from '../../audit/access-log';
-import { classFor, strongestClass } from '../../classification/model';
+import { classAtLevel, classFor, isClassLevel, strongestClass } from '../../classification/model';
 import type { Binding, LoadedSource, SnapshotSource } from '../audited-mutation/contracts';
 
 export const TAG_FIELDS=['id','uuid','created_at','updated_at','name','slug','weight','taxonomy_slug','parent_tag'] as const;
@@ -48,11 +48,11 @@ async function loadTaxonomyScope({ c, policy, policyGuard }: Parameters<Snapshot
   const trashRows=trashPages.results as typeof pageRows;
   const uuids=[...new Set([...pageRows,...trashRows].map(p=>p.uuid))];
   const retained=retainedResult.results as Array<{uuid:string;level:number}>;
-  if(retained.some(r=>r.level!==1&&r.level!==2))throw new Error('Taxonomy floor invalid');
+  if(retained.some(r=>!isClassLevel(r.level)))throw new Error('Taxonomy floor invalid');
   const classes=['tags','taxonomies','page_tags','pages',...(trash?['trash_page_tags','trash_pages']:[])].map(t=>classFor(policy,'table',t));
   for(const key of slugKeys)classes.push(classFor(policy,'taxonomy',key));
   for(const page of [...pageRows,...trashRows])classes.push(classFor(policy,'page_type',page.page_type??'default'));
-  for(const floor of retained)classes.push(floor.level===2?'phi':'pii');
+  for(const floor of retained)classes.push(classAtLevel(floor.level)!);
   const dataClass=strongestClass(classes);
   // The runner flushes these buffered reads when it settles the request source.
   recordTagReads('tag.mutation-read', tagRows);

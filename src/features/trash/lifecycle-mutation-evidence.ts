@@ -4,7 +4,7 @@ import type { Env,JWTPayload } from '../../types';
 import { PageLifecycleUnavailableError, type ServiceTrashAuthority, type TrashedPageRef } from '../../core/pages/trash-lifecycle';
 import type { ContentBatchContext } from '../../core/compliance/evidence/pages/batch';
 import { captureAccessAuthorization,captureContentJobAuthorization } from '../../core/auth/access/access-authorization';
-import { classFor, strongestClass, type DataClassMap } from '../../core/compliance/classification/model';
+import { classAtLevel, classFor, classLevel, isClassLevel, strongestClass, type DataClassMap } from '../../core/compliance/classification/model';
 import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import type { AuditActor, AuditEntry } from '../../core/compliance/audit/types';
 import { abortIf } from '../../core/db/transaction-guard';
@@ -17,11 +17,11 @@ import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/wr
 import { freeDraftSlugs } from '../../core/pages/database/page-queries';
 import { publication } from '../services';
 
-const PAGE=['id','uuid','created_at','updated_at','name','slug','weight','start','end','timezone','page_type','lect','page_id','creator','editors'];
+const PAGE=['id','uuid','created_at','updated_at','name','slug','weight','start','end','timezone','page_type','lect','page_id','parent_uuid','creator','editors'];
 const TRASH=[...PAGE,'source_page_id'];
 const VERSION=['id','uuid','created_at','updated_at','page_id','lect','action'];
 const LINK=['id','uuid','created_at','updated_at','page_id','tag_id','weight'];
-const CONTENT=['name','slug','weight','start','end','timezone','page_type','lect','creator','editors'];
+const CONTENT=['name','slug','weight','start','end','timezone','page_type','lect','parent_uuid','creator','editors'];
 type Row=Record<string,string|number|null>;
 type Bind=string|number|null;
 /** olderThanDays selects trash rows unchanged for that long (W12 retention). */
@@ -132,15 +132,16 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
   }
   for(const page of sources)for(const key of ['page_id','source_page_id'])if(page[key]!=null&&(!Number.isSafeInteger(page[key])||Number(page[key])<=0))throw new Error('Unsafe lifecycle parent');
   const parentIds=[...new Set(sources.flatMap(p=>[p.page_id,p.source_page_id]).filter((id):id is number=>typeof id==='number'))];
-  const parentJson=json(parentIds);const subWhere='page_id IN (SELECT value FROM json_each(?))';
+  const parentJson=json(parentIds);const parentUuids=json([...new Set(sources.flatMap(p=>p.parent_uuid??[]))]);const subWhere='page_id IN (SELECT value FROM json_each(?))';
   const childFields=sf.filter(f=>f!=='lect');
   const childWhere='page_id IN (SELECT value FROM json_each(?)) AND id NOT IN (SELECT value FROM json_each(?))';
+  const destinationParentWhere=`id IN (SELECT value FROM json_each(?)) OR uuid IN (SELECT uuid FROM ${src} WHERE id IN (SELECT value FROM json_each(?))) OR uuid IN (SELECT value FROM json_each(?))`;
   const [versions,links,destinations,children,sourceParents,destinationParents]=await snapshotSet(env,policy,[
     [sv,VERSION,subWhere,[idJson]],[sl,LINK,subWhere,[idJson]],
     action==='purge'?null:[dst,df,'id IN (SELECT value FROM json_each(?)) OR uuid IN (SELECT value FROM json_each(?))',[idJson,uuidJson]],
     src==='trash_pages'?[src,childFields,childWhere,[idJson,idJson]]:null,
     [src,['id','uuid','page_type'],'id IN (SELECT value FROM json_each(?))',[parentJson]],
-    action==='purge'?null:[dst,['id','uuid','page_type'],`id IN (SELECT value FROM json_each(?)) OR uuid IN (SELECT uuid FROM ${src} WHERE id IN (SELECT value FROM json_each(?)))`,[parentJson,parentJson]],
+    action==='purge'?null:[dst,['id','uuid','page_type'],destinationParentWhere,[parentJson,parentJson,parentUuids]],
   ]);
   const targetId=(p:Row)=>destinations.find(d=>d.uuid===p.uuid)?.id??p.id;
   const targetIds=sources.map(targetId);const targetJson=json(targetIds);
@@ -160,11 +161,11 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
   const tags=snapshotRows<Row>(['id','uuid','taxonomy_slug'],tagResult.results[0]);
   if(action==='restore'&&links.some(l=>!tags.some(t=>t.id===l.tag_id)))throw new Error('Restoration tag unavailable');
   const floors=floorResult.results.map(({uuid,level})=>({uuid,level}));
-  if(floors.some(f=>f.level!==1&&f.level!==2))throw new Error('Invalid lifecycle sensitivity');
+  if(floors.some(f=>!isClassLevel(f.level)))throw new Error('Invalid lifecycle sensitivity');
   const classes=[src,sv,sl,...(action==='purge'?[]:[dst,dv,dl]),'tags'].map(t=>classFor(policy,'table',t));
   for(const page of [...sources,...destinations,...children,...sourceParents,...destinationParents])classes.push(classFor(policy,'page_type',String(page.page_type??'default')));
   for(const tag of tags)classes.push(classFor(policy,'taxonomy',String(tag.taxonomy_slug??'default')));
-  for(const floor of floors)classes.push(floor.level===2?'phi':'pii');
+  for(const floor of floors)classes.push(classAtLevel(floor.level)!);
   if(service&&service.dataClass!=='none')classes.push(service.dataClass);
   const dataClass=strongestClass(classes);
   const actor:AuditActor=service?.actor??{userId:user!.sub,roles:user!.role,sessionSid:user!.sid??null,via:via??null};
@@ -180,10 +181,11 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
   if(src==='trash_pages')base.push(guard({env},src,childFields,children,childWhere,[idJson,idJson]));
   if(action!=='purge')base.push(guard({env},dst,df,destinations,'id IN (SELECT value FROM json_each(?)) OR uuid IN (SELECT value FROM json_each(?))',[idJson,uuidJson]),
     guard({env},dv,VERSION,destVersions,destSubWhere,versionArgs),guard({env},dl,LINK,destLinks,destSubWhere,linkArgs),
-    guard({env},dst,['id','uuid','page_type'],destinationParents,`id IN (SELECT value FROM json_each(?)) OR uuid IN (SELECT uuid FROM ${src} WHERE id IN (SELECT value FROM json_each(?)))`,[parentJson,parentJson]));
+    guard({env},dst,['id','uuid','page_type'],destinationParents,destinationParentWhere,[parentJson,parentJson,parentUuids]));
   const detached:Row[]=children.map(c=>({...c,page_id:null,source_page_id:action==='restore'?targetId(sources.find(p=>p.id===c.page_id)!):(c.source_page_id??c.page_id)}));
-  const mirror=(p:Row)=>versions.some(v=>v.page_id===p.id&&MIRROR_ACTIONS.includes(String(v.action)));
   const publishing = publication();
+  const submissionTypes=await publishing?.submissionTypes(env);
+  const mirror=(p:Row)=>!!submissionTypes?.has(String(p.page_type))||versions.some(v=>v.page_id===p.id&&MIRROR_ACTIONS.includes(String(v.action)));
   // Purging a submission mirror erases its published source too (W12), and
   // purging any other page a copy that its withdrawal left behind.
   const copies=action==='purge'?await publishing?.publishedCopies(env,sources.filter(p=>!mirror(p)).map(p=>String(p.uuid)))??[]:[];
@@ -221,11 +223,12 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
       const old=destinations.find(d=>d.uuid===p.uuid);
       const original=action==='restore'?(p.source_page_id??p.page_id):p.page_id;
       const parent=sourceParents.find(r=>r.id===p.page_id)??sourceParents.find(r=>r.id===original);
+      const parentUuid=parent?.uuid??p.parent_uuid;
       const selectedParent=parent&&sources.find(r=>r.uuid===parent.uuid);
-      const targetParent=selectedParent?{id:targetId(selectedParent),uuid:selectedParent.uuid}:destinationParents.find(r=>parent?r.uuid===parent.uuid:r.id===original);
+      const targetParent=selectedParent?{id:targetId(selectedParent),uuid:selectedParent.uuid}:destinationParents.find(r=>parentUuid?r.uuid===parentUuid:r.id===original);
       if(targetParent)parentRefs.push(targetParent);
       const row:Row={id:targetId(p),uuid:p.uuid,created_at:old?.created_at??clock.now,updated_at:clock.now,page_id:targetParent?.id??null};
-      for(const field of CONTENT)row[field]=p[field];row.slug=slugOf(p);if(action==='trash')row.source_page_id=p.page_id;return row;
+      for(const field of CONTENT)row[field]=p[field];row.slug=slugOf(p);row.parent_uuid=targetParent?.uuid??p.parent_uuid;if(action==='trash')row.source_page_id=p.page_id;return row;
     });
     expectedDest=[...destinations.filter(d=>!uuids.includes(d.uuid)),...projected];json(expectedDest);
     const mapOwner=(r:Row)=>targetId(sources.find(p=>p.id===r.page_id)!);
@@ -237,7 +240,7 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
       ${CONTENT.map(f=>`s.${f}`).join(',')},NULL${action==='trash'?',s.page_id':''} FROM ${src} s WHERE s.id IN (SELECT value FROM json_each(?))
       ON CONFLICT(uuid) DO UPDATE SET ${CONTENT.map(f=>`${f}=excluded.${f}`).join(',')},updated_at=excluded.updated_at${action==='trash'?',source_page_id=excluded.source_page_id':''}`,
       args:[clock.now,clock.now,idJson],changes:sources.length },
-    { sql:`UPDATE ${dst} SET page_id=json_extract(e.value,'$.page_id'),slug=json_extract(e.value,'$.slug') FROM json_each(?) e WHERE ${dst}.uuid=json_extract(e.value,'$.uuid')`,
+    { sql:`UPDATE ${dst} SET page_id=json_extract(e.value,'$.page_id'),parent_uuid=json_extract(e.value,'$.parent_uuid'),slug=json_extract(e.value,'$.slug') FROM json_each(?) e WHERE ${dst}.uuid=json_extract(e.value,'$.uuid')`,
       args:[json(projected)],changes:sources.length },
     { sql:`INSERT INTO ${dv} (${VERSION.join(',')}) SELECT COALESCE((SELECT d.id FROM ${dv} d WHERE d.uuid=s.uuid),s.id),s.uuid,s.created_at,s.updated_at,d.id,s.lect,s.action
         FROM ${sv} s JOIN ${src} p ON p.id=s.page_id JOIN ${dst} d ON d.uuid=p.uuid WHERE s.page_id IN (SELECT value FROM json_each(?)) ON CONFLICT(uuid) DO NOTHING`,
@@ -262,6 +265,10 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
   ];
   const tail = [...(erasures.length?[env.DB.prepare('INSERT INTO submission_erasures (uuid) SELECT value FROM json_each(?) WHERE true ON CONFLICT(uuid) DO NOTHING')
     .bind(json(erasures))]:[]), ...sourceGone];
+  if (action === 'trash' && publishing) {
+    const ordinary = sources.filter(page => !mirror(page)).map(page => String(page.uuid));
+    tail.push(...await publishing.reserveWithdrawals(env, ordinary));
+  }
   if (action === 'purge') tail.push(env.DB.prepare(`DELETE FROM page_access_policies WHERE page_uuid IN (SELECT value FROM json_each(?))
     AND NOT EXISTS (SELECT 1 FROM pages WHERE uuid = page_uuid)`).bind(uuidJson));
   // A purged page leaves no search tokens, and its data key is shredded, so
@@ -281,7 +288,7 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
   if(service)expected.push(abortIf(env,`EXISTS(SELECT 1 FROM trash_pages WHERE uuid IN (SELECT value FROM json_each(?)) AND (updated_at<? OR updated_at>CURRENT_TIMESTAMP))`,[uuidJson,clock.now]),guard({env},'tags',['id','uuid','taxonomy_slug'],tags,'id IN (SELECT value FROM json_each(?))',[json(tagIds)]));
   expected.push(...(service?.after?.()??[]),
     abortIf(env,`EXISTS (SELECT 1 FROM page_sensitivity_floors WHERE uuid IN (SELECT value FROM json_each(?)) AND level>?)
-      OR EXISTS (SELECT 1 FROM json_each(?) e WHERE COALESCE((SELECT level FROM page_sensitivity_floors WHERE uuid=json_extract(e.value,'$.uuid')),0)<json_extract(e.value,'$.level'))`,[json(floorUuids),dataClass==='phi'?2:dataClass==='pii'?1:0,json(floors)]));
+      OR EXISTS (SELECT 1 FROM json_each(?) e WHERE COALESCE((SELECT level FROM page_sensitivity_floors WHERE uuid=json_extract(e.value,'$.uuid')),0)<json_extract(e.value,'$.level'))`,[json(floorUuids),classLevel(dataClass),json(floors)]));
   if(job)expected.push(job.delegationGuard);
   await mutation.commit(() => ({
     admit: base,

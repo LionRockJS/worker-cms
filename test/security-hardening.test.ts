@@ -1,3 +1,4 @@
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 // Regression tests for the independently reproduced security findings.
 // Synthetic data and local Cloudflare bindings only; no fixture auto-approvals.
 import { env, exports } from 'cloudflare:workers';
@@ -31,7 +32,7 @@ beforeEach(async () => {
   await env.DB.prepare('INSERT INTO plugins (label, url, enabled, secret) VALUES (?, ?, 1, ?)')
     .bind('Assessment', url, secret).run();
   __injectPluginFetcher(url, { fetch: async () => Response.json({
-    id: pluginId, name: 'Assessment', version: '1',
+    id: pluginId, name: 'Assessment', version: '1', trustLevel: 'trusted-ui',
     contentTypes: { blueprint }, filePrefixes: [prefix],
   }) } as unknown as Fetcher);
   const suffix = crypto.randomUUID();
@@ -63,9 +64,9 @@ async function cookie(): Promise<string> {
   return `__Host-access_token=${(await credentials()).accessToken}`;
 }
 function api(path: string, method = 'GET', body?: string) {
-  return worker.fetch(`https://cms.example.com/__cms${path}`, {
+  return authorizedPluginFetch(worker, new Request(`https://cms.example.com/__cms${path}`, {
     method, headers: { 'x-plugin-id': pluginId, 'x-plugin-secret': secret, 'content-type': 'text/plain' }, body,
-  });
+  }));
 }
 
 it('denies anonymous access to plugin files on both public routes', async () => {

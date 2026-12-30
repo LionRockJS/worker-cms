@@ -29,6 +29,7 @@ const EXPECTED = [
   'GET /credits/quote',
   'POST /credits/charge',
   'POST /credits/plugin-grant',
+  'POST /credits/refund',
   'POST /credits/usage',
   'GET /credits/subscriptions',
   'GET /content-meta',
@@ -40,6 +41,7 @@ const EXPECTED = [
   'POST /pages/search',
   'POST /pages/lookup',
   'POST /pages/publish',
+  'POST /pages/unpublish',
   'GET /pages/:id',
   'POST /pages',
   'POST /pages/batch',
@@ -49,6 +51,8 @@ const EXPECTED = [
   'PATCH /pages/:id',
   'DELETE /pages/batch',
   'DELETE /pages/children',
+  'POST /pages/delete-children',
+  'POST /pages/delete-batch',
   'POST /ingest/submissions',
   'DELETE /pages/:id',
   'GET /state',
@@ -63,6 +67,7 @@ const EXPECTED = [
   'GET /files',
   'HEAD /files',
   'PUT /files',
+  'DELETE /files',
 ];
 
 describe('/__cms route table', () => {

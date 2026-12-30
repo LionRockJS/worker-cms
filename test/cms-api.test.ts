@@ -1,3 +1,5 @@
+import { signRequest } from '../src/core/security/plugin-signing';
+import { authorizedPluginFetch, operatorProof } from './authorized-plugin-fetch';
 import { signJWT, formAuth } from './auth-fixtures';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -53,7 +55,7 @@ async function registerPlugin(manifest: Record<string, unknown> = MANIFEST): Pro
 
 /** Issues a Plugin API request through the real Worker with plugin auth headers. */
 function cmsApi(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  return worker.fetch(new Request(`http://localhost${path}`, {
+  return authorizedPluginFetch(worker, new Request(`http://localhost${path}`, {
     method,
     headers: {
       'x-plugin-secret': PLUGIN_SECRET,
@@ -70,7 +72,7 @@ async function taxonomyApprovalScreen(registrationId: number) {
   const cookie = 'access_token=' + await signJWT({ sub: '19000', name: 'Admin', email: 'admin@example.invalid',
     role: 'admin', type: 'access', exp: Math.floor(Date.now()/1000) + 900 }, env.JWT_SECRET);
   const headers = { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin' };
-  const screen = (path: string, method = 'GET') => worker.fetch(new Request(
+  const screen = (path: string, method = 'GET') => authorizedPluginFetch(worker, new Request(
     `https://cms.example.com/admin/plugins-manage/${registrationId}/${path}`, {
       method, redirect: 'manual', headers,
     }));
@@ -509,15 +511,15 @@ describe('Plugin API create / read / list / update / delete', () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({
         published: [event.page.id, guest.page.id],
+        published_uuids: [event.page.uuid, guest.page.uuid],
         errors: [],
         count: 2,
       });
 
       const live = await env.PUBLISHED_DB.prepare(
-        'SELECT id, page_type FROM pages WHERE uuid IN (?, ?) ORDER BY id',
-      ).bind(event.page.uuid, guest.page.uuid).all<{ id: number; page_type: string }>();
-      expect(live.results.map((page) => page.id).sort((a, b) => a - b))
-        .toEqual([event.page.id, guest.page.id].sort((a, b) => a - b));
+        'SELECT page_type FROM pages WHERE uuid IN (?, ?) ORDER BY page_type',
+      ).bind(event.page.uuid, guest.page.uuid).all();
+      expect(live.results).toEqual([{ page_type: 'event' }, { page_type: 'guest' }]);
     } finally {
       await env.PUBLISHED_DB.prepare('DELETE FROM pages WHERE uuid IN (?, ?)')
         .bind(event.page.uuid, guest.page.uuid).run();
@@ -536,7 +538,8 @@ describe('Plugin API create / read / list / update / delete', () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({
         published: [],
-        errors: [{ index: 0, id: contactId, error: 'forbidden_page_type', page_type: 'contact' }],
+        published_uuids: [],
+        errors: [{ index: 0, id: contactId, uuid: contactUuid, error: 'forbidden_page_type', page_type: 'contact' }],
         count: 0,
       });
       expect(await env.PUBLISHED_DB.prepare('SELECT id FROM pages WHERE uuid = ?').bind(contactUuid).first()).toBeNull();
@@ -587,7 +590,8 @@ describe('Plugin API create / read / list / update / delete', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       published: [],
-      errors: [{ index: 0, id: created.page.id, error: 'submission_publish_refused' }],
+      published_uuids: [],
+      errors: [{ index: 0, id: created.page.id, uuid: created.page.uuid, error: 'submission_publish_refused' }],
       count: 0,
     });
     expect(await env.PUBLISHED_DB.prepare('SELECT id FROM pages WHERE uuid = ?').bind(created.page.uuid).first()).toBeNull();
@@ -929,8 +933,8 @@ describe('Plugin API create / read / list / update / delete', () => {
     // The route inlines the JSON path as a literal for exactly this reason —
     // a bound parameter in the indexed expression would force a table scan.
     const plan = await env.DB.prepare(
-      "EXPLAIN QUERY PLAN SELECT * FROM pages WHERE page_type = ? AND json_extract(lect, '$._pointers.mail_list') = ? ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
-    ).bind('guest', '12', 500, 0).all<{ detail: string }>();
+      "EXPLAIN QUERY PLAN SELECT * FROM pages WHERE page_type = ? AND json_extract(lect, '$._pointers.mail_list') IN (SELECT value FROM json_each(?)) ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
+    ).bind('guest', '["12","13"]', 500, 0).all<{ detail: string }>();
     const details = plan.results.map((row) => row.detail).join('\n');
     expect(details).toContain('idx_pages_pointer_mail_list');
     expect(details).not.toContain('SCAN pages');
@@ -1645,7 +1649,7 @@ describe('Plugin API content-meta, tag ensure, and lookup projections', () => {
     await env.DB.prepare("INSERT INTO taxonomies(name,slug) VALUES ('Topic','topic')").run();
     await env.DB.prepare("INSERT INTO tags(name,slug,taxonomy_slug) VALUES ('Sport','sport-tag','topic')").run();
     const body = await (await cmsApi('GET', '/__cms/content-meta?types=guest&tags=topic')).json() as { tags: unknown[] };
-    expect(body.tags).toEqual([{ id: expect.any(Number), name: 'Sport', taxonomy_slug: 'topic' }]);
+    expect(body.tags).toEqual([{ id: expect.any(Number), uuid: expect.any(String), name: 'Sport', taxonomy_slug: 'topic' }]);
     expect(await (await cmsApi('GET', '/__cms/content-meta?types=guest')).json()).not.toHaveProperty('tags');
   });
 
@@ -1799,7 +1803,7 @@ describe('Plugin API content-meta, tag ensure, and lookup projections', () => {
     const body = await response.json() as { pages: Array<{ slug: string; tags?: Array<{ name: string; taxonomy: string }> }>; total: number };
     expect(body.pages.map((page) => page.slug).sort()).toEqual(['lookup-one', 'lookup-two']);
     const withTag = body.pages.find((page) => page.slug === 'lookup-one');
-    expect(withTag?.tags).toEqual([{ id: tagId, name: 'News', taxonomy: 'Topic', taxonomy_slug: 'topic' }]);
+    expect(withTag?.tags).toEqual([{ id: tagId, uuid: expect.any(String), name: 'News', taxonomy: 'Topic', taxonomy_slug: 'topic' }]);
     expect(body.pages.find((page) => page.slug === 'lookup-two')?.tags).toEqual([]);
   });
 
@@ -1838,4 +1842,107 @@ describe('Plugin API content-meta, tag ensure, and lookup projections', () => {
     expect(lookup.status).toBe(200);
     expect(((await lookup.json()) as { pages: unknown[] }).pages).toHaveLength(120);
   });
+});
+
+describe('draft revision 1 page operations', () => {
+  it('H61 rejects repeated and empty plural filters', async () => {
+    for (const key of ['ids', 'slugs', 'pointer_values', 'field_values']) {
+      for (const filter of [key + '=', key + '=,%20,', key + '=1&' + key + '=2']) {
+        const response = await cmsApi('GET', '/__cms/pages?page_type=guest&' + filter);
+        expect(response.status).toBe(400);
+        expect(await response.json()).toEqual({ error: 'invalid_query' });
+      }
+    }
+  });
+
+  it('rejects invalid windows before creating or changing a page', async () => {
+    const base = { page_type: 'guest', name: 'Gala', start: '2026-05-01T10:00' };
+    const bad = await cmsApi('POST', '/__cms/pages', { ...base, timezone: '+14:01' });
+    expect(await bad.json()).toMatchObject({ error: 'invalid_publication_window' });
+    const good = await cmsApi('POST', '/__cms/pages', { ...base, timezone: '-1400' });
+    const { page } = await good.json() as { page: { id: number } };
+    const patch = await cmsApi('PATCH', '/__cms/pages/' + page.id, { timezone: '+1500' });
+    expect(patch.status).toBe(400);
+    expect(await (await cmsApi('GET', '/__cms/pages/' + page.id)).json()).toMatchObject({ page: { timezone: '-1400' } });
+  });
+
+  it('round trips parent_id, projects it and deletes selected children over POST', async () => {
+    const create = async (name: string, parent_id?: number) => {
+      const res = await cmsApi('POST', '/__cms/pages', { page_type: 'guest', name, parent_id });
+      expect(res.status).toBe(201);
+      return (await res.json() as { page: { id: number; parent_id: number | null } }).page;
+    };
+    const parent = await create('Parent');
+    const child = await create('Child', parent.id);
+    expect(child.parent_id).toBe(parent.id);
+    const list = await cmsApi('GET', '/__cms/pages?page_type=guest&fields=id,parent_id&parent_id=' + parent.id);
+    expect(await list.json()).toMatchObject({ pages: [{ id: child.id, parent_id: parent.id }] });
+    const remove = await cmsApi('POST', '/__cms/pages/delete-children', { page_type: 'guest', parent_id: parent.id });
+    expect(await remove.json()).toMatchObject({ trashed: 1, done: true, withdrawal: 'complete' });
+    const batch = await cmsApi('POST', '/__cms/pages/delete-batch', { ids: [parent.id] });
+    expect(await batch.json()).toMatchObject({ ok: true, trashed: 1, withdrawal: 'complete' });
+  });
+});
+
+it('H50–H53 compares strong validators against the current page and rejects batch preconditions', async () => {
+  const created = await cmsApi('POST', '/__cms/pages', { page_type: 'guest', name: 'Before' });
+  const path = '/__cms/pages/' + (await created.json() as { page: { id: number } }).page.id;
+  const first = await cmsApi('GET', path);
+  const etag = first.headers.get('etag')!;
+  expect(etag).toMatch(/^".+"$/);
+  expect(first.headers.get('cache-control')).toContain('no-store');
+  expect((await cmsApi('GET', path)).headers.get('etag')).toBe(etag);
+  const patch = (tag: string) => cmsApi('PATCH', path, { name: 'After' }, { 'if-match': tag });
+  for (const tag of ['*', 'W/' + etag, etag + ',' + etag, 'invalid']) expect((await patch(tag)).status).toBe(400);
+  expect((await cmsApi('PATCH', '/__cms/pages/batch', { pages: [] }, { 'if-match': etag })).status).toBe(400);
+  const updated = await patch(etag);
+  expect(updated.status).toBe(200);
+  expect(updated.headers.get('etag')).not.toBe(etag);
+  expect(updated.headers.get('etag')).toBe((await cmsApi('GET', path)).headers.get('etag'));
+  expect((await patch(etag)).status).toBe(412);
+});
+
+it('C08 retains only the selected repeatable identities in the submitted order', async () => {
+  const created = await cmsApi('POST', '/__cms/pages', {
+    page_type: 'event', name: 'Gala',
+    lect: { _type: 'wrong', speakers: [{ name: 'A' }, { name: 'B' }, { name: 'C' }] },
+  });
+  const { page } = await created.json() as { page: { id: number; lect: { _type: string; speakers: { name: string; _id: string }[] } } };
+  expect(page.lect._type).toBe('event');
+  const speakers = page.lect.speakers;
+  expect(new Set(speakers.map(item => item._id)).size).toBe(3);
+  const response = await cmsApi('PATCH', '/__cms/pages/' + page.id, {
+    lect: { speakers: [{ _id: speakers[2]._id }, { _id: speakers[0]._id }] },
+  });
+  expect(await response.json()).toMatchObject({ page: { lect: { speakers: [speakers[2], speakers[0]] } } });
+});
+
+it('H27 rejects a raw key and a replay before a second page can be created', async () => {
+  const request = new Request('http://localhost/__cms/pages', {
+    method: 'POST', headers: { 'x-plugin-secret': PLUGIN_SECRET, 'x-plugin-id': PLUGIN_ID, 'content-type': 'application/json' },
+    body: JSON.stringify({ page_type: 'guest', name: 'Once only' }),
+  });
+  expect((await worker.fetch(request.clone())).status).toBe(403);
+  request.headers.set('x-acting-user-token', await operatorProof(PLUGIN_ID));
+  await signRequest(request, PLUGIN_SECRET, 'plugin-to-host');
+  const first = await worker.fetch(request.clone());
+  expect(first.ok).toBe(true);
+  expect((await worker.fetch(request)).status).toBe(403);
+  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM pages WHERE name = 'Once only'").first('n')).toBe(1);
+});
+
+it('refuses a parent loop by local id or UUID before changing the draft', async () => {
+  const create = async (name: string, parent_id?: number) => {
+    const response = await cmsApi('POST', '/__cms/pages', { page_type: 'guest', name, parent_id });
+    return (await response.json() as { page: { id: number; uuid: string } }).page;
+  };
+  const root = await create('Root');
+  const child = await create('Child', root.id);
+  for (const parent_id of [root.id, child.id, child.uuid]) {
+    const result = await cmsApi('PATCH', '/__cms/pages/' + root.id, { parent_id, name: 'Rejected' });
+    expect(result.status).toBe(400);
+    expect(await result.json()).toEqual({ error: 'invalid_parent_id' });
+  }
+  expect(await env.DB.prepare('SELECT name, page_id FROM pages WHERE id=?').bind(root.id).first())
+    .toEqual({ name: 'Root', page_id: null });
 });

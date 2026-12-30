@@ -9,7 +9,10 @@ import { strParam } from '../../http/forms';
 import { jsonSearchTerm } from '../chinese';
 import { textMatch } from '../text-match';
 import type { BlindSearch } from '../blind-index';
+import { uuidRefs } from '../../db/uuid-refs';
 import { countPageMetadata } from '../../pages/database/count-metadata';
+import { dottedPath } from '../../compliance/field-crypto/sensitive-fields';
+import { storedPathForms } from '../../pages/lect/groups';
 import type { AdvancedSearchCriterion, AdvancedSearchOperator } from '../../extensions';
 
 export type { AdvancedSearchCriterion, AdvancedSearchOperator };
@@ -26,6 +29,24 @@ export interface AdvancedSearchResult {
 
 export interface AdvancedSearchIdRow {
   id: number;
+}
+
+/** A search may name its tags by id or uuid. */
+export async function withTagIds(db: D1DatabaseClient, criteria: AdvancedSearchCriterion[]): Promise<AdvancedSearchCriterion[]> {
+  const ref = await uuidRefs(db, 'tags', criteria.flatMap((criterion) => criterion.tags));
+  return criteria.map((criterion) => ({ ...criterion, tags: [...new Set(criterion.tags.map((tag) => String(ref(tag))))] }));
+}
+
+/** Adds both stored forms of a path that names a field in a group (`link.url`, `link__url`). */
+export function withPathForms(criteria: AdvancedSearchCriterion[], pageTypes: string[], config: CmsConfig): AdvancedSearchCriterion[] {
+  return criteria.map((criterion) => {
+    const paths = pathForms(criterion.path, pageTypes, config);
+    return paths.length > 1 ? { ...criterion, paths } : criterion;
+  });
+}
+
+function pathForms(path: string, pageTypes: string[], config: CmsConfig): string[] {
+  return uniqueSorted([path, ...pageTypes.flatMap((type) => storedPathForms(path, config.blueprint[type] ?? []))]);
 }
 
 export type BlueprintPathKind = 'scalar' | 'localized' | 'pointer';
@@ -47,10 +68,13 @@ export function advancedSearchSort(value: string | null | undefined): string {
   return SORT_COLUMNS.includes(sort) ? sort : 'updated_at';
 }
 
-/** A declared, unsealed blueprint field to sort by (a repeated item sorts by its first row), or null. */
-export function advancedSearchSortPath(value: unknown, pageTypes: string[], config: CmsConfig, sealed: Record<string, { fields: Record<string, unknown> }>): string | null {
-  if (typeof value !== 'string' || SORT_COLUMNS.includes(value) || pageTypes.some((type) => Object.hasOwn(sealed[type]?.fields ?? {}, value))) return null;
-  return advancedSearchPathOptions(pageTypes, config).includes(value) ? value.replaceAll('[*]', '[0]') : null;
+/** Where a declared, unsealed blueprint field to sort by is stored (a repeated item sorts by its first row), or null. */
+export function advancedSearchSortPaths(value: unknown, pageTypes: string[], config: CmsConfig, sealed: Record<string, { fields: Record<string, unknown> }>): string[] | null {
+  if (typeof value !== 'string' || SORT_COLUMNS.includes(value)
+    || pageTypes.some((type) => Object.keys(sealed[type]?.fields ?? {}).some((field) => dottedPath(field) === dottedPath(value)))) return null;
+  const forms = pathForms(value, pageTypes, config);
+  const options = advancedSearchPathOptions(pageTypes, config);
+  return forms.some((path) => options.includes(path)) ? forms.map((path) => path.replaceAll('[*]', '[0]')) : null;
 }
 
 export function advancedSearchOrder(value: string | null | undefined): 'ASC' | 'DESC' {
@@ -73,7 +97,7 @@ export function advancedSearchTargetPageTypes(selectedPageType: string, config: 
 }
 
 export function blueprintFieldPath(raw: string, prefix = ''): string {
-  return raw.replace(prefix, '').split(':')[0].split('__').filter(Boolean).join('.');
+  return raw.replace(prefix, '').split(':')[0];
 }
 
 export function childPath(parent: string, child: string): string {
@@ -176,7 +200,7 @@ export async function advancedSearchCondition(
     const sealed = declared.length ? await blind!.condition(declared, criterion.path, criterion.term, pageAlias) : null;
 
     if (criterion.path) {
-      let plain: string;
+      const plainForms: string[] = [];
       const plainParams: unknown[] = [];
       // A path to an object or a list, such as a field without its language, reads as JSON text.
       const matches = (path: string) => {
@@ -186,23 +210,26 @@ export async function advancedSearchCondition(
       };
       const matchParams = (path: string) => json === text ? [path, ...text.params]
         : [path, path, ...json.params, path, ...text.params];
-      const wildcardParts = wildcardJsonPathParts(criterion.path);
-      if (wildcardParts) {
-        const [first, ...rest] = wildcardParts.map(sqliteJsonPath);
-        const paths = [first, ...rest.map((path) => path.slice(1))];
-        const last = rest.length - 1;
-        // One json_each per wildcard. Paths continue from an item's fullkey, as
-        // reading its value fails the whole search when that is plain text.
-        const items = rest.map((_, i) => `json_each(${pageAlias}.lect, ${i ? `item${i - 1}.fullkey || ` : ''}?) item${i}`);
-        plain = `EXISTS (
-          SELECT 1 FROM ${items.join(', ')}
-          WHERE ${matches(`item${last}.fullkey || ?`)}
-        )`;
-        plainParams.push(...paths.slice(0, -1), ...matchParams(paths[paths.length - 1]));
-      } else {
-        plain = matches('?');
-        plainParams.push(...matchParams(sqliteJsonPath(criterion.path)));
+      for (const stored of criterion.paths ?? [criterion.path]) {
+        const wildcardParts = wildcardJsonPathParts(stored);
+        if (wildcardParts) {
+          const [first, ...rest] = wildcardParts.map(sqliteJsonPath);
+          const paths = [first, ...rest.map((path) => path.slice(1))];
+          const last = rest.length - 1;
+          // One json_each per wildcard. Paths continue from an item's fullkey, as
+          // reading its value fails the whole search when that is plain text.
+          const items = rest.map((_, i) => `json_each(${pageAlias}.lect, ${i ? `item${i - 1}.fullkey || ` : ''}?) item${i}`);
+          plainForms.push(`EXISTS (
+            SELECT 1 FROM ${items.join(', ')}
+            WHERE ${matches(`item${last}.fullkey || ?`)}
+          )`);
+          plainParams.push(...paths.slice(0, -1), ...matchParams(paths[paths.length - 1]));
+        } else {
+          plainForms.push(matches('?'));
+          plainParams.push(...matchParams(sqliteJsonPath(stored)));
+        }
       }
+      const plain = plainForms.length > 1 ? `(${plainForms.join(' OR ')})` : plainForms[0];
       if (declared.length) {
         // Types declaring the field match by token only (nothing, for a
         // searcher who may not see it); the others keep the JSON match.
@@ -241,8 +268,8 @@ export async function performAdvancedSearch(
     limit: number;
     page: number;
     sort: string;
-    /** Sorts by this lect path instead of `sort`; see advancedSearchSortPath. */
-    sortPath?: string | null;
+    /** Sorts by the first of these lect paths with a value instead of `sort`; see advancedSearchSortPaths. */
+    sortPaths?: string[] | null;
     order: 'ASC' | 'DESC';
     access?: PageAccessFilter;
     /** Searches sealed fields through the blind index; without it they match only their ciphertext. */
@@ -256,8 +283,9 @@ export async function performAdvancedSearch(
   const currentOffset = (currentPage - 1) * options.limit;
 
   // json_each reads a plain value and a { language: value } field alike.
-  const orderSql = options.sortPath
-    ? `(SELECT lower(trim(field.value)) FROM json_each(p.lect, ?) field WHERE trim(field.value) <> '' LIMIT 1) ${options.order} NULLS LAST`
+  const sortPaths = options.sortPaths ?? [];
+  const orderSql = sortPaths.length
+    ? `COALESCE(${sortPaths.map(() => `(SELECT lower(trim(field.value)) FROM json_each(p.lect, ?) field WHERE trim(field.value) <> '' LIMIT 1)`).join(', ')}, NULL) ${options.order} NULLS LAST`
     : `${options.sort} ${options.order}`;
   const pages = await db.prepare(
     `SELECT * FROM pages p
@@ -265,7 +293,7 @@ export async function performAdvancedSearch(
      ORDER BY ${orderSql}, p.id DESC
      LIMIT ? OFFSET ?`,
   )
-    .bind(...baseParams, ...(options.sortPath ? [sqliteJsonPath(options.sortPath)] : []), options.limit, currentOffset)
+    .bind(...baseParams, ...sortPaths.map(sqliteJsonPath), options.limit, currentOffset)
     .all<Page>();
 
   return {

@@ -1,3 +1,4 @@
+import { identifyDraftItems } from '../../core/pages/lect/storage';
 import { PAGE, TAG, APPROVAL, FLOOR } from './page-evidence-columns';
 import { actingFamilyMember, pluginPageFilter, sharedDefinitionAdminSql, SHARED_DEFINITION_TYPE } from './acting-user';
 import type { AppContext } from '../../core/http/context';
@@ -5,7 +6,7 @@ import type { Page } from '../../types';
 import type { PreparedCreate } from './api/types';
 import { assertPluginPageAuthority, type PluginPageMutationAuthority as Authority } from './page-update-evidence';
 import { serviceMutationAuditEvidence, ServiceMutationUnavailableError } from '../../core/compliance/audit/receipts';
-import { classFor, strongestClass } from '../../core/compliance/classification/model';
+import { classAtLevel, classFor, classLevel, isClassLevel, strongestClass, type DataClass } from '../../core/compliance/classification/model';
 import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import { snapshotRows, snapshotStatement, guard, resultGuard, fingerprint, json, type Row } from '../../core/db/bounded-mutation';
 import { abortIf } from '../../core/db/transaction-guard';
@@ -15,7 +16,7 @@ import { auditBackgroundReads, flushReadAudit } from '../../core/compliance/audi
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { NEXT_SNAPSHOT_ID_SQL, nextIdSql } from '../../core/db/snapshot-id';
-import { createCandidate, limitsForPageType, scopeGroups, countLimitUsage, type LimitViolation, type NormalizedLimitDef } from './limits';
+import { candidatePageNames, limitGroupSql, createCandidate, limitsForPageType, scopeGroups, countLimitUsage, type LimitViolation, type NormalizedLimitDef } from './limits';
 import { pageTypeScopeAllows } from './page-types';
 import { REGISTRY, IDENTITY, noteActingUser } from './evidence-common';
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
@@ -25,12 +26,13 @@ const SETTING=['key','value','created_at','updated_at'];
 const SETTINGS="key LIKE 'plugin.limits.%' OR key LIKE 'plugin.credits.%'";
 const PARENT=['id','uuid','page_type'];
 const LINK=['uuid','created_at','updated_at','page_id','tag_id','weight'];
-type Class='none'|'pii'|'phi';
+type Class=DataClass|'none';
 export interface PluginPageCreate extends Omit<PreparedCreate,'id'>{id:number;uuid:string;slug:string}
 interface Quota {definition:NormalizedLimitDef;scopeValue:string|number|null;sql:string;args:Array<string|number|null>;attempted:number;current:number;limit:number;violation:LimitViolation}
 /** Trusted duplication adapter: selected immutable source provenance and SQL
  * checks remain owned by the contributor feature, never supplied by a client. */
 export interface PluginPageCopyEvidence {
+  finish?: PlannedWrite;
   operationId:string;
   sources:Array<{targetUuid:string;id:number;uuid:string;floor:number}>;
   check:()=>D1PreparedStatement[];
@@ -70,10 +72,11 @@ async function sealCreatePlans(c:AppContext,plans:PluginPageCreate[],copy?:Plugi
 export async function preparePluginPageCreates(c:AppContext,authority:Authority,plans:PluginPageCreate[],forbiddenTypes:string[],copy?:PluginPageCopyEvidence){
   assertRegulatedWritesAllowed(c.env);
   await sealCreatePlans(c,plans,copy);
+  for (const plan of plans) plan.lect = identifyDraftItems(plan.lect, plan.pageType);
   try{
     assertPluginPageAuthority(authority,copy?'duplicate':'create');
     const kind=copy?'duplicate':'create';
-    if(copy&&(copy.sources.length!==plans.length||new Set(copy.sources.map(s=>s.targetUuid)).size!==plans.length||plans.some(p=>!copy.sources.some(s=>s.targetUuid===p.uuid&&Number.isSafeInteger(s.id)&&s.id>0&&[0,1,2].includes(s.floor)))))throw new Error('Invalid copy provenance');
+    if(copy&&(copy.sources.length!==plans.length||new Set(copy.sources.map(s=>s.targetUuid)).size!==plans.length||plans.some(p=>!copy.sources.some(s=>s.targetUuid===p.uuid&&Number.isSafeInteger(s.id)&&s.id>0&&(s.floor===0||isClassLevel(s.floor))))))throw new Error('Invalid copy provenance');
     if(plans.length>(copy?1000:100)||new Set(plans.map(p=>p.id)).size!==plans.length||plans.some(p=>!Number.isSafeInteger(p.id)||p.id<=0||!pageTypeScopeAllows(authority.allowed,p.pageType)))throw new Error('Invalid create manifest');
     json(plans);
     const operationId=copy?.operationId??crypto.randomUUID();
@@ -110,8 +113,8 @@ export async function preparePluginPageCreates(c:AppContext,authority:Authority,
     if(tags.length!==tagIds.length)throw new Error('Tag target unavailable');
     const parentFloorArgs=[json(parents.map(p=>p.uuid))];
     const parentFloors = snapshotRows<Row>(FLOOR, floorRows.results[0]);
-    if(parentFloors.some(f=>f.level!==1&&f.level!==2))throw new Error('Invalid parent floor');
-    const inspected=strongestClass([authority.dataClass,copy?.dataClass,...(copy?.sources.map(s=>s.floor===2?'phi' as const:s.floor===1?'pii' as const:undefined)??[]),classFor(authority.policy,'table','settings'),classFor(authority.policy,'table','trash_pages'),...pins.map(p=>classFor(authority.policy,'plugin',String(p.manifest_id))),...parents.map(p=>classFor(authority.policy,'page_type',String(p.page_type??'default'))),...parentFloors.map(p=>p.level===2?'phi' as const:'pii' as const)]);
+    if(parentFloors.some(f=>!isClassLevel(f.level)))throw new Error('Invalid parent floor');
+    const inspected=strongestClass([authority.dataClass,copy?.dataClass,...(copy?.sources.map(s=>classAtLevel(s.floor))??[]),classFor(authority.policy,'table','settings'),classFor(authority.policy,'table','trash_pages'),...pins.map(p=>classFor(authority.policy,'plugin',String(p.manifest_id))),...parents.map(p=>classFor(authority.policy,'page_type',String(p.page_type??'default'))),...parentFloors.map(p=>classAtLevel(Number(p.level)))]);
     const classification=(plan:PluginPageCreate)=>strongestClass([inspected,classFor(authority.policy,'page_type',plan.pageType),...tags.filter(tag=>plan.tags.includes(Number(tag.id))).map(tag=>classFor(authority.policy,'taxonomy',String(tag.taxonomy_slug??'default')))]);
     let dataClass=strongestClass([inspected,...plans.map(classification),...forbiddenTypes.map(type=>classFor(authority.policy,'page_type',type))]);
     const metadata=()=>[abortIf(c.env,"EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='trash_pages')<>?",[hasTrash?1:0]),...authority.check(),...(copy?.check()??[]),guard(c,'plugins',REGISTRY,registries),guard(c,'plugin_identity_approvals',IDENTITY,pins),guard(c,'plugin_page_type_approvals',APPROVAL,approvals),guard(c,'settings',SETTING,settings,SETTINGS),guard(c,'pages',PARENT,parents,'id IN (SELECT value FROM json_each(?))',parentArgs),guard(c,'tags',TAG,tags,'id IN (SELECT value FROM json_each(?))',tagArgs),guard(c,'page_sensitivity_floors',['uuid','level'],parentFloors,'uuid IN (SELECT value FROM json_each(?))',parentFloorArgs),abortIf(c.env,"(SELECT COALESCE(MAX(seq),0) FROM audit_events WHERE target_type='plugin')<>?",[journal.generation])];
@@ -124,27 +127,28 @@ export async function preparePluginPageCreates(c:AppContext,authority:Authority,
         ...selected.map(plan=>abortIf(c.env,'EXISTS(SELECT 1 FROM pages WHERE slug=?)',[plan.slug]))];
     };
     const quotas:Quota[]=[];
+    // A pointer may also name a page that this request creates.
+    const names=await candidatePageNames(c.env.DB,plans.map(p=>createCandidate(p.pageType,p.parentId,p.lect)));
+    for(const plan of plans)names.set(String(plan.id),plan.uuid);
     const typeFloors=new Map<string,number>();
     const typeFloorSql="SELECT COALESCE(MAX(f.level),0) level FROM pages p JOIN page_sensitivity_floors f ON f.uuid=p.uuid WHERE p.page_type=?"+(copy?' AND p.uuid NOT IN (SELECT value FROM json_each(?))':'');
     const typeFloorArgs=(type:string)=>copy?[type,json(plans.map(p=>p.uuid))]:[type];
     for(const type of new Set(plans.map(p=>p.pageType))){
       const floor=await c.env.DB.prepare(typeFloorSql).bind(...typeFloorArgs(type)).first<{level:number}>();
-      if(!floor||![0,1,2].includes(floor.level))throw new Error('Invalid count provenance');typeFloors.set(type,floor.level);
+      if(!floor||!(floor.level===0||isClassLevel(floor.level)))throw new Error('Invalid count provenance');typeFloors.set(type,floor.level);
       const candidates=plans.filter(p=>p.pageType===type).map(p=>createCandidate(p.pageType,p.parentId,p.lect));
       for(const limit of await limitsForPageType(c.env,type)){
         if(limit.value===null)continue;
         if(!Number.isSafeInteger(limit.value)||limit.value<0)throw new Error('Unsafe quota');
-        for(const [scopeValue,attempted] of scopeGroups(limit.def,candidates)){
-          let sql='p.page_type=?';const args:Array<string|number|null>=[type];
-          if(limit.def.scope==='per_parent'){sql+=' AND p.page_id=?';args.push(scopeValue);}
-          else if(limit.def.scope==='per_pointer'){sql+=' AND CAST(json_extract(p.lect,?) AS TEXT)=?';args.push(`$._pointers.${limit.def.pointerKey}`,String(scopeValue??''));}
-          const current=await countLimitUsage(c.env.DB,limit.def,scopeValue);
+        for(const [scopeValue,attempted] of scopeGroups(limit.def,candidates,names)){
+          const {sql,params:args}=limitGroupSql(limit.def,scopeValue,names);
+          const current=await countLimitUsage(c.env.DB,limit.def,scopeValue,names);
           if(!Number.isSafeInteger(current)||current<0)throw new Error('Unsafe quota count');
           quotas.push({definition:limit.def,scopeValue,sql,args,attempted,current,limit:limit.value,violation:{pluginId:limit.pluginId,key:limit.def.key,label:limit.def.label,pageType:type,scope:limit.def.scope,limit:limit.value,current,attempted}});
         }
       }
     }
-    dataClass=strongestClass([dataClass,...[...typeFloors.values()].map(level=>level===2?'phi' as const:level===1?'pii' as const:undefined)]);
+    dataClass=strongestClass([dataClass,...[...typeFloors.values()].map(classAtLevel)]);
     const minimum=dataClass==='none'?undefined:dataClass;
     await auditBackgroundReads(c.env,[
       ...['plugins','plugin_identity_approvals','plugin_page_type_approvals','settings','tags'].map(table=>({action:'plugin.page-create-source-read',kind:'table' as const,key:table,targetType:table,ids:table==='plugins'?registries.map(r=>String(r.id)):table==='plugin_identity_approvals'?pins.map(r=>String(r.plugin_row_id)):table==='plugin_page_type_approvals'?approvals.map(r=>String(r.id)):table==='tags'?tags.map(r=>String(r.id)):[],count:table==='plugins'?registries.length:table==='plugin_identity_approvals'?pins.length:table==='plugin_page_type_approvals'?approvals.length:table==='tags'?tags.length:settings.length,minimumClass:minimum})),
@@ -165,7 +169,7 @@ export async function preparePluginPageCreates(c:AppContext,authority:Authority,
     const floorAdmission=()=>[...typeFloors].map(([type,level])=>abortIf(c.env,`(${typeFloorSql})<>?`,[...typeFloorArgs(type),level]));
     const admission=(selected=plans)=>[...absent(selected),...floorAdmission()];
     const quotaAdmission=(selected=plans)=>quotas.map(q=>{
-      const attempted=scopeGroups(q.definition,selected.filter(p=>p.pageType===q.violation.pageType).map(p=>createCandidate(p.pageType,p.parentId,p.lect))).get(q.scopeValue)??0;
+      const attempted=scopeGroups(q.definition,selected.filter(p=>p.pageType===q.violation.pageType).map(p=>createCandidate(p.pageType,p.parentId,p.lect)),names).get(q.scopeValue)??0;
       return abortIf(c.env,`(SELECT COUNT(*) FROM pages p WHERE ${q.sql})+?>?`,[...q.args,attempted,q.limit]);
     });
     const violation=quotas.find(q=>q.current+q.attempted>q.limit);
@@ -242,9 +246,12 @@ export async function commitPluginPageCreates(c: AppContext, source: PluginPageC
       weight: plan.weight, start: plan.start, end: plan.end, timezone: plan.timezone, page_id: plan.parentId,
       creator: null, editors: null, created_at: null, updated_at: null,
     }));
+    // A trigger fills parent_uuid, except for a parent that this batch inserts later.
+    const batchUuids = new Map(plans.map(plan => [plan.id, plan.uuid]));
     const leadingWrites: PlannedWrite[] = pages.map(page => ({
-      sql: 'INSERT INTO pages(id,uuid,name,slug,page_type,lect,weight,start,end,timezone,page_id,creator,editors) VALUES (?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)',
-      args: [page.id, page.uuid, page.name, page.slug, page.page_type, page.lect, page.weight, page.start, page.end, page.timezone, page.page_id],
+      sql: 'INSERT INTO pages(id,uuid,name,slug,page_type,lect,weight,start,end,timezone,page_id,parent_uuid,creator,editors) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)',
+      args: [page.id, page.uuid, page.name, page.slug, page.page_type, page.lect, page.weight, page.start, page.end, page.timezone, page.page_id,
+        page.page_id === null ? null : batchUuids.get(page.page_id) ?? null],
     }));
     const links: Row[] = [];
     const versions: Array<{ uuid: string; page_id: number; lect: string }> = [];
@@ -303,6 +310,7 @@ export async function commitPluginPageCreates(c: AppContext, source: PluginPageC
     if (copy) {
       const pairs = plans.map(plan => provenance.get(plan.uuid)!);
       const last = offset + plans.length === source.plans.length;
+      if (last && copy.finish) leadingWrites.push(copy.finish);
       groups.push({
         evidence: {
           entry: {
@@ -338,7 +346,7 @@ export async function commitPluginPageCreates(c: AppContext, source: PluginPageC
         for (const plan of plans) {
           const classes = [classFor(source.authority.policy, 'page_type', plan.pageType),
             ...source.tags.filter(tag => plan.tags.includes(Number(tag.id))).map(tag => classFor(source.authority.policy, 'taxonomy', String(tag.taxonomy_slug ?? 'default')))];
-          const level = Math.max(provenance.get(plan.uuid)?.floor ?? 0, classes.includes('phi') ? 2 : classes.includes('pii') ? 1 : 0);
+          const level = Math.max(provenance.get(plan.uuid)?.floor ?? 0, classLevel(strongestClass(classes)));
           checks.push(abortIf(c.env, 'COALESCE((SELECT level FROM page_sensitivity_floors WHERE uuid=?),0)<>? OR (SELECT COUNT(*) FROM pages WHERE slug=?)<>1',
             [plan.uuid, level, plan.slug]));
           if (member !== null) checks.push(abortIf(c.env,
@@ -353,7 +361,7 @@ export async function commitPluginPageCreates(c: AppContext, source: PluginPageC
             classFor(source.authority.policy, 'page_type', type),
             ...source.tags.filter(tag => plan.tags.includes(Number(tag.id))).map(tag => classFor(source.authority.policy, 'taxonomy', String(tag.taxonomy_slug ?? 'default'))),
           ]);
-          const next = copy ? previous : Math.max(previous, classes.includes('phi') ? 2 : classes.includes('pii') ? 1 : 0);
+          const next = copy ? previous : Math.max(previous, classLevel(strongestClass(classes)));
           checks.push(abortIf(c.env, `(${source.typeFloorSql})<>?`, [...source.typeFloorArgs(type), next]));
         }
         return checks;

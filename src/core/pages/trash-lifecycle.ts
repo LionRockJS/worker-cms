@@ -1,6 +1,6 @@
 import type { Env, JWTPayload } from '../../types';
 import type { AuditActor } from '../compliance/audit/types';
-import type { DataClassMap } from '../compliance/classification/model';
+import type { DataClass, DataClassMap } from '../compliance/classification/model';
 import type { AppContext } from '../http/context';
 import type { ContentBatchContext } from '../compliance/evidence/pages/batch';
 
@@ -11,7 +11,7 @@ export interface ServiceTrashAuthority {
   policy: DataClassMap;
   check: () => D1PreparedStatement[];
   allows: (pageType: string) => boolean;
-  dataClass: 'none'|'pii'|'phi';
+  dataClass: DataClass|'none';
   detail: Record<string,unknown>;
   before?: () => D1PreparedStatement[];
   after?: () => D1PreparedStatement[];

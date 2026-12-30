@@ -28,6 +28,7 @@ import type { SensitiveFieldRule } from '../../contracts/sensitive-fields';
 import { base64urlEncode } from '../compliance/field-crypto/encoding';
 import { indexKey, parseKeyring, type Keyring } from '../compliance/field-crypto/keyring';
 import { LectFieldCrypto } from '../compliance/field-crypto/lect-fields';
+import { dottedPath } from '../compliance/field-crypto/sensitive-fields';
 import { foldChinese } from './chinese';
 
 const HAN = /\p{Script=Han}/u;
@@ -179,7 +180,7 @@ export class BlindSearch {
   declaringTypes(pageTypes: string[], path: string): string[] {
     return pageTypes.filter((type) => {
       const fields = this.fields.declaration(type)?.fields ?? {};
-      return path ? Object.hasOwn(fields, path) : Object.values(fields).some((rule) => rule.search !== 'none');
+      return path ? Object.keys(fields).some((field) => dottedPath(field) === dottedPath(path)) : Object.values(fields).some((rule) => rule.search !== 'none');
     });
   }
 
@@ -196,7 +197,7 @@ export class BlindSearch {
     for (const pageType of pageTypes) {
       const rules = this.fields.declaration(pageType)?.fields ?? {};
       for (const [field, rule] of Object.entries(rules)) {
-        if (path ? field !== path : rule.search === 'none') continue;
+        if (path ? dottedPath(field) !== dottedPath(path) : rule.search === 'none') continue;
         const found = await tokens(this.keyring, pageType, field, await queryGrams(term, rule));
         if (!found.length) continue;
         clauses.push(`(COALESCE(${alias}.page_type, 'default') = ? AND ${alias}.uuid IN (
@@ -210,10 +211,12 @@ export class BlindSearch {
 
   /** Equality on one top-level field of one page type, for plugin list filters. */
   async exactCondition(pageType: string, field: string, values: string[], alias: string): Promise<{ sql: string; params: unknown[] } | null> {
-    const rule = this.fields.declaration(pageType)?.fields[field];
+    const fields = this.fields.declaration(pageType)?.fields ?? {};
+    const declared = Object.keys(fields).find((key) => dottedPath(key) === dottedPath(field));
+    const rule = declared && fields[declared];
     if (!rule || !this.allowed || !this.keyring) return null;
     const found = new Set<string>();
-    for (const value of values) for (const token of await tokens(this.keyring, pageType, field, await exactGrams(value, rule))) found.add(token);
+    for (const value of values) for (const token of await tokens(this.keyring, pageType, declared, await exactGrams(value, rule))) found.add(token);
     if (!found.size) return null;
     return {
       sql: `${alias}uuid IN (SELECT page_uuid FROM page_blind_tokens WHERE field = ? AND idx_kid = ? AND token IN (SELECT value FROM json_each(?)))`,

@@ -15,16 +15,11 @@ import type { AuditActor } from '../../audit/types';
 import { beginSystemAuditedMutation } from '../audited-mutation/runner';
 import { resolveSensitiveFields, strongestFieldClass } from '../../field-crypto/sensitive-fields';
 import { abortIf } from '../../../db/transaction-guard';
-import { classFor, type DataClass } from '../../classification/model';
+import { classFor, classLevel } from '../../classification/model';
 import { clearDataClassCache, resolveDataClasses } from '../../classification/resolve';
 
 const ACTOR: AuditActor = { userId: null, roles: null, sessionSid: null, via: 'system:sensitive-field-classes' };
 const NOTE = 'Raised automatically: the page type declares sensitive fields';
-
-/** True when `current` is below what the type's fields require. */
-function below(current: DataClass | null, required: DataClass): boolean {
-  return !current || (required === 'phi' && current !== 'phi');
-}
 
 /** Raises every under-classified page type that declares sensitive fields. Returns the page types raised. */
 export async function raiseSensitiveFieldClasses(env: Env): Promise<string[]> {
@@ -36,7 +31,7 @@ export async function raiseSensitiveFieldClasses(env: Env): Promise<string[]> {
     const policy = await resolveDataClasses(env, true);
     if (!policy.ok) throw new Error('Classification unavailable');
     const current = classFor(policy, 'page_type', pageType);
-    if (!below(current, required)) continue;
+    if (classLevel(current) >= classLevel(required)) continue;
 
     const mutation = await beginSystemAuditedMutation(env, { snapshot: {}, classify: [] }, { actor: ACTOR, policy, check: () => [] });
     try {

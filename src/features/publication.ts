@@ -1,4 +1,4 @@
-import type { Env, Page, PageVersion } from '../types';
+import type { DataClass, Env, Page, PageVersion } from '../types';
 import type { AuditActor } from '../core/compliance/audit/types';
 import type { UiTranslator } from '../core/i18n';
 import type { AppContext } from '../core/http/context';
@@ -7,7 +7,7 @@ import type { LivePageSnapshot, PagePublicationStatus } from '../contracts/publi
 /** A trusted caller can bind its current credential proof to the core writer. */
 export interface SubmissionIngestAuthority {
   check(): D1PreparedStatement[];
-  dataClass: 'none' | 'pii' | 'phi';
+  dataClass: DataClass | 'none';
   detail: Record<string, unknown>;
 }
 
@@ -26,13 +26,16 @@ export interface DraftPublicationRow extends Page {
   hasLiveLectDrift?: boolean;
 }
 
-export type PublishRefusal = 'submission' | 'regulated' | 'classification_unavailable' | 'writes_unavailable' | 'rules_unavailable' | 'no_target';
+export type PublishRefusal = 'invalid_publication_window' | 'submission' | 'regulated' | 'classification_unavailable' | 'writes_unavailable' | 'rules_unavailable' | 'no_target';
 
 export interface PublishOutcome {
   /** Targets that were attempted, in order. */
   targets: string[];
   /** Target ids whose publish/unpublish threw. */
   failures: string[];
+  /** Two tags with one slug: why the target that keeps a tag catalogue is in
+   *  `failures`. Names both tags, for the user. */
+  conflict?: string;
   /** Containment proceeded with incomplete audit evidence for these targets. */
   auditFailures?: string[];
   /**
@@ -49,12 +52,22 @@ export interface PublishOutcome {
   refusedReason?: PublishRefusal;
 }
 
+/** Whether any target confirmed the page, so it may be announced as published. */
+export const reachedTarget = (outcome: PublishOutcome) => !outcome.refused && outcome.targets.length > outcome.failures.length;
+
 export interface BulkPublishOutcome {
   targets: string[];
   failures: string[];
+  /** See PublishOutcome. */
+  conflict?: string;
   /** Pages handed to a target, in input order. A page no target may receive is
    *  in neither this list nor `refused`. */
   published: Page[];
+  /** The subset of `published` that at least one target confirmed. Only these
+   *  may be announced as published. */
+  confirmed: Page[];
+  /** Page id → the targets that take the page and did not confirm it. */
+  failedTargets: Map<number, string[]>;
   /** Pages skipped before an adapter: all input under deployment containment;
    * otherwise submission mirrors, regulated pages, then unknown rules. */
   refused: Page[];
@@ -64,6 +77,7 @@ export interface BulkPublishOutcome {
   /** The subset of `refused` whose publishing rules are not known yet. Unlike
    *  the others it can be published once its plugin has answered. */
   refusedRules?: Page[];
+  invalidWindows?: Page[];
   /** Whole-deployment containment; separate from record-level PHI refusals. */
   refusedReason?: 'writes_unavailable';
 }
@@ -93,13 +107,16 @@ export interface DashboardPublicationQuery {
 }
 
 export interface PublicationService {
+  pendingWithdrawals(env: Env, uuids: string[]): Promise<Set<string>>;
+  reserveWithdrawals(env: Env, uuids: string[]): Promise<D1PreparedStatement[]>;
+  dispatchReservedWithdrawals(env: Env, pages: Array<{ uuid: string; submission_origin?: number | boolean }>, actor?: AuditActor): Promise<BulkUnpublishOutcome>;
   publishPageToTargets(env: Env, pageId: number, actor?: AuditActor): Promise<PublishOutcome | null>;
   publishPagesToTargets(env: Env, pages: Page[], actor?: AuditActor, beforeDispatch?: (uuids: string[]) => Promise<void>): Promise<BulkPublishOutcome>;
   unpublishPageFromTargets(env: Env, uuid: string, isSubmission?: boolean, actor?: AuditActor): Promise<PublishOutcome>;
   unpublishPagesFromTargets(env: Env, pages: Array<{ uuid: string; submission_origin?: number | boolean }>, actor?: AuditActor, beforeDispatch?: (uuids: string[]) => Promise<void>): Promise<BulkUnpublishOutcome>;
   publishTagToTargets(env: Env, tagId: number, actor?: AuditActor): Promise<PublishOutcome>;
   publishTagsToTargets(env: Env, tagIds?: number[], actor?: AuditActor): Promise<PublishOutcome & { count: number; refusedCount?: number }>;
-  removeTagFromTargets(env: Env, tagId: number, actor?: AuditActor): Promise<PublishOutcome>;
+  removeTagFromTargets(env: Env, tagId: number | null, actor?: AuditActor, scope?: undefined, uuid?: string): Promise<PublishOutcome>;
   isD1Live(env: Env, uuid: string): Promise<boolean>;
   annotateDraftPages(env: Env, pages: Page[], now?: Date): Promise<DraftPublicationRow[]>;
   editorPublicationState(env: Env, page: Page, versions: PromiseLike<{ results: PageVersion[] }>): Promise<EditorPublicationState>;
@@ -112,9 +129,11 @@ export interface PublicationService {
   dashboardStatusFilterLinks(routeBase: string, status: PagePublicationStatus | ''): DashboardStatusFilterLink[];
   renderLiveVersionBadge(t: UiTranslator): string;
   dashboardPublishedTags(c: AppContext, pageIds: number[]): Promise<Array<{ pageId: number; name: string }>>;
-  submissionMirrorIds(db: D1DatabaseClient, pageIds: number[]): Promise<Set<number>>;
+  submissionMirrorIds(env: Env, pageIds: number[]): Promise<Set<number>>;
+  /** Page types that sites write and this CMS only imports. */
+  submissionTypes(env: Env): Promise<Set<string>>;
   ingestSubmissions(env: Env, actor?: AuditActor, authority?: SubmissionIngestAuthority): Promise<{ scanned: number; created: number; more: boolean }>;
   eraseSubmissionSources(env: Env): Promise<number>;
-  publishedCopies(env: Env, uuids: string[]): Promise<string[]>;
+  publishedCopies(env: Env, uuids: string[], includeRecipients?: boolean): Promise<string[]>;
   publishFlash(outcome: PublishOutcome): string;
 }

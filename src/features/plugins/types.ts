@@ -81,6 +81,11 @@ export interface PluginContentTypes {
    * wins. An invalid declaration rejects the manifest.
    */
   sensitiveFields?: SensitiveFieldsDeclaration;
+  /**
+   * Page types this plugin OWNS that public sites write into the published
+   * database. The CMS imports their pages and never publishes one.
+   */
+  submissionTypes?: string[];
   /** Taxonomy definitions keyed by slug; values are display names. */
   taxonomies?: Record<string, string>;
   taxonomyLists?: Record<string, string[]>;
@@ -125,10 +130,10 @@ export interface PluginManifest {
    * `trusted-ui` allows approved code to execute in CMS chrome and therefore
    * grants it the signed-in user's same-origin authority.
    *
-   * Legacy manifests remain trusted-ui for compatibility because older plugins
-   * could expose unlisted admin routes. New plugins should always be explicit.
+   * Required on remote manifests. Trusted UI also needs operator approval.
    */
   trustLevel?: PluginTrustLevel;
+  requiresSecurity?: string[];
   /** Snake-case alias for static JSON manifests. */
   trust_level?: PluginTrustLevel;
   /** Plugin Worker deploy revision. Plugins should expose CF_VERSION_METADATA.id here when available. */
@@ -150,12 +155,18 @@ export interface PluginManifest {
   /** When true, the plugin is a publish target: it receives full page
    *  snapshots on publish/unpublish via /__plugin/publish/*. */
   publishTarget?: boolean;
+  /** Plugin protocol §12: target enforces monotonic x-cms-page-revision. */
+  pageRevisions?: boolean;
+  /** Plugin protocol §12: target returns 409 stale_revision / revision_conflict with latest. */
+  staleRevisionErrors?: boolean;
   /**
    * When true, the plugin provides UI translation catalogs at
    * `/__plugin/views/locales/:locale.json`. Locale catalogs are opt-in so the
    * CMS does not probe that endpoint on plugins that are not i18n-ready.
    */
   i18n?: boolean;
+  /** The plugin accepts pointers that hold a uuid (docs/plugin-protocol.md, 9.12). */
+  uuids?: boolean;
   nav?: PluginNavItem[];
   contentTypes?: PluginContentTypes;
   fieldTypes?: PluginFieldType[];
@@ -397,7 +408,7 @@ export function manifestDeclaresUi(manifest: PluginManifest): boolean {
 export function pluginTrustLevel(manifest: PluginManifest): PluginTrustLevel {
   return manifest.trustLevel
     ?? manifest.trust_level
-    ?? 'trusted-ui';
+    ?? 'sandboxed-ui';
 }
 
 /** Longest permission list a manifest may contribute, before the rest is ignored. */

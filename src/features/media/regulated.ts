@@ -2,7 +2,7 @@
 // Which media objects may never be served publicly.
 //
 // Classifying a media prefix used to make its deliveries *audited* and nothing
-// more, so an ordinarily uploaded object under a `phi` prefix stayed publicly
+// more, so an ordinarily uploaded object under a regulated prefix stayed publicly
 // fetchable by anyone holding the URL, under a one-year cache header. Recording
 // a disclosure is not preventing one.
 //
@@ -24,7 +24,7 @@
 
 import { inventoried } from '../../core/compliance/regulated/profile';
 import type { Env } from '../../types';
-import { classFor } from '../../core/compliance/classification/model';
+import { classFor, publishable } from '../../core/compliance/classification/model';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 
 /** What may be done with one object on an unauthenticated route. */
@@ -36,12 +36,11 @@ export type MediaDisposition =
   /** Classification could not be read, so neither can be ruled out. */
   | 'unknown';
 
-/** The class withheld from public delivery. `pii` is not: the CMS legitimately
- *  serves public photographs of people, and withholding those would make the
- *  classification screen unusable for ordinary contact data. */
-const REGULATED_CLASS = 'phi';
-
 /**
+ * `pii` is not withheld: the CMS legitimately serves public photographs of
+ * people, and withholding those would make the classification screen unusable
+ * for ordinary contact data.
+ *
  * One classification lookup (already cached for the request by the read path),
  * returning a synchronous verdict per key. Prefix matching is longest-first, so
  * `upload/records/private/` beats `upload/`.
@@ -50,7 +49,7 @@ export async function mediaClassifier(env: Env): Promise<(key: string) => MediaD
   const map = await resolveDataClasses(env);
   if (!map.ok) return () => 'unknown';
   return (key) => !inventoried(env, 'media_prefix', key) ? 'unknown'
-    : (classFor(map, 'media_prefix', key) === REGULATED_CLASS ? 'withheld' : 'public');
+    : (publishable(classFor(map, 'media_prefix', key)) ? 'public' : 'withheld');
 }
 
 /** The verdict for a single key. */

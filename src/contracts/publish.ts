@@ -9,13 +9,15 @@
 
 import type { Page } from '../types';
 
-export type PagePublicationStatus = 'draft' | 'scheduled' | 'live' | 'ended';
+export type PagePublicationStatus = 'draft' | 'scheduled' | 'live' | 'ended' | 'invalid';
 
 /** A published tag link, denormalized so write-only targets (R2 JSON, plugins)
  *  can emit self-contained documents without a database to join against. */
 export interface PublishSnapshotTag {
   uuid: string;
   tag_id: number;
+  /** The tag's own uuid; `uuid` is the link's. Null when the tag is gone. */
+  tag_uuid: string | null;
   weight: number;
   slug: string | null;
   name: string | null;
@@ -33,6 +35,7 @@ export interface PublishedTag {
   weight: number;
   taxonomy_slug: string | null;
   parent_tag: number | null;
+  parent_uuid: string | null;
   lect: string | null;
 }
 
@@ -69,6 +72,10 @@ export interface LivePageSnapshot {
  *  it store it beside the content (D1 column, R2 metadata) and report it back
  *  through operationMarkers; plugin targets receive it as x-cms-operation-id. */
 export interface PublishContext {
+  /** Retry only this outstanding removal. Never allocate a fresh revision for a scheduled retry. */
+  withdrawalRevision?: number;
+  /** Only remove the generations captured in the originating trash transaction. */
+  reservedWithdrawals?: ReadonlyMap<string, string>;
   operationId?: string;
 }
 
@@ -116,12 +123,14 @@ export interface PublishAdapter {
   publishTags?(tags: PublishedTag[], context?: PublishContext): Promise<void>;
 
   /** Optional: drop a deleted tag from published content — its links, and the
-   *  catalogue row for targets that keep one. Targets that can't do this
-   *  cheaply may omit it — stale tags clear on the next publish. */
-  removeTag?(tagId: number, context?: PublishContext): Promise<void>;
+   *  catalogue row for targets that keep one. `tagId` is the id in the drafts,
+   *  so it finds nothing in a target that has ids of its own; null when a retry
+   *  no longer knows it. Targets that can't do this cheaply may omit it —
+   *  stale tags clear on the next publish. */
+  removeTag?(tagId: number | null, context?: PublishContext, uuid?: string): Promise<void>;
 
   /** Optional (W4b R5): the operation that last wrote each published page
-   *  (by uuid) or tag (by id). A missing key means the item is absent; null
+   *  (by uuid) or tag (by uuid, or by id in older operations). A missing key means the item is absent; null
    *  means present without a marker. Targets that omit it cannot be looked up,
    *  so their uncertain operations go to manual review. */
   operationMarkers?(kind: 'page' | 'tag', ids: string[]): Promise<Map<string, string | null>>;
@@ -144,7 +153,9 @@ export interface PublishLectRule {
 export interface PublishPluginTarget {
   id: string;
   approvalKey?: string;
+  /** True when the target manifest declares both pageRevisions and staleRevisionErrors (Plugin §12). */
+  supportsRevisions?: boolean;
   accepts(pageType: string | null): boolean;
   hidesContacts: boolean;
-  send(path: string, body: unknown, operationId?: string): Promise<Response>;
+  send(path: string, body: unknown, operationId?: string, pageRevision?: number): Promise<Response>;
 }

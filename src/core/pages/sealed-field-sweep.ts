@@ -33,7 +33,7 @@ import { classFor, strongestClass } from '../compliance/classification/model';
 import { resolveDataClasses } from '../compliance/classification/resolve';
 import { pageSensitivityFloors } from '../compliance/classification/sensitivity-floors';
 import { beginSystemAuditedMutation } from '../compliance/evidence/audited-mutation/runner';
-import { parseKeyring, parsePublishKek } from '../compliance/field-crypto/keyring';
+import { parseKeyring } from '../compliance/field-crypto/keyring';
 import { LectFieldCrypto } from '../compliance/field-crypto/lect-fields';
 import { assertRegulatedWritesAllowed } from '../compliance/regulated/writes';
 import { abortIf } from '../db/transaction-guard';
@@ -87,7 +87,7 @@ export async function runSealedFieldSweep(env: Env): Promise<SweepStep | null> {
   const rewrapped = await fields.keys.rewrapStale(KEY_SLICE);
   if (rewrapped) return { step: 'kek', read: rewrapped, changed: rewrapped };
 
-  const fingerprint = await fields.fingerprint();
+  const fingerprint = 'strip-v2:' + await fields.fingerprint();
   let state = await readState(env);
   if (state?.fingerprint !== fingerprint) state = { fingerprint, cursors: {} };
   for (const stage of STAGES) {
@@ -193,23 +193,15 @@ async function sweepLive(env: Env, fields: LectFieldCrypto, cursor: number): Pro
     ids: rows.map((row) => row.uuid), count: rows.length,
   }], ACTOR, { exact: true });
 
-  // A ciphertext page published before keys travelled with it has sealed
-  // values and no keys on the published side.
   const keyed = new Set((await published.prepare('SELECT DISTINCT page_uuid FROM published_page_keys WHERE page_uuid IN (SELECT value FROM json_each(?))')
     .bind(JSON.stringify(rows.map((row) => row.uuid))).all<{ page_uuid: string }>()).results.map((row) => row.page_uuid));
-  const due = rows.filter((row) => fields.needsPublishFix(row.page_type, row.lect)
-    || (fields.publishesCiphertext(row.page_type) && !keyed.has(row.uuid) && /"enc:1:/.test(row.lect ?? '')));
+  const due = rows.filter(row => fields.needsPublishFix(row.page_type, row.lect) || keyed.has(row.uuid));
   if (due.length) {
-    const sealed = await fields.sealMany(due.map((row) => ({ pageType: row.page_type, pageUuid: row.uuid, lect: row.lect, previous: row.lect })));
-    const ciphertext = due.filter((row) => fields.publishesCiphertext(row.page_type)).map((row) => row.uuid);
-    const keys = ciphertext.length ? await fields.keys.exportForPublish(ciphertext, parsePublishKek(env.PII_PUBLISH_KEK)) : [];
-    const statements = due.flatMap((row, index) => {
-      const projected = fields.projectForPublish(row.page_type, sealed[index]);
+    const statements = due.flatMap(row => {
+      const projected = fields.projectForPublish(row.page_type, row.lect);
       return [
         published.prepare('UPDATE pages SET lect = ? WHERE uuid = ? AND lect IS ?').bind(projected, row.uuid, row.lect),
         published.prepare('DELETE FROM published_page_keys WHERE page_uuid = ?').bind(row.uuid),
-        ...keys.filter((key) => key.page_uuid === row.uuid).map((key) => published
-          .prepare('INSERT INTO published_page_keys (page_uuid, version, wrapped_dek) VALUES (?, ?, ?)').bind(row.uuid, key.version, key.wrapped_dek)),
       ];
     });
     for (let i = 0; i < statements.length; i += 90) await published.batch(statements.slice(i, i + 90));

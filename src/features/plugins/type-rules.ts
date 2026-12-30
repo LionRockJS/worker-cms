@@ -23,6 +23,7 @@ import type { PublishLectRule } from '../../contracts/publish';
 import type { SensitiveFieldMap, SensitiveTypeDeclaration } from '../../contracts/sensitive-fields';
 import { recordAuditOutage } from '../../core/compliance/audit/audit-outages';
 import type { AuditActor } from '../../core/compliance/audit/types';
+import { classLevel } from '../../core/compliance/classification/model';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import type { SnapshotSpec } from '../../core/compliance/evidence/audited-mutation/contracts';
 import { beginAuditedMutation, beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
@@ -54,7 +55,7 @@ export function strictestLabels(saved?: SensitiveTypeDeclaration, declared?: Sen
   if (!saved || !declared) return saved ?? declared;
   const fields = { ...saved.fields };
   for (const [path, rule] of Object.entries(declared.fields)) {
-    if (fields[path]?.class !== 'phi' || rule.class === 'phi') fields[path] = rule;
+    if (classLevel(rule.class) >= classLevel(fields[path]?.class)) fields[path] = rule;
   }
   return { publish: saved.publish === 'strip' ? 'strip' : declared.publish, fields };
 }

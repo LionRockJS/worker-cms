@@ -1,7 +1,7 @@
 const URL_ATTRS = new Set(['action', 'href', 'src', 'xlink:href', 'formaction']);
 
 const stripPluginScripts = new HTMLRewriter()
-  .on('script', {
+  .on('script, base, object, embed, meta[http-equiv]', {
     element(element) {
       element.remove();
     },

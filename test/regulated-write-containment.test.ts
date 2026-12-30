@@ -1,3 +1,5 @@
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
+import { signedFetch } from './signed-fetch';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it } from 'vitest';
@@ -46,7 +48,7 @@ beforeEach(async () => {
   await env.DB.prepare("INSERT OR REPLACE INTO plugin_page_type_approvals (plugin_id, page_type, access, approved_by) VALUES ('containment', 'chart', 'write', 'test')").run();
   __injectPluginFetcher('https://containment.local', { fetch: async (input: RequestInfo | URL) => {
     const path = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).pathname;
-    if (path === '/__plugin/manifest') return Response.json({ id: 'containment', name: 'Containment', version: '1', contentTypes: { blueprint: { chart: ['name'] } } });
+    if (path === '/__plugin/manifest') return Response.json({ id: 'containment', name: 'Containment', version: '1', trustLevel: 'trusted-ui', contentTypes: { blueprint: { chart: ['name'] } } });
     deliveries++;
     return new Response('ok');
   } } as Fetcher);
@@ -59,7 +61,7 @@ afterEach(async () => {
 });
 
 function http(method: string, path: string, body?: unknown, extraHeaders?: HeadersInit) {
-  return worker.fetch(new Request(`https://cms.example.com${path}`, { method, headers: {
+  return signedFetch(worker, new Request(`https://cms.example.com${path}`, { method, headers: {
     Cookie: cookie, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': `10.96.0.${++requests}`,
     'x-plugin-id': 'containment', 'x-plugin-secret': 'containment-secret', 'content-type': 'application/json',
     ...extraHeaders,
@@ -144,7 +146,7 @@ it('preserves authenticated withdrawal and capability revocation', async () => {
   await env.PUBLISHED_DB.prepare("INSERT INTO pages (uuid, name, slug, page_type, lect) VALUES ('contained-chart', 'Private old copy', 'old-copy', 'chart', '{}')").run();
   expect((await http('POST', '/admin/pages/8251/unpublish')).status).toBe(302);
   expect(await env.PUBLISHED_DB.prepare("SELECT uuid FROM pages WHERE uuid = 'contained-chart'").first()).toBeNull();
-  const revoke = await worker.fetch(new Request('https://cms.example.com/admin/plugins-manage/8252/page-types/revoke', {
+  const revoke = await signedFetch(worker, new Request('https://cms.example.com/admin/plugins-manage/8252/page-types/revoke', {
     method: 'POST', headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin', 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ page_type: 'chart', access: 'write' }),
   }), configured(), createExecutionContext());
@@ -153,7 +155,7 @@ it('preserves authenticated withdrawal and capability revocation', async () => {
 });
 
 it('does not bypass authorization for a containment exception', async () => {
-  const response = await worker.fetch(new Request('https://cms.example.com/admin/pages/8251/unpublish', {
+  const response = await signedFetch(worker, new Request('https://cms.example.com/admin/pages/8251/unpublish', {
     method: 'POST', headers: { 'Sec-Fetch-Site': 'same-origin' },
   }), configured(), createExecutionContext());
   expect(response.status).toBe(302);
@@ -222,7 +224,7 @@ it('requires an existing pinned identity when resolving plugins during containme
 
 it('leaves ordinary writes available and treats malformed nonempty modes as contained', async () => {
   const cfg = { ...configured(), REGULATED_MODE: 'false' };
-  const response = await worker.fetch(new Request('https://cms.example.com/__cms/pages', {
+  const response = await authorizedPluginFetch(worker, new Request('https://cms.example.com/__cms/pages', {
     method: 'POST', headers: { 'x-plugin-id': 'containment', 'x-plugin-secret': 'containment-secret', 'content-type': 'application/json' },
     body: JSON.stringify({ page_type: 'chart', name: 'Ordinary write' }),
   }), cfg, createExecutionContext());

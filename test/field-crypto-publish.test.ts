@@ -1,10 +1,8 @@
-// Phase 4 of field encryption: what publication does with sealed fields. A
-// page type strips them by default, or publishes ciphertext together with its
-// page keys wrapped for the published side; PHI is stripped either way.
+// Publish §12 strips private fields even for old ciphertext declarations.
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cmsConfig } from '../src/cms-config';
-import { base64urlDecode, base64urlEncode } from '../src/core/compliance/field-crypto/encoding';
+import { base64urlEncode } from '../src/core/compliance/field-crypto/encoding';
 import { LectFieldCrypto } from '../src/core/compliance/field-crypto/lect-fields';
 import { isSealed } from '../src/core/compliance/field-crypto/seal';
 import { resolveSensitiveFields } from '../src/core/compliance/field-crypto/sensitive-fields';
@@ -40,18 +38,6 @@ async function seed() {
 const live = async () => (await env.PUBLISHED_DB!.prepare('SELECT lect FROM pages WHERE uuid = ?').bind(uuid).first<{ lect: string }>())?.lect;
 const liveKeys = async () => (await env.PUBLISHED_DB!.prepare('SELECT version, wrapped_dek FROM published_page_keys WHERE page_uuid = ?').bind(uuid).all<{ version: number; wrapped_dek: string }>()).results;
 
-/** What a public Worker holding PII_PUBLISH_KEK does to read a published value. */
-async function decryptPublished(sealed: string, wrapped: string, field: string, lang = ''): Promise<unknown> {
-  const base = await crypto.subtle.importKey('raw', publishRoot, 'HKDF', false, ['deriveKey']);
-  const kek = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode('0xcms/publish-key-wrap/v1') },
-    base, { name: 'AES-KW', length: 256 }, false, ['unwrapKey']);
-  const dek = await crypto.subtle.unwrapKey('raw', base64urlDecode(wrapped), kek, 'AES-KW', { name: 'AES-GCM' }, false, ['decrypt']);
-  const payload = base64urlDecode(sealed.split(':')[3]);
-  const plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: payload.slice(0, 12), additionalData: new TextEncoder().encode(`0xcms/lect-field/v1|${uuid}|${field}|${lang}`) },
-    dek, payload.slice(12));
-  return JSON.parse(new TextDecoder().decode(plaintext));
-}
-
 beforeEach(async () => {
   saved = cmsConfig.sensitiveFields;
   for (const table of ['audit_events', 'page_versions', 'page_tags', 'pages', 'page_keys', 'page_blind_tokens', 'data_classes', 'settings']) {
@@ -62,7 +48,7 @@ beforeEach(async () => {
 afterEach(() => { cmsConfig.sensitiveFields = saved; });
 
 describe('publish projection', () => {
-  it('strips declared fields, keeps ciphertext only for PII of a ciphertext type, and leaves other types untouched', async () => {
+  it('strips declared fields, rejects legacy ciphertext publication, and leaves other types untouched', async () => {
     declare('strip');
     const sealed = await seed();
     const stripped = JSON.parse((await fields()).projectForPublish('default', sealed)!);
@@ -70,7 +56,7 @@ describe('publish projection', () => {
 
     declare('ciphertext');
     const kept = JSON.parse((await fields()).projectForPublish('default', sealed)!);
-    expect(isSealed(kept.name.mis)).toBe(true);
+    expect(kept.name).toBeUndefined();
     expect(kept.diagnosis).toBeUndefined();
     expect((await fields()).projectForPublish('article', sealed)).toBe(sealed);
   });
@@ -85,22 +71,22 @@ describe('D1 publication', () => {
     expect(await liveKeys()).toEqual([]);
   });
 
-  it('publishes a ciphertext type with keys a public Worker can open, and removes them on unpublish', async () => {
+  it('withholds ciphertext and retires old public keys on republish', async () => {
     declare('ciphertext');
+    await env.PUBLISHED_DB!.prepare("INSERT INTO published_page_keys(page_uuid,version,wrapped_dek) VALUES (?,1,'legacy')").bind(uuid).run();
     await seed();
     expect((await publishPageToTargets(cfg, id, actor))?.failures ?? []).toEqual([]);
     const published = JSON.parse((await live())!);
     expect(published.diagnosis).toBeUndefined();
-    const keys = await liveKeys();
-    expect(keys).toHaveLength(1);
-    expect(await decryptPublished(published.name.mis, keys[0].wrapped_dek, 'name', 'mis')).toBe('陳大文');
+    expect(published.name).toBeUndefined();
+    expect(await liveKeys()).toEqual([]);
 
     await unpublishPageFromTargets(cfg, uuid, false, actor);
     expect(await live()).toBeUndefined();
     expect(await liveKeys()).toEqual([]);
   });
 
-  it('seals a value the draft still holds in clear, and leaves the draft to the sweep', async () => {
+  it('strips a value the draft still holds in clear, and leaves the draft to the sweep', async () => {
     declare('ciphertext');
     const lect = JSON.stringify(plain);
     await env.DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (?, ?, 'Published', 'published', 'default', ?)").bind(id, uuid, lect).run();
@@ -109,17 +95,17 @@ describe('D1 publication', () => {
     const published = JSON.parse((await live())!);
     expect(published.body).toEqual(plain.body);
     expect(published.diagnosis).toBeUndefined();
-    const [key] = await liveKeys();
-    expect(await decryptPublished(published.name.mis, key.wrapped_dek, 'name', 'mis')).toBe('陳大文');
+    expect(published.name).toBeUndefined();
+    expect(await liveKeys()).toEqual([]);
     expect((await env.DB.prepare('SELECT lect FROM pages WHERE id = ?').bind(id).first<{ lect: string }>())?.lect).toBe(lect);
   });
 
-  it('refuses to publish ciphertext without the publish root', async () => {
+  it('publishes only public fields without a publish root', async () => {
     declare('ciphertext');
     await seed();
     const outcome = await publishPageToTargets({ ...cfg, PII_PUBLISH_KEK: undefined } as Env, id, actor);
-    expect(outcome?.failures).toContain('d1');
-    expect(await live()).toBeUndefined();
+    expect(outcome?.failures).toEqual([]);
+    expect(JSON.parse((await live())!)).toEqual({ body: plain.body });
   });
 
   it('compares the projected draft equal to the live copy', async () => {

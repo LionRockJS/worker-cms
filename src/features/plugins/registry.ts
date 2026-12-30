@@ -1,3 +1,5 @@
+import { featureInstalled } from '../services';
+import { signedInit } from './transport';
 import { normalizeUrl } from './registration-form';
 import { listPageTypeApprovals, pageTypeScopeAllows } from './page-types';
 import { cmsConfig } from '../../cms-config';
@@ -75,7 +77,7 @@ export function urlFetcher(baseUrl: string): Fetcher {
   // A.8.20: check the stored URL again at call time, not only at registration,
   // so a row written another way (import, direct SQL) cannot point inward.
   const refusal = normalizeUrl(base)[1];
-  const fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     if (refusal) return Promise.reject(new Error('Plugin URL is not an allowed destination'));
     const href = typeof input === 'string'
       ? input
@@ -86,7 +88,8 @@ export function urlFetcher(baseUrl: string): Fetcher {
     // Never follow redirects server-side: the SSRF guard validates the
     // registered URL only, so a redirecting plugin could otherwise bounce the
     // request (and its secret headers) to a host that was never vetted.
-    return globalThis.fetch(`${base}${pathname}${search}`, { ...init, redirect: 'manual', signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000) });
+    const target = `${base}${pathname}${search}`;
+    return globalThis.fetch(target, { ...await signedInit(target, init), redirect: 'manual', signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000) });
   };
   return { fetch } as unknown as Fetcher;
 }
@@ -95,7 +98,13 @@ export function urlFetcher(baseUrl: string): Fetcher {
 // globalThis.fetch. Empty (and zero-cost) in production.
 const injectedFetchers = new Map<string, Fetcher>();
 function fetcherForUrl(url: string): Fetcher {
-  return injectedFetchers.get(url.replace(/\/+$/, '')) ?? urlFetcher(url);
+  const base = url.replace(/\/+$/, '');
+  const injected = injectedFetchers.get(base);
+  if (!injected) return urlFetcher(url);
+  return { async fetch(input: string, init?: RequestInit) {
+    const { pathname, search } = new URL(input);
+    return injected.fetch(input, await signedInit(base + pathname + search, init));
+  } } as Fetcher;
 }
 /** @internal test-only — map a plugin URL to an in-process fetcher (null clears it). */
 export function __injectPluginFetcher(url: string, fetcher: Fetcher | null): void {
@@ -108,9 +117,12 @@ export function __clearInjectedFetchers(): void {
   injectedFetchers.clear();
 }
 
-async function loadManifest(url: string, fetcher: Fetcher, fresh = false): Promise<PluginManifest | null> {
+async function loadManifest(env: Env, url: string, fetcher: Fetcher, fresh = false): Promise<PluginManifest | null> {
   const cached = manifestCache.get(url);
-  if (!fresh && cached && cached.expires > Date.now()) return cached.manifest;
+  if (!fresh && cached && cached.expires > Date.now()) {
+    return missingSecurity(env, cached.manifest).length ? null : cached.manifest;
+  }
+  manifestCache.delete(url);
 
   try {
     const response = await fetcher.fetch(`${PLUGIN_ORIGIN}${PLUGIN_PREFIX}/manifest`);
@@ -130,6 +142,12 @@ async function loadManifest(url: string, fetcher: Fetcher, fresh = false): Promi
       return null;
     }
     const manifest = candidate;
+    const missing = missingSecurity(env, manifest);
+    if (missing.length) {
+      manifestCache.set(url, { manifest, expires: Date.now() + MANIFEST_TTL_MS });
+      console.error(`Plugin ${manifest.id} security_requirements_unmet: ${missing.join(', ')}`);
+      return null;
+    }
     if ((manifest.protocolVersion ?? 1) > PROTOCOL_VERSION) {
       console.error(`Plugin ${url} needs plugin protocol ${manifest.protocolVersion}; this CMS supports ${PROTOCOL_VERSION}`);
       return null;
@@ -143,16 +161,16 @@ async function loadManifest(url: string, fetcher: Fetcher, fresh = false): Promi
 }
 
 /** Public manifest inspection for settings transfer. The caller supplies a validated base URL. */
-export async function transferManifest(url: string): Promise<PluginManifest | null> {
-  return loadManifest(url, fetcherForUrl(url), true);
+export async function transferManifest(env: Env, url: string): Promise<PluginManifest | null> {
+  return loadManifest(env, url, fetcherForUrl(url), true);
 }
 
 /** Approval inspection must not take a first-use identity claim or resolve
  * unrelated plugins. Return a fresh declaration tied to the captured row. */
-export async function inspectPluginManifest(record: PluginRecord): Promise<{ manifest: PluginManifest; fetcher: Fetcher } | null> {
+export async function inspectPluginManifest(env: Env, record: PluginRecord): Promise<{ manifest: PluginManifest; fetcher: Fetcher } | null> {
   if (!record.enabled) return null;
   const fetcher = fetcherForUrl(record.url);
-  const manifest = await loadManifest(record.url, fetcher, true);
+  const manifest = await loadManifest(env, record.url, fetcher, true);
   return manifest ? { manifest, fetcher } : null;
 }
 
@@ -180,6 +198,28 @@ async function readLimitedText(response: Response, limit: number): Promise<strin
   return new TextDecoder().decode(bytes);
 }
 
+// Advertise only independently enforced controls. Never infer a grant from a module.
+// `actorProof`: whether protected calls of the registration asking are refused
+// without user or service proof. A legacy one that is still exempt is not told
+// that the host checks it.
+export function securityCapabilities(env: Env, actorProof: boolean): string[] {
+  // Withdrawal covers every recipient on record. Whether older deliveries are on
+  // record is for an operator to confirm (docs/protocol-migration.md).
+  const reliable = featureInstalled('publish') && env.PUBLISH_WITHDRAWALS_RECONCILED === 'true';
+  return [...(reliable ? ['reliable-withdrawal'] : []), 'tenant-isolation', ...(actorProof ? ['acting-user-required'] : []), 'sandboxed-ui', 'operation-receipts', 'scoped-service-identity',
+    ...(featureInstalled('audit') ? ['audit-log'] : [])];
+}
+
+export function unmetPluginRequirements(env: Env, url: string): string[] {
+  const cached = manifestCache.get(url);
+  return cached && cached.expires > Date.now() ? missingSecurity(env, cached.manifest) : [];
+}
+
+function missingSecurity(env: Env, manifest: PluginManifest): string[] {
+  // Requiring actor proof is what turns its enforcement on (enforcesActorProof).
+  return (manifest.requiresSecurity ?? []).filter(name => !securityCapabilities(env, true).includes(name));
+}
+
 function isPluginManifest(value: unknown): value is PluginManifest {
   if (!isRecord(value)) return false;
   if (typeof value.id !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(value.id)) return false;
@@ -187,10 +227,17 @@ function isPluginManifest(value: unknown): value is PluginManifest {
   if (typeof value.version !== 'string' || !value.version.trim() || value.version.length > 100) return false;
   if (value.protocolVersion !== undefined
     && !(Number.isSafeInteger(value.protocolVersion) && Number(value.protocolVersion) >= 1)) return false;
+  if (typeof value.trustLevel !== 'string') return false;
+  const required = value.requiresSecurity;
+  if (required !== undefined && (!Array.isArray(required) || new Set(required).size !== required.length
+    || !required.every(name => typeof name === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(name)))) return false;
   for (const key of ['trustLevel', 'trust_level']) {
     if (value[key] !== undefined && !['server-only', 'sandboxed-ui', 'trusted-ui'].includes(String(value[key]))) return false;
   }
   if (value.i18n !== undefined && typeof value.i18n !== 'boolean') return false;
+  if (value.uuids !== undefined && typeof value.uuids !== 'boolean') return false;
+  if (value.pageRevisions !== undefined && typeof value.pageRevisions !== 'boolean') return false;
+  if (value.staleRevisionErrors !== undefined && typeof value.staleRevisionErrors !== 'boolean') return false;
   if (value.capabilities !== undefined && (!Array.isArray(value.capabilities)
     || !value.capabilities.every(key => typeof key === 'string'))) return false;
   if (value.autoTenant !== undefined && typeof value.autoTenant !== 'boolean') return false;
@@ -235,7 +282,7 @@ function isPluginManifest(value: unknown): value is PluginManifest {
     for (const key of ['blueprint', 'blocks', 'blockLists', 'publishLect', 'taxonomies', 'taxonomyLists']) {
       if (contentTypes[key] !== undefined && !isRecord(contentTypes[key])) return false;
     }
-    for (const key of ['readTypes', 'writeTypes']) {
+    for (const key of ['readTypes', 'writeTypes', 'submissionTypes']) {
       if (contentTypes[key] !== undefined && !Array.isArray(contentTypes[key])) return false;
     }
     try { parseSensitiveFields(contentTypes.sensitiveFields); } catch { return false; }
@@ -347,7 +394,7 @@ async function resolveManifests(env: Env): Promise<{
 }> {
   const { records, identities } = await activePluginState(env);
   const loaded = await Promise.all(
-    records.map(async (record) => ({ record, manifest: await loadManifest(record.url, fetcherForUrl(record.url)) })),
+    records.map(async (record) => ({ record, manifest: await loadManifest(env, record.url, fetcherForUrl(record.url)) })),
   );
   return {
     entries: loaded.filter((entry): entry is { record: PluginRecord; manifest: PluginManifest } => entry.manifest !== null),
@@ -376,7 +423,8 @@ export async function getPlugins(env: Env): Promise<Array<ResolvedPlugin & {
     const owned = new Set(Object.keys(blueprint));
     let trustedUi = false;
     try { trustedUi = JSON.parse(record.config || '{}').cmsTrustedUi === true; } catch { /* isolated by default */ }
-    const requestedTrust = manifest.trustLevel ?? manifest.trust_level ?? 'trusted-ui';
+    const requestedTrust = manifest.trustLevel ?? manifest.trust_level ?? 'sandboxed-ui';
+    trustedUi = trustedUi && requestedTrust === 'trusted-ui';
     const effective: PluginManifest = {
       ...manifest,
       trustLevel: requestedTrust === 'server-only' ? 'server-only' : trustedUi ? requestedTrust : 'sandboxed-ui',
@@ -388,6 +436,7 @@ export async function getPlugins(env: Env): Promise<Array<ResolvedPlugin & {
       contentTypes: manifest.contentTypes ? {
         ...manifest.contentTypes,
         blueprint,
+        submissionTypes: (manifest.contentTypes.submissionTypes ?? []).filter((type) => owned.has(type)),
         publishLect: Object.fromEntries(Object.entries(manifest.contentTypes.publishLect ?? {}).filter(([type]) => owned.has(type))),
         sensitiveFields: Object.fromEntries(Object.entries(manifest.contentTypes.sensitiveFields ?? {}).filter(([type]) => owned.has(type))),
       } : undefined,

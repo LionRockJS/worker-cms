@@ -136,6 +136,7 @@ CREATE TABLE IF NOT EXISTS tags(
     parent_tag INTEGER REFERENCES tags(id) ON DELETE SET NULL,
     lect TEXT
     -- W4b R5: last_operation_id TEXT is added by migrations/0016_external_operations.sql; see pages.
+    -- parent_uuid TEXT is added by migrations/0025_parent_uuid.sql; see pages.
 );
 
 -- 6. Pages (the draft/working copy)
@@ -184,6 +185,8 @@ CREATE TABLE IF NOT EXISTS pages(
     -- column idempotently, so it lives only in the numbered migration). It names
     -- the external operation that last wrote this row's content into this
     -- database from outside it; local edits never set it. Same in both databases.
+    -- parent_uuid TEXT (uuid of the parent, valid outside this database) is added
+    -- the same way, by migrations/0025_parent_uuid.sql with the triggers that keep it.
 );
 
 -- 7. Page Versions – supports version browsing and snapshots
@@ -255,7 +258,7 @@ CREATE TABLE IF NOT EXISTS audit_events (
     event_id TEXT NOT NULL UNIQUE,           -- uuid; the same id in D1, the archive and any SIEM
     occurred_at TEXT NOT NULL,               -- ISO-8601 UTC with ms, set in code, never CURRENT_TIMESTAMP
     event_class TEXT NOT NULL,               -- 'auth' | 'read' | 'mutation' | 'export' | 'admin'
-    data_class TEXT NOT NULL DEFAULT 'none', -- 'none' | 'pii' | 'phi'; set once containers are classified
+    data_class TEXT NOT NULL DEFAULT 'none', -- 'none' | 'pii' | 'confidential' | 'spi' | 'phi'; set once containers are classified
     retention_class TEXT NOT NULL,           -- what the retention sweep goes by
     action TEXT NOT NULL,                    -- e.g. 'page.create', 'auth.login', 'media.upload'
     outcome TEXT NOT NULL DEFAULT 'success', -- 'success' | 'denied' | 'error'
@@ -295,8 +298,9 @@ CREATE TABLE IF NOT EXISTS data_classes (
     container_kind TEXT NOT NULL,
     -- the page type slug, R2 key prefix, contributor id or table name
     container_key TEXT NOT NULL,
-    -- 'pii' | 'phi'. 'phi' additionally makes a failed audit write fail the
-    -- request, so ePHI is never served without a record of who received it.
+    -- 'pii' | 'confidential' | 'spi' | 'phi', strictest last. 'spi' and 'phi'
+    -- additionally make a failed audit write fail the request, so neither is
+    -- served without a record of who received it.
     class TEXT NOT NULL,
     note TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -490,15 +494,16 @@ END;
 
 -- Sensitivity is monotonic until a governed declassification workflow exists.
 -- No foreign key: floors survive deletion, trashing and restoration of a UUID.
+-- Levels: pii 10, confidential 20, spi 30, phi 40 (classification/model.ts).
 CREATE TABLE IF NOT EXISTS data_class_floors (
   container_kind TEXT NOT NULL,
   container_key TEXT NOT NULL,
-  level INTEGER NOT NULL CHECK(level IN (1, 2)),
+  level INTEGER NOT NULL CHECK(level IN (10, 20, 30, 40)),
   PRIMARY KEY(container_kind, container_key)
 );
 CREATE TABLE IF NOT EXISTS page_sensitivity_floors (
   uuid TEXT PRIMARY KEY NOT NULL,
-  level INTEGER NOT NULL CHECK(level IN (1, 2))
+  level INTEGER NOT NULL CHECK(level IN (10, 20, 30, 40))
 );
 
 -- Per-page data keys for sealed lect fields (src/core/compliance/field-crypto).
@@ -536,20 +541,20 @@ JOIN pages p ON p.id = pt.page_id JOIN tags t ON t.id = pt.tag_id
 JOIN data_class_floors f ON f.container_kind = 'taxonomy' AND f.container_key = COALESCE(t.taxonomy_slug, 'default');
 
 CREATE TRIGGER IF NOT EXISTS sensitivity_class_insert AFTER INSERT ON data_classes
-WHEN NEW.class IN ('pii', 'phi') AND NEW.container_kind IN ('page_type', 'taxonomy', 'media_prefix', 'plugin', 'table')
+WHEN NEW.class IN ('pii', 'confidential', 'spi', 'phi') AND NEW.container_kind IN ('page_type', 'taxonomy', 'media_prefix', 'plugin', 'table')
 AND length(trim(NEW.container_key)) > 0
 BEGIN
   INSERT INTO data_class_floors (container_kind, container_key, level)
-  VALUES (NEW.container_kind, NEW.container_key, CASE NEW.class WHEN 'phi' THEN 2 ELSE 1 END)
+  VALUES (NEW.container_kind, NEW.container_key, CASE NEW.class WHEN 'phi' THEN 40 WHEN 'spi' THEN 30 WHEN 'confidential' THEN 20 ELSE 10 END)
   ON CONFLICT(container_kind, container_key) DO UPDATE SET level = MAX(data_class_floors.level, excluded.level);
 END;
 
 CREATE TRIGGER IF NOT EXISTS sensitivity_class_update AFTER UPDATE ON data_classes
-WHEN NEW.class IN ('pii', 'phi') AND NEW.container_kind IN ('page_type', 'taxonomy', 'media_prefix', 'plugin', 'table')
+WHEN NEW.class IN ('pii', 'confidential', 'spi', 'phi') AND NEW.container_kind IN ('page_type', 'taxonomy', 'media_prefix', 'plugin', 'table')
 AND length(trim(NEW.container_key)) > 0
 BEGIN
   INSERT INTO data_class_floors (container_kind, container_key, level)
-  VALUES (NEW.container_kind, NEW.container_key, CASE NEW.class WHEN 'phi' THEN 2 ELSE 1 END)
+  VALUES (NEW.container_kind, NEW.container_key, CASE NEW.class WHEN 'phi' THEN 40 WHEN 'spi' THEN 30 WHEN 'confidential' THEN 20 ELSE 10 END)
   ON CONFLICT(container_kind, container_key) DO UPDATE SET level = MAX(data_class_floors.level, excluded.level);
 END;
 
@@ -623,8 +628,8 @@ BEGIN
 END;
 
 INSERT INTO data_class_floors (container_kind, container_key, level)
-SELECT container_kind, container_key, CASE class WHEN 'phi' THEN 2 ELSE 1 END FROM data_classes
-WHERE class IN ('pii', 'phi') AND container_kind IN ('page_type', 'taxonomy', 'media_prefix', 'plugin', 'table')
+SELECT container_kind, container_key, CASE class WHEN 'phi' THEN 40 WHEN 'spi' THEN 30 WHEN 'confidential' THEN 20 ELSE 10 END FROM data_classes
+WHERE class IN ('pii', 'confidential', 'spi', 'phi') AND container_kind IN ('page_type', 'taxonomy', 'media_prefix', 'plugin', 'table')
 AND length(trim(container_key)) > 0
 ON CONFLICT(container_kind, container_key) DO UPDATE SET level = MAX(data_class_floors.level, excluded.level);
 INSERT INTO page_sensitivity_floors (uuid, level)

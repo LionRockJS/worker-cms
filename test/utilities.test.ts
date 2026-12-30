@@ -26,11 +26,7 @@ describe('lect utilities', () => {
     expect(getLectLocalizedValue(lect, 'link__label', 'en')).toBe('');
     expect(getLectLocalizedValue(lect, 'link__url', 'en')).toBe('');
     expect(getLectPointer(lect, 'parent')).toBe('');
-    expect(getLectItems(lect, 'items')[0]).toEqual({
-      _weight: 0,
-      kind: '',
-      name: { en: '' },
-    });
+    expect(getLectItems(lect, 'items')).toEqual([]);
   });
 
   it('coerces a localized value to text when read as a scalar field (blueprint drift)', () => {
@@ -39,7 +35,7 @@ describe('lect utilities', () => {
     expect(getLectScalar({ name: {} } as never, 'name')).toBe('');
   });
 
-  it('maps form field names into nested lect paths, items, pointers, and blocks', () => {
+  it('maps form field names into lect fields, items, pointers, and blocks', () => {
     const lect = postToLect({
       '@published': 'true',
       '*parent': '42',
@@ -57,7 +53,7 @@ describe('lect utilities', () => {
       published: 'true',
       _pointers: { parent: '42' },
       title: { en: 'Hello', 'zh-hant': '你好' },
-      link: { url: { en: '/hello' } },
+      link__url: { en: '/hello' },
       items: [{
         kind: 'primary',
         name: { en: 'First item' },

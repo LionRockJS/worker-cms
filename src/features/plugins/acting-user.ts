@@ -12,15 +12,16 @@
 // request, the session; it lasts ACTING_TOKEN_TTL_SECONDS. Only the host holds
 // the key (derived from JWT_SECRET), so a plugin cannot mint one for someone
 // else. A presented token that fails verification, or a header naming a
-// different user, rejects the request. Without a token the legacy header still
-// counts for attribution, recorded as unverified, until
-// PLUGIN_ACTING_USER_STRICT is "true". It never makes that user pay.
+// different user, rejects the request. A legacy assertion can count for unverified
+// attribution only when PLUGIN_ACTING_USER_STRICT is explicitly false.
+// It never makes that user pay.
 //
 // A member of a family (`profiles`) login account is only ever named by a
 // token: a bare header naming one is refused. Such a call sees and writes only
 // the pages the member's own page access allows (pluginPageFilter), except
 // for shared Enterprise Form definitions managed by a verified site admin.
 
+import { abortIf } from '../../core/db/transaction-guard';
 import type { AppContext } from '../../core/http/context';
 import type { Env } from '../../types';
 import { timingSafeEqualStr } from '../../core/http/crypto';
@@ -101,15 +102,29 @@ export async function verifyActingToken(
   if (exp <= Math.floor(now / 1000) || !env.JWT_SECRET) return null;
   const expected = await signature(env.JWT_SECRET, { ...binding, userId, sid }, exp);
   if (!timingSafeEqualStr(mac, expected)) return null;
-  const live = await env.DB.prepare(
-    `SELECT 1 AS ok FROM users u WHERE u.id = ? AND u.disabled_at IS NULL AND ${accountAllowsSessionSql('u')}
-       AND (? IS NULL OR EXISTS (SELECT 1 FROM sessions s WHERE s.id = ? AND s.user_id = u.id))`,
-  ).bind(userId, sid, sid).first<{ ok: number }>();
+  const live = await env.DB.prepare(liveActorSql()).bind(userId, sid, sid).first<{ ok: number }>();
   return live ? userId : null;
 }
 
+function liveActorSql() {
+  return `SELECT 1 AS ok FROM users u WHERE u.id = ? AND u.disabled_at IS NULL AND ${accountAllowsSessionSql('u')}
+    AND (? IS NULL OR EXISTS (SELECT 1 FROM sessions s WHERE s.id = ? AND s.user_id = u.id
+      AND s.expires_at > CURRENT_TIMESTAMP AND s.created_at > datetime('now', '-30 days')))`;
+}
+
+// Recheck the same authenticated identity in the transaction that writes
+// the record. A session can expire or be revoked after request validation.
+export function actingTokenGuards(c: AppContext) {
+  const actor = c.get('actingUser');
+  if (!actor?.verified) return [];
+  const [, , sid, exp] = c.req.header('x-acting-user-token')!.split('.');
+  const session = sid === '-' ? null : sid;
+  return [abortIf(c.env, `? <= unixepoch() OR NOT EXISTS (${liveActorSql()})`,
+    [Number(exp), actor.id, session, session])];
+}
+
 function strict(env: Env): boolean {
-  return (env.PLUGIN_ACTING_USER_STRICT ?? '').trim().toLowerCase() === 'true';
+  return (env.PLUGIN_ACTING_USER_STRICT ?? '').trim().toLowerCase() !== 'false';
 }
 
 function assertedUserId(c: AppContext): number | null {
@@ -123,7 +138,13 @@ function assertedUserId(c: AppContext): number | null {
  * legacy header contradicts it.
  */
 export async function resolveActingUser(c: AppContext, pluginId: string, tenantId: string): Promise<Response | null> {
-  if (c.get('actingUser') !== undefined) return null;
+  if (c.req.raw.headers.has('x-cms-service-token')) {
+    if (c.req.raw.headers.has('x-acting-user-token') || c.req.raw.headers.has('x-acting-user-id')) {
+      return c.json({ error: 'acting_context_conflict' }, 400);
+    }
+    // Service jobs must go through authorizeService and never become users.
+    return c.json({ error: 'invalid_service_token' }, 401);
+  }
   const token = (c.req.header('x-acting-user-token') ?? '').trim();
   if (token) {
     const id = await verifyActingToken(c.env, token, { tenantId, pluginId });
@@ -133,9 +154,9 @@ export async function resolveActingUser(c: AppContext, pluginId: string, tenantI
     c.set('actingUser', { id, verified: true, session: token.split('.')[2] !== '-', member: await isFamilyMember(c.env, id) });
     return null;
   }
-  const asserted = strict(c.env) ? null : assertedUserId(c);
+  const asserted = assertedUserId(c);
   if (asserted !== null && await isFamilyMember(c.env, asserted)) return c.json({ error: 'acting_token_required' }, 401);
-  c.set('actingUser', asserted === null ? null : { id: asserted, verified: false });
+  c.set('actingUser', strict(c.env) || asserted === null ? null : { id: asserted, verified: false });
   return null;
 }
 

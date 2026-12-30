@@ -69,9 +69,9 @@ export function blueprintToLect(
       continue;
     }
 
-    for (const [name, definitions] of Object.entries(entry)) {
+    for (const name of Object.keys(entry)) {
       if (!isSafeObjectKey(name)) continue;
-      lect[name] = [blueprintItemToLect(definitions, defaultLanguage)];
+      lect[name] = [];
     }
   }
 
@@ -86,7 +86,7 @@ export function blockToLect(
   const lect = blueprintToLect(blockType, blocks, defaultLanguage);
   lect._type = blockType;
   lect._name = '';
-  lect._id = Date.now().toString(36);
+  lect._id = crypto.randomUUID();
   lect._weight = 0;
   return lect;
 }
@@ -138,7 +138,9 @@ function getItemProps(name: string, definitions: BlueprintEntry[]): ItemProps {
   };
 }
 
-function blueprintItemToLect(definitions: BlueprintEntry[], defaultLanguage: string): LectItem {
+export function newBlueprintItem(blueprint: BlueprintEntry[], name: string, defaultLanguage: string): LectItem {
+  const group = blueprint.find(entry => typeof entry !== 'string' && Object.hasOwn(entry, name));
+  const definitions = group && typeof group !== 'string' ? group[name] : [];
   const item = defaultLectItem();
   item._weight = 0;
 
@@ -150,9 +152,9 @@ function blueprintItemToLect(definitions: BlueprintEntry[], defaultLanguage: str
       continue;
     }
 
-    for (const [nestedName, nestedDefinitions] of Object.entries(definition)) {
+    for (const nestedName of Object.keys(definition)) {
       if (!isSafeObjectKey(nestedName)) continue;
-      item[nestedName] = [blueprintItemToLect(nestedDefinitions, defaultLanguage)];
+      item[nestedName] = [];
     }
   }
 

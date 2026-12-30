@@ -151,6 +151,11 @@ it from `wrangler d1 migrations apply`, because it has already recorded
 deploying code that needs it. The code fails closed (sign-in included) on a
 missing table or column.
 
+`0027_data_class_levels.sql` makes room for the `confidential` and `spi` data
+classes. Deploy right after applying it: on a site with classified content, the
+old code refuses classified reads, publishing and public media until then. See
+[Upgrade to four classes](docs/audit/runbooks/sensitivity-floors.md#upgrade-to-four-classes).
+
 `npm run check:schema -- -c <wrangler config>` reads each database's schema
 (one read-only query, no rows) and lists what is missing compared with this
 clone's baseline; add `--local` for the local databases, where `-c` defaults
@@ -209,6 +214,11 @@ The editor limits the entire multipart request to the per-file limit plus
 7 MiB. If you raise the limit, check the proxy and hosting limits too.
 The sample nginx config sets `client_max_body_size 30m`. For a 50 MiB file
 limit, use `57m` to allow the full editor request.
+
+A settings import applies **25 changes per request** by default, and the page
+sends requests until none are left. Set `MAX_IMPORT_CHANGES` in the same places
+to change that: lower it if imports reach the Cloudflare Worker limits, or raise
+it on a self-hosted CMS. Missing or invalid values fall back to 25.
 
 This `/admin/upload` endpoint is the signed-in editor workflow: it validates
 browser image uploads and records `media_files` metadata. Plugin Workers use
@@ -1294,8 +1304,8 @@ GET /__cms/audit/events?page_id=123&limit=50&before=<seq>
 - `detail` is up to 20 flat scalars (text up to 200 characters). A value that
   looks like an email is refused (`detail_contains_email`): the trail never
   holds one. Name a no-login link by a hash of its token instead.
-- A classified page keeps its class's retention, and `phi` fails closed (503:
-  serve nothing). An unclassified page still records, under the
+- A classified page keeps its class's retention, and `spi` and `phi` fail
+  closed (503: serve nothing). An unclassified page still records, under the
   `plugin_access` retention class (365 days in D1).
 - Reading returns only the calling plugin's own events on that page and is
   recorded as `audit.read`. `actor_user_id` is included when available.
@@ -1809,10 +1819,10 @@ deletion remove the page from every target the same way. See
 [Publish targets](#publish-targets).
 
 The default `d1` target upserts the snapshot into `PUBLISHED_DB.pages` by
-`uuid`, preserving the draft page's numeric `id`, and replaces its `page_tags`
-links; un-publish deletes both. The same write also upserts the tags that page
-uses into `PUBLISHED_DB.tags`, under the CMS's own tag ids — a published
-`page_tags.tag_id` only resolves because both databases agree on the id. Tag
+`uuid` and replaces its `page_tags` links; un-publish deletes both. The same
+write also upserts the tags that page uses into `PUBLISHED_DB.tags`, by `uuid`
+too. The published database gives its rows ids of their own: an id is never the
+one of the draft, and must not be carried from one database to the other. Tag
 edits push on their own too, so a rename reaches readers without republishing
 every page that carries the tag, and a tag delete removes the catalogue row
 along with its links.

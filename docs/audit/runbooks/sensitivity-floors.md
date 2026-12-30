@@ -2,9 +2,22 @@
 
 The host retains the highest observed classification until it is declassified. Removing an active policy row, a tag association or a record does not erase its protection; only a declassification lowers it (see below). This is containment for COV-10, not an approval to enable regulated writes or a general declassification workflow.
 
+## Classes
+
+From loosest to strictest. A page under several classes gets only the strictest, so each class is at least as strict as the one before it. The rules live in one table, `CLASS_RULES` in [`model.ts`](../../../src/core/compliance/classification/model.ts).
+
+| Class | For | Level | Read audit | Publication and public files | Live sync |
+|---|---|---|---|---|---|
+| `pii` | Personal data: names, contact details | 10 | Recorded | Allowed. Declared fields are removed or encrypted | Yes |
+| `confidential` | Business content not for the public: contracts, prices, drafts | 20 | Recorded | Refused | Yes |
+| `spi` | Sensitive personal data: identity documents, religion, bank accounts | 30 | Must be stored first, or the read is refused | Refused | No |
+| `phi` | Health data | 40 | Must be stored first, or the read is refused | Refused | No |
+
+An administrator who marks a page type `confidential` therefore stops its publication. Pages already published stay public until they are unpublished.
+
 ## Implementation
 
-- `data_class_floors` retains each container's highest assigned level: 1 = PII, 2 = PHI. Policy resolution validates both active rows and floors, deduplicates container keys and takes the higher level. A narrower media prefix cannot lower a broader retained PHI boundary.
+- `data_class_floors` retains each container's highest assigned level. Policy resolution validates both active rows and floors, deduplicates container keys and takes the higher level. A narrower media prefix cannot lower a broader retained boundary.
 - `page_sensitivity_floors` retains the highest derived level by UUID, without a foreign key that would erase it on deletion. Core SQL triggers capture page types, tag associations, classification assignments and UUID changes in the statement that changes the source. Feature-owned trash triggers do the same for trash-only content. Core never depends on optional trash tables.
 - Retyping a protected page into a lower-class type, or moving a classified tag into a lower-class taxonomy, is refused by SQL triggers. Taxonomy renames retain classification under the new slug. Policy removal/reduction is refused by the admin API; stale/lower direct policy writes still cannot override the retained floor.
 - The classification screen shows retained policy-only entries and effective classes. Their reads use the existing classification-policy audit boundary and preserve any stricter policy on the floor metadata itself.
@@ -14,6 +27,15 @@ The host retains the highest observed classification until it is declassified. R
 - Inline clones copy the source floor in the same D1 batch as the new page/version. Manual published pulls pin the actual audited source class in the copy batch. Ingestion pins observed published-source UUIDs before materializing them, including classifications from a different published tag catalogue. Same-UUID trash/restore and purge retain the existing floor.
 
 Floor metadata contains identities and levels, not document bodies. It remains private operational data. New read evidence uses existing bounded manifests and actor attribution. Mutation receipts and audit/business atomicity remain W4b; classification preservation does not replace them.
+
+## Upgrade to four classes
+
+Until December 2026 there were two classes, stored as levels 1 (PII) and 2 (PHI). `0027_data_class_levels.sql` converts them to 10 and 40, and `0028_enable_trash_data_class_levels.sql` does the trash half.
+
+1. Apply the migrations, then deploy straight away. Until the new code runs, the old code reads the new levels as invalid: with any container classified, it refuses classified reads, publication and public media. Without one, nothing changes.
+2. A site that turned the trash feature off but still has the trash tables does not receive `0028`. Apply `migrations/feature-enables/0028_enable_trash_data_class_levels.sql` by hand, or classification refuses to resolve.
+3. Do not roll the code back past this change without converting the levels back: the old code refuses, it does not fall open.
+4. Update plugins last. A host without `spi` refuses a manifest that declares it.
 
 ## Existing deployment upgrade
 

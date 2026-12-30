@@ -1,14 +1,18 @@
+import { identifyDraftItems } from '../../core/pages/lect/storage';
 import { retainMaskedContacts } from '../../core/render/privacy';
+import { canonicalLect } from '../../core/pages/lect/groups';
 import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
+import { resolveCmsConfig } from '../../core/content-types/content-config';
 import { PAGE, TAG, APPROVAL, FLOOR, LINK } from './page-evidence-columns';
 import { pluginPageFilter } from './acting-user';
+import { userTypes } from './service-grant';
 import type { AppContext } from '../../core/http/context';
 import type { Page } from '../../types';
 import type { PluginAuth } from './api/types';
 import { cmsConfig } from '../../cms-config';
 import { ServiceMutationUnavailableError } from '../../core/compliance/audit/receipts';
 import { resolveDataClasses } from '../../core/compliance/classification/resolve';
-import { classFor, strongestClass } from '../../core/compliance/classification/model';
+import { classAtLevel, classFor, classLevel, isClassLevel, strongestClass } from '../../core/compliance/classification/model';
 import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import { snapshot, guard, resultGuard, fingerprint, json, type Row } from '../../core/db/bounded-mutation';
 import { abortIf } from '../../core/db/transaction-guard';
@@ -27,7 +31,7 @@ const HISTORY = ['id','uuid','created_at','updated_at','page_id','action'];
 const brand = Symbol('plugin-page-mutation-authority');
 /** Capture before reading the body. Blueprint declarations and wildcard
  * delegation remain requests: current exact write approvals are required. */
-export async function capturePluginPageMutationAuthority(c: AppContext, auth: PluginAuth, purpose: 'create'|'update'|'duplicate'|'delete'|'tag-ensure'|'taxonomy-ensure'|'submission-ingest' = 'update') {
+export async function capturePluginPageMutationAuthority(c: AppContext, auth: PluginAuth, purpose: 'create'|'update'|'duplicate'|'delete'|'tag-ensure'|'taxonomy-ensure'|'publish'|'unpublish'|'submission-ingest' = 'update') {
   try {
     const registration = requirePluginRegistration(auth);
     // A supported lifecycle writer can remove/re-create an identical pin within
@@ -47,10 +51,12 @@ export async function capturePluginPageMutationAuthority(c: AppContext, auth: Pl
     const writes = new Set(approvals.filter(r => r.access === 'write').map(r => String(r.page_type)));
     if (!auth.plugin.requestedManifest) throw new Error('Missing manifest observation');
     const requested = auth.plugin.requestedManifest.contentTypes;
-    const allowed = new Set(Object.keys(requested?.blueprint ?? {}).filter(type => writes.has(type) && !Object.hasOwn(cmsConfig.blueprint, type)));
-    for (const type of requested?.writeTypes ?? []) if (writes.has(type)) allowed.add(type);
+    const approved = new Set(Object.keys(requested?.blueprint ?? {}).filter(type => writes.has(type) && !Object.hasOwn(cmsConfig.blueprint, type)));
+    for (const type of requested?.writeTypes ?? []) if (writes.has(type)) approved.add(type);
+    const allowed = userTypes(c, 'write', approved);
     if (allowed.size !== auth.allowedTypes.size || [...allowed].some(type => !auth.allowedTypes.has(type))) throw new Error('Page scope changed');
-    const context = requestContext.getStore(); if (context) context.readActor = actor;
+    // What a publication discloses stays attributed to the user it was made for.
+    const context = requestContext.getStore(); if (context && purpose !== 'publish') context.readActor = actor;
     const dataClass = strongestClass(['plugins','plugin_identity_approvals','plugin_page_type_approvals','pages','page_versions','page_tags','tags','taxonomies','page_sensitivity_floors','audit_events',...(purpose==='taxonomy-ensure'?['plugin_capability_approvals']:[]),...(purpose==='delete'?['trash_pages','trash_page_versions','trash_page_tags']:[])].map(table => classFor(policy, 'table', table)).concat(classFor(policy, 'plugin', auth.pluginId)));
     await auditBackgroundReads(c.env, ['plugins','plugin_identity_approvals','plugin_page_type_approvals','audit_events'].map(table => ({ action: `plugin.page-${purpose}-authority-read`, kind: 'table' as const, key: table, targetType: table === 'audit_events' ? 'plugin_registry_journal' : table, ids: table === 'plugin_page_type_approvals' ? approvals.map(row => String(row.id)) : [table === 'audit_events' ? registration.uuid : String(registration.id)], count: table === 'plugin_page_type_approvals' ? approvals.length : 1, minimumClass: dataClass === 'none' ? undefined : dataClass })), actor);
     if (taxonomyGrant) await auditBackgroundReads(c.env, [{ action: 'plugin.capability-read', kind: 'table',
@@ -85,7 +91,7 @@ export async function readPluginPageUpdateSources(c: AppContext, authority: Auth
   const mutation = await beginServiceAuditedMutation(c, {
     classify: [],
     snapshot: {
-      pages: { table: 'pages', fields: PAGE, where, args, read: null },
+      pages: { table: 'pages', fields: [...PAGE, 'parent_uuid'], where, args, read: null },
       links: { table: 'page_tags', fields: LINK, where: selected, args, read: null },
       versions: { table: 'page_versions', fields: HISTORY, where: selected, args, read: null },
       tags: { table: 'tags', fields: TAG, where: `id IN (SELECT tag_id FROM page_tags WHERE ${selected})`, args, read: null },
@@ -96,9 +102,9 @@ export async function readPluginPageUpdateSources(c: AppContext, authority: Auth
   try {
     const { links, versions, tags, floors } = mutation.rows;
     const pages = mutation.rows.pages as unknown as Page[];
-    if (floors.some(row => row.level !== 1 && row.level !== 2)) throw new Error('Invalid page floor');
+    if (floors.some(row => !isClassLevel(row.level))) throw new Error('Invalid page floor');
     const classification = (page: Page, extraTags: Row[] = []) => strongestClass([authority.dataClass, classFor(authority.policy, 'page_type', page.page_type ?? 'default'),
-      floors.find(row => row.uuid === page.uuid)?.level === 2 ? 'phi' : floors.find(row => row.uuid === page.uuid)?.level === 1 ? 'pii' : undefined,
+      classAtLevel(floors.find(row => row.uuid === page.uuid)?.level as number | undefined),
       ...[...tags.filter(tag => links.some(link => link.page_id === page.id && link.tag_id === tag.id)), ...extraTags].map(tag => classFor(authority.policy, 'taxonomy', String(tag.taxonomy_slug ?? 'default')))]);
     await auditBackgroundReads(c.env, pages.map(page => {
       const dataClass = classification(page);
@@ -109,7 +115,7 @@ export async function readPluginPageUpdateSources(c: AppContext, authority: Auth
         minimumClass: dataClass === 'none' ? undefined : dataClass,
       };
     }), authority.actor, { policy: authority.policy });
-    return { authority, mutation, pages, links, versions, tags, floors, args, selected, classification };
+    return { authority, mutation, pages, links, versions, tags, floors, args, where, selected, classification };
   } catch { return unavailable(c, authority?.actor); }
 }
 type Sources = Awaited<ReturnType<typeof readPluginPageUpdateSources>>;
@@ -120,7 +126,9 @@ export interface PluginPageUpdateDenial { page: Page; reason: 'forbidden_page_ty
 async function sealUpdates(c: AppContext, changes: PluginPageUpdate[]): Promise<void> {
   if (!changes.length) return;
   for (const { next, before } of changes) {
-    if (next.lect?.includes('***')) next.lect = stringifyLect(retainMaskedContacts(safeParseLect(next.lect), safeParseLect(before.lect)));
+    if (!next.lect?.includes('***')) continue;
+    const stored = canonicalLect(await resolveCmsConfig(c.env), before.page_type ?? 'default', safeParseLect(before.lect));
+    next.lect = stringifyLect(retainMaskedContacts(safeParseLect(next.lect), stored));
   }
   const fields = await LectFieldCrypto.forEnv(c.env);
   if (!changes.some(change => fields.declaration(change.next.page_type))) return;
@@ -134,6 +142,9 @@ async function sealUpdates(c: AppContext, changes: PluginPageUpdate[]): Promise<
 export async function commitPluginPageUpdates(c: AppContext, source: Sources, changes: PluginPageUpdate[], denied: PluginPageUpdateDenial[] = []): Promise<Page[]> {
   const { authority, mutation } = source;
   await sealUpdates(c, changes);
+  for (const { next } of changes) {
+    if (next.lect) next.lect = identifyDraftItems(next.lect, next.page_type ?? 'default');
+  }
   const saved = await mutation.commit(async (_rows, tools) => {
     const changeIds = changes.map(change => change.before.id);
     const resultIds = [...changeIds, ...denied.map(row => row.page.id)];
@@ -256,7 +267,7 @@ export async function commitPluginPageUpdates(c: AppContext, source: Sources, ch
     return {
       groups,
       expect: since => [
-        resultGuard(c, 'pages', PAGE, finalPages, since, 'id IN (SELECT value FROM json_each(?))', source.args),
+        resultGuard(c, 'pages', PAGE, finalPages, since, source.where, source.args),
         resultGuard(c, 'page_tags', LINK.filter(field => field !== 'id'), expectedLinks, since, source.selected, source.args),
         abortIf(c.env, "EXISTS(SELECT 1 FROM page_tags WHERE page_id IN (SELECT value FROM json_each(?)) AND (typeof(id)<>'integer' OR id<1 OR id>9007199254740991))", source.args),
         abortIf(c.env, `(SELECT COUNT(*) FROM page_versions WHERE ${source.selected})<>?
@@ -275,7 +286,7 @@ export async function commitPluginPageUpdates(c: AppContext, source: Sources, ch
           const classes = [classFor(tools.policy, 'page_type', page.page_type ?? 'default'),
             ...[...source.tags, ...extraTags].filter(tag => targets.includes(Number(tag.id)))
               .map(tag => classFor(tools.policy, 'taxonomy', String(tag.taxonomy_slug ?? 'default')))];
-          const expected = change ? Math.max(retained, classes.includes('phi') ? 2 : classes.includes('pii') ? 1 : 0) : retained;
+          const expected = change ? Math.max(retained, classLevel(strongestClass(classes))) : retained;
           return abortIf(c.env, 'COALESCE((SELECT level FROM page_sensitivity_floors WHERE uuid=?),0)<>?', [page.uuid, expected]);
         }),
         abortIf(c.env, `EXISTS(SELECT 1 FROM json_each(?) e WHERE NOT EXISTS(

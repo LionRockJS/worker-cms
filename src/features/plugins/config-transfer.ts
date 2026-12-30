@@ -25,7 +25,7 @@ function configObject(raw: string | null | undefined): Record<string, unknown> {
 
 async function portableConfig(c: AppContext, url: string, config: Record<string, unknown>, rowId?: number) {
   if (!Object.keys(config).some(key => !LOCAL_KEYS.has(key)) || normalizeUrl(url)[1]) return {};
-  const manifest = await transferManifest(url);
+  const manifest = await transferManifest(c.env, url);
   const fields = manifest?.portableConfigFields;
   if (!manifest || !Array.isArray(fields) || !fields.every(key => typeof key === 'string')) return {};
   const pin = rowId === undefined ? null : await getIdentityForRow(c.env.DB, rowId);

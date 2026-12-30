@@ -5,6 +5,7 @@
 // ============================================================
 
 import type { LivePageSnapshot, PublishAdapter, PublishContext, PublishSnapshot, PublishedTag } from '../../contracts/publish';
+import { abortIf } from '../../core/db/transaction-guard';
 import { nextIdSql } from '../../core/db/snapshot-id';
 
 /** Internal projections only: capture taxonomy provenance with the source row,
@@ -16,7 +17,9 @@ export async function readD1PageSource<T extends { uuid: string; page_type?: str
     identity: 'p.uuid, p.page_type',
     schedule: 'p.uuid, p.page_type, p.start, p.end, p.timezone',
     live: 'p.uuid, p.page_type, p.lect, p.weight, p.start, p.end, p.timezone',
-    submission: 'p.uuid, p.created_at, p.name, p.slug, p.weight, p.start, p.end, p.timezone, p.page_type, p.lect, p.page_id',
+    // A site may leave parent_uuid out; page_id is an id of this same database.
+    submission: `p.uuid, p.created_at, p.name, p.slug, p.weight, p.start, p.end, p.timezone, p.page_type, p.lect, p.page_id,
+      COALESCE(p.parent_uuid, (SELECT parent.uuid FROM pages parent WHERE parent.id = p.page_id)) AS parent_uuid`,
     full: 'p.*',
   }[projection];
   const result = await db.prepare(`SELECT ${columns},
@@ -34,57 +37,62 @@ export async function readD1PageSource<T extends { uuid: string; page_type?: str
   return { rows, provenance };
 }
 
-/** Statements per batched round-trip, under D1's 100-statement cap. A tag
- *  costs two of them (the conflict sweep and the upsert). */
+/** Statements per batched round-trip, under D1's 100-statement cap. */
 const BATCH_CHUNK = 90;
 
-/** Uuids per live-id lookup, under D1's cap on bound parameters. */
-const ID_LOOKUP_CHUNK = 90;
+/** Tags named in one conflict message. */
+const MAX_NAMED_CONFLICTS = 3;
 
-/** Wrapped page keys per page for the published copy, or null when no page
- *  type declares sealed fields (see projection.ts publishedPageKeys). */
-export type PublishedKeySource = (pages: Array<{ uuid: string; page_type: string | null }>) =>
-  Promise<Map<string, Array<{ version: number; wrapped_dek: string }>> | null>;
+/** Another tag in the published database, such as one of another CMS, has the
+ *  slug. Nothing was written. The message is shown to the user. */
+export class TagSlugConflictError extends Error {
+  constructor(conflicts: Array<{ tag: PublishedTag; holder: Pick<PublishedTag, 'uuid' | 'name'> }>) {
+    const more = conflicts.length - MAX_NAMED_CONFLICTS;
+    super(conflicts.slice(0, MAX_NAMED_CONFLICTS).map(({ tag, holder }) =>
+      `the tag "${tag.name}" (${tag.uuid}) has the slug "${tag.slug}", which the published tag "${holder.name}" (${holder.uuid}) already uses`,
+    ).join('; ') + (more > 0 ? `; and ${more} more` : ''));
+  }
+}
 
-export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKeySource): PublishAdapter {
+export function d1Adapter(publishedDb: D1DatabaseClient): PublishAdapter {
   async function liveRows(where: string, params: string[]): Promise<LivePageSnapshot[]> {
     const source = await readD1PageSource<LivePageSnapshot>(publishedDb, 'live', where, params);
     return source.rows.map((row, index) => ({ ...row, taxonomy_slugs: source.provenance[index].taxonomy_slugs }));
   }
 
-  /** The pair of statements that makes one catalogue row match `DB.tags`,
-   *  ids included — a published link is only resolvable if the id agrees. */
-  const catalogueStatements = (tag: PublishedTag, operationId: string | null): D1PreparedStatement[] => [
-    // The whole tag catalogue is CMS-owned — nothing else writes it — so a row
-    // holding this tag's id or slug under a different uuid is a stale mirror,
-    // not someone else's data. Clearing it first keeps the upsert from tripping
-    // the id/slug unique constraints, which ON CONFLICT(uuid) cannot catch.
-    publishedDb.prepare('DELETE FROM tags WHERE (id = ? OR slug = ?) AND uuid <> ?')
-      .bind(tag.id, tag.slug, tag.uuid),
-    publishedDb.prepare(
-      `INSERT INTO tags (id, uuid, name, slug, weight, taxonomy_slug, parent_tag, lect, last_operation_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(uuid) DO UPDATE SET
-         id = excluded.id,
-         name = excluded.name,
-         slug = excluded.slug,
-         weight = excluded.weight,
-         taxonomy_slug = excluded.taxonomy_slug,
-         parent_tag = excluded.parent_tag,
-         lect = excluded.lect,
-         last_operation_id = excluded.last_operation_id`,
-    ).bind(
-      tag.id,
-      tag.uuid,
-      tag.name,
-      tag.slug,
-      tag.weight,
-      tag.taxonomy_slug,
-      tag.parent_tag,
-      tag.lect,
-      operationId,
-    ),
-  ];
+  // Rows are found by uuid. An id is given by this database and stays with its
+  // row, so ids are never taken from the drafts (docs/cms-publish-protocol.md 8.2).
+  const tagStatement = (tag: PublishedTag, operationId: string | null): D1PreparedStatement => publishedDb.prepare(
+    `INSERT INTO tags (id, uuid, name, slug, weight, taxonomy_slug, parent_tag, parent_uuid, lect, last_operation_id)
+     VALUES (${nextIdSql('tags')}, ?, ?, ?, ?, ?, (SELECT id FROM tags WHERE uuid = ?), ?, ?, ?)
+     ON CONFLICT(uuid) DO UPDATE SET
+       name = excluded.name,
+       slug = excluded.slug,
+       weight = excluded.weight,
+       taxonomy_slug = excluded.taxonomy_slug,
+       parent_tag = excluded.parent_tag,
+       parent_uuid = excluded.parent_uuid,
+       lect = excluded.lect,
+       last_operation_id = excluded.last_operation_id`,
+  ).bind(
+    tag.uuid,
+    tag.name,
+    tag.slug,
+    tag.weight,
+    tag.taxonomy_slug,
+    tag.parent_uuid,
+    tag.parent_uuid,
+    tag.lect,
+    operationId,
+  );
+
+  /** Sets the parent id on rows that named one of these as their parent before it was here. */
+  const linkChildren = (table: 'pages' | 'tags', uuids: string[]): D1PreparedStatement => {
+    const parentId = table === 'pages' ? 'page_id' : 'parent_tag';
+    const parent = `(SELECT parent.id FROM ${table} parent WHERE parent.uuid = ${table}.parent_uuid)`;
+    return publishedDb.prepare(`UPDATE ${table} SET ${parentId} = ${parent}
+      WHERE parent_uuid IN (SELECT value FROM json_each(?)) AND ${parentId} IS NOT ${parent}`).bind(JSON.stringify(uuids));
+  };
 
   /** Runs statements in batches, one round-trip per chunk. */
   const runBatched = async (statements: D1PreparedStatement[]): Promise<void> => {
@@ -93,15 +101,13 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
     }
   };
 
-  /** Upserts the live page row, ids included, so a republish under the same
-   *  uuid lands on the same row whatever its previous id was. */
   // The W4b R5 marker is written in the same statement as the content, so a
-  // lookup that finds it knows that operation's content landed.
+  // lookup that finds it knows that operation's content landed. creator and
+  // editors name users of this CMS, so they are not published.
   const pageStatement = (page: PublishSnapshot['page'], operationId: string | null): D1PreparedStatement => publishedDb.prepare(
-    `INSERT INTO pages (id, uuid, name, slug, weight, start, end, timezone, page_type, lect, page_id, creator, editors, last_operation_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO pages (id, uuid, name, slug, weight, start, end, timezone, page_type, lect, page_id, parent_uuid, last_operation_id)
+     VALUES (${nextIdSql('pages')}, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT id FROM pages WHERE uuid = ?), ?, ?)
      ON CONFLICT(uuid) DO UPDATE SET
-       id = excluded.id,
        name = excluded.name,
        slug = excluded.slug,
        weight = excluded.weight,
@@ -111,11 +117,11 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
        page_type = excluded.page_type,
        lect = excluded.lect,
        page_id = excluded.page_id,
-       creator = excluded.creator,
-       editors = excluded.editors,
+       parent_uuid = excluded.parent_uuid,
+       creator = NULL,
+       editors = NULL,
        last_operation_id = excluded.last_operation_id`,
   ).bind(
-    page.id,
     page.uuid,
     page.name,
     page.slug,
@@ -125,21 +131,16 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
     page.timezone,
     page.page_type,
     page.lect,
-    page.page_id,
-    page.creator,
-    page.editors,
+    page.parent_uuid,
+    page.parent_uuid,
     operationId,
   );
 
-  const keyStatements = (uuid: string, rows: Array<{ version: number; wrapped_dek: string }>): D1PreparedStatement[] => [
-    publishedDb.prepare('DELETE FROM published_page_keys WHERE page_uuid = ?').bind(uuid),
-    ...rows.map((row) => publishedDb.prepare('INSERT INTO published_page_keys (page_uuid, version, wrapped_dek) VALUES (?, ?, ?)')
-      .bind(uuid, row.version, row.wrapped_dek)),
-  ];
-
-  const linkStatement = (pageId: number, tag: PublishSnapshot['tags'][number]): D1PreparedStatement => (
-    publishedDb.prepare(`INSERT INTO page_tags (id, uuid, page_id, tag_id, weight) VALUES (${nextIdSql('page_tags')}, ?, ?, ?, ?)`)
-      .bind(tag.uuid, pageId, tag.tag_id, tag.weight)
+  /** Fails, and the page with it, when the tag is not in this database. */
+  const linkStatement = (pageUuid: string, tag: PublishSnapshot['tags'][number]): D1PreparedStatement => (
+    publishedDb.prepare(`INSERT INTO page_tags (id, uuid, page_id, tag_id, weight) VALUES (${nextIdSql('page_tags')}, ?,
+      (SELECT id FROM pages WHERE uuid = ?), (SELECT id FROM tags WHERE uuid = ?), ?)`)
+      .bind(tag.uuid, pageUuid, tag.tag_uuid, tag.weight)
   );
 
   /**
@@ -171,10 +172,33 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
   };
 
   /**
+   * Upserts tags by uuid. A slug that belongs to a tag outside this set stops
+   * it before anything is written. Within the set a slug can move from one tag
+   * to another, so the tag that gives it up lets go of it first.
+   */
+  const writeTags = async (tags: PublishedTag[], operationId: string | null): Promise<void> => {
+    if (!tags.length) return;
+    const bySlug = new Map(tags.map((tag) => [tag.slug, tag]));
+    const uuids = tags.map((tag) => tag.uuid);
+    const { results } = await publishedDb.prepare('SELECT uuid, name, slug FROM tags WHERE slug IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify([...bySlug.keys()])).all<Pick<PublishedTag, 'uuid' | 'name' | 'slug'>>();
+    const taken = results.filter((row) => bySlug.get(row.slug)?.uuid !== row.uuid);
+    const conflicts = taken.filter((row) => !uuids.includes(row.uuid));
+    if (conflicts.length) throw new TagSlugConflictError(conflicts.map((holder) => ({ tag: bySlug.get(holder.slug)!, holder })));
+    await runBatched([
+      ...(taken.length ? [publishedDb.prepare('UPDATE tags SET slug = uuid WHERE uuid IN (SELECT value FROM json_each(?))')
+        .bind(JSON.stringify(taken.map((row) => row.uuid)))] : []),
+      ...tags.map((tag) => tagStatement(tag, operationId)),
+      linkChildren('tags', uuids),
+    ]);
+  };
+
+  /**
    * Writes a whole slice in two phases:
    *
    *   1. the tag catalogue, deduplicated across the slice
-   *   2. per page — clear its existing links, upsert the row, insert the links
+   *   2. per page — clear its existing links, upsert the row, link the pages
+   *      that waited for it as their parent, insert the links
    *
    * Catalogue first means a reader never sees a link whose tag id resolves to
    * nothing, which is the guarantee the per-page path gives. Grouping phase 2
@@ -184,41 +208,43 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
   const writeSlice = async (snapshots: PublishSnapshot[], operationId: string | null): Promise<void> => {
     if (!snapshots.length) return;
 
-    // One read for the whole slice: a live row under this uuid may carry an id
-    // other than the draft's, and its links are keyed by that older id.
-    const uuids = snapshots.map((snapshot) => snapshot.page.uuid);
-    const existingIds = new Map<string, number>();
-    for (let index = 0; index < uuids.length; index += ID_LOOKUP_CHUNK) {
-      const chunk = uuids.slice(index, index + ID_LOOKUP_CHUNK);
-      const { results } = await publishedDb.prepare(
-        `SELECT id, uuid FROM pages WHERE uuid IN (${chunk.map(() => '?').join(',')})`,
-      ).bind(...chunk).all<{ id: number; uuid: string }>();
-      for (const row of results) existingIds.set(row.uuid, row.id);
-    }
-
-    // Pages in one slice routinely share tags; the catalogue pair only has to
-    // run once per tag, not once per page that links it.
+    // Pages in one slice routinely share tags; a tag only has to be written
+    // once, not once per page that links it.
     const catalogue = new Map<string, PublishedTag>();
     for (const { tagCatalogue } of snapshots) {
       for (const tag of tagCatalogue) if (!catalogue.has(tag.uuid)) catalogue.set(tag.uuid, tag);
     }
-    await runGrouped([...catalogue.values()].map((tag) => catalogueStatements(tag, operationId)));
+    await writeTags([...catalogue.values()], operationId);
 
-    // Keys travel with their page, so a page is never live without the keys
-    // its sealed values need, nor left with keys it no longer carries values for.
-    const keys = await pageKeys?.(snapshots.map(({ page }) => ({ uuid: page.uuid, page_type: page.page_type }))) ?? null;
-    await runGrouped(snapshots.map(({ page, tags }) => {
-      const staleId = existingIds.get(page.uuid);
-      return [
-        ...(staleId !== undefined && staleId !== page.id
-          ? [publishedDb.prepare('DELETE FROM page_tags WHERE page_id = ?').bind(staleId)]
-          : []),
-        publishedDb.prepare('DELETE FROM page_tags WHERE page_id = ?').bind(page.id),
-        pageStatement(page, operationId),
-        ...tags.map((tag) => linkStatement(page.id, tag)),
-        ...(keys ? keyStatements(page.uuid, keys.get(page.uuid) ?? []) : []),
-      ];
-    }));
+    // Retire legacy keys once per slice, including pages whose declaration was removed.
+    const retire = publishedDb.prepare('DELETE FROM published_page_keys WHERE page_uuid IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify(snapshots.map(({ page }) => page.uuid)));
+    await runGrouped(snapshots.map(({ page, tags }, index) => [
+      ...(index === 0 ? [retire] : []),
+      publishedDb.prepare('DELETE FROM page_tags WHERE page_id = (SELECT id FROM pages WHERE uuid = ?)').bind(page.uuid),
+      pageStatement(page, operationId),
+      linkChildren('pages', [page.uuid]),
+      // A link whose tag is gone from the drafts leads nowhere.
+      ...tags.filter((tag) => tag.tag_uuid).map((tag) => linkStatement(page.uuid, tag)),
+    ]));
+  };
+
+  const withdraw = async (uuids: string[]): Promise<void> => {
+    if (!uuids.length) return;
+    const list = JSON.stringify(uuids);
+    const named = '(SELECT value FROM json_each(?))';
+    await publishedDb.batch([
+      publishedDb.prepare(`DELETE FROM published_page_keys WHERE page_uuid IN ${named}`).bind(list),
+      publishedDb.prepare(`DELETE FROM page_tags WHERE page_id IN (SELECT id FROM pages WHERE uuid IN ${named})`).bind(list),
+      // The children keep the uuid, so they find the page again when it comes
+      // back under a new id. A site may have written only the id.
+      publishedDb.prepare(`UPDATE pages SET page_id = NULL,
+          parent_uuid = COALESCE(parent_uuid, (SELECT parent.uuid FROM pages parent WHERE parent.id = pages.page_id))
+        WHERE page_id IS NOT NULL AND (parent_uuid IN ${named}
+          OR (parent_uuid IS NULL AND page_id IN (SELECT id FROM pages WHERE uuid IN ${named})))`).bind(list, list),
+      publishedDb.prepare(`DELETE FROM pages WHERE uuid IN ${named}`).bind(list),
+      abortIf({ DB: publishedDb }, `EXISTS(SELECT 1 FROM pages WHERE uuid IN ${named})`, [list]),
+    ]);
   };
 
   return {
@@ -234,66 +260,37 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
     },
 
     async unpublish(uuid: string): Promise<void> {
-      const livePage = await publishedDb.prepare('SELECT id FROM pages WHERE uuid = ?')
-        .bind(uuid)
-        .first<{ id: number }>();
-      if (livePage) {
-        await publishedDb.prepare('DELETE FROM page_tags WHERE page_id = ?').bind(livePage.id).run();
-      }
-      if (await pageKeys?.([])) {
-        await publishedDb.prepare('DELETE FROM published_page_keys WHERE page_uuid = ?').bind(uuid).run();
-      }
-
-      await publishedDb.prepare('DELETE FROM pages WHERE uuid = ?')
-        .bind(uuid)
-        .run();
+      await withdraw([uuid]);
     },
 
-    async unpublishMany(uuids: string[]): Promise<void> {
-      // Collapse a whole slice into two statements (tags, then pages) in one
-      // batch round-trip. Chunk to stay under D1's bound-parameter cap; callers
-      // already pass bounded slices, this is a reuse-safe guard.
-      const unique = Array.from(new Set(uuids));
-      const keyed = !!await pageKeys?.([]);
-      for (let index = 0; index < unique.length; index += 90) {
-        const chunk = unique.slice(index, index + 90);
-        const placeholders = chunk.map(() => '?').join(',');
-        await publishedDb.batch([
-          ...(keyed ? [publishedDb.prepare(`DELETE FROM published_page_keys WHERE page_uuid IN (${placeholders})`).bind(...chunk)] : []),
-          publishedDb.prepare(
-            `DELETE FROM page_tags WHERE page_id IN (SELECT id FROM pages WHERE uuid IN (${placeholders}))`,
-          ).bind(...chunk),
-          publishedDb.prepare(`DELETE FROM pages WHERE uuid IN (${placeholders})`).bind(...chunk),
-        ]);
-      }
-    },
+    unpublishMany: withdraw,
 
     async publishTags(tags: PublishedTag[], context?: PublishContext): Promise<void> {
-      await runBatched(tags.flatMap((tag) => catalogueStatements(tag, context?.operationId ?? null)));
+      await writeTags(tags, context?.operationId ?? null);
     },
 
-    async removeTag(tagId: number): Promise<void> {
+    // Without a uuid this is a removal stored before rows had ids of their own,
+    // when a published tag had the id of its draft.
+    async removeTag(tagId: number | null, _context?: PublishContext, uuid?: string): Promise<void> {
+      const tag = `(SELECT id FROM tags WHERE ${uuid ? 'uuid' : 'id'} = ?)`;
+      const key = uuid ?? tagId;
       await publishedDb.batch([
-        publishedDb.prepare('DELETE FROM page_tags WHERE tag_id = ?').bind(tagId),
-        publishedDb.prepare('DELETE FROM tags WHERE id = ?').bind(tagId),
+        publishedDb.prepare(`DELETE FROM page_tags WHERE tag_id = ${tag}`).bind(key),
         // A child left pointing at the deleted parent would resolve to nothing;
         // DB.tags clears the same column under its ON DELETE SET NULL.
-        publishedDb.prepare('UPDATE tags SET parent_tag = NULL WHERE parent_tag = ?').bind(tagId),
+        publishedDb.prepare(`UPDATE tags SET parent_tag = NULL, parent_uuid = NULL WHERE parent_tag = ${tag}`).bind(key),
+        publishedDb.prepare(`DELETE FROM tags WHERE id = ${tag}`).bind(key),
       ]);
     },
 
-    async operationMarkers(kind: 'page' | 'tag', ids: string[]): Promise<Map<string, string | null>> {
-      const markers = new Map<string, string | null>();
-      const key = kind === 'page' ? 'uuid' : 'id';
-      for (let index = 0; index < ids.length; index += ID_LOOKUP_CHUNK) {
-        const chunk = ids.slice(index, index + ID_LOOKUP_CHUNK);
-        const { results } = await publishedDb.prepare(
-          `SELECT CAST(${key} AS TEXT) AS item, last_operation_id FROM ${kind === 'page' ? 'pages' : 'tags'}
-           WHERE CAST(${key} AS TEXT) IN (${chunk.map(() => '?').join(',')})`,
-        ).bind(...chunk).all<{ item: string; last_operation_id: string | null }>();
-        for (const row of results) markers.set(row.item, row.last_operation_id);
-      }
-      return markers;
+    // A tag can be asked for by id as well, for operations stored before that.
+    async operationMarkers(kind: 'page' | 'tag', refs: string[]): Promise<Map<string, string | null>> {
+      const { results } = await publishedDb.prepare(kind === 'page'
+        ? 'SELECT uuid AS item, last_operation_id FROM pages WHERE uuid IN (SELECT value FROM json_each(?))'
+        : `SELECT ref.value AS item, tags.last_operation_id FROM json_each(?) ref
+           JOIN tags ON tags.uuid = ref.value OR CAST(tags.id AS TEXT) = ref.value`,
+      ).bind(JSON.stringify(refs)).all<{ item: string; last_operation_id: string | null }>();
+      return new Map(results.map((row) => [row.item, row.last_operation_id]));
     },
 
     async getLiveLect(uuid: string): Promise<string | null> {

@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
@@ -61,7 +62,7 @@ async function registerPlugin(): Promise<string> {
 }
 
 function cmsApi(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  return worker.fetch(new Request(`http://localhost${path}`, {
+  return signedFetch(worker, new Request(`http://localhost${path}`, {
     method,
     headers: {
       'x-plugin-secret': PLUGIN_SECRET,
@@ -149,7 +150,7 @@ describe('declaredCredits recurring validation', () => {
     } as unknown as PluginManifest;
     const defs = declaredCredits(manifest);
     expect(defs.find((def) => def.key === 'no_per')!.per).toBe(1);
-    expect(defs.find((def) => def.key === 'neg_per')!.per).toBe(1);
+    expect(defs.find((def) => def.key === 'neg_per')).toBeUndefined();
   });
 });
 
@@ -509,7 +510,19 @@ describe('sweepCreditSubscriptions — mode switches and lifecycle', () => {
     expect((await subscriptionRow('record_storage'))!.status).toBe('canceled');
   });
 
-  it('falls back to the shared pool like any other spend', async () => {
+  it('checks the shared spending grant again when the recurring charge runs', async () => {
+    await env.DB.prepare("UPDATE users SET role='admin' WHERE id=?").bind(PAYER_ID).run();
+    await env.DB.prepare("INSERT INTO shared_credits(currency,balance) VALUES ('credit',80) ON CONFLICT(currency) DO UPDATE SET balance=80").run();
+    await reportUsage('record_storage', 100);
+    await env.DB.prepare("UPDATE users SET role='viewer' WHERE id=?").bind(PAYER_ID).run();
+    expect((await sweepCreditSubscriptions(env)).charged).toBe(0);
+    expect(await env.DB.prepare("SELECT balance FROM shared_credits WHERE currency='credit'").first('balance')).toBe(80);
+  });
+
+  it('falls back to the shared pool with an explicit spending grant', async () => {
+    await env.DB.prepare("INSERT OR IGNORE INTO roles(name,label) VALUES ('spender','Spender')").run();
+    await env.DB.prepare("INSERT OR IGNORE INTO role_permissions(role,permission) VALUES ('spender','credits:spend-shared')").run();
+    await env.DB.prepare("UPDATE users SET role='viewer,spender' WHERE id=?").bind(PAYER_ID).run();
     await env.DB.prepare(
       `INSERT INTO shared_credits (currency, balance) VALUES ('credit', 80)
        ON CONFLICT(currency) DO UPDATE SET balance = excluded.balance`,

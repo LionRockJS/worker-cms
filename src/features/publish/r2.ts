@@ -15,13 +15,18 @@ import type { LivePageSnapshot, PublishAdapter, PublishContext, PublishSnapshot 
 import { safeParseLect } from '../../core/pages/lect/storage';
 import { ReadAuditUnavailableError } from '../../core/compliance/audit/access-log';
 
-interface IndexEntry {
-  uuid: string;
-  name: string;
-  slug: string;
-  page_type: string | null;
-  weight: number;
-  published_at: string;
+type IndexEntry = ReturnType<typeof listingFields>;
+
+function listingFields({ page, tags, tagCatalogue, publishedAt }: PublishSnapshot) {
+  const catalogue = new Map(tagCatalogue.map(tag => [tag.id, tag]));
+  return {
+    uuid: page.uuid, name: page.name, slug: page.slug, weight: page.weight,
+    start: page.start ?? null, end: page.end ?? null, timezone: page.timezone ?? null,
+    page_type: page.page_type ?? null, parent_uuid: page.parent_uuid ?? null,
+    tags: tags.map(tag => ({ uuid: tag.uuid, tag_uuid: tag.tag_uuid, weight: tag.weight,
+      slug: tag.slug, name: tag.name, taxonomy_slug: catalogue.get(tag.tag_id)?.taxonomy_slug ?? null })),
+    published_at: publishedAt,
+  };
 }
 
 interface PublishIndex {
@@ -87,34 +92,8 @@ export function r2Adapter(bucket: R2Bucket, prefix = ''): PublishAdapter {
   }
 
   /** The self-contained JSON object a reader fetches for one page. */
-  function pageDocument({ page, tags, tagCatalogue, publishedAt }: PublishSnapshot): Record<string, unknown> {
-    const catalogue = new Map(tagCatalogue.map(tag => [tag.id, tag]));
-    return {
-      uuid: page.uuid,
-      name: page.name,
-      slug: page.slug,
-      weight: page.weight,
-      start: page.start,
-      end: page.end,
-      timezone: page.timezone,
-      page_type: page.page_type,
-      lect: safeParseLect(page.lect),
-      tags: tags.map((tag) => ({ uuid: tag.uuid, tag_id: tag.tag_id, weight: tag.weight, slug: tag.slug, name: tag.name,
-        taxonomy_slug: catalogue.get(tag.tag_id)?.taxonomy_slug })),
-      published_at: publishedAt,
-    };
-  }
-
-  /** That page's line in the listing every reader starts from. */
-  function indexEntry({ page, publishedAt }: PublishSnapshot): IndexEntry {
-    return {
-      uuid: page.uuid,
-      name: page.name,
-      slug: page.slug,
-      page_type: page.page_type,
-      weight: page.weight,
-      published_at: publishedAt,
-    };
+  function pageDocument(snapshot: PublishSnapshot): Record<string, unknown> {
+    return { ...listingFields(snapshot), lect: safeParseLect(snapshot.page.lect) };
   }
 
   async function publishSlice(snapshots: PublishSnapshot[], context?: PublishContext): Promise<void> {
@@ -132,7 +111,7 @@ export function r2Adapter(bucket: R2Bucket, prefix = ''): PublishAdapter {
       options,
     )));
 
-    const entries = snapshots.map(indexEntry);
+    const entries = snapshots.map(listingFields);
     const replacing = new Set(entries.map((entry) => entry.uuid));
     const index = await readIndex();
     await writeIndex([...index.pages.filter((existing) => !replacing.has(existing.uuid)), ...entries]);

@@ -12,7 +12,7 @@ import { renderPage } from '../../../core/render/chrome';
 import { logAudit } from '../../../core/compliance/audit/writers';
 import { recordRead, recordPageReads } from '../../../core/compliance/audit/access-log';
 import { mediaObjectResponse } from '../security';
-import { classFor, strongestClass } from '../../../core/compliance/classification/model';
+import { classFor, isDataClass, strongestClass } from '../../../core/compliance/classification/model';
 import { resolveDataClasses } from '../../../core/compliance/classification/resolve';
 import { mediaClassifier } from '../regulated';
 import { contentListPage, type ContentListMediaItem } from '../template';
@@ -108,7 +108,7 @@ mediaFilesRoutes.get('/settings/content', async (c) => {
   const labels = new Map<string, string>();
   for (const { key, customMetadata } of listed.objects) {
     const stored = customMetadata?.cmsClassification;
-    const minimumClass = stored === 'pii' || stored === 'phi' ? stored : undefined;
+    const minimumClass = isDataClass(stored) ? stored : undefined;
     const value = strongestClass([classFor(policy, 'media_prefix', key), minimumClass]);
     if (value !== 'none') labels.set(key, value.toUpperCase());
     recordRead({ action: 'media.list', kind: 'media_prefix', key, targetType: 'media', ids: [key], count: 1, minimumClass });

@@ -1,6 +1,7 @@
 import { adminLayout } from '../../core/render/admin-layout';
 import type { BaseTemplateProps } from '../../core/render/layout-types';
 import { renderView } from '../../core/render/client-view';
+import { DATA_CLASSES, publishable, type DataClass } from '../../core/compliance/classification/model';
 import type { ArchiveHealth, ReviewSignal } from './signals';
 import type { outagePage } from './outages';
 import type { SignalReview } from './signal-review';
@@ -135,12 +136,12 @@ export async function auditClassesPage(views: Fetcher, opts: BaseTemplateProps &
     addAction: '/admin/audit/classes',
     auditHref: '/admin/audit',
     kindOptions: ['page_type', 'taxonomy', 'media_prefix', 'plugin', 'table'].map((value) => ({ value })),
-    classOptions: ['pii', 'phi'].map((value) => ({ value })),
+    classOptions: DATA_CLASSES.map((value) => ({ value })),
     classes: classes.map((row) => ({
       kind: row.container_kind,
       key: row.container_key,
       class: row.class,
-      isPhi: row.class === 'phi',
+      isRestricted: !publishable(row.class as DataClass),
       note: row.note ?? '',
       hasNote: !!row.note,
       createdAt: row.created_at,

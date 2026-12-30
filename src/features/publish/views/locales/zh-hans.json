@@ -24,5 +24,22 @@
     "sections_editor.until": "结束：",
     "sections_tags.sync_published": "同步至已发布",
     "sections_tags.sync_published_help": "将所有索引复制到已发布数据库，让线上页面可以解析索引。"
+  },
+  "settings": {
+    "submission_types": {
+      "title": "提交类型",
+      "help": "由网站写入、此 CMS 只会导入的页面类型。这些类型的页面永远不会发布。",
+      "none": "尚无提交类型。",
+      "page_type": "页面类型",
+      "add": "添加类型",
+      "remove": "移除类型",
+      "from_plugin": "来自插件",
+      "refused": "插件要求使用以下类型，但此 CMS 已发布这些类型的页面：",
+      "unknown": "以下类型的已发布页面未被导入，在这里也没有草稿：",
+      "saved": "提交类型已保存。",
+      "invalid": "这不是有效的页面类型。",
+      "published": "此 CMS 已发布这个类型的页面，因此不能用作提交类型。",
+      "declared": "有插件使用此提交类型，因此不能在这里移除。"
+    }
   }
 }

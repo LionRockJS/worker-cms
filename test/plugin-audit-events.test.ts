@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
@@ -36,13 +37,15 @@ async function page(pageType = 'eform'): Promise<number> {
 function call(method: 'GET' | 'POST', path: string, body?: unknown, actingUser: string | null = '42', id = PLUGIN_ID, secret = SECRET): Promise<Response> {
   const headers: Record<string, string> = { 'x-plugin-id': id, 'x-plugin-secret': secret, 'content-type': 'application/json' };
   if (actingUser) headers['x-acting-user-id'] = actingUser;
-  return worker.fetch(new Request(`http://localhost/__cms${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
+  return signedFetch(worker, new Request(`http://localhost/__cms${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
 }
 
 const record = (events: unknown[], actingUser: string | null = '42') => call('POST', '/audit/events', { events }, actingUser);
 const rows = () => env.DB.prepare("SELECT * FROM audit_events WHERE action LIKE 'plugin.form.%' OR action = 'audit.read' ORDER BY seq").all<Record<string, unknown>>().then((result) => result.results);
 
 beforeEach(async () => {
+  // This fixture verifies attribution of legacy asserted IDs.
+  env.PLUGIN_ACTING_USER_STRICT = 'false';
   clearConfigCache();
   clearManifestCache();
   __clearInjectedFetchers();

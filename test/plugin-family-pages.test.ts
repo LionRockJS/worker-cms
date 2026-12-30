@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
@@ -39,7 +40,7 @@ async function registerPlugin(manifest: typeof MANIFEST | typeof ENTERPRISE_FORM
 const token = async (userId: number) => (await signActingToken(env, { tenantId: pluginTenantId(env), pluginId: PLUGIN_ID, userId }))!;
 
 function cmsApi(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  return worker.fetch(new Request(`http://localhost${path}`, {
+  return signedFetch(worker, new Request(`http://localhost${path}`, {
     method,
     headers: { 'x-plugin-secret': PLUGIN_SECRET, 'x-plugin-id': PLUGIN_ID, ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -108,6 +109,7 @@ describe('plugin calls for a family member', () => {
     expect(await list('eform_definition')).toMatchObject({ total: 1, pages: [{ id: PAGE.legacy }] });
     expect(await list('eform')).toMatchObject({ total: 0, pages: [] });
     expect((await cmsApi('DELETE', path, undefined, { 'x-plugin-id': plugin, 'x-acting-user-id': String(SAM) })).status).toBe(401);
+    await env.DB.prepare("UPDATE users SET role='editor' WHERE id=?").bind(JO).run();
     expect((await cmsApi('DELETE', path, undefined, await signed(JO))).status).toBe(404);
     expect((await cmsApi('DELETE', '/__cms/pages/' + PAGE.jo, undefined, admin)).status).toBe(404);
     expect((await cmsApi('GET', path, undefined, admin)).status).toBe(200);
@@ -117,7 +119,7 @@ describe('plugin calls for a family member', () => {
     expect(created.status).toBe(201);
     const { page } = await created.json() as { page: { id: number } };
     expect((await cmsApi('GET', '/__cms/pages/' + page.id, undefined, { 'x-plugin-id': plugin })).status).toBe(200);
-    await env.DB.prepare("UPDATE users SET role='viewer' WHERE id=?").bind(SAM).run();
+    await env.DB.prepare("UPDATE users SET role='editor' WHERE id=?").bind(SAM).run();
     expect((await cmsApi('DELETE', '/__cms/pages/' + page.id, undefined, admin)).status).toBe(404);
   });
 
@@ -137,12 +139,15 @@ describe('plugin calls for a family member', () => {
     expect((await cmsApi('GET', `/__cms/pages/${PAGE.legacy}`, undefined, headers)).status).toBe(404);
     expect((await cmsApi('GET', `/__cms/pages/${PAGE.sam}`, undefined, headers)).status).toBe(200);
     // Refused like any service write to a page with a policy, and unchanged.
-    expect((await cmsApi('PATCH', `/__cms/pages/${PAGE.jo}`, { name: 'Taken' }, headers)).status).toBe(503);
+    const hidden = await cmsApi('PATCH', `/__cms/pages/${PAGE.jo}`, { name: 'Taken' }, headers);
+    expect(hidden.status).toBe(404);
+    expect(await hidden.json()).toMatchObject({ error: 'not_found' });
     expect((await env.DB.prepare('SELECT name FROM pages WHERE id = ?').bind(PAGE.jo).first<{ name: string }>())?.name).toBe('Jo map');
     expect((await cmsApi('PATCH', `/__cms/pages/${PAGE.sam}`, { name: 'Renamed' }, headers)).status).toBe(200);
   });
 
   it("makes a member's new page private to them in the same write", async () => {
+    await env.DB.prepare("UPDATE users SET role='editor' WHERE id=?").bind(SAM).run();
     const created = await cmsApi('POST', '/__cms/pages', { page_type: 'mindmap', name: 'New map' }, { 'x-acting-user-token': await token(SAM) });
     expect(created.status).toBe(201);
     const { page } = (await created.json()) as { page: { id: number; uuid: string } };
@@ -160,7 +165,7 @@ describe('plugin calls for a family member', () => {
 
     const now = Math.floor(Date.now() / 1000);
     const admin = `access_token=${await signJWT({ sub: '8690', email: 'admin@example.invalid', name: 'Admin', role: 'admin', type: 'access', exp: now + 900, iat: now }, env.JWT_SECRET)}`;
-    const response = await worker.fetch(new Request(`https://cms.example.com/admin/pages/${PAGE.sam}/access`, {
+    const response = await signedFetch(worker, new Request(`https://cms.example.com/admin/pages/${PAGE.sam}/access`, {
       method: 'POST', redirect: 'manual', headers: { Cookie: admin, 'Sec-Fetch-Site': 'same-origin' },
       body: new URLSearchParams({ revision: '1', action: 'mode', owner: '6', group: '0', others: '4' }),
     }));

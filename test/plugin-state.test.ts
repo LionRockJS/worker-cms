@@ -1,3 +1,4 @@
+import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from './plugin-fixtures';
@@ -43,7 +44,7 @@ function stateApi(
   body?: unknown,
   { id = PLUGIN_ID, secret = PLUGIN_SECRET }: { id?: string; secret?: string } = {},
 ): Promise<Response> {
-  return worker.fetch(new Request(`http://localhost${path}`, {
+  return signedFetch(worker, new Request(`http://localhost${path}`, {
     method,
     headers: {
       'x-plugin-id': id,

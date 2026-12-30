@@ -3,7 +3,7 @@
 // append-only ledger. Every write is one guarded DB.batch; see ./service.ts.
 
 import type { Env } from '../../types';
-import { debitWithEvidence, type DebitEvidence } from './debit-evidence';
+import { debitWithEvidence, sharedSpendingAllowed, type DebitEvidence } from './debit-evidence';
 import { insertChargeReceipt, type ChargeReceiptKey } from './charge-receipts';
 import { DEFAULT_CREDIT_CURRENCY, isCreditCurrency, emptyCurrencyTotals, type CreditCurrency } from './currencies';
 
@@ -307,10 +307,15 @@ async function writeSharedCredits(
   delta: number,
   guarded: boolean,
   input: SharedCreditChangeInput,
+  spending = false,
 ): Promise<SharedCreditResult> {
   const currency = input.currency ?? DEFAULT_CREDIT_CURRENCY;
   let guardSql = guarded ? ' AND balance >= ?' : '';
   const guardArgs: unknown[] = guarded ? [-delta] : [];
+  if (spending) {
+    guardSql += ' AND ' + sharedSpendingAllowed;
+    guardArgs.push(input.userId ?? null);
+  }
   if (input.settlement) {
     guardSql += ` AND (${input.settlement.eligible})`;
     guardArgs.push(...input.settlement.bindings);
@@ -349,6 +354,7 @@ async function writeSharedCredits(
 export async function chargeSharedCredits(
   env: Env,
   input: SharedCreditChangeInput & { amount: number },
+  purpose: 'charge' | 'transfer' = 'charge',
 ): Promise<SharedCreditResult> {
   const amount = Math.trunc(input.amount);
   if (amount <= 0) throw new Error(`chargeSharedCredits amount must be > 0, got ${input.amount}`);
@@ -358,7 +364,7 @@ export async function chargeSharedCredits(
     return balanceAfter !== null ? { ok: true, balanceAfter }
       : { ok: false, error: 'insufficient_credits', balance: await getSharedCreditBalance(env, currency), required: amount };
   }
-  return writeSharedCredits(env, -amount, true, input);
+  return writeSharedCredits(env, -amount, true, input, purpose === 'charge');
 }
 
 /** Grants (positive delta) or deducts (negative delta) shared-pool credits —
@@ -528,10 +534,10 @@ export async function grantPluginCredits(
 
   const existing = async (): Promise<PluginGrantResult | null> => {
     const row = await env.DB.prepare(
-      'SELECT currency, delta, balance_after FROM plugin_credit_ledger WHERE plugin_id = ? AND grant_id = ?',
-    ).bind(input.pluginId, input.grantId).first<{ currency: string; delta: number; balance_after: number }>();
+      'SELECT currency, delta, balance_after, note FROM plugin_credit_ledger WHERE plugin_id = ? AND grant_id = ?',
+    ).bind(input.pluginId, input.grantId).first<{ currency: string; delta: number; balance_after: number; note: string | null }>();
     if (!row) return null;
-    if (row.currency !== currency || row.delta !== delta) return { ok: false, error: 'grant_conflict' };
+    if (row.currency !== currency || row.delta !== delta || row.note !== (input.note ?? null)) return { ok: false, error: 'grant_conflict' };
     return { ok: true, duplicate: true, delta, currency, balanceAfter: row.balance_after };
   };
 
@@ -545,7 +551,7 @@ export async function grantPluginCredits(
       note: input.note,
       createdBy: input.createdBy,
     });
-    if (!write.ok) return write;
+    if (!write.ok) return (await existing()) ?? write;
     return { ok: true, duplicate: false, delta, currency, balanceAfter: write.balanceAfter };
   } catch (error) {
     // A concurrent request with the same grant id won the UNIQUE constraint;

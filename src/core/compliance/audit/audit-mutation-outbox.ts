@@ -1,5 +1,6 @@
 import type { Env } from '../../../types';
 import type { AuditEnvelope, MutationAuditEvidence } from './types';
+import { isDataClass } from '../classification/model';
 import { auditDeliveryEvidence } from './receipts';
 import { abortIf } from '../../db/transaction-guard';
 import { recordAuditOutage } from './audit-outages';
@@ -32,7 +33,7 @@ function readEnvelope(id: string, payload: string): AuditEnvelope {
     || !keysMatch(row, ['eventId', 'occurredAt', 'action', 'eventClass', 'retentionClass', 'outcome', 'dataClass',
       'targetType', 'targetId', 'targetIds', 'targetCount', 'containerKey', 'queryFingerprint', 'detail'])
     || !keysMatch(actor, ['userId', 'roles', 'sessionSid', 'via']) || !keysMatch(request, ['requestId', 'sourceIp', 'userAgent'])
-    || !['none', 'pii', 'phi'].includes(row.dataClass)
+    || !(row.dataClass === 'none' || isDataClass(row.dataClass))
     || row.targetIds !== null || row.containerKey !== null || row.queryFingerprint !== null
     || (actor.userId !== null && (typeof actor.userId !== 'string' || !/^\d+$/.test(actor.userId))) || (actor.roles !== null && !safeRoleAuditValue(actor.roles))
     || (actor.sessionSid !== null && (typeof actor.sessionSid !== 'string' || !/^\d+$/.test(actor.sessionSid)))
