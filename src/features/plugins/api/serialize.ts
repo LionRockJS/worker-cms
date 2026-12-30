@@ -23,12 +23,13 @@ import { serviceAllowsPage } from '../service-grant';
  *
  * Contact values are MASK, which no plugin can take for an address. A plugin
  * that refuses masked addresses itself may send `x-mask-style: partial` to show
- * people `co***n@ou***k.com` instead, also of an approved type. */
-export async function openPluginPages<T extends Pick<Page, 'id' | 'uuid' | 'page_type' | 'lect'> & { name?: string | null }>(c: AppContext, auth: PluginAuth, rows: T[]): Promise<T[]> {
+ * people `co***n@ou***k.com` instead, also of an approved type. `asRead`: as a read by
+ * the same caller shows it, for comparing with what a job read before its write. */
+export async function openPluginPages<T extends Pick<Page, 'id' | 'uuid' | 'page_type' | 'lect'> & { name?: string | null }>(c: AppContext, auth: PluginAuth, rows: T[], asRead = false): Promise<T[]> {
   if (!rows.length) return rows;
   const partial = c.req.header('x-mask-style') === 'partial';
   const fields = await LectFieldCrypto.forEnv(c.env);
-  const { types: revealed, upTo } = partial ? { types: new Set<string>(), upTo: 'pii' as const } : await revealedTypes(c, auth, rows.map(row => row.page_type));
+  const { types: revealed, upTo } = partial ? { types: new Set<string>(), upTo: 'pii' as const } : await revealedTypes(c, auth, rows.map(row => row.page_type), asRead);
   const shown = { pii: [] as T[], spi: [] as T[] };
   const opened = await Promise.all(rows.map(async row => {
     const reveal = revealed.has(row.page_type ?? '') && serviceAllowsPage(c, row);

@@ -159,10 +159,11 @@ export function serviceAllowsCreate(c: AppContext, input: unknown): boolean {
 }
 
 /** Plugin §8.8: a job sees ordinary personal data only on a read, for the types
- * its grant discloses to a named destination, and only on its own records. */
-export function serviceReveals(c: AppContext, pageType: string): boolean {
+ * its grant discloses to a named destination, and only on its own records.
+ * `asRead` asks what a read by this job would show, whatever it is doing now. */
+export function serviceReveals(c: AppContext, pageType: string, asRead = false): boolean {
   const { grant, action } = authorized.get(c) ?? {};
-  return action === 'page-read' && !!grant?.destination?.trim() && list(grant.reveal) && grant.reveal.includes(pageType);
+  return (asRead ? !!grant?.actions.includes('page-read') : action === 'page-read') && !!grant?.destination?.trim() && list(grant.reveal) && grant.reveal.includes(pageType);
 }
 
 /** The plugin's types this request may touch. A user let in by the plugin's own

@@ -1,5 +1,5 @@
 import { fingerprint } from '../../../core/db/bounded-mutation';
-import { serviceDenied, serviceAllowsPage, serviceAllowsCreate, serviceAllowsWindow } from '../service-grant';
+import { serviceDenied, serviceAllowsPage, serviceAllowsCreate, serviceAllowsWindow, serviceGrant } from '../service-grant';
 import { publicationWindow } from '../../../core/pages/publication-window';
 import { isMasked, maskLectContactFields } from '../../../core/render/privacy';
 import { isLabelledPath, maskedField, sensitiveSearchAccess } from './sensitive-search';
@@ -902,9 +902,14 @@ async function updatePage(c: AppContext): Promise<Response> {
   }
   if (Object.hasOwn(body, 'if_lect')) {
     if (!body.if_lect || typeof body.if_lect !== 'object' || Array.isArray(body.if_lect)) return c.json({ error: 'invalid_if_lect' }, 400);
-    // The plugin's snapshot is what it read: the masked projection.
-    const [current] = await openPluginPages(c, auth, [page]);
-    if (stringifyLect(safeParseLect(current.lect)) !== stringifyLect(coerceLect(body.if_lect))) {
+    // The plugin's snapshot is what it read: the masked projection, or for a job
+    // the real values where its grant lets it read them.
+    const snapshot = stringifyLect(coerceLect(body.if_lect));
+    const matches = async (asRead: boolean) => {
+      const [current] = await openPluginPages(c, auth, [page], asRead);
+      return stringifyLect(safeParseLect(current.lect)) === snapshot;
+    };
+    if (!await matches(false) && !(serviceGrant(c) && await matches(true))) {
       await commitPluginPageUpdates(c, source, [], [{ page, reason: 'version_precondition' }]);
       return c.json({ error: 'version_conflict' }, 409);
     }

@@ -22,7 +22,7 @@ import type { PluginAuth } from './types';
 
 /** The approved types, and the strictest field class this request may open in them. */
 export async function revealedTypes(
-  c: AppContext, auth: PluginAuth, pageTypes: Iterable<string | null>,
+  c: AppContext, auth: PluginAuth, pageTypes: Iterable<string | null>, asRead = false,
 ): Promise<{ types: Set<string>; upTo: SensitiveFieldClass }> {
   const job = serviceGrant(c);
   if (!job && !c.get('actingUser')?.verified && enforcesActorProof(c, auth.plugin)) {
@@ -30,7 +30,7 @@ export async function revealedTypes(
   }
   const manifest = auth.plugin.requestedManifest ?? auth.plugin.manifest;
   const asked = [...new Set(pageTypes)].filter((type): type is string => !!type && capabilityRequested(manifest, REVEAL + type)
-    && (!job || serviceReveals(c, type)));
+    && (!job || serviceReveals(c, type, asRead)));
   if (!asked.length) return { types: new Set(), upTo: 'pii' };
   const acting = c.get('actingUser');
   if (acting && !(acting.verified && await userMayReveal(c, acting.id))) return { types: new Set(), upTo: 'pii' };

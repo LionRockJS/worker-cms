@@ -376,6 +376,28 @@ it('reveals ordinary contact values to a job only on a read its grant and the ad
   expect(await update.text()).not.toContain('guest@example.invalid');
 });
 
+it('takes the snapshot a job read, real or masked, and still refuses a stale one', async () => {
+  const stored = JSON.stringify({ email: 'guest@example.invalid', note: 'one' });
+  await env.DB.prepare('UPDATE pages SET lect=? WHERE id=8856').bind(stored).run();
+  await approve('reveal:'+type);
+  Object.assign(grant, { actions:['page-read','page-update'], reveal:[type], destination:'Weekly sheet' });
+  const read = async (withToken: boolean) => (await (await call('GET','/pages/8856',undefined,{},withToken)).json() as { page: { lect: Record<string, unknown> } }).page.lect;
+  const write = (if_lect: unknown, note: string) => call('PUT','/pages/8856',{ if_lect, lect:{ note } });
+  const real = await read(true);
+  expect(real.email).toBe('guest@example.invalid');
+  const saved = await write(real, 'two');
+  expect(saved.status).toBe(200);
+  expect(await saved.text()).not.toContain('guest@example.invalid');
+  await denied(await write(real, 'three'), 409, 'version_conflict');
+  const masked = await read(false);
+  expect(masked.email).not.toBe('guest@example.invalid');
+  expect((await write(masked, 'three')).status).toBe(200);
+  // A job that may not read the real values cannot use a write to test for them.
+  const current = await read(true);
+  grant.actions = ['page-update'];
+  await denied(await write(current, 'four'), 409, 'version_conflict');
+});
+
 const key = 'job/reports/recover.json';
 const bucket = (change: Partial<R2Bucket>) => new Proxy(env.MEDIA_BUCKET!, { get(target, name) {
   const value = change[name as keyof R2Bucket] ?? Reflect.get(target, name);
