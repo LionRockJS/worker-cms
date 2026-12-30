@@ -486,6 +486,7 @@ export async function pluginPageTypesPage(views: Fetcher, opts: BaseTemplateProp
   lookups: PluginPublishingRow[];
   reveals: PluginPublishingRow[];
   identity: PluginPublishingRow[];
+  permits: PluginPublishingRow[];
   labelChanges: LabelChange[];
   flash?: string;
 }): Promise<string> {
@@ -513,7 +514,7 @@ export async function pluginPageTypesPage(views: Fetcher, opts: BaseTemplateProp
       helpKey: row.pageType ? '' : `view_strings.sections_plugin_page_types.${PUBLISHING_LABELS[row.capability]}_help`,
       action: `/admin/plugins-manage/${opts.pluginId}/capabilities/${row.approved ? 'revoke' : 'approve'}`,
     })),
-    typeGrants: (['identity', 'reveals', 'lookups'] as const).filter((kind) => opts[kind].length > 0).map((kind) => ({
+    typeGrants: (['identity', 'permits', 'reveals', 'lookups'] as const).filter((kind) => opts[kind].length > 0).map((kind) => ({
       titleKey: `view_strings.sections_plugin_page_types.${kind}`,
       helpKey: `view_strings.sections_plugin_page_types.${kind}_help`,
       rows: opts[kind].map((row) => ({ ...row, action: `/admin/plugins-manage/${opts.pluginId}/capabilities/${row.approved ? 'revoke' : 'approve'}` })),

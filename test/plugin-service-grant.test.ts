@@ -14,6 +14,8 @@ const plugin = 'job-test';
 const url = 'https://job-plugin.example.invalid';
 const uuid = crypto.randomUUID();
 const type = 'job_record';
+// Types of other owners: one the plugin may only read, one it may also write.
+const readable = 'job_directory', shared = 'job_shared';
 let grant: Record<string, unknown>;
 let requestNumber = 0;
 let priced = false;
@@ -40,13 +42,15 @@ beforeEach(async () => {
   await env.DB.batch([
     env.DB.prepare("INSERT INTO plugins (id,uuid,label,url,enabled,secret) VALUES (8855,?,'Job',?,1,?)").bind(registration,url,secret),
     env.DB.prepare("INSERT INTO plugin_identity_approvals(plugin_row_id,manifest_id,approved_by) VALUES (8855,?,'test')").bind(plugin),
-    env.DB.prepare("INSERT INTO plugin_page_type_approvals(plugin_id,page_type,access,approved_by) VALUES (?,?,'write','test')").bind(plugin,type),
+    env.DB.prepare("INSERT INTO plugin_page_type_approvals(plugin_id,page_type,access,approved_by) VALUES (?,?,'write','test'),(?,?,'read','test'),(?,?,'write','test')").bind(plugin,type,plugin,readable,plugin,shared),
     env.DB.prepare("INSERT INTO plugin_file_prefix_approvals(plugin_id,prefix,approved_by) VALUES (?,'job/','test')").bind(plugin),
     env.DB.prepare("INSERT INTO pages(id,uuid,name,slug,page_type,lect) VALUES (8856,?,'First','first',?,'{}'),(8857,?,'Other','other',?,'{}')").bind(uuid,type,crypto.randomUUID(),type),
   ]);
   __injectPluginFetcher(url, { fetch: async () => Response.json({
     id: plugin, name: 'Job', version: '1', trustLevel: 'server-only',
-    requiresSecurity: required, capabilities: ['publish:trigger','reveal:'+type], contentTypes: { blueprint: { [type]: ['title'] }, writeTypes: [type] }, filePrefixes: ['job/'],
+    requiresSecurity: required, capabilities: ['publish:trigger','reveal:'+type,'permit:own-pages','permit:approved-reads'],
+    permissions: [{ value: plugin+':request', label: 'Request' }],
+    contentTypes: { blueprint: { [type]: ['title'] }, readTypes: [readable], writeTypes: [type,shared] }, filePrefixes: ['job/'],
     credits: priced ? [{ key: 'job_create', charge: 'page_create', page_type: type, default: 5 }] : [],
   }) } as Fetcher);
 });
@@ -209,6 +213,106 @@ it('checks read, tag and publish permissions of a proven user', async () => {
   await denied(await call('POST','/tags/ensure',{tags:[]},author,false), 403, 'forbidden_user_action');
   await denied(await call('POST','/pages/publish',{ids:[8856]},author,false), 403, 'forbidden_user_action');
   await denied(await call('DELETE','/pages/8856',undefined,author,false), 403, 'forbidden_user_action');
+});
+
+async function staff(role: string, ...permissions: string[]) {
+  await env.DB.prepare('INSERT OR IGNORE INTO roles(name,label) VALUES (?,?)').bind(role,role).run();
+  for (const permission of permissions) await env.DB.prepare('INSERT OR IGNORE INTO role_permissions(role,permission) VALUES (?,?)').bind(role,permission).run();
+  return person(role);
+}
+const others = () => env.DB.prepare("INSERT INTO pages(id,uuid,name,slug,page_type,lect) VALUES (8858,?,'Directory','directory',?,'{}'),(8859,?,'Shared','shared',?,'{}')")
+  .bind(crypto.randomUUID(),readable,crypto.randomUUID(),shared).run();
+const listBatch = (pageType: string) => ({ queries: [{ key:'recent', page_type:pageType, limit:10, sort:'updated_at', order:'desc' }] });
+
+it('H65 lets a plugin permission stand in for content permissions on the plugin\'s own pages only once approved', async () => {
+  const requester = await staff('requester','plugin:access',plugin+':request');
+  const read = () => call('POST','/pages/list-batch',listBatch(type),requester,false);
+  await denied(await read(), 403, 'forbidden_user_action');
+  await approve('permit:own-pages');
+  expect(await (await read()).json()).toMatchObject({ pages_by_type: { recent: { pages: [{},{}] } } });
+  expect((await call('GET','/pages/8856',undefined,requester,false)).status).toBe(200);
+  expect((await call('PATCH','/pages/8856',{name:'Edited'},requester,false)).status).toBe(200);
+  expect((await call('POST','/pages',{page_type:type,name:'New'},requester,false)).status).toBe(201);
+  expect((await call('DELETE','/pages/8857',undefined,requester,false)).status).toBe(200);
+  expect((await call('PUT','/files?key=job/own.json',{},requester,false)).status).toBe(200);
+  expect(await env.DB.prepare('SELECT name FROM pages WHERE id=8856').first('name')).toBe('Edited');
+  await env.DB.prepare("DELETE FROM plugin_capability_approvals WHERE capability='permit:own-pages'").run();
+  await denied(await read(), 403, 'forbidden_user_action');
+  await denied(await call('PATCH','/pages/8856',{name:'Late'},requester,false), 403, 'forbidden_user_action');
+});
+
+it('H65 keeps other types, publication, tags and holds behind the user\'s own permissions', async () => {
+  await others();
+  await approve('publish:trigger','permit:own-pages');
+  const requester = await staff('requester','plugin:access',plugin+':request');
+  for (const [method, path, body] of [
+    ['GET','/pages/8858',undefined], ['GET','/pages?page_type='+shared,undefined], ['POST','/pages/list-batch',listBatch(readable)],
+    ['PATCH','/pages/8859',{name:'Changed'}], ['POST','/pages',{page_type:shared,name:'New'}], ['DELETE','/pages/8859',undefined],
+    ['PATCH','/pages/8856',{start:'2027-01-01'}], ['POST','/pages/publish',{ids:[8856]}], ['POST','/pages/unpublish',{ids:[8856]}],
+    ['POST','/tags/ensure',{tags:[]}], ['POST','/holds',{holds:[{page_id:8856,keep_until:'2099-01-01',reason:'x'}]}],
+  ] as const) {
+    await denied(await call(method,path,body,requester,false), 403, 'forbidden_user_action');
+  }
+  expect((await env.DB.prepare('SELECT name FROM pages ORDER BY id').all()).results.map(row => row.name)).toEqual(['First','Other','Directory','Shared']);
+  // A limited page stays hidden.
+  await env.DB.prepare('INSERT INTO page_access_policies(page_uuid,owner_id,mode) VALUES (?,?,600)').bind(uuid,++people).run();
+  await denied(await call('GET','/pages/8856',undefined,requester,false), 404, 'not_found');
+  // Someone with content permissions keeps the plugin's whole scope.
+  const editor = await person('editor');
+  expect((await call('PATCH','/pages/8859',{name:'Changed'},editor,false)).status).toBe(200);
+  expect((await call('GET','/pages/8858',undefined,editor,false)).status).toBe(200);
+});
+
+it('H65 lets no single content permission widen what the plugin permission opens', async () => {
+  await others();
+  await approve('permit:own-pages');
+  // Copying needs read and write: this user holds only write of their own.
+  const writer = await staff('writer-requester','plugin:access',plugin+':request','content:write');
+  const copy = (source: string) => call('POST','/pages/duplicate',{source_page_type:source,source_page_id:8856,target_page_id:8856},writer,false);
+  await env.DB.prepare('UPDATE pages SET page_id=8856 WHERE id IN (8857,8859)').run();
+  await denied(await copy(shared), 403, 'forbidden_user_action');
+  expect(await (await copy(type)).json()).toMatchObject({ count:1 });
+});
+
+it('H65 needs both entry to plugins and a permission of this plugin', async () => {
+  await approve('permit:own-pages');
+  for (const person of [await staff('entrant','plugin:access'), await staff('outsider',plugin+':request'), await staff('neighbour','plugin:access','other:request')]) {
+    await denied(await call('GET','/pages/8856',undefined,person,false), 403, 'forbidden_user_action');
+    await denied(await call('PATCH','/pages/8856',{name:'Changed'},person,false), 403, 'forbidden_user_action');
+  }
+});
+
+it('H65 opens approved types of other owners for reading only, by a second approval', async () => {
+  await others();
+  await env.DB.prepare(`UPDATE pages SET lect='{"email":"guest@example.invalid"}' WHERE id=8858`).run();
+  const requester = await staff('requester','plugin:access',plugin+':request');
+  const read = () => call('GET','/pages/8858',undefined,requester,false);
+  await approve('permit:approved-reads');
+  await denied(await read(), 403, 'forbidden_user_action');
+  await approve('permit:own-pages');
+  expect(await (await read()).json()).toMatchObject({ page: { lect: { email:'***' } } });
+  await denied(await call('PATCH','/pages/8859',{name:'Changed'},requester,false), 403, 'forbidden_user_action');
+});
+
+it('H65 refuses a write whose approval is revoked before it commits', async () => {
+  await approve('permit:own-pages');
+  const requester = await staff('requester','plugin:access',plugin+':request');
+  let writing = false;
+  const DB: D1Database = new Proxy(env.DB, { get(db, key) {
+    if (key === 'withSession') return () => DB;
+    if (key === 'prepare') return (sql: string) => { writing ||= /^\s*UPDATE pages\b/i.test(sql); return db.prepare(sql); };
+    if (key === 'batch') return async (statements: D1PreparedStatement[]) => {
+      if (writing) await db.prepare("DELETE FROM plugin_capability_approvals WHERE capability='permit:own-pages'").run();
+      return db.batch(statements);
+    };
+    const value = Reflect.get(db, key);
+    return typeof value === 'function' ? value.bind(db) : value;
+  } });
+  overrides = { DB };
+  const response = await call('PATCH','/pages/8856',{name:'Late'},requester,false);
+  expect(writing).toBe(true);
+  expect(response.status).toBeGreaterThanOrEqual(400);
+  expect(await env.DB.prepare('SELECT name FROM pages WHERE id=8856').first('name')).toBe('First');
 });
 
 it('limits deletion, holds and publication by a job to its records or whole types', async () => {

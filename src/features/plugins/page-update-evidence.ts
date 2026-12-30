@@ -5,6 +5,7 @@ import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
 import { resolveCmsConfig } from '../../core/content-types/content-config';
 import { PAGE, TAG, APPROVAL, FLOOR, LINK } from './page-evidence-columns';
 import { pluginPageFilter } from './acting-user';
+import { userTypes } from './service-grant';
 import type { AppContext } from '../../core/http/context';
 import type { Page } from '../../types';
 import type { PluginAuth } from './api/types';
@@ -50,8 +51,9 @@ export async function capturePluginPageMutationAuthority(c: AppContext, auth: Pl
     const writes = new Set(approvals.filter(r => r.access === 'write').map(r => String(r.page_type)));
     if (!auth.plugin.requestedManifest) throw new Error('Missing manifest observation');
     const requested = auth.plugin.requestedManifest.contentTypes;
-    const allowed = new Set(Object.keys(requested?.blueprint ?? {}).filter(type => writes.has(type) && !Object.hasOwn(cmsConfig.blueprint, type)));
-    for (const type of requested?.writeTypes ?? []) if (writes.has(type)) allowed.add(type);
+    const approved = new Set(Object.keys(requested?.blueprint ?? {}).filter(type => writes.has(type) && !Object.hasOwn(cmsConfig.blueprint, type)));
+    for (const type of requested?.writeTypes ?? []) if (writes.has(type)) approved.add(type);
+    const allowed = userTypes(c, 'write', approved);
     if (allowed.size !== auth.allowedTypes.size || [...allowed].some(type => !auth.allowedTypes.has(type))) throw new Error('Page scope changed');
     // What a publication discloses stays attributed to the user it was made for.
     const context = requestContext.getStore(); if (context && purpose !== 'publish') context.readActor = actor;

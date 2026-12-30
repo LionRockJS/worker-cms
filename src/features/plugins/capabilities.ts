@@ -9,6 +9,10 @@
 //   reveal:<type>            be sent pages of a type with real names, emails and phones (requested,
 //                            or offered for each type when the manifest asks for `reveal:*`)
 //   identity:email           be told the signed-in user's own email address (requested)
+//   permit:own-pages         let its own permissions stand in for the user's content and media
+//                            permissions, on the page types and files it owns (requested)
+//   permit:approved-reads    with permit:own-pages, also for reading the types it is approved
+//                            to read (requested)
 //
 // A plugin that declares `publishTarget` asks to receive; it does not say which
 // types, so the administrator picks them. Receiving is separate from read
@@ -27,6 +31,9 @@ export const REVEAL = 'reveal:';
 export const REVEAL_ANY = `${REVEAL}*`;
 export const IDENTITY = 'identity:';
 export const IDENTITY_EMAIL = 'identity:email';
+export const PERMIT = 'permit:';
+export const PERMIT_OWN_PAGES = 'permit:own-pages';
+export const PERMIT_APPROVED_READS = 'permit:approved-reads';
 
 /** Whether the plugin asks for this, so that an administrator can grant it. */
 export function capabilityRequested(manifest: PluginManifest | undefined, capability: string): boolean {
@@ -36,7 +43,7 @@ export function capabilityRequested(manifest: PluginManifest | undefined, capabi
 }
 
 export function isGrantableCapability(capability: string): boolean {
-  return ['taxonomy:create', PUBLISH_TRIGGER, PUBLISH_CONTACTS, IDENTITY_EMAIL].includes(capability)
+  return ['taxonomy:create', PUBLISH_TRIGGER, PUBLISH_CONTACTS, IDENTITY_EMAIL, PERMIT_OWN_PAGES, PERMIT_APPROVED_READS].includes(capability)
     || [LOOKUP, REVEAL].some((prefix) => capability.startsWith(prefix) && /^[\w.-]{1,128}$/.test(capability.slice(prefix.length)))
     || (capability.startsWith(PUBLISH_RECEIVE) && /^(?:\*|[\w.-]{1,128})$/.test(capability.slice(PUBLISH_RECEIVE.length)));
 }

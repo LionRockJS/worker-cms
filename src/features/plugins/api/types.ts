@@ -65,6 +65,8 @@ export interface PluginAuth {
   allowedTypes: Set<string>;
   /** Writable types plus any declared `readTypes`; `*` means any concrete page type. */
   readableTypes: Set<string>;
+  /** Types approved for the plugin that this user may not use through it (`permit:own-pages`). */
+  withheldTypes: Set<string>;
 }
 
 /** Body accepted by create/update. All fields optional on update; `page_type` required on create. */

@@ -176,6 +176,21 @@ can ask for the signed-in user's own address:
 
 Procurement is an example: `src/permissions.ts` and `src/approval.ts`.
 
+### Letting people work without content permissions
+
+Where the CMS checks each user's own role, someone with only the plugin's permissions gets
+`403 forbidden_user_action`. `content:read` and `content:write` would fix that, but also
+open every draft in the CMS's own screens. A plugin can ask for its permissions to be enough:
+
+- Declare `"capabilities": ["permit:own-pages"]` and approve **Let its permissions open its
+  pages** under **Plugins → Page types**. Add `permit:approved-reads` to also read the
+  other types approved for reading, such as contacts.
+- The user needs `plugin:access` and one of the plugin's permissions. They can then read,
+  save and trash pages of the plugin's own types and use its files, only through the plugin.
+- Publishing, publication dates, tags, holds and `pii:reveal` still need their own permission.
+- The CMS does not know which of your permissions covers which action. Check it, and
+  whether this person may see this page, before every call.
+
 ### Looking up an email address
 
 `POST /pages/lookup` tells a plugin which pages hold an address it was given, with

@@ -7,6 +7,8 @@ import type { Permission } from '../../types';
 import { abortIf } from '../../core/db/transaction-guard';
 import type { PluginAuth } from './api/types';
 import { pluginTenantId } from './proxy';
+import { approvedCapabilities, capabilityRequested, PERMIT_APPROVED_READS, PERMIT_OWN_PAGES } from './capabilities';
+import { pluginPermissions } from './types';
 
 type Action = 'page-read' | 'page-create' | 'page-update' | 'page-delete' | 'page-publish'
   | 'place-hold' | 'file-upload' | 'file-delete' | 'usage-report';
@@ -33,6 +35,9 @@ interface Grant {
 
 const authorized = new WeakMap<AppContext, { grant: Grant; action: Action }>();
 const userChecks = new WeakMap<AppContext, () => D1PreparedStatement[]>();
+// What `permit:own-pages` may stand in for. Publication, tags and holds never.
+const PERMITTED = new Set<Permission>(['content:read', 'content:write', 'content:delete', 'media:upload']);
+const permits = new WeakMap<AppContext, { own: Set<string>; approvedReads: boolean }>();
 export const serviceGrant = (c: AppContext) => authorized.get(c)?.grant;
 export const serviceDenied = (c: AppContext) => c.json({ error: 'forbidden_service_action' }, 403);
 
@@ -160,6 +165,15 @@ export function serviceReveals(c: AppContext, pageType: string): boolean {
   return action === 'page-read' && !!grant?.destination?.trim() && list(grant.reveal) && grant.reveal.includes(pageType);
 }
 
+/** The plugin's types this request may touch. A user let in by the plugin's own
+ * permission reaches only the types the plugin owns, and with
+ * `permit:approved-reads` reads those approved for it by name. */
+export function userTypes(c: AppContext, access: 'read' | 'write', types: Set<string>): Set<string> {
+  const permit = permits.get(c);
+  if (!permit) return types;
+  return new Set([...types].filter(type => permit.own.has(type) || (access === 'read' && permit.approvedReads && type !== '*')));
+}
+
 /** Resolve the live role set for a protected user mutation. Its snapshot
  * guards are included in the same D1 batch as the page mutation. */
 export async function authorizeActor(c: AppContext, plugin: PluginAuth['plugin']) {
@@ -200,11 +214,27 @@ export async function authorizeActor(c: AppContext, plugin: PluginAuth['plugin']
   if (!user) return c.json({ error: 'invalid_acting_token' }, 401);
   const map = buildRolePermissions(roles.results as { name: string }[], grants.results as { role: string; permission: string }[]);
   const permissions = effectivePermissions(map, user.role);
-  if ([...needed].some(permission => !permissions.has(permission))) return c.json({ error: 'forbidden_user_action' }, 403);
+  const missing = [...needed].filter(permission => !permissions.has(permission));
+  if (missing.length) {
+    const manifest = plugin.requestedManifest ?? plugin.manifest;
+    const approved = await approvedCapabilities(c.env, plugin.manifest.id);
+    const permitted = (capability: string) => capabilityRequested(manifest, capability) && approved.has(capability);
+    // The same two keys that open the plugin's admin pages (admin-proxy.ts).
+    const enters = permissions.has('plugin:access')
+      && pluginPermissions(manifest).some(({ value }) => permissions.has(value as Permission));
+    if (!enters || !permitted(PERMIT_OWN_PAGES) || missing.some(permission => !PERMITTED.has(permission))) {
+      return c.json({ error: 'forbidden_user_action' }, 403);
+    }
+    permits.set(c, {
+      own: new Set(Object.keys(plugin.manifest.contentTypes?.blueprint ?? {})),
+      approvedReads: permitted(PERMIT_APPROVED_READS),
+    });
+  }
   userChecks.set(c, () => [
     abortIf(c.env, 'NOT EXISTS(SELECT 1 FROM users WHERE id=? AND role=? AND disabled_at IS NULL)', [actor.id, user.role]),
     guard(c, 'roles', ['name'], roles.results),
     guard(c, 'role_permissions', ['role','permission'], grants.results),
+    ...(missing.length ? [abortIf(c.env, 'NOT EXISTS(SELECT 1 FROM plugin_capability_approvals WHERE plugin_id=? AND capability=?)', [plugin.manifest.id, PERMIT_OWN_PAGES])] : []),
   ]);
   return null;
 }

@@ -14,7 +14,7 @@ import { requestContext } from '../../../core/http/request-context';
 import { pluginReadActor } from './read-audit';
 import { recordAuthDenial } from '../../../core/compliance/audit/denials';
 import { banRequestIp } from '../../../core/security/request/bait-paths';
-import { authorizeService, serviceGrant, authorizeActor } from '../service-grant';
+import { authorizeService, serviceGrant, authorizeActor, userTypes } from '../service-grant';
 import { resolveActingUser } from '../acting-user';
 import { pluginTenantId } from '../proxy';
 
@@ -88,7 +88,9 @@ export async function authenticatePlugin(c: AppContext): Promise<PluginAuth | Re
   for (const type of contentTypes?.readTypes ?? []) {
     if (approvedReadTypes.has(type)) readableTypes.add(type);
   }
-  return { plugin, pluginId, allowedTypes, readableTypes };
+  const allowed = userTypes(c, 'write', allowedTypes), readable = userTypes(c, 'read', readableTypes);
+  const withheldTypes = new Set([...readableTypes].filter(type => !readable.has(type) || (allowedTypes.has(type) && !allowed.has(type))));
+  return { plugin, pluginId, allowedTypes: allowed, readableTypes: readable, withheldTypes };
 }
 
 /**
@@ -100,7 +102,13 @@ export async function authenticatePlugin(c: AppContext): Promise<PluginAuth | Re
  * them under Plugins → (plugin) → Page types, which is easy to miss right
  * after installing a plugin.
  */
-export function forbiddenPageTypeBody(auth: PluginAuth, pageType: string) {
+export function forbiddenPageTypeBody(auth: PluginAuth, pageType: string): { error: 'forbidden_page_type' | 'forbidden_user_action'; page_type: string; message: string } {
+  // Approved for the plugin, but this user has no content permission of their own.
+  if (auth.withheldTypes.has(pageType) || auth.withheldTypes.has('*')) return {
+    error: 'forbidden_user_action',
+    page_type: pageType,
+    message: `The signed-in user may not do this to page type '${pageType}'.`,
+  };
   return {
     error: 'forbidden_page_type' as const,
     page_type: pageType,

@@ -36,7 +36,7 @@ import {
 } from '../store';
 import { computeIntegrity, inspectAssetHealth, listApprovals } from '../assets';
 import { isPageTypeWildcard } from '../page-types';
-import { IDENTITY, isGrantableCapability, LOOKUP, PUBLISH_CONTACTS, PUBLISH_RECEIVE, PUBLISH_TRIGGER, receives, REVEAL, REVEAL_ANY } from '../capabilities';
+import { IDENTITY, isGrantableCapability, LOOKUP, PERMIT, PUBLISH_CONTACTS, PUBLISH_RECEIVE, PUBLISH_TRIGGER, receives, REVEAL, REVEAL_ANY } from '../capabilities';
 import {
   findFilePrefixConflict,
   listFilePrefixApprovals,
@@ -255,7 +255,7 @@ pluginsManageRoutes.get('/plugins-manage', async (c) => {
     const granted = grants.get(row.id) ?? new Set<string>();
     const requestsTrigger = manifest?.capabilities?.includes(PUBLISH_TRIGGER);
     const requestsAnyReveal = manifest?.capabilities?.includes(REVEAL_ANY);
-    const typeGrants = [...typeRows(IDENTITY, manifest, granted), ...typeRows(LOOKUP, manifest, granted), ...typeRows(REVEAL, manifest, granted)];
+    const typeGrants = [...typeRows(IDENTITY, manifest, granted), ...typeRows(PERMIT, manifest, granted), ...typeRows(LOOKUP, manifest, granted), ...typeRows(REVEAL, manifest, granted)];
     if (plugin && (readTypes.size || writeTypes.size || requestsTaxonomies || requestsTrigger || requestsAnyReveal || typeGrants.length || manifest?.publishTarget)) {
       const approvals = pageTypeApprovalIndex(plugin.pageTypeApprovals);
       const pending = (requestsTaxonomies && !granted.has('taxonomy:create'))
@@ -921,7 +921,7 @@ pluginsManageRoutes.get('/plugins-manage/:id/page-types', async (c) => {
     return renderPage(c, pluginPageTypesPage, {
       pluginId: id,
       pluginLabel: row.label || row.url,
-      unreachable: true, taxonomyApproved, publishing: publishingRows(undefined, granted, []), lookups: typeRows(LOOKUP, undefined, granted), reveals: typeRows(REVEAL, undefined, granted), identity: typeRows(IDENTITY, undefined, granted),
+      unreachable: true, taxonomyApproved, publishing: publishingRows(undefined, granted, []), lookups: typeRows(LOOKUP, undefined, granted), reveals: typeRows(REVEAL, undefined, granted), identity: typeRows(IDENTITY, undefined, granted), permits: typeRows(PERMIT, undefined, granted),
       definedPageTypes: [],
       definedTaxonomies: [],
       pageTypes: [],
@@ -977,6 +977,7 @@ pluginsManageRoutes.get('/plugins-manage/:id/page-types', async (c) => {
     lookups: typeRows(LOOKUP, declaredManifest, granted),
     reveals: typeRows(REVEAL, declaredManifest, granted, declaredManifest.capabilities?.includes(REVEAL_ANY) ? siteTypes : []),
     identity: typeRows(IDENTITY, declaredManifest, granted),
+    permits: typeRows(PERMIT, declaredManifest, granted),
     definedPageTypes,
     definedTaxonomies,
     pageTypes,
@@ -1002,7 +1003,7 @@ function publishingRows(manifest: PluginManifest | undefined, granted: Set<strin
   }));
 }
 
-/** The grants of one kind the plugin asks for or still holds, one per page type (or, for identity, per detail).
+/** The grants of one kind the plugin asks for or still holds, one per page type (or, for identity and permits, per detail).
  * `offered` are the page types to list for a plugin that asks for any. */
 function typeRows(prefix: string, manifest: PluginManifest | undefined, granted: Set<string>, offered: string[] = []): PluginPublishingRow[] {
   return [...new Set([...manifest?.capabilities ?? [], ...offered.map(type => prefix + type), ...granted])]
