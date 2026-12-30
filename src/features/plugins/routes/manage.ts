@@ -271,7 +271,7 @@ pluginsManageRoutes.get('/plugins-manage', async (c) => {
       url: row.url,
       enabled: !!row.enabled,
       status,
-      missingSecurity: row.enabled && !manifest ? unmetPluginRequirements(row.url) : [],
+      missingSecurity: row.enabled && !manifest ? unmetPluginRequirements(c.env, row.url) : [],
       manifestId: manifest?.id ?? identity?.servedId,
       manifestName: manifest?.name,
       version: manifest?.version,

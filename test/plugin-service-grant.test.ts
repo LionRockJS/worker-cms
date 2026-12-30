@@ -17,9 +17,15 @@ const type = 'job_record';
 let grant: Record<string, unknown>;
 let requestNumber = 0;
 let priced = false;
+let required: string[];
+let provisioned = true;
+let overrides: Partial<typeof env>;
 
 beforeEach(async () => {
   priced = false;
+  required = ['scoped-service-identity'];
+  provisioned = true;
+  overrides = {};
   clearManifestCache();
   __clearInjectedFetchers();
   const sha = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
@@ -28,7 +34,7 @@ beforeEach(async () => {
     sha256: Array.from(new Uint8Array(sha), b => b.toString(16).padStart(2, '0')).join(''),
     expires: Math.floor(Date.now() / 1000) + 900, types: [type], records: [uuid], prefixes: ['job/reports/'],
   };
-  for (const table of ['plugin_page_type_approvals', 'plugin_identity_approvals','plugin_file_prefix_approvals','plugins','pages']) {
+  for (const table of ['plugin_page_type_approvals', 'plugin_identity_approvals','plugin_file_prefix_approvals','plugin_capability_approvals','plugin_operation_receipts','plugin_file_deletions','plugin_file_leases','page_access_policies','record_holds','publish_withdrawals','publish_recipients','plugins','trash_pages','pages']) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   await env.DB.batch([
@@ -40,7 +46,7 @@ beforeEach(async () => {
   ]);
   __injectPluginFetcher(url, { fetch: async () => Response.json({
     id: plugin, name: 'Job', version: '1', trustLevel: 'server-only',
-    requiresSecurity: ['scoped-service-identity'], contentTypes: { blueprint: { [type]: ['title'] }, writeTypes: [type] }, filePrefixes: ['job/'],
+    requiresSecurity: required, capabilities: ['publish:trigger','reveal:'+type], contentTypes: { blueprint: { [type]: ['title'] }, writeTypes: [type] }, filePrefixes: ['job/'],
     credits: priced ? [{ key: 'job_create', charge: 'page_create', page_type: type, default: 5 }] : [],
   }) } as Fetcher);
 });
@@ -54,7 +60,7 @@ async function call(method: string, path: string, body?: unknown, extras: Record
       'cf-connecting-ip': '10.115.0.' + (++requestNumber), 'x-cms-operation-id':crypto.randomUUID(),
       ...(withToken ? { 'x-cms-service-token': token } : {}), ...extras,
     }, body: JSON.stringify(body),
-  }), { ...env, PLUGIN_SERVICE_GRANTS: JSON.stringify([grant]) }, ctx);
+  }), { ...env, ...overrides, ...(provisioned ? { PLUGIN_SERVICE_GRANTS: JSON.stringify([grant]) } : {}) }, ctx);
   await waitOnExecutionContext(ctx);
   return response;
 }
@@ -116,8 +122,16 @@ it('does not let a service grant bypass a positive page fee', async () => {
   priced = true;
   grant.actions = ['page-create'];
   const response = await call('POST','/pages',{ page_type:type, name:'Priced' });
-  expect(response.status).toBe(403);
-  expect(await response.json()).toMatchObject({ error:'forbidden_service_action' });
+  expect(response.status).toBe(401);
+  expect(await response.json()).toMatchObject({ error:'acting_token_required' });
+  await denied(await call('POST','/pages/batch',{ pages:[{ page_type:type, name:'Priced' }] }), 401, 'acting_token_required');
+  await env.DB.prepare('UPDATE pages SET page_id=8856 WHERE id=8857').run();
+  const copy = () => call('POST','/pages/duplicate',{ source_page_type:type, source_page_id:8856, target_page_id:8856 });
+  await denied(await copy(), 401, 'acting_token_required');
+  expect(await env.DB.prepare('SELECT COUNT(*) FROM pages').first('COUNT(*)')).toBe(2);
+  priced = false;
+  clearManifestCache();
+  expect(await (await copy()).json()).toMatchObject({ count:1 });
   expect(await env.DB.prepare("SELECT 1 FROM pages WHERE name='Priced'").first()).toBeNull();
 });
 
@@ -133,4 +147,181 @@ it('rechecks user authority and refuses a demoted token holder', async () => {
   expect((await call('PATCH','/pages/8856',{start:'2027-01-01',pages:[]},{'x-acting-user-token':proof!},false)).status).toBe(403);
   await env.DB.prepare("UPDATE users SET role='viewer' WHERE id=8858").run();
   expect((await update()).status).toBe(403);
+});
+
+const approve = (...capabilities: string[]) => env.DB.batch(capabilities.map(capability => env.DB.prepare(
+  "INSERT INTO plugin_capability_approvals(plugin_id,capability,approved_by) VALUES (?,?,'test')").bind(plugin,capability)));
+const denied = async (response: Response, status: number, error: string) => {
+  expect(response.status).toBe(status);
+  expect(await response.json()).toMatchObject({ error });
+};
+let people = 8900;
+async function person(role: string) {
+  const id = ++people;
+  await env.DB.prepare("INSERT INTO users(id,name,role,email,oauth_id) VALUES (?,?,?,?,?)")
+    .bind(id,role,role,`${role}${id}@example.invalid`,`test:${id}`).run();
+  return { 'x-acting-user-token': (await signActingToken(env, { tenantId: pluginTenantId(env), pluginId:plugin, userId:id }))! };
+}
+
+it('H36 requires proof for every protected action once a registration enforces it', async () => {
+  await approve('publish:trigger');
+  for (const [method, path, body] of [
+    ['DELETE','/pages/8856',undefined], ['POST','/pages/delete-batch',{ids:[8856]}], ['POST','/pages/delete-children',{parent_id:8856}],
+    ['POST','/pages/publish',{ids:[8856]}], ['POST','/pages/unpublish',{ids:[8856]}], ['POST','/holds',{holds:[{page_id:8856,keep_until:'2099-01-01',reason:'x'}]}],
+    ['POST','/credits/usage',{key:'seat',quantity:1}], ['POST','/pages/duplicate',{}], ['POST','/pages/batch',{pages:[]}],
+  ] as const) {
+    await denied(await call(method,path,body,{},false), 401, 'acting_token_required');
+  }
+  expect((await call('GET','/pages/8856',undefined,{},false)).status).toBe(200);
+  expect(await env.DB.prepare('SELECT COUNT(*) FROM pages').first('COUNT(*)')).toBe(2);
+});
+
+it('enforces actor proof for a registration that requires it and tells no other one', async () => {
+  const controls = async () => (await (await call('GET','/protocol',undefined,{},false)).json() as { security: { capabilities: string[] } }).security.capabilities;
+  provisioned = false;
+  required = [];
+  expect(await controls()).not.toContain('acting-user-required');
+  expect((await call('PATCH','/pages/8856',{name:'Legacy'},{},false)).status).toBe(200);
+  required = ['acting-user-required'];
+  clearManifestCache();
+  expect(await controls()).toContain('acting-user-required');
+  await denied(await call('PATCH','/pages/8856',{name:'Refused'},{},false), 401, 'acting_token_required');
+});
+
+it('offers reliable-withdrawal only after the operator confirms the reconciliation', async () => {
+  const controls = async () => (await (await call('GET','/protocol',undefined,{},false)).json() as { security: { capabilities: string[] } }).security.capabilities;
+  expect(await controls()).not.toContain('reliable-withdrawal');
+  overrides = { PUBLISH_WITHDRAWALS_RECONCILED: 'true' };
+  expect(await controls()).toContain('reliable-withdrawal');
+});
+
+it('checks read, tag and publish permissions of a proven user', async () => {
+  await approve('publish:trigger');
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO roles(name,label) VALUES ('nothing','Nothing')"),
+    env.DB.prepare("INSERT OR IGNORE INTO roles(name,label) VALUES ('author','Author')"),
+    env.DB.prepare("INSERT OR IGNORE INTO role_permissions(role,permission) VALUES ('author','content:read')"),
+    env.DB.prepare("INSERT OR IGNORE INTO role_permissions(role,permission) VALUES ('author','content:write')"),
+  ]);
+  const nothing = await person('nothing'), author = await person('author');
+  await denied(await call('GET','/pages/8856',undefined,nothing,false), 403, 'forbidden_user_action');
+  expect((await call('GET','/pages/8856',undefined,author,false)).status).toBe(200);
+  await denied(await call('POST','/tags/ensure',{tags:[]},author,false), 403, 'forbidden_user_action');
+  await denied(await call('POST','/pages/publish',{ids:[8856]},author,false), 403, 'forbidden_user_action');
+  await denied(await call('DELETE','/pages/8856',undefined,author,false), 403, 'forbidden_user_action');
+});
+
+it('limits deletion, holds and publication by a job to its records or whole types', async () => {
+  await approve('publish:trigger');
+  for (const [action, path, body] of [
+    ['page-delete','/pages/delete-batch',{ids:[8856,8857]}],
+    ['page-publish','/pages/publish',{ids:[8856,8857]}],
+    ['page-publish','/pages/unpublish',{ids:[8856,8857]}],
+    ['place-hold','/holds',{holds:[8856,8857].map(page_id => ({page_id,keep_until:'2099-01-01',reason:'Dispute'}))}],
+  ] as const) {
+    grant.actions = [action];
+    delete grant.wholeTypes;
+    await denied(await call('POST',path,body), 403, 'forbidden_service_action');
+  }
+  expect(await env.DB.prepare('SELECT COUNT(*) FROM pages').first('COUNT(*)')).toBe(2);
+  expect(await env.DB.prepare('SELECT COUNT(*) FROM record_holds').first('COUNT(*)')).toBe(0);
+  grant.wholeTypes = [type];
+  delete grant.records;
+  grant.actions = ['page-publish'];
+  const published = await call('POST','/pages/publish',{ids:[8856,8857]});
+  expect(await published.json()).toMatchObject({ published:[8856,8857], errors:[] });
+  const withdrawn = await call('POST','/pages/unpublish',{ids:[8856]});
+  expect(await withdrawn.json()).toMatchObject({ unpublished:[8856], withdrawal:'complete' });
+  grant.actions = ['page-delete'];
+  expect((await call('DELETE','/pages/8857')).status).toBe(200);
+  expect(await env.DB.prepare('SELECT id FROM pages').all().then(r => r.results)).toEqual([{id:8856}]);
+});
+
+it('lets a job change a publication window only with page-publish', async () => {
+  const window = { start:'2027-01-01T00:00' };
+  await denied(await call('PATCH','/pages/8856',window), 403, 'forbidden_service_action');
+  grant.actions = ['page-update','page-publish'];
+  expect((await call('PATCH','/pages/8856',window)).status).toBe(200);
+});
+
+it('H64 keeps an unattended caller away from a page with limited access', async () => {
+  await env.DB.prepare('INSERT INTO page_access_policies(page_uuid,owner_id,mode) VALUES (?,?,600)').bind(uuid,++people).run();
+  grant.actions = ['place-hold'];
+  const response = await call('POST','/holds',{holds:[{page_id:8856,keep_until:'2099-01-01',reason:'Dispute'}]});
+  expect(await response.json()).toMatchObject({ holds:[{ status:'not_found' }] });
+  expect(await env.DB.prepare('SELECT COUNT(*) FROM record_holds').first('COUNT(*)')).toBe(0);
+});
+
+it('reveals ordinary contact values to a job only on a read its grant and the administrator allow', async () => {
+  await env.DB.prepare(`UPDATE pages SET lect='{"email":"guest@example.invalid"}'`).run();
+  const email = async (id: number, extras = {}) => (await (await call('GET','/pages/'+id,undefined,extras)).json() as { page: { lect: { email: string } } }).page.lect.email;
+  grant.actions = ['page-read'];
+  expect(await email(8856)).not.toBe('guest@example.invalid');
+  Object.assign(grant, { reveal:[type], destination:'Weekly sheet' });
+  expect(await email(8856)).not.toBe('guest@example.invalid');
+  await approve('reveal:'+type);
+  expect(await email(8856)).toBe('guest@example.invalid');
+  expect(await email(8857)).not.toBe('guest@example.invalid');
+  delete grant.destination;
+  expect(await email(8856)).not.toBe('guest@example.invalid');
+  Object.assign(grant, { actions:['page-update'], destination:'Weekly sheet' });
+  const update = await call('PATCH','/pages/8856',{name:'Renamed'});
+  expect(update.status).toBe(200);
+  expect(await update.text()).not.toContain('guest@example.invalid');
+});
+
+const key = 'job/reports/recover.json';
+const bucket = (change: Partial<R2Bucket>) => new Proxy(env.MEDIA_BUCKET!, { get(target, name) {
+  const value = change[name as keyof R2Bucket] ?? Reflect.get(target, name);
+  return typeof value === 'function' ? value.bind(target) : value;
+} });
+const remove = (operation: string) => call('DELETE','/files?key='+key,undefined,{'x-cms-operation-id':operation});
+
+it('H56 resumes a deletion after a storage failure and saves only the finished answer', async () => {
+  grant.actions = ['file-delete'];
+  await env.MEDIA_BUCKET!.put(key,'original');
+  const operation = crypto.randomUUID();
+  overrides = { MEDIA_BUCKET: bucket({ delete: async () => { throw new Error('offline'); } }) };
+  await denied(await remove(operation), 503, 'file_delete_unconfirmed');
+  overrides = {};
+  expect(await (await env.MEDIA_BUCKET!.get(key))?.text()).toBe('original');
+  expect((await remove(operation)).status).toBe(200);
+  expect(await env.MEDIA_BUCKET!.head(key)).toBeNull();
+  await env.MEDIA_BUCKET!.put(key,'later');
+  expect((await remove(operation)).status).toBe(200);
+  expect(await (await env.MEDIA_BUCKET!.get(key))?.text()).toBe('later');
+});
+
+it('H56 never deletes a replacement when a lost acknowledgement is retried', async () => {
+  grant.actions = ['file-delete'];
+  await env.MEDIA_BUCKET!.put(key,'original');
+  const operation = crypto.randomUUID();
+  // Deleted, then interrupted before the answer was saved.
+  overrides = { MEDIA_BUCKET: bucket({ delete: async (name) => { await env.MEDIA_BUCKET!.delete(name); throw new Error('lost'); } }) };
+  await denied(await remove(operation), 503, 'file_delete_unconfirmed');
+  overrides = {};
+  await env.MEDIA_BUCKET!.put(key,'replacement');
+  expect((await remove(operation)).status).toBe(200);
+  expect(await (await env.MEDIA_BUCKET!.get(key))?.text()).toBe('replacement');
+});
+
+it('binds absence, so an upload after the request survives its retry', async () => {
+  grant.actions = ['file-delete'];
+  await env.MEDIA_BUCKET!.delete(key);
+  const operation = crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO plugin_file_leases VALUES (?,'other',unixepoch()+60)").bind(key).run();
+  await denied(await remove(operation), 409, 'operation_in_progress');
+  await env.MEDIA_BUCKET!.put(key,'uploaded later');
+  await env.DB.prepare('UPDATE plugin_file_leases SET expires=0').run();
+  expect((await remove(operation)).status).toBe(200);
+  expect(await (await env.MEDIA_BUCKET!.get(key))?.text()).toBe('uploaded later');
+  expect(await env.DB.prepare('SELECT 1 FROM plugin_file_leases').first()).toBeNull();
+});
+
+it('does not upload a file while a deletion holds it', async () => {
+  grant.actions = ['file-upload'];
+  await env.MEDIA_BUCKET!.delete(key);
+  await env.DB.prepare("INSERT INTO plugin_file_leases VALUES (?,'other',unixepoch()+60)").bind(key).run();
+  await denied(await call('PUT','/files?key='+key,{}), 503, 'file_busy');
+  expect(await env.MEDIA_BUCKET!.head(key)).toBeNull();
 });

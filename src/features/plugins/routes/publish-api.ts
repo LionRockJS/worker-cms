@@ -1,11 +1,15 @@
 import { abortIf } from '../../../core/db/transaction-guard';
 import { guard } from '../../../core/db/bounded-mutation';
 import { serviceMutationAuditEvidence } from '../../../core/compliance/audit/receipts';
+import { regulatedWritesBlocked } from '../../../core/compliance/regulated/writes';
 import { unavailable } from '../evidence-common';
-import { capturePluginPageMutationAuthority } from '../page-update-evidence';
+import { capturePluginPageMutationAuthority, type PluginPageMutationAuthority } from '../page-update-evidence';
 import { legacyPageFilter } from '../../../core/auth/access/page-access';
 import { Hono } from 'hono';
 import type { Env, Page, Variables } from '../../../types';
+import type { AppContext } from '../../../core/http/context';
+import type { PluginAuth } from '../api/types';
+import { serviceAllowsPage, serviceDenied, serviceGrant } from '../service-grant';
 import { publication } from '../../services';
 import { authenticatePlugin } from '../api/auth';
 import { emitPluginHooks } from '../api/hooks';
@@ -25,6 +29,15 @@ export const pluginPublishRoutes = new Hono<{ Bindings: Env; Variables: Variable
 
 const MAX_BATCH = 100;
 
+/** Aborts a batch when the caller's authority or a page's identity and access
+ * changed after it was read. */
+const publicationGuards = (c: AppContext, auth: PluginAuth, authority: PluginPageMutationAuthority, pages: Page[]) => [
+  ...authority.check(),
+  abortIf(c.env, 'NOT EXISTS (SELECT 1 FROM plugin_capability_approvals WHERE plugin_id=? AND capability=?)', [auth.pluginId, PUBLISH_TRIGGER]),
+  guard(c, 'pages', ['id','uuid','page_type'], pages.map(({ id, uuid, page_type }) => ({ id, uuid, page_type })),
+    `uuid IN (SELECT value FROM json_each(?)) AND ${legacyPageFilter('pages.uuid')}`, [JSON.stringify(pages.map(page => page.uuid))]),
+];
+
 // Publish draft pages to every configured target. This is intentionally a
 // bounded, id-only operation: the caller cannot supply a page type or snapshot
 // to smuggle content across its manifest scope, and every id is resolved from
@@ -40,6 +53,8 @@ pluginPublishRoutes.post('/pages/publish', async (c) => {
     return c.json({ error: 'forbidden_capability', capability: PUBLISH_TRIGGER }, 403);
   }
 
+  if (regulatedWritesBlocked(c.env)) return c.json({ error: 'regulated_writes_unavailable' }, 503, { 'Cache-Control': 'no-store' });
+  const authority = await capturePluginPageMutationAuthority(c, auth, 'publish');
   const body = await c.req.json().catch(() => null) as { ids?: unknown } | null;
   const rawIds = body && Array.isArray(body.ids) ? body.ids : null;
   if (!rawIds) return c.json({ error: 'invalid_body' }, 400);
@@ -89,6 +104,8 @@ pluginPublishRoutes.post('/pages/publish', async (c) => {
     publishable.push({ index: candidate.index, page });
   }
 
+  if (publishable.some((item) => !serviceAllowsPage(c, item.page))) return serviceDenied(c);
+
   // One batched fan-out for the whole request rather than a publish per id: the
   // per-page helper costs about six round trips each, which a MAX_BATCH request
   // multiplies straight into the subrequest budget. Per-id outcomes are still
@@ -96,7 +113,16 @@ pluginPublishRoutes.post('/pages/publish', async (c) => {
   // failures apply to the slice.
   const publishing = publication();
   if (!publishing) return c.notFound();
-  const outcome = await publishing.publishPagesToTargets(c.env, publishable.map((item) => item.page), apiActor(c, auth.pluginId));
+  // A plugin target's request can take a while, so authority is read again
+  // right before each target is sent anything.
+  const outcome = await publishing.publishPagesToTargets(c.env, publishable.map((item) => item.page), apiActor(c, auth.pluginId), async (uuids) => {
+    const sent = new Set(uuids);
+    await c.env.DB.batch(publicationGuards(c, auth, authority, publishable.map((item) => item.page).filter((page) => sent.has(page.uuid))));
+  }).catch((error) => {
+    console.error('Plugin publication stopped before dispatch', error);
+    return null;
+  });
+  if (!outcome) return c.json({ error: 'service_mutation_unavailable' }, 503, { 'Cache-Control': 'no-store' });
   if (outcome.refusedReason === 'writes_unavailable') {
     return c.json({ error: 'regulated_writes_unavailable' }, 503, { 'Cache-Control': 'no-store' });
   }
@@ -108,6 +134,7 @@ pluginPublishRoutes.post('/pages/publish', async (c) => {
   const published: number[] = [];
   const publishedUuids: string[] = [];
   const hookPages: HookPage[] = [];
+  const confirmed = new Set(outcome.confirmed.map((page) => page.id));
   for (const item of publishable) {
     if (refusedIds.has(item.page.id)) {
       errors.push({
@@ -125,23 +152,24 @@ pluginPublishRoutes.post('/pages/publish', async (c) => {
       continue;
     }
 
-    // Mirror the admin publish route: a partial target failure is observable
-    // through the publish hook/audit, but is still returned as an error so a
-    // caller such as EDM delivery cannot mint a link to incomplete live data.
-    hookPages.push({
+    // Announced once a target has it (P23). A partial target failure is still
+    // returned as an error, so a caller such as EDM delivery cannot mint a link
+    // to incomplete live data.
+    if (confirmed.has(item.page.id)) hookPages.push({
       id: item.page.id,
       uuid: item.page.uuid,
       page_type: item.page.page_type,
       name: item.page.name,
       slug: item.page.slug,
     });
-    if (outcome.failures.length) {
+    const failedTargets = outcome.failedTargets.get(item.page.id) ?? [];
+    if (failedTargets.length) {
       errors.push({
         index: item.index,
         id: item.page.id,
         uuid: item.page.uuid,
         error: 'publish_failed',
-        failed_targets: outcome.failures,
+        failed_targets: failedTargets,
       });
       continue;
     }
@@ -165,22 +193,27 @@ pluginPublishRoutes.post('/pages/unpublish', async (c) => {
   }
 
   const acting = currentActingUser(c);
-  if (!acting?.verified) return c.json({ error: 'acting_token_required' }, 401);
+  const job = serviceGrant(c)?.job;
+  if (!job && !acting?.verified) return c.json({ error: 'acting_token_required' }, 401);
 
-  const [userRow, rolesRes, grantsRes] = await c.env.DB.batch([
-    c.env.DB.prepare('SELECT role FROM users WHERE id = ? AND disabled_at IS NULL').bind(acting.id),
-    c.env.DB.prepare('SELECT name FROM roles ORDER BY name'),
-    c.env.DB.prepare('SELECT role, permission FROM role_permissions ORDER BY role, permission'),
-  ]);
-  const user = userRow.results[0] as { role: string } | undefined;
-  const permissions = user
-    ? effectivePermissions(
-      buildRolePermissions(rolesRes.results as Array<{ name: string }>, grantsRes.results as Array<{ role: string; permission: string }>),
-      user.role,
-    )
-    : new Set<string>();
-  if (!permissions.has('content:publish')) {
-    return c.json({ error: 'forbidden_user_action' }, 403);
+  let actorChecks = (): D1PreparedStatement[] => [];
+  if (!job) {
+    const [userRow, rolesRes, grantsRes] = await c.env.DB.batch([
+      c.env.DB.prepare('SELECT role FROM users WHERE id = ? AND disabled_at IS NULL').bind(acting!.id),
+      c.env.DB.prepare('SELECT name FROM roles ORDER BY name'),
+      c.env.DB.prepare('SELECT role, permission FROM role_permissions ORDER BY role, permission'),
+    ]);
+    const user = userRow.results[0] as { role: string } | undefined;
+    const roles = rolesRes.results as Array<{ name: string }>;
+    const grants = grantsRes.results as Array<{ role: string; permission: string }>;
+    if (!user || !effectivePermissions(buildRolePermissions(roles, grants), user.role).has('content:publish')) {
+      return c.json({ error: 'forbidden_user_action' }, 403);
+    }
+    actorChecks = () => [
+      abortIf(c.env, 'NOT EXISTS (SELECT 1 FROM users WHERE id=? AND disabled_at IS NULL AND role=?)', [acting!.id, user.role]),
+      guard(c, 'roles', ['name'], roles, '1', []),
+      guard(c, 'role_permissions', ['role','permission'], grants, '1', []),
+    ];
   }
 
   const authority = await capturePluginPageMutationAuthority(c, auth, 'unpublish');
@@ -190,7 +223,7 @@ pluginPublishRoutes.post('/pages/unpublish', async (c) => {
     env: c.env,
     auth,
     operationId: c.req.header('x-cms-operation-id'),
-    actorKey: `user:${acting.id}`,
+    actorKey: job ? `job:${job}` : `user:${acting!.id}`,
     method: 'POST',
     path: url.pathname,
     query: url.search,
@@ -252,6 +285,8 @@ pluginPublishRoutes.post('/pages/unpublish', async (c) => {
     scoped.push({ index: candidate.index, page });
   }
 
+  if (scoped.some(({ page }) => !serviceAllowsPage(c, page))) return serviceDenied(c);
+
   const uuids = scoped.map(item => item.page.uuid);
   const liveUuids = new Set(await publishing.publishedCopies(c.env, uuids, true));
   const outstanding = await publishing.pendingWithdrawals(c.env, uuids);
@@ -272,22 +307,15 @@ pluginPublishRoutes.post('/pages/unpublish', async (c) => {
   let pending = outstanding.size > 0;
   if (fresh.length) {
     const ids = fresh.map(page => page.uuid);
-    const checks = () => [
-      ...authority.check(),
-      abortIf(c.env, `NOT EXISTS (SELECT 1 FROM users WHERE id=? AND disabled_at IS NULL AND role=?)
-        OR NOT EXISTS (SELECT 1 FROM plugin_capability_approvals WHERE plugin_id=? AND capability=?)`,
-        [acting.id, user!.role, auth.pluginId, PUBLISH_TRIGGER]),
-      guard(c, 'roles', ['name'], rolesRes.results as {name:string}[], '1', []),
-      guard(c, 'role_permissions', ['role','permission'], grantsRes.results as {role:string;permission:string}[], '1', []),
-      guard(c, 'pages', ['id','uuid','page_type'], fresh.map(({ id, uuid, page_type }) => ({ id, uuid, page_type })),
-        `uuid IN (SELECT value FROM json_each(?)) AND ${legacyPageFilter('pages.uuid')}`, [JSON.stringify(ids)]),
-    ];
+    const checks = () => [...publicationGuards(c, auth, authority, fresh), ...actorChecks()];
     try {
-      await receipt.stageWithdrawal({ ...result, withdrawal: 'pending' }, [
+      const duplicate = await receipt.stageWithdrawal({ ...result, withdrawal: 'pending' }, [
         ...checks(), ...await publishing.reserveWithdrawals(c.env, ids), ...checks(),
       ]);
+      if (duplicate) return duplicate;
     } catch {
-      return receipt.commit(503, { error: 'service_mutation_unavailable' });
+      // Nothing was saved, so the same operation id can be tried again.
+      return c.json({ error: 'service_mutation_unavailable' }, 503, { 'Cache-Control': 'no-store' });
     }
     try {
       const outcome = await publishing.dispatchReservedWithdrawals(c.env, fresh, apiActor(c, auth.pluginId));

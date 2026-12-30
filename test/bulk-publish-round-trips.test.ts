@@ -104,9 +104,10 @@ describe('bulk publish round trips', () => {
     // live-id lookup; writes: a handful of batches, plus a delivery intent and
     // outcome receipt and the W4b R5 operation record (sent, then outcome) per
     // destination, and the saved plugin rules, read once for publishLect and
-    // once for sealed fields. Comfortably under one per page — the loop this replaced
+    // once for sealed fields. Two more record that the publish event is owed and
+    // settle it once a target confirms. Comfortably under one per page — the loop this replaced
     // cost ~603 here.
-    expect(total).toBeLessThan(35);
+    expect(total).toBeLessThan(37);
   });
 
   it('does not grow per page: 10 and 100 cost about the same', async () => {

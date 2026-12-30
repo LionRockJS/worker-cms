@@ -99,3 +99,7 @@ export function reserveTrashRemovals(db: Env['DB'], target: string, recipient: s
       .bind(recipient, target, recipient, JSON.stringify(uuids)),
   ];
 }
+
+export const forgetRecipients = (db: Env['DB'], recipients: string[], uuids: string[]) => db.prepare(`DELETE FROM publish_recipients
+  WHERE recipient IN (SELECT value FROM json_each(?)) AND page_uuid IN (SELECT value FROM json_each(?))`)
+  .bind(JSON.stringify(recipients), JSON.stringify(uuids));

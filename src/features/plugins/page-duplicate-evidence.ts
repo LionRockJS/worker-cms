@@ -26,6 +26,7 @@ import { pageTypeScopeAllows } from './page-types';
 import { asFiniteNumber, coerceLect, collectionWhere, hasSubmittedValue } from './api/serialize';
 import { forbiddenPageTypeBody } from './api/auth';
 import { currentActingUser } from './acting-user';
+import { serviceGrant } from './service-grant';
 import { actingUserId, generatedPageIds } from './api/create';
 import { allocateSlug, existingSlugSet } from '../../core/pages/database/page-queries';
 import { emitPluginHooks } from './api/hooks';
@@ -61,7 +62,7 @@ async function copyBinding(c: AppContext, auth: PluginAuth, body: DuplicateInput
     permissions = [...effectivePermissions(map, role)].sort();
   }
   return fingerprint(json({
-    registration: registrationScope(c.env, auth), actor, permissions,
+    registration: registrationScope(c.env, auth), actor, job: serviceGrant(c)?.job ?? null, permissions,
     access: pluginPageFilter(c, 'uuid', 'read'), policy: authority.policy.version,
     write: [...auth.allowedTypes].sort(), read: [...auth.readableTypes].sort(),
     request: Object.entries(request).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
@@ -192,7 +193,7 @@ async function duplicate(c:AppContext,auth:PluginAuth,authority:Authority,body:D
   let reservation:FeatureReservation|undefined,copied=0,acknowledgedCursor=cursor,chunkIndex=0;
   let inFlight=false;
   try{
-    reservation=await reservePageCreates(c.env,{pageTypes:[{pageType,count:plans.length}],payerUserId:actingUserId(c),payerProven:!!currentActingUser(c)?.verified,contributorId:auth.pluginId,operationId});
+    reservation=await reservePageCreates(c.env,{pageTypes:[{pageType,count:plans.length}],payerUserId:actingUserId(c),serviceJob:!!serviceGrant(c),payerProven:!!currentActingUser(c)?.verified,contributorId:auth.pluginId,operationId});
     if(!reservation.ok){await release();await recordPluginCreateReservationRefusal(c,source,reservation.code);return c.json({error:reservation.code,...(reservation.details??{})},reservation.status);}
     while(copied<plans.length){
       const rows=observed.pages.slice(copied,copied+BATCH+1),chunk=plans.slice(copied,copied+BATCH);

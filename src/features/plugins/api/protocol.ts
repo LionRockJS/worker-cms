@@ -6,6 +6,7 @@ import type { Env, Variables } from '../../../types';
 import { featureInstalled, publication } from '../../services';
 import { pluginTenantId } from '../proxy';
 import { securityCapabilities } from '../registry';
+import { enforcesActorProof } from '../service-grant';
 import { PROTOCOL_VERSION } from '../types';
 import { authenticatePlugin } from './auth';
 
@@ -17,7 +18,7 @@ protocolApiRoutes.get('/protocol', async (c) => {
   return c.json({
     version: PROTOCOL_VERSION,
     draft: 1,
-    security: { version: 1, capabilities: securityCapabilities() },
+    security: { version: 1, capabilities: securityCapabilities(c.env, enforcesActorProof(c, auth.plugin)) },
     modules: [
       'core',
       ...(pluginTenantId(c.env) ? ['enrollment'] : []),

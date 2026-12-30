@@ -14,6 +14,7 @@ import type { Env } from '../types';
 import { featureServiceEntries } from '../generated/services';
 import { regulatedWritesBlocked } from '../core/compliance/regulated/writes';
 
+export { reachedTarget } from './publication';
 export type { DashboardPageRow, DashboardStatusFilterLink } from './publication';
 
 export type AdminScreenTarget =

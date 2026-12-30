@@ -472,7 +472,7 @@ function subscriptionJson(row: CreditSubscriptionRow) {
 // says whose usage this is. When a host-signed acting token proves the user,
 // a body user_id must name the same user. Starting a subscription needs that
 // proof. Without it (a scheduled report) a plugin can only update one the user
-// already has, and under PLUGIN_ACTING_USER_STRICT not even that.
+// already has, and where proof is enforced only a `usage-report` job can.
 creditApiRoutes.post('/credits/usage', async (c) => {
   const auth = await authenticateCaller(c);
   if (auth instanceof Response) return auth;
@@ -494,8 +494,7 @@ creditApiRoutes.post('/credits/usage', async (c) => {
   const bodyUserId = Math.trunc(asFiniteNumber(body.user_id) ?? 0);
   const acting = coreExtensions().actingUser?.(c) ?? null;
   if (acting?.verified && bodyUserId > 0 && bodyUserId !== acting.id) return c.json({ error: 'acting_user_conflict' }, 400);
-  const strict = (c.env.PLUGIN_ACTING_USER_STRICT ?? '').trim().toLowerCase() === 'true';
-  const userId = acting?.verified || strict ? acting?.id ?? null : bodyUserId > 0 ? bodyUserId : acting?.id ?? null;
+  const userId = acting?.verified ? acting.id : bodyUserId > 0 ? bodyUserId : acting?.id ?? null;
   if (userId === null || userId <= 0) return c.json({ error: 'user_required' }, 400);
 
   const report = await reportSubscriptionUsage(c, auth, { userId, proven: !!acting?.verified, credit, quantity });

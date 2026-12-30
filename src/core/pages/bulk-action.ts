@@ -190,7 +190,7 @@ export async function applyBulkPageAction(
     }, context.job?.authorizePublication);
     outcome.failures.forEach((target) => failedTargets.add(target));
     if (outcome.conflict) failedTargets.add(outcome.conflict);
-    succeeded.push(...outcome.published);
+    succeeded.push(...outcome.confirmed);
     updated += outcome.published.length;
     refused += pages.length - outcome.published.length;
   } else {

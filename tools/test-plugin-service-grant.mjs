@@ -23,11 +23,20 @@ test('offline service grants separate the digest and credential and refuse unsaf
   }
   for (const invalid of [
     { actions: ['page-update'], types: ['report'] }, { prefixes: ['reports/../'] },
-    { actions: ['page-publish'] }, { expires: 1 }, { tenant: 'http://cms.example.invalid' },
+    { actions: ['page-publish'] }, { actions: ['page-publish'], types: ['report'] }, { actions: ['approve'] },
+    { actions: ['page-delete'], types: ['report'], wholeTypes: ['other'] }, { actions: ['usage-report'] },
+    { actions: ['page-read'], types: ['report'], wholeTypes: ['report'], reveal: ['report'] },
+    { actions: ['page-read'], types: ['report'], wholeTypes: ['report'], reveal: ['other'], destination: 'Sheet' }, { expires: 1 }, { tenant: 'http://cms.example.invalid' },
   ]) {
     assert.notEqual(issue(invalid).status, 0);
     assert.equal(existsSync(dir), false);
   }
+  const scope = { actions: ['page-read', 'page-publish', 'usage-report'], types: ['report'], wholeTypes: ['report'],
+    prefixes: undefined, credits: ['seat'], reveal: ['report'], destination: 'Weekly sheet' };
+  assert.equal(issue(scope).status, 0);
+  const [{ sha256: _digest, ...issued }] = JSON.parse(readFileSync(join(dir, 'host.json'), 'utf8'));
+  assert.deepEqual(issued, JSON.parse(JSON.stringify({ ...policy, ...scope })));
+  rmSync(dir, { recursive: true });
   const result = issue();
   assert.equal(result.status, 0);
   assert.equal(result.stdout + result.stderr, '');

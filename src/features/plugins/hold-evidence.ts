@@ -5,7 +5,8 @@
 // someone else placed is left alone. Admins still change or release any hold
 // under Admin → Holds.
 
-import { currentActingUser } from './acting-user';
+import { currentActingUser, pluginPageFilter } from './acting-user';
+import { serviceAllowsPage } from './service-grant';
 import type { AppContext } from '../../core/http/context';
 import { beginServiceAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
 import type { MutationGroup } from '../../core/compliance/evidence/audited-mutation/contracts';
@@ -39,7 +40,8 @@ export function readHoldInputs(body: unknown): HoldInput[] | null {
   return new Set(holds.map((hold) => hold.page_id)).size === holds.length ? holds : null;
 }
 
-export async function placePluginHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[]): Promise<HoldResult[]> {
+/** Null when a job's grant does not cover every page it names. */
+export async function placePluginHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[]): Promise<HoldResult[] | null> {
   assertRegulatedWritesAllowed(c.env);
   const authority = await capturePluginStoreAuthority(c, auth, 'record_holds', 'plugin.hold-authority-read');
   try {
@@ -48,10 +50,10 @@ export async function placePluginHolds(c: AppContext, auth: PluginAuth, holds: H
 }
 
 async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
-  authority: Awaited<ReturnType<typeof capturePluginStoreAuthority>>, retriesLeft: number): Promise<HoldResult[]> {
+  authority: Awaited<ReturnType<typeof capturePluginStoreAuthority>>, retriesLeft: number): Promise<HoldResult[] | null> {
   const { actor, dataClass, pluginId } = authority;
   const ids = JSON.stringify(holds.map((hold) => hold.page_id));
-  const pages = (await c.env.DB.prepare('SELECT id, uuid, page_type FROM pages WHERE id IN (SELECT value FROM json_each(?))').bind(ids)
+  const pages = (await c.env.DB.prepare(`SELECT id, uuid, page_type FROM pages WHERE id IN (SELECT value FROM json_each(?)) AND ${pluginPageFilter(c, 'uuid', 'write')}`).bind(ids)
     .all<{ id: number; uuid: string; page_type: string | null }>()).results;
   const uuids = JSON.stringify(pages.map((page) => page.uuid));
   const existing = (await c.env.DB.prepare(`SELECT id, page_uuid, placed_by_plugin, keep_until FROM record_holds WHERE page_uuid IN (SELECT value FROM json_each(?)) AND ${ACTIVE_HOLD}`).bind(uuids)
@@ -61,6 +63,7 @@ async function applyHolds(c: AppContext, auth: PluginAuth, holds: HoldInput[],
     { action: 'plugin.hold-source-read', kind: 'table', key: 'record_holds', targetType: 'record_hold', ids: existing.map((hold) => String(hold.id)), count: existing.length, minimumClass: dataClass === 'none' ? undefined : dataClass },
   ], actor);
   if (await flushReadAudit(c)) throw new Error('Hold source evidence unavailable');
+  if (pages.some((page) => !serviceAllowsPage(c, page))) return null;
 
   const placedBy = currentActingUser(c)?.id ?? 0;
   const results: HoldResult[] = [];

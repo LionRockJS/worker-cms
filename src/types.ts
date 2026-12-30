@@ -366,6 +366,8 @@ export interface Env {
   /** "true" requires user or service proof on protected actions. Only a host-signed
    *  x-acting-user-token names the acting user (and payer). See plugins/acting-user.ts. */
   PLUGIN_ACTING_USER_STRICT?: string;
+  /** "true" once copies delivered before recipients were recorded are accounted for. */
+  PUBLISH_WITHDRAWALS_RECONCILED?: string;
   /** Operator-provisioned service job policy. Contains token digests, never credentials. */
   PLUGIN_SERVICE_GRANTS?: string;
   /** Comma-separated permissions a family member's roles may grant (profiles feature). */

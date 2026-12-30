@@ -19,6 +19,7 @@ import {
 } from '../../core/compliance/operations/external-operations';
 import { isUuid, uuidRefs } from '../../core/db/uuid-refs';
 import { buildRolePermissions, effectivePermissions } from '../../core/auth/access/roles';
+import { announceConfirmed } from './announcements';
 import {
   getPublishAdapters, publishPagesToTargets, publishTagsToTargets, removeTagFromTargets, unpublishPagesFromTargets,
 } from './index';
@@ -96,9 +97,13 @@ export async function reconcileOperation(env: Env, operation: OperationRecord, a
   const adapter = (adapters ?? await getPublishAdapters(env)).find(({ id }) => id === operation.destination);
   const lookup = await lookupOperation(env, operation, adapter);
   if (lookup.result === 'unknown') return 'unknown';
+  const announce = async () => {
+    if (operation.kind === 'publish.page') await announceConfirmed(env, operation.targets, { ...operation.actor, roles: null, sessionSid: null });
+  };
   if (lookup.result !== 'absent') {
     const resolution = lookup.result === 'superseded' ? 'superseded' : operation.attempts > 1 ? 'reapplied' : 'confirmed';
     await resolveOperation(env, operation.id, resolution);
+    if (resolution !== 'superseded') await announce();
     return resolution;
   }
   if (operation.attempts >= MAX_RECONCILE_ATTEMPTS) return 'capped';
@@ -153,6 +158,7 @@ export async function reconcileOperation(env: Env, operation: OperationRecord, a
   const confirmed = await lookupOperation(env, { ...operation, targets, attempts: operation.attempts + 1 }, adapter);
   if (confirmed.result === 'applied' || confirmed.result === 'superseded') {
     await resolveOperation(env, operation.id, confirmed.result === 'superseded' ? 'superseded' : 'reapplied');
+    if (confirmed.result === 'applied') await announce();
     return confirmed.result === 'superseded' ? 'superseded' : 'reapplied';
   }
   await recordOperationOutcome(env, operation, 'uncertain');

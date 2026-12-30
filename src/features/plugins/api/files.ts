@@ -20,7 +20,7 @@ import { inventoried } from '../../../core/compliance/regulated/profile';
 import { actingUserId } from './create';
 import { serviceGrant } from '../service-grant';
 import { currentActingUser } from '../acting-user';
-import { beginOperationReceipt, registrationScope } from '../operation-receipts';
+import { beginFileDeletion, registrationScope } from '../operation-receipts';
 import { timingSafeEqualStr } from '../../../core/http/crypto';
 import { maxUploadBytes } from '../../../core/http/body-limit';
 import { scanUpload } from '../../../core/security/upload-scan';
@@ -48,6 +48,20 @@ function denied(c: FilesContext): Response {
 
 function notApproved(c: FilesContext): Response {
   return c.json({ error: 'file_storage_not_approved' }, 403, NO_STORE);
+}
+
+/** Null while another upload or deletion of the key is running. An interrupted
+ * one gives the key back when its lease expires. */
+async function leaseFile(env: Env, key: string): Promise<(() => Promise<void>) | null> {
+  const owner = crypto.randomUUID();
+  const claim = await env.DB.prepare(`INSERT INTO plugin_file_leases (file_key, owner, expires)
+    VALUES (?, ?, unixepoch()+300) ON CONFLICT(file_key) DO UPDATE SET
+    owner=excluded.owner, expires=excluded.expires WHERE expires<=unixepoch() RETURNING owner`).bind(key, owner).first();
+  if (!claim) return null;
+  return async () => {
+    await env.DB.prepare('DELETE FROM plugin_file_leases WHERE file_key=? AND owner=?').bind(key, owner).run()
+      .catch(() => console.error('A file lease was not released and will expire'));
+  };
 }
 
 function normalizePath(raw: string, allowTrailingSlash = false): string | null {
@@ -340,6 +354,11 @@ filesApiRoutes.put('/files', async (c) => {
   } catch {
     return auditUnavailable(c);
   }
+  const release = await leaseFile(c.env, key).catch(() => null);
+  if (!release) {
+    await record('outcome', 'error', 'busy').catch(() => {});
+    return c.json({ error: 'file_busy' }, 503, { ...NO_STORE, 'retry-after': '5' });
+  }
   try {
     await access.bucket.put(key, bytes, {
       customMetadata: { cmsPrivate: '1', cmsUploadId: operationId, ...(dataClass !== 'none' ? { cmsClassification: dataClass } : {}) },
@@ -348,6 +367,8 @@ filesApiRoutes.put('/files', async (c) => {
   } catch {
     await record('outcome', 'error', 'uncertain').catch(() => {});
     return c.json({ error: 'file_upload_unconfirmed', operation_id: operationId }, 503, NO_STORE);
+  } finally {
+    await release();
   }
   try {
     await record('outcome', 'success', 'stored');
@@ -374,7 +395,7 @@ filesApiRoutes.delete('/files', async (c) => {
   const { pluginId } = access.auth;
   const dataClass = strongestClass([classFor(policy, 'media_prefix', key), classFor(policy, 'plugin', pluginId)]);
   const url = new URL(c.req.url);
-  const receipt = await beginOperationReceipt({
+  const receipt = await beginFileDeletion({
     env: c.env,
     auth: access.auth,
     operationId: c.req.header('x-cms-operation-id'),
@@ -383,7 +404,7 @@ filesApiRoutes.delete('/files', async (c) => {
     path: url.pathname,
     query: url.search,
     bodyBytes: await c.req.arrayBuffer(),
-  });
+  }, key, (await access.bucket.head(key))?.version ?? null);
   if (receipt.kind === 'response') return receipt.response;
 
   const record = (action: string, outcome: 'success' | 'error' | 'denied') =>
@@ -392,22 +413,34 @@ filesApiRoutes.delete('/files', async (c) => {
       detail: { key, classification_policy_version: policy.version },
     }, dataClass)], { userId: acting ? String(acting.id) : null, roles: null, sessionSid: null,
       via: job ? `plugin:${pluginId}:job:${job}` : pluginId }, true);
+  // Only a finished deletion is final. Every other answer leaves the operation
+  // open, so a retry with the same id resumes it against the same generation.
+  const release = await leaseFile(c.env, key).catch(() => null);
+  if (!release) return c.json({ error: 'operation_in_progress' }, 409, NO_STORE);
   try {
-    await record('media.plugin-delete-intent', 'success');
-    const current = await authenticateFiles(c);
-    const changed = await c.env.DB.prepare(`SELECT 1 WHERE ${classificationPolicyFailureSql(policy)}`).first();
-    if (current instanceof Response || !isAllowedPath(key, current.prefixes) || changed || regulatedWritesBlocked(c.env)) {
-      await record('media.plugin-delete', 'denied');
-      return receipt.commit(403, { error: 'forbidden' });
+    try {
+      await record('media.plugin-delete-intent', 'success');
+      const current = await authenticateFiles(c);
+      const changed = await c.env.DB.prepare(`SELECT 1 WHERE ${classificationPolicyFailureSql(policy)}`).first();
+      if (current instanceof Response || !isAllowedPath(key, current.prefixes) || changed || regulatedWritesBlocked(c.env)) {
+        await record('media.plugin-delete', 'denied');
+        return c.json({ error: 'forbidden' }, 403, NO_STORE);
+      }
+    } catch {
+      return c.json({ error: 'file_delete_withheld' }, 503, NO_STORE);
     }
-  } catch {
-    return receipt.commit(503, { error: 'file_delete_withheld' });
+    try {
+      // A different version is a later upload: the bound object is already gone.
+      if (receipt.generation !== null && (await access.bucket.head(key))?.version === receipt.generation) {
+        await access.bucket.delete(key);
+        if ((await access.bucket.head(key))?.version === receipt.generation) throw new Error('File deletion unconfirmed');
+      }
+      await record('media.plugin-delete', 'success');
+      return await receipt.commit(200, { ok: true, key });
+    } catch {
+      return c.json({ error: 'file_delete_unconfirmed', operation_id: receipt.operationId }, 503, NO_STORE);
+    }
+  } finally {
+    await release();
   }
-  try {
-    await access.bucket.delete(key);
-    await record('media.plugin-delete', 'success');
-  } catch {
-    return receipt.commit(503, { error: 'file_delete_unconfirmed', operation_id: receipt.operationId });
-  }
-  return receipt.commit(200, { ok: true, key });
 });

@@ -13,6 +13,7 @@ import { LectFieldCrypto } from '../../../core/compliance/field-crypto/lect-fiel
 import { recordPageReads } from '../../../core/compliance/audit/access-log';
 import { pluginReadActor } from './read-audit';
 import { revealedTypes } from './reveal';
+import { serviceAllowsPage } from '../service-grant';
 
 // ── Serialization ─────────────────────────────────────────────────────────────
 
@@ -30,7 +31,7 @@ export async function openPluginPages<T extends Pick<Page, 'id' | 'uuid' | 'page
   const { types: revealed, upTo } = partial ? { types: new Set<string>(), upTo: 'pii' as const } : await revealedTypes(c, auth, rows.map(row => row.page_type));
   const shown = { pii: [] as T[], spi: [] as T[] };
   const opened = await Promise.all(rows.map(async row => {
-    const reveal = revealed.has(row.page_type ?? '');
+    const reveal = revealed.has(row.page_type ?? '') && serviceAllowsPage(c, row);
     const viewed = await fields.open({ pageType: row.page_type, pageUuid: row.uuid, lect: row.lect }, reveal && upTo);
     const contacts = maskLectContactFields(safeParseLect(viewed.lect), partial);
     if (reveal) {

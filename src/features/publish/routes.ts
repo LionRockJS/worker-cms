@@ -10,6 +10,7 @@ import { requireAdminFormToken } from '../../core/http/admin-form-token';
 import { contextActor } from '../../core/compliance/audit/envelope';
 import { logAudit } from '../../core/compliance/audit/writers';
 import { describeFailures, publishFlash, publishPageToTargets, publishTagsToTargets, unpublishPageFromTargets } from './index';
+import { reachedTarget } from '../publication';
 import { pullPublishedPageToDraft } from './pull';
 import { contentMutationUnavailable } from '../../core/compliance/evidence/pages/draft-content';
 import { RegulatedWritesUnavailableError } from '../../core/compliance/regulated/writes';
@@ -98,11 +99,13 @@ publishRoutes.get('/settings/publication-operations', requirePermission('menu:ma
     const { results: pendingWithdrawals } = await c.env.DB.prepare(`SELECT target_id AS destination,
       COUNT(*) AS pending, MIN(retry_at) AS nextRetry, MAX(attempts) AS attempts
       FROM publish_withdrawals GROUP BY target_id ORDER BY target_id`).all<{ destination: string }>();
+    const { results: withdrawals } = await c.env.DB.prepare(`SELECT recipient, target_id AS destination, page_uuid AS pageUuid,
+      operation_id AS operationId, attempts, retry_at AS nextRetry FROM publish_withdrawals ORDER BY attempts DESC, rowid LIMIT 100`).all();
     recordTableReads('publish.operations-read', 'publish_withdrawals', pendingWithdrawals.map(row => row.destination));
     recordTableReads('publish.operations-read', 'external_operations', operations.map(({ id }) => id));
     const refused = await flushReadAudit(c);
     if (refused) return refused;
-    return c.json({ pendingWithdrawals, operations: operations.map(operation => ({
+    return c.json({ pendingWithdrawals, withdrawals, operations: operations.map(operation => ({
       id: operation.id, kind: operation.kind, destination: operation.destination, targets: operation.targets,
       actorUserId: operation.actor.userId, attempts: operation.attempts, capped: operation.attempts >= MAX_RECONCILE_ATTEMPTS,
       createdAt: operation.createdAt, updatedAt: operation.updatedAt,
@@ -245,6 +248,47 @@ publishRoutes.post('/settings/publication-operations/resolve-bulk', requirePermi
   }
 });
 
+/** Stop waiting for removals an operator has verified by other means, such as
+ * from a plugin that no longer exists. Names each operation, so a removal
+ * reserved since then is never closed with it. */
+publishRoutes.post('/settings/publication-withdrawals/close', requirePermission('menu:manage'), requireAdminFormToken, async c => {
+  assertRegulatedWritesAllowed(c.env);
+  const input = await c.req.json<{ reason?: unknown; recipient?: unknown; operations?: unknown }>().catch(() => null);
+  const reason = typeof input?.reason === 'string' ? input.reason.trim() : '';
+  if (reason.length < 10 || reason.length > 500) return c.json({ error: 'reason_required' }, 400, approvalHeaders);
+  const recipient = input?.recipient;
+  const operations = Array.isArray(input?.operations) ? [...new Set(input.operations)] : [];
+  if (typeof recipient !== 'string' || !recipient || !operations.length || operations.length > 100
+    || !operations.every((id): id is string => typeof id === 'string' && !!id)) return c.json({ error: 'invalid_selection' }, 400, approvalHeaders);
+  try {
+    const authority = await captureAccessAuthorization(c.env, c.get('user'), 'menu:manage');
+    if (!authority.allowed || !authority.admin) return c.notFound();
+    const { results } = await c.env.DB.prepare(`SELECT page_uuid, operation_id, target_id, attempts FROM publish_withdrawals
+      WHERE recipient = ? AND operation_id IN (SELECT value FROM json_each(?)) LIMIT 101`).bind(recipient, JSON.stringify(operations))
+      .all<{ page_uuid: string; operation_id: string; target_id: string; attempts: number }>();
+    if (!results.length || results.length > 100) return c.json({ error: 'withdrawal_not_found' }, 404, approvalHeaders);
+    const selected = JSON.stringify(results.map(row => [row.page_uuid, row.operation_id]));
+    const rows = "SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)";
+    const evidence = mutationAuditEvidence(c, {
+      action: 'publish.withdrawal-close', entityType: 'publish_withdrawal', entityId: results[0].operation_id,
+      detail: { reason, recipient, destination: results[0].target_id, count: results.length, page_uuids: results.map(row => row.page_uuid) },
+    }, classFor(authority.policy, 'table', 'publish_withdrawals') ?? 'none', { policy: authority.policy });
+    await c.env.DB.batch([
+      authority.guard(),
+      c.env.DB.prepare(`DELETE FROM publish_recipients WHERE recipient = ? AND page_uuid IN
+        (SELECT json_extract(value, '$[0]') FROM json_each(?))`).bind(recipient, selected),
+      c.env.DB.prepare(`DELETE FROM publish_withdrawals WHERE recipient = ? AND (page_uuid, operation_id) IN (${rows})`).bind(recipient, selected),
+      // Every selected removal was still the pending one, or nothing commits.
+      abortIf(c.env, 'changes() <> ?', [results.length]),
+      evidence.write,
+      evidence.guard,
+    ]);
+    return c.json({ closed: results.length }, 200, approvalHeaders);
+  } catch {
+    return c.json({ error: 'publication_operations_unavailable' }, 503, approvalHeaders);
+  }
+});
+
 // ── Publish (DRAFT → PUBLISHED) ───────────────────────────────────────────────
 
 publishRoutes.post('/pages/:id/publish', requirePermission('content:publish'), async (c) => {
@@ -257,7 +301,7 @@ publishRoutes.post('/pages/:id/publish', requirePermission('content:publish'), a
   const page = await c.env.DB.prepare('SELECT uuid, name, slug, page_type FROM pages WHERE id = ?')
     .bind(pageId)
     .first<{ uuid: string; name: string; slug: string; page_type: string | null }>();
-  if (!outcome.refused) {
+  if (reachedTarget(outcome)) {
     announcePageEvent(c, 'publish', {
       id: pageId,
       uuid: page?.uuid,

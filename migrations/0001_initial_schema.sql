@@ -1193,6 +1193,24 @@ CREATE TABLE IF NOT EXISTS plugin_operation_receipts(
     PRIMARY KEY (plugin_id, operation_id)
 );
 
+-- The object generation a file deletion may remove (Plugin §15.3, F9). R2 and D1
+-- commit separately: a retry resumes against this generation, never a replacement.
+CREATE TABLE IF NOT EXISTS plugin_file_deletions (
+    plugin_id TEXT NOT NULL,
+    operation_id TEXT NOT NULL,
+    file_key TEXT NOT NULL,
+    generation TEXT,
+    PRIMARY KEY (plugin_id, operation_id)
+);
+
+-- R2 has no conditional delete. One writer per file key at a time keeps an
+-- upload from landing between a deletion's check and its effect.
+CREATE TABLE IF NOT EXISTS plugin_file_leases (
+    file_key TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    expires INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_plugins_enabled ON plugins(enabled, sort_order);
 CREATE INDEX IF NOT EXISTS idx_plugin_asset_approvals_plugin ON plugin_asset_approvals(plugin_id);
 CREATE INDEX IF NOT EXISTS idx_plugin_page_type_approvals_plugin ON plugin_page_type_approvals(plugin_id);
@@ -1354,6 +1372,12 @@ CREATE TABLE IF NOT EXISTS publish_withdrawals (
     PRIMARY KEY (recipient, page_uuid)
 );
 CREATE INDEX IF NOT EXISTS idx_publish_withdrawals_due ON publish_withdrawals(retry_at);
+
+-- Pages sent to targets whose publication nobody has confirmed yet. The first
+-- confirmation removes the row and announces the publish event (P23, P24).
+CREATE TABLE IF NOT EXISTS publish_unannounced (
+    page_uuid TEXT PRIMARY KEY
+);
 
 -- Feature: runtime-content-types — runtime-editable page and block types.
 -- feature: runtime-content-types

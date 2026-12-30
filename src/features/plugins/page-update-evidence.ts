@@ -30,7 +30,7 @@ const HISTORY = ['id','uuid','created_at','updated_at','page_id','action'];
 const brand = Symbol('plugin-page-mutation-authority');
 /** Capture before reading the body. Blueprint declarations and wildcard
  * delegation remain requests: current exact write approvals are required. */
-export async function capturePluginPageMutationAuthority(c: AppContext, auth: PluginAuth, purpose: 'create'|'update'|'duplicate'|'delete'|'tag-ensure'|'taxonomy-ensure'|'unpublish'|'submission-ingest' = 'update') {
+export async function capturePluginPageMutationAuthority(c: AppContext, auth: PluginAuth, purpose: 'create'|'update'|'duplicate'|'delete'|'tag-ensure'|'taxonomy-ensure'|'publish'|'unpublish'|'submission-ingest' = 'update') {
   try {
     const registration = requirePluginRegistration(auth);
     // A supported lifecycle writer can remove/re-create an identical pin within
@@ -53,7 +53,8 @@ export async function capturePluginPageMutationAuthority(c: AppContext, auth: Pl
     const allowed = new Set(Object.keys(requested?.blueprint ?? {}).filter(type => writes.has(type) && !Object.hasOwn(cmsConfig.blueprint, type)));
     for (const type of requested?.writeTypes ?? []) if (writes.has(type)) allowed.add(type);
     if (allowed.size !== auth.allowedTypes.size || [...allowed].some(type => !auth.allowedTypes.has(type))) throw new Error('Page scope changed');
-    const context = requestContext.getStore(); if (context) context.readActor = actor;
+    // What a publication discloses stays attributed to the user it was made for.
+    const context = requestContext.getStore(); if (context && purpose !== 'publish') context.readActor = actor;
     const dataClass = strongestClass(['plugins','plugin_identity_approvals','plugin_page_type_approvals','pages','page_versions','page_tags','tags','taxonomies','page_sensitivity_floors','audit_events',...(purpose==='taxonomy-ensure'?['plugin_capability_approvals']:[]),...(purpose==='delete'?['trash_pages','trash_page_versions','trash_page_tags']:[])].map(table => classFor(policy, 'table', table)).concat(classFor(policy, 'plugin', auth.pluginId)));
     await auditBackgroundReads(c.env, ['plugins','plugin_identity_approvals','plugin_page_type_approvals','audit_events'].map(table => ({ action: `plugin.page-${purpose}-authority-read`, kind: 'table' as const, key: table, targetType: table === 'audit_events' ? 'plugin_registry_journal' : table, ids: table === 'plugin_page_type_approvals' ? approvals.map(row => String(row.id)) : [table === 'audit_events' ? registration.uuid : String(registration.id)], count: table === 'plugin_page_type_approvals' ? approvals.length : 1, minimumClass: dataClass === 'none' ? undefined : dataClass })), actor);
     if (taxonomyGrant) await auditBackgroundReads(c.env, [{ action: 'plugin.capability-read', kind: 'table',

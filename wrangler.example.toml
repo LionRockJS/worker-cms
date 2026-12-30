@@ -190,6 +190,8 @@ DEFAULT_TIMEZONE = "+0800"
 # wrangler secret put GOOGLE_CLIENT_SECRET
 # See docs/plugin-service-grants.md before enabling enforcement on legacy registrations.
 # PLUGIN_ACTING_USER_STRICT = "true"
+# See docs/protocol-migration.md before offering plugins reliable-withdrawal.
+# PUBLISH_WITHDRAWALS_RECONCILED = "true"
 # wrangler secret put PLUGIN_SERVICE_GRANTS
 # wrangler secret put PLUGIN_SECRET   # optional outbound-only fallback for legacy plugin rows
 

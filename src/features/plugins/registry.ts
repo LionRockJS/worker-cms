@@ -117,10 +117,10 @@ export function __clearInjectedFetchers(): void {
   injectedFetchers.clear();
 }
 
-async function loadManifest(url: string, fetcher: Fetcher, fresh = false): Promise<PluginManifest | null> {
+async function loadManifest(env: Env, url: string, fetcher: Fetcher, fresh = false): Promise<PluginManifest | null> {
   const cached = manifestCache.get(url);
   if (!fresh && cached && cached.expires > Date.now()) {
-    return missingSecurity(cached.manifest).length ? null : cached.manifest;
+    return missingSecurity(env, cached.manifest).length ? null : cached.manifest;
   }
   manifestCache.delete(url);
 
@@ -142,7 +142,7 @@ async function loadManifest(url: string, fetcher: Fetcher, fresh = false): Promi
       return null;
     }
     const manifest = candidate;
-    const missing = missingSecurity(manifest);
+    const missing = missingSecurity(env, manifest);
     if (missing.length) {
       manifestCache.set(url, { manifest, expires: Date.now() + MANIFEST_TTL_MS });
       console.error(`Plugin ${manifest.id} security_requirements_unmet: ${missing.join(', ')}`);
@@ -161,16 +161,16 @@ async function loadManifest(url: string, fetcher: Fetcher, fresh = false): Promi
 }
 
 /** Public manifest inspection for settings transfer. The caller supplies a validated base URL. */
-export async function transferManifest(url: string): Promise<PluginManifest | null> {
-  return loadManifest(url, fetcherForUrl(url), true);
+export async function transferManifest(env: Env, url: string): Promise<PluginManifest | null> {
+  return loadManifest(env, url, fetcherForUrl(url), true);
 }
 
 /** Approval inspection must not take a first-use identity claim or resolve
  * unrelated plugins. Return a fresh declaration tied to the captured row. */
-export async function inspectPluginManifest(record: PluginRecord): Promise<{ manifest: PluginManifest; fetcher: Fetcher } | null> {
+export async function inspectPluginManifest(env: Env, record: PluginRecord): Promise<{ manifest: PluginManifest; fetcher: Fetcher } | null> {
   if (!record.enabled) return null;
   const fetcher = fetcherForUrl(record.url);
-  const manifest = await loadManifest(record.url, fetcher, true);
+  const manifest = await loadManifest(env, record.url, fetcher, true);
   return manifest ? { manifest, fetcher } : null;
 }
 
@@ -199,20 +199,25 @@ async function readLimitedText(response: Response, limit: number): Promise<strin
 }
 
 // Advertise only independently enforced controls. Never infer a grant from a module.
-export function securityCapabilities(): string[] {
-  // Keep reliable-withdrawal disabled until every store and former recipient
-  // passes the recovery and ordering matrix, including legacy registrations.
-  return ['tenant-isolation', 'sandboxed-ui', 'operation-receipts', 'scoped-service-identity',
+// `actorProof`: whether protected calls of the registration asking are refused
+// without user or service proof. A legacy one that is still exempt is not told
+// that the host checks it.
+export function securityCapabilities(env: Env, actorProof: boolean): string[] {
+  // Withdrawal covers every recipient on record. Whether older deliveries are on
+  // record is for an operator to confirm (docs/protocol-migration.md).
+  const reliable = featureInstalled('publish') && env.PUBLISH_WITHDRAWALS_RECONCILED === 'true';
+  return [...(reliable ? ['reliable-withdrawal'] : []), 'tenant-isolation', ...(actorProof ? ['acting-user-required'] : []), 'sandboxed-ui', 'operation-receipts', 'scoped-service-identity',
     ...(featureInstalled('audit') ? ['audit-log'] : [])];
 }
 
-export function unmetPluginRequirements(url: string): string[] {
+export function unmetPluginRequirements(env: Env, url: string): string[] {
   const cached = manifestCache.get(url);
-  return cached && cached.expires > Date.now() ? missingSecurity(cached.manifest) : [];
+  return cached && cached.expires > Date.now() ? missingSecurity(env, cached.manifest) : [];
 }
 
-function missingSecurity(manifest: PluginManifest): string[] {
-  return (manifest.requiresSecurity ?? []).filter(name => !securityCapabilities().includes(name));
+function missingSecurity(env: Env, manifest: PluginManifest): string[] {
+  // Requiring actor proof is what turns its enforcement on (enforcesActorProof).
+  return (manifest.requiresSecurity ?? []).filter(name => !securityCapabilities(env, true).includes(name));
 }
 
 function isPluginManifest(value: unknown): value is PluginManifest {
@@ -389,7 +394,7 @@ async function resolveManifests(env: Env): Promise<{
 }> {
   const { records, identities } = await activePluginState(env);
   const loaded = await Promise.all(
-    records.map(async (record) => ({ record, manifest: await loadManifest(record.url, fetcherForUrl(record.url)) })),
+    records.map(async (record) => ({ record, manifest: await loadManifest(env, record.url, fetcherForUrl(record.url)) })),
   );
   return {
     entries: loaded.filter((entry): entry is { record: PluginRecord; manifest: PluginManifest } => entry.manifest !== null),

@@ -1,6 +1,7 @@
 import { pluginPageFilter } from './acting-user';
 import type { AppContext } from '../../core/http/context';
 import type { PluginAuth } from './api/types';
+import { serviceAllowsPage, serviceDenied } from './service-grant';
 import type { PluginPageMutationAuthority } from './page-update-evidence';
 import { assertPluginPageAuthority } from './page-update-evidence';
 import { noteActingUser } from './evidence-common';
@@ -89,6 +90,7 @@ export async function deletePluginPages(c:AppContext,auth:PluginAuth,authority:P
    await c.env.DB.batch([...selectionCheck(0),receipt.write,receipt.guard,...selectionCheck(0),receipt.guard]);
    return c.json(forbiddenPageTypeBody(auth,String(forbidden??'')),403);
   }
+  if(selected.some(p=>!serviceAllowsPage(c,p)))return serviceDenied(c);
   if(await flushReadAudit(c))throw new Error('Read evidence unavailable');
   let withdrawal: 'complete' | 'pending' = 'complete';
   if(!selected.length){await c.env.DB.batch(selectionCheck(0));return mode==='single'?c.json({error:'not_found'},404):c.json(mode==='batch'?{ok:true,trashed:0,withdrawal}:{trashed:0,done:true,withdrawal});}

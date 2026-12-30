@@ -9,11 +9,13 @@
 // who may not see personal data do not see it through the plugin. Without a
 // user, only legacy registrations outside strict mode may rely on approval alone for
 // `pii` fields: `spi` also needs the user to be signed in now, so a background
-// job's token is not enough, and `phi` is never sent.
+// job's token is not enough, and `phi` is never sent. An unattended job sees
+// `pii` fields only through a `page-read` grant that names the type and where
+// the values go (service-grant.ts).
 
 import type { AppContext } from '../../../core/http/context';
 import { approvedCapabilities, capabilityRequested, REVEAL } from '../capabilities';
-import { enforcesActorProof } from '../service-grant';
+import { enforcesActorProof, serviceGrant, serviceReveals } from '../service-grant';
 import { userMayReveal } from './sensitive-search';
 import type { SensitiveFieldClass } from '../../../contracts/sensitive-fields';
 import type { PluginAuth } from './types';
@@ -22,12 +24,13 @@ import type { PluginAuth } from './types';
 export async function revealedTypes(
   c: AppContext, auth: PluginAuth, pageTypes: Iterable<string | null>,
 ): Promise<{ types: Set<string>; upTo: SensitiveFieldClass }> {
-  if (c.req.header('x-cms-service-token') !== undefined
-    || (!c.get('actingUser')?.verified && enforcesActorProof(c, auth.plugin))) {
+  const job = serviceGrant(c);
+  if (!job && !c.get('actingUser')?.verified && enforcesActorProof(c, auth.plugin)) {
     return { types: new Set(), upTo: 'pii' };
   }
   const manifest = auth.plugin.requestedManifest ?? auth.plugin.manifest;
-  const asked = [...new Set(pageTypes)].filter((type): type is string => !!type && capabilityRequested(manifest, REVEAL + type));
+  const asked = [...new Set(pageTypes)].filter((type): type is string => !!type && capabilityRequested(manifest, REVEAL + type)
+    && (!job || serviceReveals(c, type)));
   if (!asked.length) return { types: new Set(), upTo: 'pii' };
   const acting = c.get('actingUser');
   if (acting && !(acting.verified && await userMayReveal(c, acting.id))) return { types: new Set(), upTo: 'pii' };

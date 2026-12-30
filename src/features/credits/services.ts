@@ -144,7 +144,7 @@ export const creditsServices: FeatureServiceEntry = {
 
     const payer = input.payerUserId;
     if (amounts.length && input.serviceJob) {
-      return { ok: false, status: 403, code: 'forbidden_service_action', message: 'A service job cannot create a priced page.' };
+      return { ok: false, status: 401, code: 'acting_token_required', message: 'A service job cannot create a priced page.' };
     }
     if (!amounts.length || payer === null) {
       return { ok: true, charged: 0, refund: async () => {} };

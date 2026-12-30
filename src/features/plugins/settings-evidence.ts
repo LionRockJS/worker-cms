@@ -26,7 +26,7 @@ async function mutate(c:AppContext,id:number,kind:'limits'|'pricing',form:FormDa
   const row=plugins.find(r=>r.id===id);if(!row)return false;
   let result=true,denied=false;
   await mutation.commit(async(_rows,tools):Promise<MutationPlan|null>=>{
-    const found=await inspectPluginManifest(row);if(!found){result=false;return null;}
+    const found=await inspectPluginManifest(c.env,row);if(!found){result=false;return null;}
     const manifest=found.manifest,pin=identities.find(p=>p.plugin_row_id===id);
     if(pin?.manifest_id!==manifest.id){denied=true;result=false;return null;}
     const spec=APPROVAL_TABLES[1];

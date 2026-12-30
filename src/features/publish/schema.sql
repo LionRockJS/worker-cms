@@ -56,3 +56,9 @@ CREATE TABLE IF NOT EXISTS publish_withdrawals (
     PRIMARY KEY (recipient, page_uuid)
 );
 CREATE INDEX IF NOT EXISTS idx_publish_withdrawals_due ON publish_withdrawals(retry_at);
+
+-- Pages sent to targets whose publication nobody has confirmed yet. The first
+-- confirmation removes the row and announces the publish event (P23, P24).
+CREATE TABLE IF NOT EXISTS publish_unannounced (
+    page_uuid TEXT PRIMARY KEY
+);

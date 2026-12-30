@@ -1,5 +1,5 @@
 import { fingerprint } from '../../../core/db/bounded-mutation';
-import { serviceDenied, serviceGrant, serviceAllowsPage, serviceAllowsCreate } from '../service-grant';
+import { serviceDenied, serviceAllowsPage, serviceAllowsCreate, serviceAllowsWindow } from '../service-grant';
 import { publicationWindow } from '../../../core/pages/publication-window';
 import { isMasked, maskLectContactFields } from '../../../core/render/privacy';
 import { isLabelledPath, maskedField, sensitiveSearchAccess } from './sensitive-search';
@@ -805,6 +805,7 @@ pagesApiRoutes.post('/pages/duplicate', async (c) => {
   const authority = await capturePluginPageMutationAuthority(c, auth, 'duplicate');
   const body = await c.req.json().catch(() => null) as DuplicateInput | null;
   if (!body || typeof body !== 'object') return c.json({ error: 'invalid_body' }, 400);
+  if (!serviceAllowsCreate(c, body)) return serviceDenied(c);
   return duplicatePluginPages(c, auth, authority, body);
 });
 
@@ -884,7 +885,7 @@ async function updatePage(c: AppContext): Promise<Response> {
   if (!serviceAllowsPage(c, page)) return serviceDenied(c);
   const body = await c.req.json().catch(() => null) as PageInput | null;
   if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'invalid_body' }, 400);
-  if (serviceGrant(c) && ['start', 'end', 'timezone'].some(key => Object.hasOwn(body, key))) return serviceDenied(c);
+  if (!serviceAllowsWindow(c, body)) return serviceDenied(c);
   const ifMatch = c.req.header('If-Match');
   if (ifMatch !== undefined && !/^"[!#-~]*"$/.test(ifMatch)) return c.json({ error: 'invalid_precondition' }, 400);
   // Use the same snapshot of page and links that the final D1 transaction guards.

@@ -17,7 +17,7 @@ import { resolveCmsConfig } from '../../../core/content-types/content-config';
 import { announcePageEvent } from '../../../core/pages/events';
 import { viewSourceFor } from '../../../core/render/view-source';
 import { coreExtensions } from '../../../core/extensions';
-import { publication, reservePageCreate, type FeatureReservation } from '../../../features/services';
+import { publication, reachedTarget, reservePageCreate, type FeatureReservation } from '../../../features/services';
 import { blueprintToLect } from '../../../core/pages/lect/blueprint';
 import { canonicalLect } from '../../../core/pages/lect/groups';
 import { safeParseLect, stringifyLect } from '../../../core/pages/lect/storage';
@@ -802,15 +802,15 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     && await (coreExtensions().autoPublishesPageType?.(c.env, pageTypeVal) ?? false)
     && await publishing.isD1Live(c.env, page.uuid);
 
-  // An auto-republish that was refused must not report a publish that did not
+  // An auto-republish that was refused, or that no target took, must not report a publish that did not
   // happen — a regulated page saved here is updated in draft and nowhere else.
   let republishRefused = false;
   if (publishing && (action === 'publish' || autoRepublish)) {
     if (!await requestPageAllowed(c, pageId, 'write')) return c.notFound();
     const outcome = await publishing.publishPageToTargets(c.env, pageId, contextActor(c));
     if (!outcome) return c.notFound();
-    republishRefused = !!outcome.refused;
-    if (!outcome.refused) announcePageEvent(c, 'publish', { id: pageId, uuid: page.uuid, page_type: pageTypeVal, name, slug: uniqueSlug });
+    republishRefused = !reachedTarget(outcome);
+    if (!republishRefused) announcePageEvent(c, 'publish', { id: pageId, uuid: page.uuid, page_type: pageTypeVal, name, slug: uniqueSlug });
     if (action === 'publish') {
       return c.redirect(`/admin/pages/${pageId}/edit?language=${encodeURIComponent(language)}&${await notice(c, publishing.publishFlash(outcome))}${returnToParam}${nativeParam}`);
     }

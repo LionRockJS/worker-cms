@@ -23,14 +23,15 @@ import type {
   PublishSnapshotTag,
   PublishedTag,
 } from '../../contracts/publish';
-import type { PublishOutcome, BulkPublishOutcome, BulkUnpublishOutcome, PublishRefusal } from '../publication';
+import { reachedTarget, type PublishOutcome, type BulkPublishOutcome, type BulkUnpublishOutcome, type PublishRefusal } from '../publication';
 import { d1Adapter, TagSlugConflictError } from './d1';
 import { coreExtensions } from '../../core/extensions';
 import { maskLectContactFields } from '../../core/render/privacy';
 import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
+import { oweAnnouncement, settleAnnouncement } from './announcements';
 import { orderedStore } from './ordered-store';
 import { abortIf } from '../../core/db/transaction-guard';
-import { reserveTrashRemovals } from './revisions';
+import { forgetRecipients, reserveTrashRemovals } from './revisions';
 import { pluginAdapter } from './plugin-adapter';
 import { pointerNames, pointersToUuids } from '../../core/pages/lect/pointers';
 import { r2Adapter } from './r2';
@@ -287,11 +288,14 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
   const built = (await buildSnapshots(env, [page], fields, rules))[0];
   const adapters = (await getPublishAdapters(env, fields)).filter((adapter) => takes(adapter, page));
   if (!adapters.length) return refusal('no_target');
-  return runOnAll(adapters, async (adapter) => {
+  await oweAnnouncement(env, [page.uuid]).run();
+  const outcome = await runOnAll(adapters, async (adapter) => {
     const snapshot = outgoing(adapter, built);
     const delivery = await auditPublishTransfer(env, adapter, 'page', [snapshot.page], snapshot.tagCatalogue, actor, [snapshot]);
     await sendPublicationDelivery(env, delivery, () => adapter.publish(snapshot, { operationId: delivery.id }));
   });
+  if (reachedTarget(outcome)) await settleAnnouncement(env, [page.uuid]).run();
+  return outcome;
 }
 
 /** Result of a bulk publish. `published` and `refused` are the input rows split
@@ -324,11 +328,12 @@ const scoped = (adapters: PublishAdapter[], scope?: OperationScope) =>
   scope ? adapters.filter((adapter) => adapter.id === scope.adapterId) : adapters;
 
 export async function publishPagesToTargets(env: Env, pages: Page[], actor?: AuditActor, beforeDispatch?: (uuids: string[]) => Promise<void>, scope?: OperationScope): Promise<BulkPublishOutcome> {
-  if (regulatedWritesBlocked(env)) return { targets: [], failures: [], published: [], refused: pages,
+  const nothing = { failures: [], published: [], confirmed: [], failedTargets: new Map<number, string[]>() };
+  if (regulatedWritesBlocked(env)) return { targets: [], ...nothing, refused: pages,
     refusedRegulated: [], refusedReason: 'writes_unavailable' };
   const fields = sealedFields(env);
   const configured = scoped(await getPublishAdapters(env, fields), scope);
-  if (!pages.length) return { targets: configured.map((adapter) => adapter.id), failures: [], published: [], refused: [], refusedRegulated: [] };
+  if (!pages.length) return { targets: configured.map((adapter) => adapter.id), ...nothing, refused: [], refusedRegulated: [] };
 
   const mirrors = await submissionMirrorIds(env, pages.map((page) => page.id));
   const candidates = pages.filter((page) => !mirrors.has(page.id));
@@ -354,21 +359,26 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
   const refusals = { refused, refusedRegulated, ...(invalidWindows.length ? { invalidWindows } : {}), ...(refusedRules.length ? { refusedRules } : {}) };
   const adapters = configured.filter((adapter) => publishable.some((page) => takes(adapter, page)));
   const targets = adapters.map((adapter) => adapter.id);
-  if (!adapters.length) return { targets, failures: [], published: [], ...refusals };
+  if (!adapters.length) return { targets, ...nothing, ...refusals };
 
   const built = await buildSnapshots(env, publishable, fields, rules);
+  // A reconciliation (`scope`) settles the event of the publication it repeats.
+  if (!scope) await oweAnnouncement(env, publishable.filter((page) => adapters.some((adapter) => takes(adapter, page))).map((page) => page.uuid)).run();
   const failures: string[] = [];
+  const stored = new Map(adapters.map((adapter) => [adapter, new Set<string>()]));
   const results = await Promise.allSettled(adapters.map(async (adapter) => {
     const snapshots = built.filter((snapshot) => takes(adapter, snapshot.page)).map((snapshot) => outgoing(adapter, snapshot));
     if (adapter.publishMany) {
       const delivery = await auditPublishTransfer(env, adapter, 'page', snapshots.map(s => s.page), snapshots.flatMap(s => s.tagCatalogue), actor, snapshots, scope?.operationId);
       await sendPublicationDelivery(env, delivery, () => adapter.publishMany!(snapshots, { operationId: delivery.id }),
         beforeDispatch && (() => beforeDispatch(snapshots.map(snapshot => snapshot.page.uuid))));
+      for (const snapshot of snapshots) stored.get(adapter)!.add(snapshot.page.uuid);
     } else {
       for (const snapshot of snapshots) {
         const delivery = await auditPublishTransfer(env, adapter, 'page', [snapshot.page], snapshot.tagCatalogue, actor, [snapshot], scope?.operationId);
         await sendPublicationDelivery(env, delivery, () => adapter.publish(snapshot, { operationId: delivery.id }),
           beforeDispatch && (() => beforeDispatch([snapshot.page.uuid])));
+        stored.get(adapter)!.add(snapshot.page.uuid);
       }
     }
   }));
@@ -382,7 +392,11 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
 
   // A page no approved target takes was not published anywhere.
   const published = publishable.filter((page) => adapters.some((adapter) => takes(adapter, page)));
-  return { targets, failures, published, ...refusals, ...slugConflict(results) };
+  const confirmed = published.filter((page) => adapters.some((adapter) => stored.get(adapter)!.has(page.uuid)));
+  if (!scope && confirmed.length) await settleAnnouncement(env, confirmed.map((page) => page.uuid)).run();
+  const failedTargets = new Map(published.map((page) => [page.id,
+    adapters.filter((adapter) => takes(adapter, page) && !stored.get(adapter)!.has(page.uuid)).map((adapter) => adapter.id)]));
+  return { targets, failures, published, confirmed, failedTargets, ...refusals, ...slugConflict(results) };
 }
 
 /**
@@ -409,13 +423,19 @@ export async function reserveWithdrawals(env: Env, uuids: string[]) {
   const previous = await env.DB.prepare(`SELECT recipient, target_id, page_uuid FROM publish_recipients
     WHERE page_uuid IN (SELECT value FROM json_each(?))`).bind(ids)
     .all<{ recipient: string; target_id: string; page_uuid: string }>();
+  // Rows from the delivery history name a plugin, not its registration. The
+  // plugin that has the name now answers for them; a missing one stays listed.
+  const covered = active.flatMap((adapter) => adapter.approvalKey && adapter.approvalKey !== adapter.id ? [adapter.id] : []);
   for (const row of previous.results) {
+    if (covered.includes(row.recipient)) continue;
     const entry = recipients.get(row.recipient) ?? { target: row.target_id, pages: [] };
     if (entry.pages !== uuids) entry.pages.push(row.page_uuid);
     recipients.set(row.recipient, entry);
   }
   const statements = [...recipients].flatMap(([recipient, entry]) =>
     reserveTrashRemovals(env.DB, entry.target, recipient, entry.pages));
+  if (covered.length) statements.push(forgetRecipients(env.DB, covered, uuids));
+  statements.push(settleAnnouncement(env, uuids));
   // A destination added during planning must never be silently omitted.
   statements.push(abortIf(env, `EXISTS (SELECT 1 FROM publish_recipients p
     WHERE page_uuid IN (SELECT value FROM json_each(?)) AND NOT EXISTS

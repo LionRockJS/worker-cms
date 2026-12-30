@@ -52,6 +52,9 @@ export interface PublishOutcome {
   refusedReason?: PublishRefusal;
 }
 
+/** Whether any target confirmed the page, so it may be announced as published. */
+export const reachedTarget = (outcome: PublishOutcome) => !outcome.refused && outcome.targets.length > outcome.failures.length;
+
 export interface BulkPublishOutcome {
   targets: string[];
   failures: string[];
@@ -60,6 +63,11 @@ export interface BulkPublishOutcome {
   /** Pages handed to a target, in input order. A page no target may receive is
    *  in neither this list nor `refused`. */
   published: Page[];
+  /** The subset of `published` that at least one target confirmed. Only these
+   *  may be announced as published. */
+  confirmed: Page[];
+  /** Page id → the targets that take the page and did not confirm it. */
+  failedTargets: Map<number, string[]>;
   /** Pages skipped before an adapter: all input under deployment containment;
    * otherwise submission mirrors, regulated pages, then unknown rules. */
   refused: Page[];
