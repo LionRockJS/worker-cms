@@ -2,6 +2,7 @@ import { env, exports } from 'cloudflare:workers';
 import { beforeEach, expect, it } from 'vitest';
 import type { Env, Page } from '../src/types';
 import { publishPagesToTargets, publishPageToTargets, publishTagToTargets, removeTagFromTargets, unpublishPageFromTargets } from '../src/features/publish';
+import { retryWithdrawals } from '../src/features/publish/withdrawals';
 import { r2Adapter } from '../src/features/publish/r2';
 import { pluginAdapter } from '../src/features/publish/plugin-adapter';
 import { MAX_RECONCILE_ATTEMPTS, reconcileOperation, reconcileOperations } from '../src/features/publish/operations';
@@ -21,7 +22,7 @@ const live = () => env.PUBLISHED_DB!.prepare('SELECT name, last_operation_id FRO
 const uncertain = (id: string) => env.DB.prepare("UPDATE external_operations SET state = 'uncertain' WHERE id = ?").bind(id).run();
 
 beforeEach(async () => {
-  for (const table of ['external_operations', 'audit_events', 'page_tags', 'pages', 'tags', 'users', 'data_classes']) {
+  for (const table of ['publish_recipients', 'publish_store_leases', 'publish_withdrawals', 'external_operations', 'audit_events', 'page_tags', 'pages', 'tags', 'users', 'data_classes']) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   for (const table of ['page_tags', 'pages', 'tags']) await env.PUBLISHED_DB!.prepare(`DELETE FROM ${table}`).run();
@@ -283,4 +284,30 @@ it.each(['uuid', 'id'] as const)('reconciles tag operations that hold a %s', asy
   await env.PUBLISHED_DB!.prepare("INSERT INTO tags (id, uuid, name, slug) VALUES (5850, ?, 'Topic', 'topic')").bind(tagUuid).run();
   expect(await reconcileOperation(testEnv(), (await operationRecord(env, removal))!)).toBe('reapplied');
   expect(await published()).toEqual([]);
+});
+
+it.each(['d1', 'r2'])('resumes %s withdrawal after a busy store, and a newer publication supersedes a pending retry', async target => {
+  const cfg = testEnv(target);
+  const pending = () => env.DB.prepare('SELECT operation_id FROM publish_withdrawals WHERE target_id=?').bind(target).first();
+  const busy = async () => {
+    await env.DB.prepare("INSERT INTO publish_store_leases VALUES (?, 'busy', unixepoch()+900)").bind(target).run();
+    const outcome = await unpublishPageFromTargets(cfg, uuid, false, actor);
+    expect(outcome.failures).toEqual([target]);
+    expect(await pending()).toBeTruthy();
+    await env.DB.prepare("UPDATE publish_store_leases SET expires=0").run();
+    await env.DB.prepare("UPDATE publish_withdrawals SET retry_at=0").run();
+  };
+  const markers = async () => target === 'd1' ? !!(await live()) :
+    (await r2Adapter(env.MEDIA_BUCKET!).operationMarkers!('page', [uuid])).has(uuid);
+  expect((await publishPageToTargets(cfg, 5800, actor))?.failures).toEqual([]);
+  await busy();
+  expect(await markers()).toBe(true);
+  expect(await retryWithdrawals(cfg)).toBe(1);
+  expect(await markers()).toBe(false);
+  expect(await pending()).toBeNull();
+  await busy();
+  expect((await publishPageToTargets(cfg, 5800, actor))?.failures).toEqual([]);
+  expect(await retryWithdrawals(cfg)).toBe(0);
+  expect(await markers()).toBe(true);
+  expect(await pending()).toBeNull();
 });

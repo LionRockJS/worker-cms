@@ -5,6 +5,7 @@
 // ============================================================
 
 import type { LivePageSnapshot, PublishAdapter, PublishContext, PublishSnapshot, PublishedTag } from '../../contracts/publish';
+import { abortIf } from '../../core/db/transaction-guard';
 import { nextIdSql } from '../../core/db/snapshot-id';
 
 /** Internal projections only: capture taxonomy provenance with the source row,
@@ -253,6 +254,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
         WHERE page_id IS NOT NULL AND (parent_uuid IN ${named}
           OR (parent_uuid IS NULL AND page_id IN (SELECT id FROM pages WHERE uuid IN ${named})))`).bind(list, list),
       publishedDb.prepare(`DELETE FROM pages WHERE uuid IN ${named}`).bind(list),
+      abortIf({ DB: publishedDb }, `EXISTS(SELECT 1 FROM pages WHERE uuid IN ${named})`, [list]),
     ]);
   };
 

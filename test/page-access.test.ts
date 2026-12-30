@@ -129,3 +129,29 @@ it('offers only active accounts to the user pickers', async () => {
   expect(found.status).toBe(200);
   expect(await found.json()).toEqual([{ id: 72410, name: 'Zorbel Active', email: 'zorbel-a@example.test' }]);
 });
+
+it('C18 restricts a page-only editor to the granted draft and keeps contact data masked', async () => {
+  const owner = await session(72981, 'editor');
+  const guest = await session(72982, 'viewer');
+  await env.DB.prepare(`INSERT INTO pages (id,uuid,name,slug,page_type,lect,creator)
+    VALUES (72980,'acl-masked','Private','acl-masked','default','{"email":"private@example.invalid"}',72981),
+           (72983,'acl-other','Other','acl-other','default','{}',72981)`).run();
+  const path = '/pages/72980';
+  expect((await request(path + '/access', owner, { action: 'mode', revision: '0', owner: '6', group: '0', others: '0' })).status).toBe(303);
+  expect((await request(path + '/access', owner, { action: 'add', revision: '1', user_id: '72982' })).status).toBe(303);
+  const edit = { name: 'Allowed', slug: 'acl-masked', page_type: 'default' };
+  expect((await request(path, guest, edit)).status).toBe(302);
+  const page = await request(path + '/edit', guest);
+  expect(page.status).toBe(200);
+  expect(await page.text()).not.toContain('private@example.invalid');
+  const read = () => env.DB.prepare('SELECT id, name, lect, start, end, timezone FROM pages WHERE id IN (72980,72983) ORDER BY id').all();
+  const original = (await read()).results;
+  expect(original[0].name).toBe('Allowed');
+  expect(String(original[0].lect)).toContain('private@example.invalid');
+  for (const fields of [{ action: 'publish' }, { start: '2027-01-01' }, { end: '2029-01-01' }, { timezone: '+0900' }]) {
+    expect((await request(path, guest, { ...edit, ...fields, name: 'Forbidden' })).status).toBe(403);
+  }
+  await request('/pages/72983', guest, { ...edit, name: 'Forbidden' });
+  await request(path + '/delete', guest, {});
+  expect((await read()).results).toEqual(original);
+});

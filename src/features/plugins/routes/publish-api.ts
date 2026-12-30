@@ -1,3 +1,5 @@
+import { abortIf } from '../../../core/db/transaction-guard';
+import { guard } from '../../../core/db/bounded-mutation';
 import { serviceMutationAuditEvidence } from '../../../core/compliance/audit/receipts';
 import { unavailable } from '../evidence-common';
 import { capturePluginPageMutationAuthority } from '../page-update-evidence';
@@ -181,6 +183,7 @@ pluginPublishRoutes.post('/pages/unpublish', async (c) => {
     return c.json({ error: 'forbidden_user_action' }, 403);
   }
 
+  const authority = await capturePluginPageMutationAuthority(c, auth, 'unpublish');
   const rawBody = await c.req.arrayBuffer();
   const url = new URL(c.req.url);
   const receipt = await beginOperationReceipt({
@@ -249,51 +252,53 @@ pluginPublishRoutes.post('/pages/unpublish', async (c) => {
     scoped.push({ index: candidate.index, page });
   }
 
-  const liveUuids = scoped.length
-    ? new Set(await publishing.publishedCopies(c.env, scoped.map((item) => item.page.uuid)))
-    : new Set<string>();
-  const toWithdraw: Array<{ index: number; page: Page }> = [];
-  for (const item of scoped) {
-    if (!liveUuids.has(item.page.uuid)) {
-      errors.push({ index: item.index, id: item.page.id, uuid: item.page.uuid, error: 'not_published' });
-      continue;
-    }
-    toWithdraw.push(item);
-  }
-
-  let withdrawal: 'complete' | 'pending' = 'complete';
+  const uuids = scoped.map(item => item.page.uuid);
+  const liveUuids = new Set(await publishing.publishedCopies(c.env, uuids, true));
+  const outstanding = await publishing.pendingWithdrawals(c.env, uuids);
   const unpublished: number[] = [];
   const unpublishedUuids: string[] = [];
-  const hookPages: HookPage[] = [];
-  if (toWithdraw.length) {
-    const outcome = await publishing.unpublishPagesFromTargets(
-      c.env,
-      toWithdraw.map((item) => ({ uuid: item.page.uuid, submission_origin: false })),
-      apiActor(c, auth.pluginId),
-    );
-    if (outcome.failures.length) withdrawal = 'pending';
-    for (const item of toWithdraw) {
-      unpublished.push(item.page.id);
-      unpublishedUuids.push(item.page.uuid);
-      hookPages.push({
-        id: item.page.id,
-        uuid: item.page.uuid,
-        page_type: item.page.page_type,
-        name: item.page.name,
-        slug: item.page.slug,
-      });
+  const fresh: Page[] = [];
+  for (const { page, index } of scoped) {
+    if (!liveUuids.has(page.uuid) && !outstanding.has(page.uuid)) {
+      errors.push({ index, id: page.id, uuid: page.uuid, error: 'not_published' });
+      continue;
     }
+    unpublished.push(page.id);
+    unpublishedUuids.push(page.uuid);
+    if (!outstanding.has(page.uuid)) fresh.push(page);
+  }
+  errors.sort((a, b) => a.index - b.index);
+  const result = { unpublished, unpublished_uuids: unpublishedUuids, errors, count: unpublished.length };
+  let pending = outstanding.size > 0;
+  if (fresh.length) {
+    const ids = fresh.map(page => page.uuid);
+    const checks = () => [
+      ...authority.check(),
+      abortIf(c.env, `NOT EXISTS (SELECT 1 FROM users WHERE id=? AND disabled_at IS NULL AND role=?)
+        OR NOT EXISTS (SELECT 1 FROM plugin_capability_approvals WHERE plugin_id=? AND capability=?)`,
+        [acting.id, user!.role, auth.pluginId, PUBLISH_TRIGGER]),
+      guard(c, 'roles', ['name'], rolesRes.results as {name:string}[], '1', []),
+      guard(c, 'role_permissions', ['role','permission'], grantsRes.results as {role:string;permission:string}[], '1', []),
+      guard(c, 'pages', ['id','uuid','page_type'], fresh.map(({ id, uuid, page_type }) => ({ id, uuid, page_type })),
+        `uuid IN (SELECT value FROM json_each(?)) AND ${legacyPageFilter('pages.uuid')}`, [JSON.stringify(ids)]),
+    ];
+    try {
+      await receipt.stageWithdrawal({ ...result, withdrawal: 'pending' }, [
+        ...checks(), ...await publishing.reserveWithdrawals(c.env, ids), ...checks(),
+      ]);
+    } catch {
+      return receipt.commit(503, { error: 'service_mutation_unavailable' });
+    }
+    try {
+      const outcome = await publishing.dispatchReservedWithdrawals(c.env, fresh, apiActor(c, auth.pluginId));
+      pending ||= !!outcome.failures.length;
+    } catch {
+      pending = true;
+    }
+    const hookPages: HookPage[] = fresh.map(({ id, uuid, page_type, name, slug }) => ({ id, uuid, page_type, name, slug }));
     emitPluginHooks(c, 'unpublish', hookPages, auth.pluginId);
   }
-
-  errors.sort((a, b) => a.index - b.index);
-  return receipt.commit(200, {
-    unpublished,
-    unpublished_uuids: unpublishedUuids,
-    errors,
-    count: unpublished.length,
-    withdrawal,
-  });
+  return receipt.commit(200, { ...result, withdrawal: pending ? 'pending' : 'complete' });
 });
 
 // Pull live-only submissions into private records in a bounded, idempotent batch.

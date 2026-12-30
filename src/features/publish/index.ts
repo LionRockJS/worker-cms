@@ -28,6 +28,9 @@ import { d1Adapter, TagSlugConflictError } from './d1';
 import { coreExtensions } from '../../core/extensions';
 import { maskLectContactFields } from '../../core/render/privacy';
 import { safeParseLect, stringifyLect } from '../../core/pages/lect/storage';
+import { orderedStore } from './ordered-store';
+import { abortIf } from '../../core/db/transaction-guard';
+import { reserveTrashRemovals } from './revisions';
 import { pluginAdapter } from './plugin-adapter';
 import { pointerNames, pointersToUuids } from '../../core/pages/lect/pointers';
 import { r2Adapter } from './r2';
@@ -73,10 +76,10 @@ export async function getPublishAdapters(env: Env, fields: SealedFields = sealed
 
   for (const target of targets) {
     if (target === 'd1') {
-      if (env.PUBLISHED_DB) adapters.push(d1Adapter(env.PUBLISHED_DB, (pages) => publishedPageKeys(env, pages, fields)));
+      if (env.PUBLISHED_DB) adapters.push(orderedStore(env, d1Adapter(env.PUBLISHED_DB, (pages) => publishedPageKeys(env, pages, fields))));
       else console.error('Publish target "d1" requires the PUBLISHED_DB binding');
     } else if (target === 'r2') {
-      if (env.PUBLISH_BUCKET) adapters.push(r2Adapter(env.PUBLISH_BUCKET));
+      if (env.PUBLISH_BUCKET) adapters.push(orderedStore(env, r2Adapter(env.PUBLISH_BUCKET)));
       else console.error('Publish target "r2" requires the PUBLISH_BUCKET binding');
     } else {
       console.error(`Unknown publish target "${target}" in PUBLISH_TARGETS`);
@@ -388,16 +391,40 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
  */
 export async function unpublishPageFromTargets(env: Env, uuid: string, isSubmission = false, actor?: AuditActor): Promise<PublishOutcome> {
   if (isSubmission) return refusal('submission');
-  const adapters = await getPublishAdapters(env);
-  const auditFailures = new Set<string>();
-  let metadata: Promise<WithdrawalRead[]> | undefined;
-  const outcome = await runOnAll(adapters, async (adapter) => {
-    const intent = await auditWithdrawal(env, adapter, 'unpublish', [uuid], () => metadata ??= withdrawalReads(env, 'unpublish', [uuid]), actor);
-    if (!intent.audited) auditFailures.add(adapter.id);
-    const recorded = await sendPublicationDelivery(env, intent.delivery, () => adapter.unpublish(uuid, { operationId: intent.delivery.id }));
-    if (!recorded) auditFailures.add(adapter.id);
-  });
-  return { ...outcome, ...(auditFailures.size ? { auditFailures: outcome.targets.filter(id => auditFailures.has(id)) } : {}) };
+  await env.DB.batch(await reserveWithdrawals(env, [uuid]));
+  const { targets, failures, auditFailures } = await dispatchReservedWithdrawals(env, [{ uuid }], actor);
+  return { targets, failures, ...(auditFailures ? { auditFailures } : {}) };
+}
+
+export async function reserveWithdrawals(env: Env, uuids: string[]) {
+  if (!uuids.length) return [];
+  const recipients = new Map<string, { target: string; pages: string[] }>();
+  const active = await getPublishAdapters(env);
+  for (const adapter of active) {
+    if (adapter.id === 'd1' || adapter.id === 'r2' || adapter.id.startsWith('plugin:')) {
+      recipients.set(adapter.approvalKey ?? adapter.id, { target: adapter.id, pages: uuids });
+    }
+  }
+  const ids = JSON.stringify(uuids);
+  const previous = await env.DB.prepare(`SELECT recipient, target_id, page_uuid FROM publish_recipients
+    WHERE page_uuid IN (SELECT value FROM json_each(?))`).bind(ids)
+    .all<{ recipient: string; target_id: string; page_uuid: string }>();
+  for (const row of previous.results) {
+    const entry = recipients.get(row.recipient) ?? { target: row.target_id, pages: [] };
+    if (entry.pages !== uuids) entry.pages.push(row.page_uuid);
+    recipients.set(row.recipient, entry);
+  }
+  const statements = [...recipients].flatMap(([recipient, entry]) =>
+    reserveTrashRemovals(env.DB, entry.target, recipient, entry.pages));
+  // A destination added during planning must never be silently omitted.
+  statements.push(abortIf(env, `EXISTS (SELECT 1 FROM publish_recipients p
+    WHERE page_uuid IN (SELECT value FROM json_each(?)) AND NOT EXISTS
+      (SELECT 1 FROM publish_withdrawals w WHERE w.recipient=p.recipient AND w.page_uuid=p.page_uuid))`, [ids]));
+  return statements;
+}
+
+export function dispatchReservedWithdrawals(env: Env, pages: Array<{ uuid: string; submission_origin?: number | boolean }>, actor?: AuditActor) {
+  return unpublishPagesFromTargets(env, pages, actor, undefined, undefined, true);
 }
 
 /** Result of a bulk unpublish: `refusedCount` is how many pages were submission
@@ -417,39 +444,61 @@ export async function unpublishPagesFromTargets(
   actor?: AuditActor,
   beforeDispatch?: (uuids: string[]) => Promise<void>,
   scope?: OperationScope,
+  reserved = false,
 ): Promise<BulkUnpublishOutcome> {
   const targetable = pages.filter((page) => !page.submission_origin);
   const refusedCount = pages.length - targetable.length;
   const uuids = Array.from(new Set(targetable.map((page) => page.uuid)));
   const adapters = scoped(await getPublishAdapters(env), scope);
   const targets = adapters.map((adapter) => adapter.id);
-  if (!uuids.length || !adapters.length) return { targets, failures: [], refusedCount };
-
-  const failures: string[] = [];
+  if (!uuids.length) return { targets, failures: [], refusedCount };
+  const pending = reserved ? (await env.DB.prepare(`SELECT recipient, target_id, page_uuid, operation_id, revision
+    FROM publish_withdrawals WHERE page_uuid IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify(uuids)).all<{recipient: string; target_id: string; page_uuid: string; operation_id: string; revision: number}>()).results : [];
+  const failures = [...new Set(pending.filter(row =>
+    !adapters.some(adapter => (adapter.approvalKey ?? adapter.id) === row.recipient)).map(row => row.target_id))];
+  const reservations = new Map(pending.map(row => [JSON.stringify([row.recipient, row.page_uuid]), row]));
   const auditFailures = new Set<string>();
   let metadata: Promise<WithdrawalRead[]> | undefined;
   const results = await Promise.allSettled(adapters.map(async (adapter) => {
     const reads = () => metadata ??= withdrawalReads(env, 'unpublish', uuids);
     if (adapter.unpublishMany) {
-      const intent = await auditWithdrawal(env, adapter, 'unpublish', uuids, reads, actor, scope?.operationId);
+      const one = uuids.length === 1 ? reservations.get(JSON.stringify([adapter.approvalKey ?? adapter.id, uuids[0]])) : undefined;
+      const intent = await auditWithdrawal(env, adapter, 'unpublish', uuids, reads, actor, one?.operation_id ?? scope?.operationId);
       if (!intent.audited) auditFailures.add(adapter.id);
-      const recorded = await sendPublicationDelivery(env, intent.delivery, () => adapter.unpublishMany!(uuids, { operationId: intent.delivery.id }),
+      const reservedWithdrawals = reserved ? new Map(pending.filter(row => row.target_id === adapter.id)
+        .map(row => [row.page_uuid, row.operation_id])) : undefined;
+      const recorded = await sendPublicationDelivery(env, intent.delivery, () => adapter.unpublishMany!(uuids, {
+        operationId: intent.delivery.id, reservedWithdrawals,
+      }),
         beforeDispatch && (() => beforeDispatch(uuids)));
       if (!recorded) auditFailures.add(adapter.id);
     } else {
+      let failure: Error | undefined;
       for (const uuid of uuids) {
-        const intent = await auditWithdrawal(env, adapter, 'unpublish', [uuid], async () => (await reads()).filter(read => read.withdrawalUuid === uuid), actor, scope?.operationId);
-        if (!intent.audited) auditFailures.add(adapter.id);
-        const recorded = await sendPublicationDelivery(env, intent.delivery, () => adapter.unpublish(uuid, { operationId: intent.delivery.id }),
-          beforeDispatch && (() => beforeDispatch([uuid])));
-        if (!recorded) auditFailures.add(adapter.id);
+        const reservation = reservations.get(JSON.stringify([adapter.approvalKey ?? adapter.id, uuid]));
+        // Never allocate a fresh removal over an intervening restoration.
+        if (reserved && adapter.id.startsWith('plugin:') && !reservation) continue;
+        try {
+          const intent = await auditWithdrawal(env, adapter, 'unpublish', [uuid],
+            async () => (await reads()).filter(read => read.withdrawalUuid === uuid), actor, reservation?.operation_id ?? scope?.operationId);
+          if (!intent.audited) auditFailures.add(adapter.id);
+          const recorded = await sendPublicationDelivery(env, intent.delivery, () => adapter.unpublish(uuid, {
+            operationId: intent.delivery.id, withdrawalRevision: reservation?.revision,
+          }), beforeDispatch && (() => beforeDispatch([uuid])));
+          if (!recorded) auditFailures.add(adapter.id);
+        } catch (error) {
+          if (error instanceof PublicationDispatchRefusedError) throw error;
+          failure ??= error instanceof Error ? error : new Error('Withdrawal failed');
+        }
       }
+      if (failure) throw failure;
     }
   }));
   results.forEach((result, index) => {
     if (result.status === 'rejected') {
       if (result.reason instanceof PublicationDispatchRefusedError) throw result.reason;
-      failures.push(adapters[index].id);
+      if (!failures.includes(adapters[index].id)) failures.push(adapters[index].id);
       console.error(`Publish target ${adapters[index].id} bulk unpublish failed:`, result.reason);
     }
   });

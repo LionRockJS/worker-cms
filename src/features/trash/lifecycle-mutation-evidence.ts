@@ -265,6 +265,10 @@ async function mutate(env:Env,user:JWTPayload|null,action:LifecycleAction,select
   ];
   const tail = [...(erasures.length?[env.DB.prepare('INSERT INTO submission_erasures (uuid) SELECT value FROM json_each(?) WHERE true ON CONFLICT(uuid) DO NOTHING')
     .bind(json(erasures))]:[]), ...sourceGone];
+  if (action === 'trash' && publishing) {
+    const ordinary = sources.filter(page => !mirror(page)).map(page => String(page.uuid));
+    tail.push(...await publishing.reserveWithdrawals(env, ordinary));
+  }
   if (action === 'purge') tail.push(env.DB.prepare(`DELETE FROM page_access_policies WHERE page_uuid IN (SELECT value FROM json_each(?))
     AND NOT EXISTS (SELECT 1 FROM pages WHERE uuid = page_uuid)`).bind(uuidJson));
   // A purged page leaves no search tokens, and its data key is shredded, so

@@ -47,6 +47,9 @@ beforeEach(async () => {
   clearManifestCache();
   __clearInjectedFetchers();
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM publish_withdrawals'),
+    env.DB.prepare('DELETE FROM publish_recipients'),
+    env.DB.prepare('DELETE FROM plugin_page_type_approvals'),
     env.DB.prepare('DELETE FROM plugin_operation_receipts'),
     env.DB.prepare('DELETE FROM plugin_refund_receipts'),
     env.DB.prepare('DELETE FROM plugin_charge_receipts'),
@@ -193,6 +196,39 @@ describe('Files DELETE & cursor binding (H34, H42, H43, H55, H56)', () => {
 });
 
 describe('POST /__cms/pages/unpublish (H36, H42, H43)', () => {
+  it('reports a pending withdrawal again without starting another operation or removing a replacement', async () => {
+    await seedPlugin({ capabilities: ['publish:trigger'], contentTypes: {
+      blueprint: { conformance_event: ['title'] }, writeTypes: ['conformance_event'],
+    } }, ['publish:trigger']);
+    await env.DB.prepare("INSERT INTO plugin_page_type_approvals (plugin_id,page_type,access,approved_by) VALUES (?,'conformance_event','write','admin')")
+      .bind(PLUGIN).run();
+    const publisher = await seedUser('admin');
+    const uuid = crypto.randomUUID();
+    const page = await env.DB.prepare("INSERT INTO pages (uuid,name,slug,page_type) VALUES (?,'Pending','pending','conformance_event') RETURNING id")
+      .bind(uuid).first<{ id: number }>();
+    await env.DB.prepare("INSERT INTO publish_recipients VALUES (?, 'absent-recipient', 'plugin:offline')").bind(uuid).run();
+    const request = (operation: string) => signedFetch(worker, new Request('http://localhost/__cms/pages/unpublish', {
+      method: 'POST', headers: {
+        'content-type': 'application/json', 'x-plugin-id': PLUGIN, 'x-plugin-secret': SECRET,
+        'x-acting-user-id': String(publisher.id), 'x-acting-user-token': publisher.token, 'x-cms-operation-id': operation,
+      }, body: JSON.stringify({ ids: [page!.id] }),
+    }));
+    const op = crypto.randomUUID();
+    const first = await (await request(op)).json();
+    expect(first).toMatchObject({ unpublished: [page!.id], withdrawal: 'pending' });
+    const pending = () => env.DB.prepare("SELECT operation_id,revision FROM publish_withdrawals WHERE recipient='absent-recipient'").first();
+    const original = await pending();
+    expect(original).not.toBeNull();
+    await env.PUBLISHED_DB.prepare("INSERT INTO pages (uuid,name,slug) VALUES (?,'Replacement','replacement')").bind(uuid).run();
+    expect(await (await request(crypto.randomUUID())).json()).toEqual(first);
+    expect(await pending()).toEqual(original);
+    // Simulate loss of the final response after the pending receipt was saved.
+    await env.DB.prepare('UPDATE plugin_operation_receipts SET status=NULL,completed_at=NULL WHERE operation_id=?').bind(op).run();
+    expect(await (await request(op)).json()).toEqual(first);
+    expect(await pending()).toEqual(original);
+    expect(await env.PUBLISHED_DB.prepare('SELECT name FROM pages WHERE uuid=?').bind(uuid).first()).toEqual({ name: 'Replacement' });
+  });
+
   it('enforces content:publish, withdraws live pages, leaves drafts intact, and honors operation receipts', async () => {
     await seedPlugin(
       { capabilities: ['publish:trigger'], contentTypes: { blueprint: { conformance_event: ['title'] }, writeTypes: ['conformance_event'] } },

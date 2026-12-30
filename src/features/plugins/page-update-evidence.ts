@@ -30,7 +30,7 @@ const HISTORY = ['id','uuid','created_at','updated_at','page_id','action'];
 const brand = Symbol('plugin-page-mutation-authority');
 /** Capture before reading the body. Blueprint declarations and wildcard
  * delegation remain requests: current exact write approvals are required. */
-export async function capturePluginPageMutationAuthority(c: AppContext, auth: PluginAuth, purpose: 'create'|'update'|'duplicate'|'delete'|'tag-ensure'|'taxonomy-ensure'|'submission-ingest' = 'update') {
+export async function capturePluginPageMutationAuthority(c: AppContext, auth: PluginAuth, purpose: 'create'|'update'|'duplicate'|'delete'|'tag-ensure'|'taxonomy-ensure'|'unpublish'|'submission-ingest' = 'update') {
   try {
     const registration = requirePluginRegistration(auth);
     // A supported lifecycle writer can remove/re-create an identical pin within

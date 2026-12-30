@@ -55,7 +55,7 @@ describe('flattened migration contract', () => {
       'data_class_floors', 'data_classes', 'external_operations', 'locale_messages', 'locales', 'login_accounts', 'login_challenges', 'media_files', 'page_access_policies', 'page_blind_tokens', 'page_edit_grants', 'page_keys', 'page_sensitivity_floors', 'page_tags', 'page_types',
       'page_versions', 'pages', 'pending_users', 'plugin_approval_proposals', 'plugin_asset_approvals', 'plugin_capability_approvals', 'plugin_charge_receipts', 'plugin_credit_ledger', 'plugin_credits', 'plugin_duplicate_runs', 'plugin_duplicate_sources',
       'plugin_file_prefix_approvals', 'plugin_identity_approvals', 'plugin_operation_receipts', 'plugin_page_type_approvals',
-      'plugin_refund_receipts', 'plugin_sequences', 'plugin_state', 'plugin_type_rules', 'plugins', 'profile_pins', 'profile_recovery_codes', 'publication_approvals', 'publish_page_revisions', 'record_holds', 'role_permissions', 'roles', 'security_reports', 'sessions', 'settings',
+      'plugin_refund_receipts', 'plugin_sequences', 'plugin_state', 'plugin_type_rules', 'plugins', 'profile_pins', 'profile_recovery_codes', 'publication_approvals', 'publish_page_revisions', 'publish_recipients', 'publish_store_leases', 'publish_withdrawals', 'record_holds', 'role_permissions', 'roles', 'security_reports', 'sessions', 'settings',
       'shared_credit_ledger', 'shared_credits', 'submission_erasures', 'tags', 'taxonomies',
       'trash_page_tags', 'trash_page_versions', 'trash_pages',
       'user_oauth_identities', 'user_sign_ins', 'users',

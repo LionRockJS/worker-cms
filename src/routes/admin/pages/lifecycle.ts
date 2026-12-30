@@ -23,7 +23,7 @@ pageLifecycleRoutes.post('/pages/:id/delete', requirePermission('content:delete'
   if (!page) return c.notFound();
 
   // Unpublish from every publish target now that the draft copy is gone.
-  await publication()?.unpublishPageFromTargets(c.env, page.uuid, !!page.submission_origin, contextActor(c));
+  const withdrawal = await publication()?.dispatchReservedWithdrawals(c.env, [page], contextActor(c));
 
   announcePageEvent(c, 'delete', {
     id: page.id,
@@ -33,5 +33,5 @@ pageLifecycleRoutes.post('/pages/:id/delete', requirePermission('content:delete'
     page_type: page.page_type,
   },{durableEvidence:true});
 
-  return c.redirect(`/admin?${await notice(c, 'Page moved to trash')}`);
+  return c.redirect(`/admin?${await notice(c, withdrawal?.failures.length ? 'Page moved to trash. Withdrawal pending.' : 'Page moved to trash')}`);
 });

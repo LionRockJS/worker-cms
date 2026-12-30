@@ -40,9 +40,12 @@ function beginDraftMutation(c: AppContext, before?: Page, next?: DraftContent) {
   });
 }
 
-async function loadDraftPage(c: AppContext, tools: DecideTools, before?: Page, tags?: unknown[]) {
+async function loadDraftPage(c: AppContext, tools: DecideTools, before?: Page, tags?: unknown[], next?: DraftContent) {
   const page = await tools.source(contentSnapshot(before ?? null, {
     readAction: 'page.mutation-read',
+    changesWindow: !!next && (before
+      ? (['start', 'end', 'timezone'] as const).some(key => (next[key] ?? null) !== (before[key] ?? null))
+      : !!(next.start || next.end)),
     extraTagIds: tags,
   }));
   if (page === 'denied') {
@@ -75,7 +78,7 @@ export async function saveDraftContent(c: AppContext, next: DraftContent, tags: 
   if (next.lect) next = { ...next, lect: identifyDraftItems(next.lect, next.page_type ?? 'default') };
   const mutation = await beginDraftMutation(c, before, next);
   const saved = await mutation.commit(async (_rows, tools) => {
-    const page = await loadDraftPage(c, tools, before, tags);
+    const page = await loadDraftPage(c, tools, before, tags, next);
     const versionUuid = crypto.randomUUID();
     const action = source ? 'restore' : before ? 'update' : 'create';
     const storedAction = versionAction ?? action;

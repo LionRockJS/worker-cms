@@ -1,6 +1,7 @@
 // Idempotent operation receipts for POST /__cms/pages/unpublish and
 // DELETE /__cms/files (Plugin §15.3, Conformance H42/H43/H56).
 
+import { abortIf } from '../../core/db/transaction-guard';
 import { pluginTenantId } from './proxy';
 import type { PluginAuth } from './api/types';
 import type { Env } from '../../types';
@@ -20,7 +21,9 @@ export interface OperationReceiptInput {
 }
 
 export type OperationReceiptStart =
-  | { kind: 'proceed'; operationId: string; commit: (status: number, body: unknown) => Promise<Response> }
+  | { kind: 'proceed'; operationId: string;
+      stageWithdrawal(body: unknown, reservations: D1PreparedStatement[]): Promise<void>;
+      commit(status: number, body: unknown): Promise<Response> }
   | { kind: 'response'; response: Response };
 
 async function hashRequest(method: string, path: string, query: string, bodyBytes: ArrayBuffer): Promise<string> {
@@ -66,7 +69,8 @@ export async function beginOperationReceipt(input: OperationReceiptInput): Promi
     ).bind(scope, op);
     // Wait briefly for the winning request. A slow or interrupted owner
     // keeps its reservation. A retry must never take over its effect.
-    for (const delay of [0, 10, 25, 50, 100, 200, 400, 800]) {
+    const delays = [0, 10, 25, 50, 100, 200, 400, 800];
+    for (const delay of delays) {
       if (delay) await new Promise(resolve => setTimeout(resolve, delay));
       const existing = await read.first<{
         actor_key: string;
@@ -77,11 +81,13 @@ export async function beginOperationReceipt(input: OperationReceiptInput): Promi
       if (!existing || existing.actor_key !== input.actorKey || existing.request_hash !== requestHash) {
         return { kind: 'response', response: Response.json({ error: 'operation_conflict' }, { status: 409, headers: NO_STORE }) };
       }
-      if (existing.status !== null && existing.response_json !== null) {
+      // A staged withdrawal and all target obligations committed together.
+      // After a crash we can replay pending without sending another removal.
+      if (existing.response_json !== null && (existing.status !== null || delay === delays.at(-1))) {
         return {
           kind: 'response',
           response: new Response(existing.response_json, {
-            status: existing.status,
+            status: existing.status ?? 200,
             headers: { 'content-type': 'application/json', ...NO_STORE },
           }),
         };
@@ -93,6 +99,16 @@ export async function beginOperationReceipt(input: OperationReceiptInput): Promi
   return {
     kind: 'proceed',
     operationId: op,
+    async stageWithdrawal(body, reservations) {
+      await input.env.DB.batch([
+        input.env.DB.prepare(`UPDATE plugin_operation_receipts SET response_json=?
+          WHERE plugin_id=? AND operation_id=? AND actor_key=? AND request_hash=?
+          AND status IS NULL AND response_json IS NULL`)
+          .bind(JSON.stringify(body), scope, op, input.actorKey, requestHash),
+        abortIf(input.env, 'changes()<>1'),
+        ...reservations,
+      ]);
+    },
     async commit(status: number, body: unknown): Promise<Response> {
       const text = JSON.stringify(body);
       const completed = await input.env.DB.prepare(

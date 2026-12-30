@@ -248,6 +248,9 @@ pageCrudRoutes.post('/pages', requirePermission('content:write'), async (c) => {
   const startVal = nullableStr(form.get('start'));
   const endVal = nullableStr(form.get('end'));
   const timezoneVal = nullableStr(form.get('timezone')) ?? defaultTimezone(c);
+  if ((startVal || endVal || timezoneVal !== defaultTimezone(c)) && !await userCan(c, 'content:publish')) {
+    return c.text('Forbidden', 403);
+  }
   const weightVal = num(form.get('weight'));
   const creator = userIdFromContext(c);
   const editorsVal = editorsFromForm(form);
@@ -749,6 +752,12 @@ pageCrudRoutes.post('/pages/:id', async (c) => {
     if (submissionTypes.has(pageTypeVal) || submissionTypes.has(page.page_type ?? '')) {
       return c.text('The type of a page cannot be changed from or to a submission type', 409);
     }
+  }
+  // A page grant authorizes content edits only. Reject the whole mutation
+  // when a form tries to change the publication window.
+  if (!canPublish && (['start', 'end', 'timezone'] as const).some(field =>
+    form.has(field) && nullableStr(form.get(field)) !== (page[field] ?? null))) {
+    return c.text('Forbidden', 403);
   }
   const startVal = !canPublish || (!publishing && !form.has('start')) ? page.start : nullableStr(form.get('start'));
   const endVal = !canPublish || (!publishing && !form.has('end')) ? page.end : nullableStr(form.get('end'));

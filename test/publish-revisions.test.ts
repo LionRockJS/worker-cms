@@ -1,5 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { reserveWithdrawals, dispatchReservedWithdrawals } from '../src/features/publish';
+import { publishedCopies } from '../src/features/publish/submission-erasure';
+import { retryWithdrawals } from '../src/features/publish/withdrawals';
 import { pluginAdapter } from '../src/features/publish/plugin-adapter';
 import { currentPageRevision } from '../src/features/publish/revisions';
 import type { PublishPluginTarget, PublishSnapshot } from '../src/contracts/publish';
@@ -33,6 +36,8 @@ function snapshot(): PublishSnapshot {
 }
 
 beforeEach(async () => {
+  await env.DB.prepare('DELETE FROM publish_recipients').run();
+  await env.DB.prepare('DELETE FROM publish_withdrawals').run();
   await env.DB.prepare('DELETE FROM publish_page_revisions').run();
 });
 
@@ -133,4 +138,55 @@ describe('Plugin §12 publish revisions (P11, P16, P18)', () => {
     expect(removeSeen[1].op).not.toBe('rm-1');
     err.mockRestore();
   });
+});
+
+it('retries only the original recipient with the same revision after a restart and lost acknowledgement', async () => {
+  const send = vi.fn().mockRejectedValueOnce(new Error('lost')).mockResolvedValueOnce(new Response(null, { status: 204 }));
+  const target = { id: 'mirror', approvalKey: 'original', supportsRevisions: true, accepts: () => true, hidesContacts: false, send };
+  const op = crypto.randomUUID();
+  await expect(pluginAdapter(target, env.DB).unpublish(PAGE_UUID, { operationId: op })).rejects.toThrow('lost');
+  const restarted = pluginAdapter(target, env.DB);
+  expect(await retryWithdrawals(env, [restarted])).toBe(0);
+  const due = () => env.DB.prepare('UPDATE publish_withdrawals SET retry_at=0').run();
+  await due();
+  expect(await retryWithdrawals(env, [pluginAdapter({ ...target, approvalKey: 'replacement' }, env.DB)])).toBe(0);
+  expect(send).toHaveBeenCalledTimes(1);
+  await due();
+  const results = await Promise.all([retryWithdrawals(env, [restarted]), retryWithdrawals(env, [restarted])]);
+  expect(results.sort()).toEqual([0, 1]);
+  expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
+  expect(await env.DB.prepare('SELECT * FROM publish_withdrawals').first()).toBeNull();
+});
+
+it('a late stale_revision refusal cannot reissue a withdrawal over a newer publication', async () => {
+  const send = vi.fn();
+  const adapter = pluginAdapter({ id: 'mirror', supportsRevisions: true, accepts: () => true, hidesContacts: false, send }, env.DB);
+  send.mockImplementationOnce(async () => {
+    await adapter.publish(snapshot(), { operationId: 'restored' });
+    return Response.json({ error: 'stale_revision', latest: 9 }, { status: 409 });
+  }).mockResolvedValueOnce(new Response('ok'));
+  await adapter.unpublish(PAGE_UUID, { operationId: 'old' });
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(await currentPageRevision(env.DB, adapter.id, PAGE_UUID)).toEqual({ revision: 2, last_operation_id: 'restored' });
+  expect(await env.DB.prepare('SELECT * FROM publish_withdrawals').first()).toBeNull();
+});
+
+it('keeps an offline plugin-only copy visible until its original recipient confirms removal', async () => {
+  const cfg = { ...env, PUBLISH_TARGETS: '' };
+  const send = vi.fn(async () => new Response(null, { status: 204 }));
+  const target = { id: 'mirror', approvalKey: 'original', supportsRevisions: true, accepts: () => true, hidesContacts: false, send };
+  const original = pluginAdapter(target, cfg.DB);
+  await original.publish(snapshot());
+  expect(await publishedCopies(cfg, [PAGE_UUID], true)).toEqual([PAGE_UUID]);
+  await cfg.DB.batch(await reserveWithdrawals(cfg, [PAGE_UUID]));
+  const outcome = await dispatchReservedWithdrawals(cfg, [{ uuid: PAGE_UUID }]);
+  expect(outcome.failures).toEqual(['plugin:mirror']);
+  const replacement = pluginAdapter({ ...target, approvalKey: 'replacement' }, cfg.DB);
+  await replacement.publish(snapshot());
+  await cfg.DB.prepare('UPDATE publish_withdrawals SET retry_at=0').run();
+  expect(await retryWithdrawals(cfg, [replacement, original])).toBe(1);
+  expect(await cfg.DB.prepare('SELECT recipient FROM publish_recipients').all().then(r => r.results))
+    .toEqual([{ recipient: 'replacement' }]);
+  await replacement.unpublish(PAGE_UUID);
+  expect(await publishedCopies(cfg, [PAGE_UUID], true)).toEqual([]);
 });

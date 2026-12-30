@@ -99,6 +99,9 @@ export interface DashboardPublicationQuery {
 }
 
 export interface PublicationService {
+  pendingWithdrawals(env: Env, uuids: string[]): Promise<Set<string>>;
+  reserveWithdrawals(env: Env, uuids: string[]): Promise<D1PreparedStatement[]>;
+  dispatchReservedWithdrawals(env: Env, pages: Array<{ uuid: string; submission_origin?: number | boolean }>, actor?: AuditActor): Promise<BulkUnpublishOutcome>;
   publishPageToTargets(env: Env, pageId: number, actor?: AuditActor): Promise<PublishOutcome | null>;
   publishPagesToTargets(env: Env, pages: Page[], actor?: AuditActor, beforeDispatch?: (uuids: string[]) => Promise<void>): Promise<BulkPublishOutcome>;
   unpublishPageFromTargets(env: Env, uuid: string, isSubmission?: boolean, actor?: AuditActor): Promise<PublishOutcome>;
@@ -123,6 +126,6 @@ export interface PublicationService {
   submissionTypes(env: Env): Promise<Set<string>>;
   ingestSubmissions(env: Env, actor?: AuditActor, authority?: SubmissionIngestAuthority): Promise<{ scanned: number; created: number; more: boolean }>;
   eraseSubmissionSources(env: Env): Promise<number>;
-  publishedCopies(env: Env, uuids: string[]): Promise<string[]>;
+  publishedCopies(env: Env, uuids: string[], includeRecipients?: boolean): Promise<string[]>;
   publishFlash(outcome: PublishOutcome): string;
 }

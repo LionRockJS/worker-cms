@@ -85,7 +85,11 @@ async function record(env: Env, added: string[]): Promise<void> {
 
 /** The list in force, with the types that plugins declare now. */
 export async function submissionTypes(env: Env): Promise<Set<string>> {
-  const saved = new Set(await savedTypes(env));
+  return includeDeclaredTypes(env, await savedTypes(env));
+}
+
+async function includeDeclaredTypes(env: Env, types: string[]) {
+  const saved = new Set(types);
   const added: string[] = [];
   for (const type of await declaredTypes(env)) {
     if (!saved.has(type) && !await hasPublishedPages(env, type)) added.push(type);
@@ -141,4 +145,16 @@ export async function changeSubmissionType(c: AppContext, type: string, operatio
     expect: (since) => [listGuard(c, value, before, since)],
   });
   return 'saved';
+}
+
+// Read the submission policy and the page histories in one consistent snapshot.
+export async function mirrorSnapshot(env: Env, pageIds: number[]) {
+  const [setting, candidates] = await env.DB.batch<Record<string, unknown>>([
+    env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(KEY),
+    env.DB.prepare(`SELECT p.id, p.page_type, EXISTS(SELECT 1 FROM page_versions v
+        WHERE v.page_id=p.id AND v.action IN ('ingest-submission','pull-published')) AS imported
+      FROM pages p WHERE p.id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(pageIds)),
+  ]);
+  const types = await includeDeclaredTypes(env, parseTypes(setting.results[0]?.value));
+  return new Set(candidates.results.filter(row => row.imported || types.has(String(row.page_type))).map(row => Number(row.id)));
 }

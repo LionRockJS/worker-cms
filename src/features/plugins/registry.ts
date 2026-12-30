@@ -200,8 +200,8 @@ async function readLimitedText(response: Response, limit: number): Promise<strin
 
 // Advertise only independently enforced controls. Never infer a grant from a module.
 export function securityCapabilities(): string[] {
-  // Publication revisions order deliveries but do not persist outstanding
-  // destinations with trash. Do not offer reliable-withdrawal until they do.
+  // Keep reliable-withdrawal disabled until every store and former recipient
+  // passes the recovery and ordering matrix, including legacy registrations.
   return ['tenant-isolation', 'sandboxed-ui', 'operation-receipts',
     ...(featureInstalled('audit') ? ['audit-log'] : [])];
 }

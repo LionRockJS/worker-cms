@@ -72,6 +72,10 @@ export interface LivePageSnapshot {
  *  it store it beside the content (D1 column, R2 metadata) and report it back
  *  through operationMarkers; plugin targets receive it as x-cms-operation-id. */
 export interface PublishContext {
+  /** Retry only this outstanding removal. Never allocate a fresh revision for a scheduled retry. */
+  withdrawalRevision?: number;
+  /** Only remove the generations captured in the originating trash transaction. */
+  reservedWithdrawals?: ReadonlyMap<string, string>;
   operationId?: string;
 }
 

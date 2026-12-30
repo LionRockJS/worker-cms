@@ -24,32 +24,78 @@ export async function allocatePageRevision(
   targetId: string,
   pageUuid: string,
   operationId: string,
+  recipient: string = targetId,
+  removal = false,
 ): Promise<number> {
-  const row = await db.prepare(
+  const allocate = db.prepare(
     `INSERT INTO publish_page_revisions (target_id, page_uuid, revision, last_operation_id)
-     VALUES (?1, ?2, 1, ?3)
+     VALUES (?1, ?2, COALESCE((SELECT revision FROM publish_page_revisions WHERE target_id=?4 AND page_uuid=?2),0)+1, ?3)
      ON CONFLICT(target_id, page_uuid) DO UPDATE SET
        revision = CASE WHEN last_operation_id = excluded.last_operation_id THEN revision ELSE revision + 1 END,
        last_operation_id = excluded.last_operation_id
      RETURNING revision`,
-  ).bind(targetId, pageUuid, operationId).first<{ revision: number }>();
+  ).bind(recipient, pageUuid, operationId, targetId);
+  const pending = removal
+    ? db.prepare(`INSERT OR REPLACE INTO publish_withdrawals
+        (recipient, target_id, page_uuid, operation_id, revision, retry_at)
+        SELECT ?, ?, page_uuid, last_operation_id, revision, unixepoch()+60
+        FROM publish_page_revisions WHERE target_id=? AND page_uuid=?`).bind(recipient, targetId, recipient, pageUuid)
+    : db.prepare('DELETE FROM publish_withdrawals WHERE recipient=? AND page_uuid=?').bind(recipient, pageUuid);
+  const statements = [allocate, pending];
+  if (!removal) statements.push(db.prepare(`INSERT OR IGNORE INTO publish_recipients
+    (page_uuid,recipient,target_id) VALUES (?,?,?)`).bind(pageUuid, recipient, targetId));
+  const [result] = await db.batch(statements);
+  const row = result.results[0] as { revision: number } | undefined;
   if (!row) throw new Error('Failed to allocate page revision');
   return row.revision;
 }
 
-export async function advancePageRevisionFloor(
-  db: Env['DB'],
-  targetId: string,
-  pageUuid: string,
-  latest: number,
-  operationId: string,
-): Promise<void> {
-  if (!Number.isSafeInteger(latest) || latest < 1) return;
-  await db.prepare(
-    `INSERT INTO publish_page_revisions (target_id, page_uuid, revision, last_operation_id)
-     VALUES (?1, ?2, ?3, ?4)
-     ON CONFLICT(target_id, page_uuid) DO UPDATE SET
-       revision = MAX(revision, excluded.revision),
-       last_operation_id = CASE WHEN excluded.revision > revision THEN excluded.last_operation_id ELSE last_operation_id END`,
-  ).bind(targetId, pageUuid, latest, operationId).run();
+// A stale response can arrive after a new publication. Only the operation
+// that still owns this revision may raise the floor or issue a new removal.
+export async function recoverRevision(
+  db: Env['DB'], recipient: string, uuid: string, operation: string,
+  revision: number, latest: number, removal: boolean,
+) {
+  const next = Math.max(revision, latest) + (removal ? 1 : 0);
+  if (!Number.isSafeInteger(next)) throw new Error('Revision exhausted');
+  const id = crypto.randomUUID();
+  const update = db.prepare(`UPDATE publish_page_revisions SET revision=?, last_operation_id=?
+    WHERE target_id=? AND page_uuid=? AND last_operation_id=? AND revision=?`)
+    .bind(next, id, recipient, uuid, operation, revision);
+  const statements = [update];
+  if (removal) statements.push(db.prepare(`UPDATE publish_withdrawals SET operation_id=?, revision=?, retry_at=unixepoch()+60
+    WHERE recipient=? AND page_uuid=? AND operation_id=? AND revision=? AND EXISTS
+      (SELECT 1 FROM publish_page_revisions WHERE target_id=? AND page_uuid=? AND last_operation_id=?)`)
+    .bind(id, next, recipient, uuid, operation, revision, recipient, uuid, id));
+  const results = await db.batch(statements);
+  return results.every(result => result.meta.changes === 1) ? { id, revision: next } : null;
+}
+
+export async function confirmWithdrawal(db: Env['DB'], recipient: string, uuid: string, id: string, revision: number) {
+  await db.batch([
+    db.prepare(`DELETE FROM publish_recipients WHERE recipient=? AND page_uuid=? AND EXISTS
+      (SELECT 1 FROM publish_withdrawals WHERE recipient=? AND page_uuid=? AND operation_id=? AND revision=?)`)
+      .bind(recipient, uuid, recipient, uuid, id, revision),
+    db.prepare(`DELETE FROM publish_withdrawals WHERE recipient=? AND page_uuid=? AND operation_id=? AND revision=?`)
+      .bind(recipient, uuid, id, revision),
+  ]);
+}
+
+// Fold the reservation into the audited trash transaction. Two statements
+// per recipient, irrespective of the number of pages in the trash slice.
+export function reserveTrashRemovals(db: Env['DB'], target: string, recipient: string, uuids: string[], operation?: string) {
+  const requests = JSON.stringify(uuids.map(uuid => [uuid, operation ?? crypto.randomUUID()]));
+  return [
+    db.prepare(`INSERT INTO publish_page_revisions (target_id, page_uuid, revision, last_operation_id)
+      SELECT ?, json_extract(value,'$[0]'),
+        COALESCE((SELECT revision FROM publish_page_revisions WHERE target_id=? AND page_uuid=json_extract(value,'$[0]')),0)+1,
+        json_extract(value,'$[1]') FROM json_each(?) WHERE true
+      ON CONFLICT(target_id, page_uuid) DO UPDATE SET
+        revision=revision+1, last_operation_id=excluded.last_operation_id`).bind(recipient, target, requests),
+    db.prepare(`INSERT OR REPLACE INTO publish_withdrawals
+      (recipient, target_id, page_uuid, operation_id, revision, retry_at)
+      SELECT ?, ?, page_uuid, last_operation_id, revision, unixepoch()+60
+      FROM publish_page_revisions WHERE target_id=? AND page_uuid IN (SELECT value FROM json_each(?))`)
+      .bind(recipient, target, recipient, JSON.stringify(uuids)),
+  ];
 }

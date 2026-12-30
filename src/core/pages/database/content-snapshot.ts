@@ -10,7 +10,7 @@ export const DRAFT_CONTENT_FIELDS = ['name', 'slug', 'weight', 'start', 'end', '
 export type DraftContent = Pick<Page, typeof DRAFT_CONTENT_FIELDS[number]>;
 const CONTENT_PAGE = ['uuid', 'created_at', 'updated_at', ...DRAFT_CONTENT_FIELDS] as const;
 
-type ContentOptions = { readAction: string; extraTagIds?: unknown[] };
+type ContentOptions = { changesWindow?: boolean; readAction: string; extraTagIds?: unknown[] };
 
 interface ContentPageAggregate {
   versionIds: number[];
@@ -34,7 +34,8 @@ export function contentSnapshot(before: Page | null, options: ContentOptions): S
       const env = c.env;
       const actor = c.get('user');
       const legacy = authority.permissions.has('content:write');
-      if (before && !await pageAllowed(env, actor, before.id, 'write', legacy)) {
+      if ((options.changesWindow && !authority.permissions.has('content:publish')) ||
+          (before && !await pageAllowed(env, actor, before.id, 'write', legacy))) {
         return { value: 'denied', classify: [], reads: [], guards: () => [] };
       }
 

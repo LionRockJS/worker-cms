@@ -1,5 +1,5 @@
 import type { Env } from '../../types';
-import { submissionTypes } from './submission-types';
+import { mirrorSnapshot } from './submission-types';
 
 /**
  * Which of `pageIds` are submissions: drafts of a submission type, or drafts
@@ -9,13 +9,7 @@ import { submissionTypes } from './submission-types';
  */
 export async function submissionMirrorIds(env: Env, pageIds: number[]): Promise<Set<number>> {
   if (!pageIds.length) return new Set();
-  const types = await submissionTypes(env);
-  const { results } = await env.DB.prepare(
-    `SELECT p.id FROM pages p WHERE p.id IN (SELECT value FROM json_each(?))
-       AND (p.page_type IN (SELECT value FROM json_each(?)) OR EXISTS (
-         SELECT 1 FROM page_versions v WHERE v.page_id = p.id AND v.action IN ('ingest-submission', 'pull-published')))`,
-  ).bind(JSON.stringify(pageIds), JSON.stringify([...types])).all<{ id: number }>();
-  return new Set(results.map((row) => row.id));
+  return mirrorSnapshot(env, pageIds);
 }
 
 export const isSubmissionMirror = async (env: Env, pageId: number): Promise<boolean> =>

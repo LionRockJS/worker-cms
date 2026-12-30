@@ -46,7 +46,7 @@ async function post(path: string, body = '{}', method = 'POST') {
 
 beforeEach(async () => {
   clearManifestCache(); __clearInjectedFetchers(); calls = []; onDelivery = undefined; manifestReads = 0;
-  for (const table of ['plugins', 'plugin_page_type_approvals', 'audit_events', 'data_classes', 'page_tags', 'pages', 'tags', 'users', 'publication_approvals']) {
+  for (const table of ['publish_recipients', 'publish_withdrawals', 'plugins', 'plugin_page_type_approvals', 'audit_events', 'data_classes', 'page_tags', 'pages', 'tags', 'users', 'publication_approvals']) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   for (const table of ['page_tags', 'pages', 'tags']) await env.PUBLISHED_DB.prepare(`DELETE FROM ${table}`).run();
@@ -171,13 +171,13 @@ it('enforces containment for an already-built payload at the transfer audit boun
 
 it('rechecks containment after audit persistence before handing the snapshot to a target', async () => {
   const cfg = publishEnv('d1');
-  // Saved now, so that the audit is the first batch below.
+  // Wait for persisted export intent, skipping read-only submission checks.
   await publishLectRules(cfg);
   cfg.DB = {
     prepare: sql => env.DB.prepare(sql),
     async batch<T>(statements: D1PreparedStatement[]) {
       const results = await env.DB.batch<T>(statements);
-      cfg.REGULATED_MODE = 'true';
+      if ((await readExports()).length) cfg.REGULATED_MODE = 'true';
       return results;
     },
   };

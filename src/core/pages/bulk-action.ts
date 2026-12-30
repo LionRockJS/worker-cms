@@ -164,7 +164,7 @@ export async function applyBulkPageAction(
       const trashed=local.pages;
       if (!trashed.length) continue;
       // Withdraw the whole committed slice with one batch per target.
-      const outcome = await publishing?.unpublishPagesFromTargets(env, trashed, { userId: user.sub, roles: user.role, sessionSid: user.sid ?? null, via: null });
+      const outcome = await publishing?.dispatchReservedWithdrawals(env, trashed, { userId: user.sub, roles: user.role, sessionSid: user.sid ?? null, via: null });
       refused += outcome?.refusedCount ?? 0;
       outcome?.failures.forEach((target) => failedTargets.add(target));
       deleted.push(...trashed);

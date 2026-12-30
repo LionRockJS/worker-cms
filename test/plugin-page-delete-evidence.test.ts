@@ -3,11 +3,13 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import worker from '../src/index';
+import { retryWithdrawals } from '../src/features/publish/withdrawals';
 import { __injectPluginFetcher, __clearInjectedFetchers, clearManifestCache } from '../src/features/plugins/registry';
 import { clearConfigCache } from '../src/core/content-types/content-config';
 import type { Env } from '../src/types';
 
 const fault='plugin_page_delete_fault',url='https://private.invalid/plugin?token=private-query',pluginId='private-plugin',secret='private-delete-secret';
+let publishTarget = false;
 let hooks:ReturnType<typeof vi.fn>,requestNumber=0;
 async function seed(count:number){
  await env.DB.prepare("DELETE FROM page_tags WHERE page_id IN (SELECT id FROM pages WHERE page_id=28011)").run();
@@ -19,8 +21,9 @@ async function seed(count:number){
  if(count)await env.DB.prepare("INSERT INTO page_tags(id,uuid,page_id,tag_id) VALUES (28031,'source-link',28101,28021)").run();
 }
 beforeEach(async()=>{
+ publishTarget = false;
  for(const name of [fault,`${fault}_second`])await env.DB.prepare(`DROP TRIGGER IF EXISTS ${name}`).run();
- for(const table of ['audit_events','data_classes','page_tags','page_versions','pages','trash_page_tags','trash_page_versions','trash_pages','tags','page_sensitivity_floors','plugin_page_type_approvals','plugin_identity_approvals','plugins','credit_ledger','credit_wallets','shared_credit_ledger','shared_credits'])await env.DB.prepare(`DELETE FROM ${table}`).run();
+ for(const table of ['publish_withdrawals','audit_events','data_classes','page_tags','page_versions','pages','trash_page_tags','trash_page_versions','trash_pages','tags','page_sensitivity_floors','plugin_page_type_approvals','plugin_identity_approvals','plugins','credit_ledger','credit_wallets','shared_credit_ledger','shared_credits'])await env.DB.prepare(`DELETE FROM ${table}`).run();
  await env.DB.prepare("DELETE FROM settings WHERE key LIKE 'plugin.limits.%' OR key LIKE 'plugin.credits.%'").run();
  await env.DB.prepare("INSERT INTO plugins(id,uuid,label,url,enabled,config,secret) VALUES (28010,'delete-registry-uuid','Private Label',?,1,'{\"private\":\"config\"}',?)").bind(url,secret).run();
  await env.DB.prepare('INSERT INTO plugin_identity_approvals(plugin_row_id,manifest_id) VALUES (28010,?)').bind(pluginId).run();
@@ -32,10 +35,10 @@ beforeEach(async()=>{
  await env.DB.prepare("INSERT INTO credit_wallets(user_id,currency,balance) VALUES (28001,'credit',10000)").run();
  await seed(3);
  hooks=vi.fn(async()=>new Response('ok'));clearConfigCache();clearManifestCache();__clearInjectedFetchers();
- __injectPluginFetcher(url,{fetch:async(input:RequestInfo|URL)=>{
+ __injectPluginFetcher(url,{fetch:async(input:RequestInfo|URL, init?: RequestInit)=>{
   const href=typeof input==='string'?input:input instanceof URL?input.href:input.url;
-  if(new URL(href).pathname==='/__plugin/manifest')return Response.json({id:pluginId,name:'Private Manifest',version:'1', trustLevel: 'trusted-ui',hooks:['delete'],contentTypes:{blueprint:{guest:['@status','name']},writeTypes:['article','*']},limits:[{key:'total',page_type:'guest',scope:'total',default:10000},{key:'parent',page_type:'guest',scope:'per_parent',default:10000},{key:'collection',page_type:'guest',scope:'per_pointer',pointer_key:'list',default:10000}],credits:[{key:'create_guest',charge:'page_create',page_type:'guest',default:5}]});
-  return hooks(input);
+  if(new URL(href).pathname==='/__plugin/manifest')return Response.json({id:pluginId,name:'Private Manifest',publishTarget,pageRevisions:true,staleRevisionErrors:true,version:'1', trustLevel: 'trusted-ui',hooks:['delete'],contentTypes:{blueprint:{guest:['@status','name']},writeTypes:['article','*']},limits:[{key:'total',page_type:'guest',scope:'total',default:10000},{key:'parent',page_type:'guest',scope:'per_parent',default:10000},{key:'collection',page_type:'guest',scope:'per_pointer',pointer_key:'list',default:10000}],credits:[{key:'create_guest',charge:'page_create',page_type:'guest',default:5}]});
+  return hooks(new Request(input, init));
  }} as Fetcher);
 });
 afterEach(async()=>{for(const name of [fault,`${fault}_second`])await env.DB.prepare(`DROP TRIGGER IF EXISTS ${name}`).run();clearConfigCache();clearManifestCache();__clearInjectedFetchers();vi.restoreAllMocks();});
@@ -106,3 +109,38 @@ it('refuses oversized source snapshots before deleting any row',async()=>{await 
 it('does not allow read-only approval to authorize deletion',async()=>{await env.DB.prepare("UPDATE plugin_page_type_approvals SET access='read'").run();expect((await call('batch')).status).toBe(403);expect((await events())[0].outcome).toBe('denied');});
 it('accepts a currently approved wildcard write scope',async()=>{await env.DB.prepare("UPDATE plugin_page_type_approvals SET page_type='*'").run();expect((await call('batch')).status).toBe(200);expect(await events()).toHaveLength(3);});
 it('keeps the 100 input-item limit before deduplication',async()=>{expect((await call('batch',{}, {ids:Array(101).fill(28101)})).status).toBe(413);expect(await events()).toEqual([]);});
+
+it.each(['single','batch','children'] as Mode[])('P04 keeps %s removals through loss of trash and recovers each original operation', async mode => {
+  publishTarget = true;
+  const removals: string[] = [];
+  let offline = true;
+  hooks.mockImplementation(async (request: Request) => {
+    if (new URL(request.url).pathname.endsWith('/publish/remove')) {
+      removals.push(request.headers.get('x-cms-operation-id') + '/' + request.headers.get('x-cms-page-revision'));
+      if (offline) return new Response(null, { status: 503 });
+    }
+    return new Response(null, { status: 204 });
+  });
+  const response = await call(mode, { PUBLISH_TARGETS: '' });
+  expect(await response.json()).toMatchObject({ withdrawal: 'pending' });
+  const count = mode === 'single' ? 1 : 3;
+  expect(removals).toHaveLength(count);
+  const original = removals.splice(0).sort();
+  expect(new Set(original).size).toBe(count);
+  await env.DB.prepare('DELETE FROM trash_pages').run();
+  await env.DB.prepare('UPDATE publish_withdrawals SET retry_at=0').run();
+  offline = false;
+  clearManifestCache();
+  expect(await retryWithdrawals({ ...env, PUBLISH_TARGETS: '' })).toBe(count);
+  expect(removals.sort()).toEqual(original);
+  expect(await env.DB.prepare('SELECT 1 FROM publish_withdrawals').first()).toBeNull();
+});
+
+it('rolls back trash if the plugin withdrawal reservation fails', async () => {
+  publishTarget = true;
+  await env.DB.prepare(`CREATE TRIGGER ${fault} BEFORE INSERT ON publish_withdrawals BEGIN SELECT RAISE(ABORT,'offline'); END`).run();
+  expect((await call('single', { PUBLISH_TARGETS: '' })).status).toBe(503);
+  expect(await env.DB.prepare('SELECT id FROM pages WHERE id=28101').first()).toEqual({ id: 28101 });
+  expect(await env.DB.prepare('SELECT id FROM trash_pages').first()).toBeNull();
+  expect(hooks).not.toHaveBeenCalled();
+});

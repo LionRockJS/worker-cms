@@ -95,10 +95,14 @@ publishRoutes.get('/settings/publication-operations', requirePermission('menu:ma
     const authority = await captureAccessAuthorization(c.env, c.get('user'), 'menu:manage');
     if (!authority.allowed || !authority.admin) return c.notFound();
     const operations = await uncertainOperations(c.env, 100);
+    const { results: pendingWithdrawals } = await c.env.DB.prepare(`SELECT target_id AS destination,
+      COUNT(*) AS pending, MIN(retry_at) AS nextRetry, MAX(attempts) AS attempts
+      FROM publish_withdrawals GROUP BY target_id ORDER BY target_id`).all<{ destination: string }>();
+    recordTableReads('publish.operations-read', 'publish_withdrawals', pendingWithdrawals.map(row => row.destination));
     recordTableReads('publish.operations-read', 'external_operations', operations.map(({ id }) => id));
     const refused = await flushReadAudit(c);
     if (refused) return refused;
-    return c.json({ operations: operations.map(operation => ({
+    return c.json({ pendingWithdrawals, operations: operations.map(operation => ({
       id: operation.id, kind: operation.kind, destination: operation.destination, targets: operation.targets,
       actorUserId: operation.actor.userId, attempts: operation.attempts, capped: operation.attempts >= MAX_RECONCILE_ATTEMPTS,
       createdAt: operation.createdAt, updatedAt: operation.updatedAt,

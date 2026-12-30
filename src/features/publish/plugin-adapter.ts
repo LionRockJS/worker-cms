@@ -19,7 +19,7 @@
 
 import type { Env } from '../../types';
 import type { PublishAdapter, PublishContext, PublishPluginTarget, PublishSnapshot, PublishedTag } from '../../contracts/publish';
-import { advancePageRevisionFloor, allocatePageRevision, currentPageRevision } from './revisions';
+import { confirmWithdrawal, recoverRevision, allocatePageRevision, currentPageRevision } from './revisions';
 
 interface ConflictBody {
   error?: string;
@@ -63,16 +63,30 @@ async function postVersioned(
   context?: PublishContext,
 ): Promise<void> {
   const targetId = `plugin:${plugin.id}`;
+  const recipient = plugin.approvalKey ?? targetId;
   const operationId = context?.operationId ?? crypto.randomUUID();
-  const revision = db ? await allocatePageRevision(db, targetId, uuid, operationId) : undefined;
+  const removal = route === 'remove';
+  let revision = context?.withdrawalRevision;
+  if (revision !== undefined) {
+    if (!db || !removal) throw new Error('Invalid withdrawal retry');
+    const current = await currentPageRevision(db, recipient, uuid);
+    if (current?.last_operation_id !== operationId || current.revision !== revision) {
+      throw new Error('Withdrawal revision is no longer current');
+    }
+  } else if (db) {
+    revision = await allocatePageRevision(db, targetId, uuid, operationId, recipient, removal);
+  }
+  const confirm = async (id: string, rev: number | undefined) => {
+    if (!removal) return;
+    if (plugin.supportsRevisions === false) {
+      throw new Error(`plugin ${plugin.id} publish/remove unverified: missing pageRevisions/staleRevisionErrors`);
+    }
+    if (db && rev !== undefined) await confirmWithdrawal(db, recipient, uuid, id, rev);
+  };
   const response = await plugin.send(`/publish/${route}`, body, operationId, revision);
   if (response.ok) {
     await response.body?.cancel();
-    if (route === 'remove' && plugin.supportsRevisions === false) {
-      // Plugin §12 / P18: a 2xx from a target without revision enforcement cannot confirm removal.
-      throw new Error(`plugin ${plugin.id} publish/remove unverified: missing pageRevisions/staleRevisionErrors`);
-    }
-    return;
+    return confirm(operationId, revision);
   }
 
   const conflict = await parseConflict(response);
@@ -83,20 +97,13 @@ async function postVersioned(
 
   const latest = conflict.latest!;
   if (db && revision !== undefined) {
-    const current = await currentPageRevision(db, targetId, uuid);
-    if (current && current.revision > revision) {
-      // A later operation already replaced this one; drop cleanly.
-      return;
-    }
-    // Host lost count (e.g. restored from backup): raise the counter floor and alert admin.
-    await advancePageRevisionFloor(db, targetId, uuid, latest, `floor:${crypto.randomUUID()}`);
-    console.error(`Publish target ${plugin.id} reported ${conflict.error} (latest=${latest}) for page ${uuid}; revision floor raised`);
-    if (route === 'remove') {
-      const retryOp = crypto.randomUUID();
-      const retryRev = await allocatePageRevision(db, targetId, uuid, retryOp);
-      const retry = await plugin.send('/publish/remove', body, retryOp, retryRev);
+    const recovered = await recoverRevision(db, recipient, uuid, operationId, revision, latest, removal);
+    if (!recovered) return;
+    console.error(`Publish target ${plugin.id} reported ${conflict.error} (latest=${latest}); revision floor raised`);
+    if (removal) {
+      const retry = await plugin.send('/publish/remove', body, recovered.id, recovered.revision);
       await retry.body?.cancel();
-      if (retry.ok) return;
+      if (retry.ok) return confirm(recovered.id, recovered.revision);
       throw new Error(`plugin ${plugin.id} publish/remove retry returned ${retry.status}`);
     }
   }
