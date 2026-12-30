@@ -197,3 +197,15 @@ it('shows an event whose form has an email label by its name, without any approv
   const real = await api('POST', '/pages', { page_type: 'sponsor', name: 'Launch Party', slug: 'launch-2', lect: { ...lect, email: 'ada@example.com' } });
   expect(real.body.page).toMatchObject({ name: '***', slug: '***', lect: { email: '***' } });
 });
+
+it('keeps approved personal fields masked without proof after cutover', async () => {
+  await decide('approve');
+  const saved = keyed.PLUGIN_ACTING_USER_STRICT;
+  try {
+    keyed.PLUGIN_ACTING_USER_STRICT = 'true';
+    expect(await show()).toMatchObject(HIDDEN);
+    expect(await show(await as('admin'))).toMatchObject(REAL);
+  } finally {
+    keyed.PLUGIN_ACTING_USER_STRICT = saved;
+  }
+});

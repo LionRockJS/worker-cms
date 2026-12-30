@@ -7,12 +7,13 @@
 // The approval is the plugin's, not its users'. When a request names a user,
 // that user must hold pii:reveal too, proven by the host-signed token, so staff
 // who may not see personal data do not see it through the plugin. Without a
-// user (a scheduled send, a public page) the approval alone decides, and only for
+// user, only legacy registrations outside strict mode may rely on approval alone for
 // `pii` fields: `spi` also needs the user to be signed in now, so a background
 // job's token is not enough, and `phi` is never sent.
 
 import type { AppContext } from '../../../core/http/context';
 import { approvedCapabilities, capabilityRequested, REVEAL } from '../capabilities';
+import { enforcesActorProof } from '../service-grant';
 import { userMayReveal } from './sensitive-search';
 import type { SensitiveFieldClass } from '../../../contracts/sensitive-fields';
 import type { PluginAuth } from './types';
@@ -21,6 +22,10 @@ import type { PluginAuth } from './types';
 export async function revealedTypes(
   c: AppContext, auth: PluginAuth, pageTypes: Iterable<string | null>,
 ): Promise<{ types: Set<string>; upTo: SensitiveFieldClass }> {
+  if (c.req.header('x-cms-service-token') !== undefined
+    || (!c.get('actingUser')?.verified && enforcesActorProof(c, auth.plugin))) {
+    return { types: new Set(), upTo: 'pii' };
+  }
   const manifest = auth.plugin.requestedManifest ?? auth.plugin.manifest;
   const asked = [...new Set(pageTypes)].filter((type): type is string => !!type && capabilityRequested(manifest, REVEAL + type));
   if (!asked.length) return { types: new Set(), upTo: 'pii' };

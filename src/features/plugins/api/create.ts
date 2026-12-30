@@ -19,6 +19,7 @@ import { withDraftMetadata } from '../../../core/pages/draft-metadata';
 import { draftSlug } from '../../../core/http/slugs';
 import { allocateSlug, existingSlugSet } from '../../../core/pages/database/page-queries';
 import { pageTypeScopeAllows } from '../page-types';
+import { serviceGrant } from '../service-grant';
 import { reservePageCreates, type FeatureReservation } from '../../services';
 import type { PluginPageMutationAuthority } from '../page-update-evidence';
 import { preparePluginPageCreates, commitPluginPageCreates, recordPluginCreateReservationRefusal, recordPluginCreateFailure, PluginPageCreateUnavailableError } from '../page-create-evidence';
@@ -52,7 +53,7 @@ export interface CreateItemError {
 
 export type BatchCreateResult =
   | { ok: true; created: ApiPage[]; errors: CreateItemError[] }
-  | { ok: false; status: 400 | 401 | 402 | 409; body: Record<string, unknown> };
+  | { ok: false; status: 400 | 401 | 402 | 403 | 409; body: Record<string, unknown> };
 
 /**
  * The payer/attribution user for this plugin request: the user a host-signed
@@ -307,7 +308,7 @@ async function create(c: AppContext, auth: PluginAuth, authority: PluginPageMuta
   let reservation: FeatureReservation | undefined;
   let saved: Page[];
   try {
-    reservation = await reservePageCreates(c.env, { pageTypes: [...typeCounts].map(([pageType,count]) => ({ pageType,count })), payerUserId: actingUserId(c), payerProven: !!currentActingUser(c)?.verified, contributorId: auth.pluginId, operationId: source.operationId });
+    reservation = await reservePageCreates(c.env, { pageTypes: [...typeCounts].map(([pageType,count]) => ({ pageType,count })), payerUserId: actingUserId(c), serviceJob: !!serviceGrant(c), payerProven: !!currentActingUser(c)?.verified, contributorId: auth.pluginId, operationId: source.operationId });
     if (!reservation.ok) {
       await recordPluginCreateReservationRefusal(c, source, reservation.code);
       return { ok: false, status: reservation.status, body: { error: reservation.code, ...(reservation.details ?? {}) } };

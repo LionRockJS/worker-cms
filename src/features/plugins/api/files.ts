@@ -18,6 +18,7 @@ import { auditReads, auditUnavailable } from '../../../core/compliance/audit/acc
 import type { PendingRead } from '../../../core/compliance/audit/types';
 import { inventoried } from '../../../core/compliance/regulated/profile';
 import { actingUserId } from './create';
+import { serviceGrant } from '../service-grant';
 import { currentActingUser } from '../acting-user';
 import { beginOperationReceipt, registrationScope } from '../operation-receipts';
 import { timingSafeEqualStr } from '../../../core/http/crypto';
@@ -315,12 +316,15 @@ filesApiRoutes.put('/files', async (c) => {
   if (scan === 'unavailable') return c.json({ error: 'file_scan_unavailable' }, 503, NO_STORE);
   if (scan === 'rejected') return c.json({ error: 'file_scan_rejected' }, 422, NO_STORE);
 
+  const acting = currentActingUser(c);
+  const job = serviceGrant(c)?.job;
   const operationId = crypto.randomUUID();
   const record = (phase: 'intent' | 'outcome', outcome: 'success' | 'denied' | 'error', result: string) =>
     writeBackgroundAuditRows(c.env, [mutationRow({
       action: `media.plugin-upload-${phase}`, entityType: 'media', entityId: operationId, outcome,
       detail: { result, scan, size: bytes.byteLength, classification_policy_version: policy.version },
-    }, dataClass)], { userId: null, roles: null, sessionSid: null, via: pluginId }, true);
+    }, dataClass)], { userId: acting?.verified ? String(acting.id) : null, roles: null, sessionSid: null,
+      via: job ? `plugin:${pluginId}:job:${job}` : pluginId }, true);
   try {
     await record('intent', 'success', 'requested');
   } catch {
@@ -359,7 +363,8 @@ filesApiRoutes.delete('/files', async (c) => {
   if (access instanceof Response) return access;
 
   const acting = currentActingUser(c);
-  if (!acting?.verified) return c.json({ error: 'acting_token_required' }, 401, NO_STORE);
+  const job = serviceGrant(c)?.job;
+  if (!job && !acting?.verified) return c.json({ error: 'acting_token_required' }, 401, NO_STORE);
 
   const key = validateKey(c.req.query('key') || '', access.prefixes);
   if (!key) return c.json({ error: 'invalid_key' }, 400, NO_STORE);
@@ -373,7 +378,7 @@ filesApiRoutes.delete('/files', async (c) => {
     env: c.env,
     auth: access.auth,
     operationId: c.req.header('x-cms-operation-id'),
-    actorKey: `user:${acting.id}`,
+    actorKey: job ? `job:${job}` : `user:${acting!.id}`,
     method: 'DELETE',
     path: url.pathname,
     query: url.search,
@@ -381,14 +386,28 @@ filesApiRoutes.delete('/files', async (c) => {
   });
   if (receipt.kind === 'response') return receipt.response;
 
-  await access.bucket.delete(key);
-  await writeBackgroundAuditRows(c.env, [mutationRow({
-    action: 'media.plugin-delete',
-    entityType: 'media',
-    entityId: receipt.operationId,
-    outcome: 'success',
-    detail: { key, classification_policy_version: policy.version },
-  }, dataClass)], { userId: String(acting.id), roles: null, sessionSid: null, via: pluginId }, true).catch(() => {});
-
+  const record = (action: string, outcome: 'success' | 'error' | 'denied') =>
+    writeBackgroundAuditRows(c.env, [mutationRow({
+      action, entityType: 'media', entityId: receipt.operationId, outcome,
+      detail: { key, classification_policy_version: policy.version },
+    }, dataClass)], { userId: acting ? String(acting.id) : null, roles: null, sessionSid: null,
+      via: job ? `plugin:${pluginId}:job:${job}` : pluginId }, true);
+  try {
+    await record('media.plugin-delete-intent', 'success');
+    const current = await authenticateFiles(c);
+    const changed = await c.env.DB.prepare(`SELECT 1 WHERE ${classificationPolicyFailureSql(policy)}`).first();
+    if (current instanceof Response || !isAllowedPath(key, current.prefixes) || changed || regulatedWritesBlocked(c.env)) {
+      await record('media.plugin-delete', 'denied');
+      return receipt.commit(403, { error: 'forbidden' });
+    }
+  } catch {
+    return receipt.commit(503, { error: 'file_delete_withheld' });
+  }
+  try {
+    await access.bucket.delete(key);
+    await record('media.plugin-delete', 'success');
+  } catch {
+    return receipt.commit(503, { error: 'file_delete_unconfirmed', operation_id: receipt.operationId });
+  }
   return receipt.commit(200, { ok: true, key });
 });

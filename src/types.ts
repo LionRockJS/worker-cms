@@ -358,14 +358,16 @@ export interface Env {
   FORM_ONCE: DurableObjectNamespace;
   /** Comma-separated list of plugin service-binding names, e.g. "PLUGIN_EVENTS,PLUGIN_SEO". */
   PLUGINS?: string;
-  /** Shared secret forwarded to plugin Workers so they can trust CMS-originated calls. */
+  /** Fallback key for signing outbound requests to legacy plugin registrations. */
   PLUGIN_SECRET?: string;
   /** Decoy x-plugin-secret no real plugin holds. Presenting it to /__cms is
    *  recorded as a canary_credential denial and bans the caller's IP from /auth. */
   CANARY_PLUGIN_SECRET?: string;
-  /** "true" ignores a bare x-acting-user-id from plugins: only a host-signed
+  /** "true" requires user or service proof on protected actions. Only a host-signed
    *  x-acting-user-token names the acting user (and payer). See plugins/acting-user.ts. */
   PLUGIN_ACTING_USER_STRICT?: string;
+  /** Operator-provisioned service job policy. Contains token digests, never credentials. */
+  PLUGIN_SERVICE_GRANTS?: string;
   /** Comma-separated permissions a family member's roles may grant (profiles feature). */
   PROFILE_MEMBER_PERMISSIONS?: string;
   /** "true" pauses all database writes for maintenance: requests other than

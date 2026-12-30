@@ -1,4 +1,5 @@
 import { fingerprint } from '../../../core/db/bounded-mutation';
+import { serviceDenied, serviceGrant, serviceAllowsPage, serviceAllowsCreate } from '../service-grant';
 import { publicationWindow } from '../../../core/pages/publication-window';
 import { isMasked, maskLectContactFields } from '../../../core/render/privacy';
 import { isLabelledPath, maskedField, sensitiveSearchAccess } from './sensitive-search';
@@ -749,6 +750,7 @@ pagesApiRoutes.post('/pages', async (c) => {
   const body = await c.req.json().catch(() => null) as PageInput | null;
   if (!body || typeof body !== 'object') return c.json({ error: 'invalid_body' }, 400);
 
+  if (!serviceAllowsCreate(c, body)) return serviceDenied(c);
   const result = await createPages(c, auth, authority, [body]);
   if (!result.ok) return c.json(result.body, result.status);
   recordPageReads('page.create-result', result.created, { actor: authority.actor });
@@ -772,6 +774,7 @@ pagesApiRoutes.post('/pages/batch', async (c) => {
   if (!items) return c.json({ error: 'invalid_body' }, 400);
   if (items.length > MAX_BATCH) return c.json({ error: 'batch_too_large', max: MAX_BATCH }, 413);
 
+  if (items.some(item => !serviceAllowsCreate(c, item))) return serviceDenied(c);
   const result = await createPages(c, auth, authority, items.map((item) => (item ?? {}) as PageInput));
   if (!result.ok) return c.json(result.body, result.status);
   recordPageReads('page.create-result', result.created, { actor: authority.actor });
@@ -839,6 +842,7 @@ pagesApiRoutes.patch('/pages/batch', async (c) => {
   }
   if (!candidates.length) return c.json({ updated: [], errors, count: 0 });
   const source = await readPluginPageUpdateSources(c, authority, candidates.map(row => row.id));
+  if (source.pages.some(page => !serviceAllowsPage(c, page))) return serviceDenied(c);
   const config = await resolveCmsConfig(c.env);
   const changes: PluginPageUpdate[] = [], denied: PluginPageUpdateDenial[] = [];
   for (const candidate of candidates) {
@@ -877,8 +881,10 @@ async function updatePage(c: AppContext): Promise<Response> {
     await commitPluginPageUpdates(c, source, [], [{ page, reason: 'forbidden_page_type' }]);
     return c.json(forbiddenPageTypeBody(auth, page.page_type ?? ''), 403);
   }
+  if (!serviceAllowsPage(c, page)) return serviceDenied(c);
   const body = await c.req.json().catch(() => null) as PageInput | null;
   if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'invalid_body' }, 400);
+  if (serviceGrant(c) && ['start', 'end', 'timezone'].some(key => Object.hasOwn(body, key))) return serviceDenied(c);
   const ifMatch = c.req.header('If-Match');
   if (ifMatch !== undefined && !/^"[!#-~]*"$/.test(ifMatch)) return c.json({ error: 'invalid_precondition' }, 400);
   // Use the same snapshot of page and links that the final D1 transaction guards.

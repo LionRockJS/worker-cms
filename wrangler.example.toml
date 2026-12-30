@@ -188,6 +188,9 @@ DEFAULT_TIMEZONE = "+0800"
 # wrangler secret put EVENTUAI_CLIENT_SECRET
 # wrangler secret put GITHUB_CLIENT_SECRET
 # wrangler secret put GOOGLE_CLIENT_SECRET
+# See docs/plugin-service-grants.md before enabling enforcement on legacy registrations.
+# PLUGIN_ACTING_USER_STRICT = "true"
+# wrangler secret put PLUGIN_SERVICE_GRANTS
 # wrangler secret put PLUGIN_SECRET   # optional outbound-only fallback for legacy plugin rows
 
 # How long a session survives with no activity from its user, in seconds.

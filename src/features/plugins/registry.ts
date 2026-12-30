@@ -202,7 +202,7 @@ async function readLimitedText(response: Response, limit: number): Promise<strin
 export function securityCapabilities(): string[] {
   // Keep reliable-withdrawal disabled until every store and former recipient
   // passes the recovery and ordering matrix, including legacy registrations.
-  return ['tenant-isolation', 'sandboxed-ui', 'operation-receipts',
+  return ['tenant-isolation', 'sandboxed-ui', 'operation-receipts', 'scoped-service-identity',
     ...(featureInstalled('audit') ? ['audit-log'] : [])];
 }
 

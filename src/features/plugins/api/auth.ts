@@ -14,6 +14,7 @@ import { requestContext } from '../../../core/http/request-context';
 import { pluginReadActor } from './read-audit';
 import { recordAuthDenial } from '../../../core/compliance/audit/denials';
 import { banRequestIp } from '../../../core/security/request/bait-paths';
+import { authorizeService, serviceGrant, authorizeActor } from '../service-grant';
 import { resolveActingUser } from '../acting-user';
 import { pluginTenantId } from '../proxy';
 
@@ -61,8 +62,16 @@ export async function authenticatePlugin(c: AppContext): Promise<PluginAuth | Re
     return c.json({ error: 'forbidden' }, 403);
   }
   verified.set(c, { id: pluginId, secret: plugin.apiSecret });
-  const refusedActor = await resolveActingUser(c, pluginId, pluginTenantId(c.env));
-  if (refusedActor) return refusedActor;
+  const serviceError = await authorizeService(c, plugin);
+  if (serviceError) return serviceError;
+  if (serviceGrant(c)) {
+    c.set('actingUser', null);
+  } else {
+    const refusedActor = await resolveActingUser(c, pluginId, pluginTenantId(c.env));
+    if (refusedActor) return refusedActor;
+    const denial = await authorizeActor(c, plugin);
+    if (denial) return denial;
+  }
   const context = requestContext.getStore();
   if (context) context.readActor = pluginReadActor(c, pluginId);
 

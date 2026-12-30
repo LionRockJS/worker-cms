@@ -142,7 +142,7 @@ export async function resolveActingUser(c: AppContext, pluginId: string, tenantI
     if (c.req.raw.headers.has('x-acting-user-token') || c.req.raw.headers.has('x-acting-user-id')) {
       return c.json({ error: 'acting_context_conflict' }, 400);
     }
-    // This host has no service grant issuer. Never downgrade to plugin-only access.
+    // Service jobs must go through authorizeService and never become users.
     return c.json({ error: 'invalid_service_token' }, 401);
   }
   const token = (c.req.header('x-acting-user-token') ?? '').trim();
