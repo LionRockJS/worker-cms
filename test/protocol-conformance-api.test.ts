@@ -84,6 +84,7 @@ describe('Files DELETE & cursor binding (H34, H42, H43, H55, H56)', () => {
     expect(await first.json()).toEqual(await second.json());
     expect(await env.MEDIA_BUCKET.head(key)).toBeNull();
     await env.MEDIA_BUCKET.put(key, 'replacement');
+    await env.DB.prepare("UPDATE plugin_operation_receipts SET created_at=datetime('now','-23 hours'), completed_at=datetime('now','-23 hours') WHERE operation_id=?").bind(operationId).run();
     expect((await remove(254)).status).toBe(409);
     expect((await remove(255)).status).toBe(200);
     expect(await (await env.MEDIA_BUCKET.get(key))?.text()).toBe('replacement');

@@ -115,7 +115,7 @@ export async function readPluginPageUpdateSources(c: AppContext, authority: Auth
         minimumClass: dataClass === 'none' ? undefined : dataClass,
       };
     }), authority.actor, { policy: authority.policy });
-    return { authority, mutation, pages, links, versions, tags, floors, args, selected, classification };
+    return { authority, mutation, pages, links, versions, tags, floors, args, where, selected, classification };
   } catch { return unavailable(c, authority?.actor); }
 }
 type Sources = Awaited<ReturnType<typeof readPluginPageUpdateSources>>;
@@ -267,7 +267,7 @@ export async function commitPluginPageUpdates(c: AppContext, source: Sources, ch
     return {
       groups,
       expect: since => [
-        resultGuard(c, 'pages', PAGE, finalPages, since, 'id IN (SELECT value FROM json_each(?))', source.args),
+        resultGuard(c, 'pages', PAGE, finalPages, since, source.where, source.args),
         resultGuard(c, 'page_tags', LINK.filter(field => field !== 'id'), expectedLinks, since, source.selected, source.args),
         abortIf(c.env, "EXISTS(SELECT 1 FROM page_tags WHERE page_id IN (SELECT value FROM json_each(?)) AND (typeof(id)<>'integer' OR id<1 OR id>9007199254740991))", source.args),
         abortIf(c.env, `(SELECT COUNT(*) FROM page_versions WHERE ${source.selected})<>?

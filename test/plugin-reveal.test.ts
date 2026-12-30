@@ -15,7 +15,9 @@ import type { Env } from '../src/types';
 import { signJWT, formAuth } from './auth-fixtures';
 
 const root = () => base64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
+// Legacy reveal behavior remains covered separately from strict authorization.
 const keyed = {
+  PLUGIN_ACTING_USER_STRICT: 'false',
   ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined,
   PII_KEYRING: JSON.stringify({ kek: { current: 1, keys: { 1: root() } }, idx: { current: 1, keys: { 1: root() } } }),
 } as Env;

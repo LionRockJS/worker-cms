@@ -1,4 +1,4 @@
-import { signedFetch } from './signed-fetch';
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 // POST /__cms/pages/lookup finds a contact by one exact email address for a
 // plugin that sees addresses as ***. It has its own approval, is capped and
 // audited, and must not turn into a way to search labelled fields.
@@ -37,7 +37,7 @@ let reader: Record<string, unknown>, rowId: number, count = 0;
 async function send(url: string, init: RequestInit, headers: Record<string, string>): Promise<Response> {
   count++;
   const ctx = createExecutionContext();
-  const response = await signedFetch(worker, new Request(url, { redirect: 'manual', ...init, headers: { 'CF-Connecting-IP': `10.96.${Math.floor(count / 250)}.${count % 250 + 1}`, ...headers } }), keyed, ctx);
+  const response = await authorizedPluginFetch(worker, new Request(url, { redirect: 'manual', ...init, headers: { 'CF-Connecting-IP': `10.96.${Math.floor(count / 250)}.${count % 250 + 1}`, ...headers } }), keyed, ctx);
   await waitOnExecutionContext(ctx);
   return response;
 }
@@ -207,4 +207,18 @@ it('is audited without the address, and capped apart for the plugin and each use
   expect(await lookup('jane@example.com', {}, token)).toEqual({ status: 200, body: await found(jane) });
   await env.DB.prepare("UPDATE settings SET value = json_set(value, '$.hour', '2000-01-01T00') WHERE key LIKE 'plugin.email-lookup.%'").run();
   expect((await lookup('jane@example.com')).status).toBe(200);
+});
+
+it('H64 excludes a limited page from lookup for the plugin and a user without access', async () => {
+  await decide('approve');
+  const { uuids } = await found(jane);
+  await env.DB.prepare('INSERT INTO page_access_policies(page_uuid,owner_id,mode) VALUES (?,?,600)').bind(uuids[0],VIEWER+100).run();
+  try {
+    await env.DB.prepare("UPDATE users SET role='editor' WHERE id=?").bind(VIEWER).run();
+    const proof = await signActingToken(keyed, { tenantId: pluginTenantId(keyed), pluginId: 'reader', userId: VIEWER, sid: String(SESSION) });
+    expect(await lookup('jane@example.com')).toEqual({ status: 200, body: await found() });
+    expect(await lookup('jane@example.com', {}, { 'x-acting-user-token':proof! })).toEqual({ status: 200, body: await found() });
+  } finally {
+    await env.DB.prepare('DELETE FROM page_access_policies WHERE page_uuid=?').bind(uuids[0]).run();
+  }
 });

@@ -1,4 +1,4 @@
-import { signedFetch } from './signed-fetch';
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 // Regression tests for the independently reproduced security findings.
 // Synthetic data and local Cloudflare bindings only; no fixture auto-approvals.
 import { env, exports } from 'cloudflare:workers';
@@ -64,7 +64,7 @@ async function cookie(): Promise<string> {
   return `__Host-access_token=${(await credentials()).accessToken}`;
 }
 function api(path: string, method = 'GET', body?: string) {
-  return signedFetch(worker, new Request(`https://cms.example.com/__cms${path}`, {
+  return authorizedPluginFetch(worker, new Request(`https://cms.example.com/__cms${path}`, {
     method, headers: { 'x-plugin-id': pluginId, 'x-plugin-secret': secret, 'content-type': 'text/plain' }, body,
   }));
 }

@@ -1,4 +1,4 @@
-import { signedFetch } from './signed-fetch';
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -40,7 +40,7 @@ async function readExports() {
   return (await env.DB.prepare("SELECT actor_user_id, acting_via, action, data_class, detail, target_id FROM audit_events WHERE event_class = 'export' ORDER BY seq").all()).results;
 }
 async function post(path: string, body = '{}', method = 'POST') {
-  return signedFetch(worker, new Request(`http://localhost${path}`, { method, body,
+  return authorizedPluginFetch(worker, new Request(`http://localhost${path}`, { method, body,
     headers: { ...await formAuth(cookie), 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' }, redirect: 'manual' }));
 }
 
@@ -235,7 +235,7 @@ it('returns containment correctly when the contributor router is mounted without
   await getPlugins(publishEnv()); // Prepare the reviewed identity before containment.
   const app = new Hono<{ Bindings: Env; Variables: Variables }>();
   app.route('/__cms', pluginPublishRoutes);
-  const response = await signedFetch(app, new Request('https://cms.example.com/__cms/pages/publish', {
+  const response = await authorizedPluginFetch(app, new Request('https://cms.example.com/__cms/pages/publish', {
     method: 'POST', headers: { 'x-plugin-id': pluginId, 'x-plugin-secret': 'test-secret', 'content-type': 'application/json' },
     body: JSON.stringify({ ids: [5700] }),
   }), { ...publishEnv(), REGULATED_MODE: 'true' });
@@ -399,7 +399,7 @@ it('retains the initiating HTTP user on publication intent', async () => {
 });
 
 it('keeps source plugin attribution separate from the publish destination', async () => {
-  const response = await signedFetch(worker, new Request('http://localhost/__cms/pages/publish', { method: 'POST',
+  const response = await authorizedPluginFetch(worker, new Request('http://localhost/__cms/pages/publish', { method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-plugin-id': pluginId, 'x-plugin-secret': 'test-secret', 'x-acting-user-id': '5701' }, body: JSON.stringify({ ids: [5700] }) }));
   expect(response.status).toBe(200); await response.text();
   const rows = (await readExports()).filter(row => row.action === 'page.publish-disclosure');
@@ -443,13 +443,13 @@ it.each([
   await policy('table', 'users', 'pii');
   await env.DB.prepare('ALTER TABLE audit_events RENAME TO audit_events_away').run();
   try {
-    const response = await signedFetch(worker, new Request(`http://localhost${path}`, { headers: { Cookie: cookie }, redirect: 'manual' }));
+    const response = await authorizedPluginFetch(worker, new Request(`http://localhost${path}`, { headers: { Cookie: cookie }, redirect: 'manual' }));
     expect(response.status).toBe(503); await response.text(); expect(calls).toEqual([]);
   } finally { await env.DB.prepare('ALTER TABLE audit_events_away RENAME TO audit_events').run(); }
 });
 
 it('records PII renderer context as destination-attributed intent before dispatch', async () => {
-  const response = await signedFetch(worker, new Request('http://localhost/admin/pages/5700/read', { headers: { Cookie: cookie }, redirect: 'manual' }));
+  const response = await authorizedPluginFetch(worker, new Request('http://localhost/admin/pages/5700/read', { headers: { Cookie: cookie }, redirect: 'manual' }));
   expect(response.status).toBe(200); await response.text();
   const row = (await readExports()).find(row => row.action === 'page.read');
   expect(row).toBeDefined();
@@ -460,7 +460,7 @@ it('records PII renderer context as destination-attributed intent before dispatc
 it('releases the single-submit claim after an audit refusal so the form can retry', async () => {
   await policy('plugin', pluginId, 'pii');
   const token = `${await mintFormOnceToken(env.JWT_SECRET)}:export`;
-  const request = () => signedFetch(worker, new Request(`http://localhost/admin/plugins/${pluginId}/export`, { method: 'POST',
+  const request = () => authorizedPluginFetch(worker, new Request(`http://localhost/admin/plugins/${pluginId}/export`, { method: 'POST',
     headers: { Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Site': 'same-origin' }, body: new URLSearchParams({ [FORM_ONCE_FIELD]: token }), redirect: 'manual' }));
   await env.DB.prepare('ALTER TABLE audit_events RENAME TO audit_events_away').run();
   try { const response = await request(); expect(response.status).toBe(503); await response.text(); }

@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import protocol from '../docs/cms-features-protocol.md?raw';
+import vectors from './vectors/protocol.json';
 import { parseConfigBundle } from '../src/core/config-transfer/bundle';
 import { clearConfigCache } from '../src/core/content-types/content-config';
 import { buildTranslationCatalog, resolveUiLocale } from '../src/core/i18n';
@@ -16,12 +16,8 @@ import type { Env } from '../src/types';
 import { formAuth, signJWT } from './auth-fixtures';
 import { __clearInjectedFetchers, __injectPluginFetcher, clearManifestCache } from './plugin-fixtures';
 
-// The test vectors in docs/cms-features-protocol.md, appendix A, are normative for
-// other implementations, so this CMS has to give the same results.
-
-const appendix = protocol.slice(protocol.indexOf('## Appendix A: test vectors\n'), protocol.indexOf('## Appendix B: implementation checklists\n'));
-const [uploads, serving, search, locales, catalog, payments, recurring, files, settings, archive] =
-  [...appendix.matchAll(/```json\n([\s\S]*?)```/g)].map(match => JSON.parse(match[1]));
+// Appendix A, pinned by tools/protocol-vectors.mjs.
+const { uploads, serving, search, locales, catalog, payments, recurring, files, settings, archive } = vectors.features;
 
 const testEnv = env as unknown as Env;
 const pluginUrl = 'https://sample.example.com';
@@ -115,9 +111,10 @@ describe('CMS features protocol test vectors', () => {
     expect(await buildTranslationCatalog({ ...env, VIEWS } as unknown as Env, catalog.locale, true)).toEqual(catalog.catalog);
   });
 
-  it.each(payments as Array<{ case: string; amount: number; plugin_only?: boolean; wallets: Record<'plugin' | 'user' | 'shared', number>; source?: string; after?: number; error?: string }>)(
-    'chooses who pays: $case', async ({ amount, plugin_only, wallets, source, after, error }) => {
+  it.each(payments as Array<{ case: string; amount: number; plugin_only?: boolean; spend_shared?: boolean; wallets: Record<'plugin' | 'user' | 'shared', number>; source?: string; after?: number; error?: string }>)(
+    'chooses who pays: $case', async ({ amount, plugin_only, spend_shared = true, wallets, source, after, error }) => {
       await member(wallets.user);
+      if (spend_shared) await env.DB.prepare("UPDATE users SET role='admin' WHERE id=?").bind(user).run();
       await env.DB.prepare("INSERT INTO plugin_credits (plugin_id, currency, balance) VALUES ('sample', 'credit', ?)").bind(wallets.plugin).run();
       await env.DB.prepare("INSERT INTO shared_credits (currency, balance) VALUES ('credit', ?) ON CONFLICT(currency) DO UPDATE SET balance = excluded.balance").bind(wallets.shared).run();
       const paid = await spendCredits(testEnv, { userId: user, amount, action: 'sample:test', scopePluginId: 'sample', pluginOnly: plugin_only, createdBy: 'test' });

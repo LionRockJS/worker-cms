@@ -196,13 +196,13 @@
     },
     {
       "id": "SR-19",
-      "requirement": "Publication strips declared fields unless the page type publishes ciphertext, always strips SPI and PHI, carries page keys only to the published database wrapped under the publish root, and refuses ciphertext without that root.",
+      "requirement": "Publication strips private fields, including SPI and PHI, and withholds ciphertext and page keys even for legacy declarations.",
       "controls": ["A.8.12", "A.8.24"],
       "source": "W12",
       "tests": [
-        { "file": "test/field-crypto-publish.test.ts", "title": "strips declared fields, keeps ciphertext only for PII of a ciphertext type, and leaves other types untouched" },
+        { "file": "test/field-crypto-publish.test.ts", "title": "strips declared fields, rejects legacy ciphertext publication, and leaves other types untouched" },
         { "file": "test/field-crypto-publish.test.ts", "title": "publishes a strip type without the fields and without keys" },
-        { "file": "test/field-crypto-publish.test.ts", "title": "refuses to publish ciphertext without the publish root" }
+        { "file": "test/field-crypto-publish.test.ts", "title": "publishes only public fields without a publish root" }
       ]
     },
     {

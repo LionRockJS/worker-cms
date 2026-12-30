@@ -1,4 +1,4 @@
-import { signedFetch } from './signed-fetch';
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, afterEach, expect, it } from 'vitest';
 import { unpublishPageFromTargets, unpublishPagesFromTargets, removeTagFromTargets } from '../src/features/publish';
@@ -36,11 +36,11 @@ async function exportsFor(action: string) {
 }
 async function resolved() { return (await pluginById(localEnv(), pluginId))!; }
 async function request(path: string, body?: BodyInit) {
-  return signedFetch(worker, new Request(`http://localhost${path}`, { method: body === undefined ? 'GET' : 'POST', body,
+  return authorizedPluginFetch(worker, new Request(`http://localhost${path}`, { method: body === undefined ? 'GET' : 'POST', body,
     headers: { ...await formAuth(cookie), ...(body === undefined ? {} : { 'Content-Type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Site': 'same-origin' }) }, redirect: 'manual' }));
 }
 async function claim(ticket: string) {
-  return signedFetch(worker, new Request('http://localhost/__cms/tenant/claim', { method: 'POST',
+  return authorizedPluginFetch(worker, new Request('http://localhost/__cms/tenant/claim', { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plugin_id: pluginId, ticket }), redirect: 'manual' }));
 }
 async function withoutAudit(body: () => Promise<void>) {
@@ -180,7 +180,7 @@ it('preserves the authenticated user and warning on an HTTP containment withdraw
 });
 
 it('attributes delete-triggered withdrawal to the credential-authenticated plugin', async () => {
-  const response = await signedFetch(worker, new Request('http://localhost/__cms/pages/6500', { method: 'DELETE',
+  const response = await authorizedPluginFetch(worker, new Request('http://localhost/__cms/pages/6500', { method: 'DELETE',
     headers: { 'x-plugin-id': pluginId, 'x-plugin-secret': secret, 'x-acting-user-id': '6501' }, redirect: 'manual' }));
   expect(response.status).toBe(200); await response.text();
   const rows = await exportsFor('publish.withdrawal-intent');
@@ -188,7 +188,7 @@ it('attributes delete-triggered withdrawal to the credential-authenticated plugi
   const registry = await env.DB.prepare('SELECT uuid FROM plugins WHERE id=?').bind(rowId).first<{uuid:string}>();
   expect(rows.every(row => row.actor_user_id === null && row.acting_via === `plugin:${registry!.uuid}`)).toBe(true);
   const local=(await exportsFor('page.delete'))[0];
-  expect(JSON.parse(String(local.detail))).toMatchObject({acting_user_verified:false,asserted_user_id:6501});
+  expect(JSON.parse(String(local.detail))).toMatchObject({acting_user_verified:true,acting_user_id:6501});
 });
 
 it.each([

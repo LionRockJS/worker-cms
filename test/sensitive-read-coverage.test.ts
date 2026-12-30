@@ -11,6 +11,8 @@ let pluginRowId: number;
 let requestNo = 0;
 
 beforeEach(async () => {
+  // Deliberately cover unverified actor attribution on legacy registrations.
+  env.PLUGIN_ACTING_USER_STRICT = 'false';
   clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
   await env.DB.prepare('DROP TRIGGER IF EXISTS coverage_audit_fail').run();
   await env.DB.prepare('DROP TRIGGER IF EXISTS clone_partial_fail').run();

@@ -1,5 +1,5 @@
 import { signRequest } from '../src/core/security/plugin-signing';
-import { signedFetch } from './signed-fetch';
+import { authorizedPluginFetch, operatorProof } from './authorized-plugin-fetch';
 import { signJWT, formAuth } from './auth-fixtures';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -55,7 +55,7 @@ async function registerPlugin(manifest: Record<string, unknown> = MANIFEST): Pro
 
 /** Issues a Plugin API request through the real Worker with plugin auth headers. */
 function cmsApi(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  return signedFetch(worker, new Request(`http://localhost${path}`, {
+  return authorizedPluginFetch(worker, new Request(`http://localhost${path}`, {
     method,
     headers: {
       'x-plugin-secret': PLUGIN_SECRET,
@@ -72,7 +72,7 @@ async function taxonomyApprovalScreen(registrationId: number) {
   const cookie = 'access_token=' + await signJWT({ sub: '19000', name: 'Admin', email: 'admin@example.invalid',
     role: 'admin', type: 'access', exp: Math.floor(Date.now()/1000) + 900 }, env.JWT_SECRET);
   const headers = { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin' };
-  const screen = (path: string, method = 'GET') => signedFetch(worker, new Request(
+  const screen = (path: string, method = 'GET') => authorizedPluginFetch(worker, new Request(
     `https://cms.example.com/admin/plugins-manage/${registrationId}/${path}`, {
       method, redirect: 'manual', headers,
     }));
@@ -1923,6 +1923,7 @@ it('H27 rejects a raw key and a replay before a second page can be created', asy
     body: JSON.stringify({ page_type: 'guest', name: 'Once only' }),
   });
   expect((await worker.fetch(request.clone())).status).toBe(403);
+  request.headers.set('x-acting-user-token', await operatorProof(PLUGIN_ID));
   await signRequest(request, PLUGIN_SECRET, 'plugin-to-host');
   const first = await worker.fetch(request.clone());
   expect(first.ok).toBe(true);

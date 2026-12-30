@@ -46,7 +46,7 @@ describe('flattened migration contract', () => {
     // src/features/publish/published.sql) is what fresh installs get. A published
     // database that has not applied that table needs it created by hand.
     expect(env.TEST_PUBLISHED_MIGRATIONS.map((migration) => migration.name))
-      .toEqual(['0001_published_schema.sql', '0003_published_page_keys.sql', '0004_operation_markers.sql', '0005_parent_uuid.sql']);
+      .toEqual(['0001_published_schema.sql', '0003_published_page_keys.sql', '0004_operation_markers.sql', '0005_parent_uuid.sql', '0006_parent_id.sql']);
   });
 
   it('creates the complete private schema without transitional tables', async () => {

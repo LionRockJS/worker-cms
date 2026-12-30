@@ -54,12 +54,7 @@ export class TagSlugConflictError extends Error {
   }
 }
 
-/** Wrapped page keys per page for the published copy, or null when no page
- *  type declares sealed fields (see projection.ts publishedPageKeys). */
-export type PublishedKeySource = (pages: Array<{ uuid: string; page_type: string | null }>) =>
-  Promise<Map<string, Array<{ version: number; wrapped_dek: string }>> | null>;
-
-export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKeySource): PublishAdapter {
+export function d1Adapter(publishedDb: D1DatabaseClient): PublishAdapter {
   async function liveRows(where: string, params: string[]): Promise<LivePageSnapshot[]> {
     const source = await readD1PageSource<LivePageSnapshot>(publishedDb, 'live', where, params);
     return source.rows.map((row, index) => ({ ...row, taxonomy_slugs: source.provenance[index].taxonomy_slugs }));
@@ -141,12 +136,6 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
     operationId,
   );
 
-  const keyStatements = (uuid: string, rows: Array<{ version: number; wrapped_dek: string }>): D1PreparedStatement[] => [
-    publishedDb.prepare('DELETE FROM published_page_keys WHERE page_uuid = ?').bind(uuid),
-    ...rows.map((row) => publishedDb.prepare('INSERT INTO published_page_keys (page_uuid, version, wrapped_dek) VALUES (?, ?, ?)')
-      .bind(uuid, row.version, row.wrapped_dek)),
-  ];
-
   /** Fails, and the page with it, when the tag is not in this database. */
   const linkStatement = (pageUuid: string, tag: PublishSnapshot['tags'][number]): D1PreparedStatement => (
     publishedDb.prepare(`INSERT INTO page_tags (id, uuid, page_id, tag_id, weight) VALUES (${nextIdSql('page_tags')}, ?,
@@ -227,16 +216,16 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
     }
     await writeTags([...catalogue.values()], operationId);
 
-    // Keys travel with their page, so a page is never live without the keys
-    // its sealed values need, nor left with keys it no longer carries values for.
-    const keys = await pageKeys?.(snapshots.map(({ page }) => ({ uuid: page.uuid, page_type: page.page_type }))) ?? null;
-    await runGrouped(snapshots.map(({ page, tags }) => [
+    // Retire legacy keys once per slice, including pages whose declaration was removed.
+    const retire = publishedDb.prepare('DELETE FROM published_page_keys WHERE page_uuid IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify(snapshots.map(({ page }) => page.uuid)));
+    await runGrouped(snapshots.map(({ page, tags }, index) => [
+      ...(index === 0 ? [retire] : []),
       publishedDb.prepare('DELETE FROM page_tags WHERE page_id = (SELECT id FROM pages WHERE uuid = ?)').bind(page.uuid),
       pageStatement(page, operationId),
       linkChildren('pages', [page.uuid]),
       // A link whose tag is gone from the drafts leads nowhere.
       ...tags.filter((tag) => tag.tag_uuid).map((tag) => linkStatement(page.uuid, tag)),
-      ...(keys ? keyStatements(page.uuid, keys.get(page.uuid) ?? []) : []),
     ]));
   };
 
@@ -245,7 +234,7 @@ export function d1Adapter(publishedDb: D1DatabaseClient, pageKeys?: PublishedKey
     const list = JSON.stringify(uuids);
     const named = '(SELECT value FROM json_each(?))';
     await publishedDb.batch([
-      ...(await pageKeys?.([]) ? [publishedDb.prepare(`DELETE FROM published_page_keys WHERE page_uuid IN ${named}`).bind(list)] : []),
+      publishedDb.prepare(`DELETE FROM published_page_keys WHERE page_uuid IN ${named}`).bind(list),
       publishedDb.prepare(`DELETE FROM page_tags WHERE page_id IN (SELECT id FROM pages WHERE uuid IN ${named})`).bind(list),
       // The children keep the uuid, so they find the page again when it comes
       // back under a new id. A site may have written only the id.

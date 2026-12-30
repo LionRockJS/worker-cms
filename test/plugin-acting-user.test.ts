@@ -89,7 +89,7 @@ beforeEach(async () => {
   savedSecret = testEnv.PLUGIN_SECRET;
   savedStrict = testEnv.PLUGIN_ACTING_USER_STRICT;
   testEnv.PLUGIN_SECRET = PLUGIN_SECRET;
-  delete testEnv.PLUGIN_ACTING_USER_STRICT;
+  testEnv.PLUGIN_ACTING_USER_STRICT = 'false'; // legacy compatibility cases
   await registerPlugin();
   await seedUser(PAYER_ID, 100);
   await seedUser(OTHER_ID, 100);

@@ -1,3 +1,4 @@
+// Legacy registration fixture: verifies audit evidence for unverified, asserted identities.
 import { signedFetch } from './signed-fetch';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
@@ -34,7 +35,7 @@ afterEach(async()=>{for(const name of [fault,`${fault}_second`])await env.DB.pre
 function input(id=26101){return {id,page_type:'guest',name:'Private New Page',slug:`private-new-${id}`,page_id:26011,tags:[26021],lect:{status:'private-new-value',_pointers:{list:'private-collection'}}};}
 async function call(batch=false,overrides:Partial<Env>={},body:unknown=batch?{pages:[input(),input(26102)]}:input(),headers:Record<string,string>={}){
  const ctx=createExecutionContext();requestNumber++;
- const response=await signedFetch(worker, new Request(`https://cms.example.com/__cms/pages${batch?'/batch':''}`,{method:'POST',headers:{'content-type':'application/json','x-plugin-id':pluginId,'x-plugin-secret':secret,'CF-Ray':`create-request-${requestNumber}`,'CF-Connecting-IP':`10.108.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`,...headers},body:JSON.stringify(body)}),{...env,REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
+ const response=await signedFetch(worker, new Request(`https://cms.example.com/__cms/pages${batch?'/batch':''}`,{method:'POST',headers:{'content-type':'application/json','x-plugin-id':pluginId,'x-plugin-secret':secret,'CF-Ray':`create-request-${requestNumber}`,'CF-Connecting-IP':`10.108.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`,...headers},body:JSON.stringify(body)}),{...env,PLUGIN_ACTING_USER_STRICT:"false",REGULATED_MODE:undefined,REGULATED_INVENTORY:undefined,...overrides},ctx);await waitOnExecutionContext(ctx);return response;
 }
 async function events(action='page.create'){return(await env.DB.prepare('SELECT * FROM audit_events WHERE action=? ORDER BY seq').bind(action).all()).results;}
 async function state(){return Promise.all(['pages','page_versions','page_tags','page_sensitivity_floors'].map(async table=>(await env.DB.prepare(`SELECT * FROM ${table} ORDER BY ${table==='page_sensitivity_floors'?'uuid':'id'}`).all()).results));}

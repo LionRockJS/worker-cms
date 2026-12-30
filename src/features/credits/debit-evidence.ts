@@ -24,6 +24,15 @@ const wallets = {
   plugin: { table: 'plugin_credits', ledger: 'plugin_credit_ledger', ownerField: 'plugin_id' },
 } as const;
 
+// Evaluated inside both ledger and wallet statements, including recurring charges.
+// Only the built-in admin role receives this permission without an explicit grant.
+export const sharedSpendingAllowed = `EXISTS (
+  SELECT 1 FROM users u, json_each('[' || replace(json_quote(u.role), ',', '","') || ']') r
+  WHERE u.id = ? AND u.disabled_at IS NULL AND (lower(trim(r.value)) = 'admin'
+    OR EXISTS (SELECT 1 FROM role_permissions rp WHERE rp.role = lower(trim(r.value))
+      AND rp.permission = 'credits:spend-shared'))
+)`;
+
 export async function debitWithEvidence(env: Env, input: {
   source: CreditSource;
   owner?: string | number;
@@ -43,7 +52,7 @@ export async function debitWithEvidence(env: Env, input: {
   const { table, ledger, ownerField } = wallets[input.source];
   const where = ownerField ? `${ownerField} = ? AND currency = ?` : 'currency = ?';
   const walletKey = ownerField ? [input.owner!, input.currency] : [input.currency];
-  const eligible = `${where} AND balance >= ? AND EXISTS (SELECT 1 FROM users WHERE id = ?)
+  const eligible = `${where} AND balance >= ? AND ${input.source === 'shared' ? sharedSpendingAllowed : 'EXISTS (SELECT 1 FROM users WHERE id = ?)'}
     ${input.settlement ? `AND (${input.settlement.eligible})` : ''}`;
   const eligibleArgs = [...walletKey, input.amount, input.userId, ...(input.settlement?.bindings ?? [])];
   const wallet = await db.prepare(`SELECT balance FROM ${table} WHERE ${eligible}`).bind(...eligibleArgs).first<{ balance: number }>();

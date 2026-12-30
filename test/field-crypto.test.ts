@@ -194,7 +194,7 @@ describe('sensitive field declarations', () => {
     const [declaration] = Object.values(parseSensitiveFields({
       guest: { publish: 'ciphertext', fields: { email: { class: 'pii' }, id_no: { class: 'spi' }, diagnosis: { class: 'phi' } } },
     }));
-    expect(fieldPublishMode(declaration, 'email')).toBe('ciphertext');
+    expect(fieldPublishMode(declaration, 'email')).toBe('strip');
     expect(fieldPublishMode(declaration, 'id_no')).toBe('strip');
     expect(fieldPublishMode(declaration, 'diagnosis')).toBe('strip');
   });

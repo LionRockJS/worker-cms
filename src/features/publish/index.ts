@@ -36,7 +36,7 @@ import { pluginAdapter } from './plugin-adapter';
 import { pointerNames, pointersToUuids } from '../../core/pages/lect/pointers';
 import { r2Adapter } from './r2';
 import { isSubmissionMirror, submissionMirrorIds } from './submission-mirrors';
-import { publishedPageKeys, publishLectRules, publishProjector, sealedFields, type PublishLectRules, type SealedFields } from './projection';
+import { projectLect, publishLectRules, publishProjector, sealedFields, type PublishLectRules, type SealedFields } from './projection';
 import { regulatedPages } from '../../core/compliance/regulated/pages';
 import { auditPublishTransfer, auditWithdrawal, sendPublicationDelivery, PublicationDispatchRefusedError, withdrawalReads, type WithdrawalRead } from './audit';
 import type { AuditActor } from '../../core/compliance/audit/types';
@@ -67,7 +67,7 @@ const refusal = (reason: PublishRefusal): PublishOutcome => (
 
 const DEFAULT_TARGETS = 'd1';
 
-export async function getPublishAdapters(env: Env, fields: SealedFields = sealedFields(env)): Promise<PublishAdapter[]> {
+export async function getPublishAdapters(env: Env): Promise<PublishAdapter[]> {
   const adapters: PublishAdapter[] = [];
 
   const targets = (env.PUBLISH_TARGETS ?? DEFAULT_TARGETS)
@@ -77,7 +77,7 @@ export async function getPublishAdapters(env: Env, fields: SealedFields = sealed
 
   for (const target of targets) {
     if (target === 'd1') {
-      if (env.PUBLISHED_DB) adapters.push(orderedStore(env, d1Adapter(env.PUBLISHED_DB, (pages) => publishedPageKeys(env, pages, fields))));
+      if (env.PUBLISHED_DB) adapters.push(orderedStore(env, d1Adapter(env.PUBLISHED_DB)));
       else console.error('Publish target "d1" requires the PUBLISHED_DB binding');
     } else if (target === 'r2') {
       if (env.PUBLISH_BUCKET) adapters.push(orderedStore(env, r2Adapter(env.PUBLISH_BUCKET)));
@@ -116,15 +116,7 @@ async function buildSnapshots(env: Env, pages: Page[], fields: SealedFields, rul
   const tagsByPage = await readSnapshotTags(env, pages.map((page) => page.id));
   const publishedAt = new Date().toISOString();
 
-  // A field labelled a moment ago can still hold values in clear until the
-  // sweep reaches the draft. Seal those here: a type that publishes ciphertext
-  // must never send them readable.
-  const crypto = await fields();
-  const clear = pages.filter(({ page_type, lect }) => crypto.publishesCiphertext(page_type) && crypto.hasPlaintext(page_type, lect));
-  const lects = await crypto.sealMany(clear.map((page) => ({ pageType: page.page_type, pageUuid: page.uuid, lect: page.lect })));
-  const sealed = new Map(clear.map((page, index) => [page.id, lects[index]]));
-
-  const projected = pages.map((page) => project({ page_type: page.page_type, lect: sealed.get(page.id) ?? page.lect }));
+  const projected = pages.map(page => project(page));
   const names = await pointerNames(env.DB, projected);
 
   // The W4b R5 marker is bookkeeping for this database, not content: it never
@@ -286,7 +278,7 @@ export async function publishPageToTargets(env: Env, pageId: number, actor?: Aud
 
   const fields = sealedFields(env);
   const built = (await buildSnapshots(env, [page], fields, rules))[0];
-  const adapters = (await getPublishAdapters(env, fields)).filter((adapter) => takes(adapter, page));
+  const adapters = (await getPublishAdapters(env)).filter((adapter) => takes(adapter, page));
   if (!adapters.length) return refusal('no_target');
   await oweAnnouncement(env, [page.uuid]).run();
   const outcome = await runOnAll(adapters, async (adapter) => {
@@ -332,7 +324,7 @@ export async function publishPagesToTargets(env: Env, pages: Page[], actor?: Aud
   if (regulatedWritesBlocked(env)) return { targets: [], ...nothing, refused: pages,
     refusedRegulated: [], refusedReason: 'writes_unavailable' };
   const fields = sealedFields(env);
-  const configured = scoped(await getPublishAdapters(env, fields), scope);
+  const configured = scoped(await getPublishAdapters(env), scope);
   if (!pages.length) return { targets: configured.map((adapter) => adapter.id), ...nothing, refused: [], refusedRegulated: [] };
 
   const mirrors = await submissionMirrorIds(env, pages.map((page) => page.id));
@@ -562,7 +554,7 @@ function toPublishedTag(row: Record<string, unknown>): PublishedTag {
     taxonomy_slug: (row.taxonomy_slug as string | null) ?? null,
     parent_tag: (row.parent_tag as number | null) ?? null,
     parent_uuid: (row.parent_uuid as string | null) ?? null,
-    lect: (row.lect as string | null) ?? null,
+    lect: projectLect((row.lect as string | null) ?? null, undefined),
   };
 }
 

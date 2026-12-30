@@ -1,3 +1,4 @@
+// Legacy registration fixture: verifies audit evidence for unverified, asserted identities.
 import { signedFetch } from './signed-fetch';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
@@ -37,7 +38,7 @@ async function call(mode: 'PUT'|'PATCH'|'batch' = 'PUT', overrides: Partial<Env>
   const response = await signedFetch(worker, new Request(`https://cms.example.com/__cms/pages/${mode === 'batch' ? 'batch' : id}`, { method: mode === 'batch' ? 'PATCH' : mode, headers: {
     'content-type': 'application/json', 'x-plugin-id': pluginId, 'x-plugin-secret': secret, 'CF-Ray': `page-update-request-${requestNumber}`,
     'CF-Connecting-IP': `10.107.${Math.floor(requestNumber/250)}.${requestNumber%250+1}`, ...headers,
-  }, body: JSON.stringify(body) }), { ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined, ...overrides }, ctx);
+  }, body: JSON.stringify(body) }), { ...env, PLUGIN_ACTING_USER_STRICT: "false", REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined, ...overrides }, ctx);
   await waitOnExecutionContext(ctx); return response;
 }
 async function events() { return (await env.DB.prepare("SELECT * FROM audit_events WHERE action='page.update' ORDER BY seq").all()).results; }

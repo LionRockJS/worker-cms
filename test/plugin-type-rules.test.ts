@@ -1,4 +1,4 @@
-import { signedFetch } from './signed-fetch';
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 // The host's own record of a plugin's page-type rules: publishing without the
 // plugin keeps private fields private, and labels cannot be weakened unasked.
 import { env } from 'cloudflare:workers';
@@ -38,7 +38,7 @@ const events = async (action: string) => (await env.DB.prepare('SELECT detail FR
 async function send(url: string, init: RequestInit, headers: Record<string, string>, on: Env = keyed): Promise<Response> {
   count++;
   const ctx = createExecutionContext();
-  const response = await signedFetch(worker, new Request(url, { redirect: 'manual', ...init, headers: { 'CF-Connecting-IP': `10.98.0.${count % 250 + 1}`, ...headers } }), on, ctx);
+  const response = await authorizedPluginFetch(worker, new Request(url, { redirect: 'manual', ...init, headers: { 'CF-Connecting-IP': `10.98.0.${count % 250 + 1}`, ...headers } }), on, ctx);
   await waitOnExecutionContext(ctx);
   return response;
 }

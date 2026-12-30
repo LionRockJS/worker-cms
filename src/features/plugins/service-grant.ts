@@ -121,7 +121,7 @@ function provisioned(c: AppContext, plugin: PluginAuth['plugin']) {
 /** Declaring either control turns enforcement on for that registration, even
  * while the deployment still accepts unproven calls from the others. */
 export function enforcesActorProof(c: AppContext, plugin: PluginAuth['plugin']): boolean {
-  return c.env.PLUGIN_ACTING_USER_STRICT?.trim().toLowerCase() === 'true'
+  return c.env.PLUGIN_ACTING_USER_STRICT?.trim().toLowerCase() !== 'false'
     || ['acting-user-required', 'scoped-service-identity'].some(name => plugin.manifest.requiresSecurity?.includes(name))
     || provisioned(c, plugin);
 }

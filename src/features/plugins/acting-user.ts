@@ -12,9 +12,9 @@
 // request, the session; it lasts ACTING_TOKEN_TTL_SECONDS. Only the host holds
 // the key (derived from JWT_SECRET), so a plugin cannot mint one for someone
 // else. A presented token that fails verification, or a header naming a
-// different user, rejects the request. Without a token the legacy header still
-// counts for attribution, recorded as unverified, until
-// PLUGIN_ACTING_USER_STRICT is "true". It never makes that user pay.
+// different user, rejects the request. A legacy assertion can count for unverified
+// attribution only when PLUGIN_ACTING_USER_STRICT is explicitly false.
+// It never makes that user pay.
 //
 // A member of a family (`profiles`) login account is only ever named by a
 // token: a bare header naming one is refused. Such a call sees and writes only
@@ -124,7 +124,7 @@ export function actingTokenGuards(c: AppContext) {
 }
 
 function strict(env: Env): boolean {
-  return (env.PLUGIN_ACTING_USER_STRICT ?? '').trim().toLowerCase() === 'true';
+  return (env.PLUGIN_ACTING_USER_STRICT ?? '').trim().toLowerCase() !== 'false';
 }
 
 function assertedUserId(c: AppContext): number | null {
@@ -154,9 +154,9 @@ export async function resolveActingUser(c: AppContext, pluginId: string, tenantI
     c.set('actingUser', { id, verified: true, session: token.split('.')[2] !== '-', member: await isFamilyMember(c.env, id) });
     return null;
   }
-  const asserted = strict(c.env) ? null : assertedUserId(c);
+  const asserted = assertedUserId(c);
   if (asserted !== null && await isFamilyMember(c.env, asserted)) return c.json({ error: 'acting_token_required' }, 401);
-  c.set('actingUser', asserted === null ? null : { id: asserted, verified: false });
+  c.set('actingUser', strict(c.env) || asserted === null ? null : { id: asserted, verified: false });
   return null;
 }
 

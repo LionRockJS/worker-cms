@@ -44,6 +44,8 @@ const record = (events: unknown[], actingUser: string | null = '42') => call('PO
 const rows = () => env.DB.prepare("SELECT * FROM audit_events WHERE action LIKE 'plugin.form.%' OR action = 'audit.read' ORDER BY seq").all<Record<string, unknown>>().then((result) => result.results);
 
 beforeEach(async () => {
+  // This fixture verifies attribution of legacy asserted IDs.
+  env.PLUGIN_ACTING_USER_STRICT = 'false';
   clearConfigCache();
   clearManifestCache();
   __clearInjectedFetchers();

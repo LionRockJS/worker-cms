@@ -1,0 +1,1963 @@
+{
+  "revision": "dbc1b705b265b82bb6be5623801a045c13c7a4e6",
+  "core": {
+    "blueprint": [
+      "@date:date",
+      "*venue:page/venue",
+      "name",
+      "link__label",
+      "@link__url",
+      "*link__page",
+      {
+        "speakers": [
+          "@email",
+          "name",
+          "*photo",
+          {
+            "talks": [
+              "title"
+            ]
+          }
+        ]
+      }
+    ],
+    "seeded": {
+      "_type": "event",
+      "date": "",
+      "_pointers": {
+        "venue": "",
+        "link__page": ""
+      },
+      "name": {
+        "mis": ""
+      },
+      "link__label": {
+        "mis": ""
+      },
+      "link__url": "",
+      "speakers": []
+    },
+    "merges": [
+      {
+        "case": "An absent key keeps its value",
+        "stored": {
+          "date": "2026-05-01",
+          "place": "Hall"
+        },
+        "incoming": {
+          "place": "Garden"
+        },
+        "result": {
+          "date": "2026-05-01",
+          "place": "Garden"
+        }
+      },
+      {
+        "case": "Languages merge",
+        "stored": {
+          "title": {
+            "en": "Gala"
+          }
+        },
+        "incoming": {
+          "title": {
+            "fr": "Fête"
+          }
+        },
+        "result": {
+          "title": {
+            "en": "Gala",
+            "fr": "Fête"
+          }
+        }
+      },
+      {
+        "case": "Pointers merge",
+        "stored": {
+          "_pointers": {
+            "venue": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11",
+            "host": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d"
+          }
+        },
+        "incoming": {
+          "_pointers": {
+            "venue": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69"
+          }
+        },
+        "result": {
+          "_pointers": {
+            "venue": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69",
+            "host": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d"
+          }
+        }
+      },
+      {
+        "case": "An array takes the incoming length, and items without an _id merge by index",
+        "stored": {
+          "speakers": [
+            {
+              "name": "A",
+              "email": "a@example.com"
+            },
+            {
+              "name": "B"
+            }
+          ]
+        },
+        "incoming": {
+          "speakers": [
+            {
+              "name": "C"
+            }
+          ]
+        },
+        "result": {
+          "speakers": [
+            {
+              "name": "C",
+              "email": "a@example.com"
+            }
+          ]
+        }
+      },
+      {
+        "case": "Items with an _id find their stored item after another one is removed",
+        "stored": {
+          "speakers": [
+            {
+              "_id": "a",
+              "name": "A",
+              "email": "a@example.com"
+            },
+            {
+              "_id": "b",
+              "name": "B",
+              "email": "b@example.com"
+            }
+          ]
+        },
+        "incoming": {
+          "speakers": [
+            {
+              "_id": "b",
+              "name": "B2"
+            }
+          ]
+        },
+        "result": {
+          "speakers": [
+            {
+              "_id": "b",
+              "name": "B2",
+              "email": "b@example.com"
+            }
+          ]
+        }
+      },
+      {
+        "case": "The incoming order wins, and an item without an _id is new beside items that have one",
+        "stored": {
+          "speakers": [
+            {
+              "_id": "a",
+              "name": "A",
+              "email": "a@example.com"
+            },
+            {
+              "_id": "b",
+              "name": "B"
+            }
+          ]
+        },
+        "incoming": {
+          "speakers": [
+            {
+              "_id": "b"
+            },
+            {
+              "name": "C"
+            },
+            {
+              "_id": "a"
+            }
+          ]
+        },
+        "result": {
+          "speakers": [
+            {
+              "_id": "b",
+              "name": "B"
+            },
+            {
+              "name": "C"
+            },
+            {
+              "_id": "a",
+              "name": "A",
+              "email": "a@example.com"
+            }
+          ]
+        }
+      },
+      {
+        "case": "An unknown _id is a new item, and so is the second use of one",
+        "stored": {
+          "speakers": [
+            {
+              "_id": "a",
+              "name": "A",
+              "email": "a@example.com"
+            }
+          ]
+        },
+        "incoming": {
+          "speakers": [
+            {
+              "_id": "x",
+              "name": "X"
+            },
+            {
+              "_id": "a"
+            },
+            {
+              "_id": "a",
+              "name": "D"
+            }
+          ]
+        },
+        "result": {
+          "speakers": [
+            {
+              "_id": "x",
+              "name": "X"
+            },
+            {
+              "_id": "a",
+              "name": "A",
+              "email": "a@example.com"
+            },
+            {
+              "name": "D"
+            }
+          ]
+        }
+      },
+      {
+        "case": "A block of another type replaces the stored block completely",
+        "stored": {
+          "_blocks": [
+            {
+              "_id": "a",
+              "_type": "quote",
+              "author": "Ada",
+              "text": {
+                "en": "Hi"
+              }
+            }
+          ]
+        },
+        "incoming": {
+          "_blocks": [
+            {
+              "_type": "image",
+              "src": "/media/a.jpg"
+            }
+          ]
+        },
+        "result": {
+          "_blocks": [
+            {
+              "_type": "image",
+              "src": "/media/a.jpg"
+            }
+          ]
+        }
+      },
+      {
+        "case": "A block that names no type keeps its type",
+        "stored": {
+          "_blocks": [
+            {
+              "_id": "a",
+              "_type": "quote",
+              "author": "Ada",
+              "text": {
+                "en": "Hi"
+              }
+            }
+          ]
+        },
+        "incoming": {
+          "_blocks": [
+            {
+              "_id": "a",
+              "author": "Eve"
+            }
+          ]
+        },
+        "result": {
+          "_blocks": [
+            {
+              "_id": "a",
+              "_type": "quote",
+              "author": "Eve",
+              "text": {
+                "en": "Hi"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "case": "An empty array removes every item",
+        "stored": {
+          "speakers": [
+            {
+              "name": "A"
+            }
+          ]
+        },
+        "incoming": {
+          "speakers": []
+        },
+        "result": {
+          "speakers": []
+        }
+      },
+      {
+        "case": "An empty _blocks removes every block",
+        "stored": {
+          "date": "2026-05-01",
+          "_blocks": [
+            {
+              "_type": "text"
+            }
+          ]
+        },
+        "incoming": {
+          "_blocks": []
+        },
+        "result": {
+          "date": "2026-05-01"
+        }
+      },
+      {
+        "case": "A lect without _blocks keeps the blocks",
+        "stored": {
+          "_blocks": [
+            {
+              "_type": "text",
+              "_name": "",
+              "_weight": 0
+            }
+          ]
+        },
+        "incoming": {
+          "date": "2026-05-01"
+        },
+        "result": {
+          "date": "2026-05-01",
+          "_blocks": [
+            {
+              "_type": "text",
+              "_name": "",
+              "_weight": 0
+            }
+          ]
+        }
+      },
+      {
+        "case": "Null replaces",
+        "stored": {
+          "date": "2026-05-01",
+          "title": {
+            "en": "Gala"
+          }
+        },
+        "incoming": {
+          "date": null,
+          "title": null
+        },
+        "result": {
+          "date": null,
+          "title": null
+        }
+      },
+      {
+        "case": "A scalar replaces an object",
+        "stored": {
+          "title": {
+            "en": "Gala"
+          }
+        },
+        "incoming": {
+          "title": "Gala"
+        },
+        "result": {
+          "title": "Gala"
+        }
+      },
+      {
+        "case": "An object replaces a scalar",
+        "stored": {
+          "title": "Gala"
+        },
+        "incoming": {
+          "title": {
+            "en": "Gala"
+          }
+        },
+        "result": {
+          "title": {
+            "en": "Gala"
+          }
+        }
+      },
+      {
+        "case": "Scalar array members are dropped",
+        "stored": {},
+        "incoming": {
+          "photos": [
+            "a",
+            1,
+            {
+              "name": "b"
+            },
+            null
+          ]
+        },
+        "result": {
+          "photos": [
+            {
+              "name": "b"
+            }
+          ]
+        }
+      },
+      {
+        "case": "Unsafe keys are dropped at every level",
+        "stored": {},
+        "incoming": {
+          "constructor": "x",
+          "link": {
+            "prototype": "y",
+            "url": "/"
+          }
+        },
+        "result": {
+          "link": {
+            "url": "/"
+          }
+        }
+      }
+    ]
+  },
+  "features": {
+    "uploads": [
+      {
+        "case": "An image",
+        "name": "Cover.JPG",
+        "type": "image/jpeg",
+        "bytes": "ffd8ffe000104a46",
+        "result": "image/jpeg"
+      },
+      {
+        "case": "The browser sends no type",
+        "name": "logo.png",
+        "type": "",
+        "bytes": "89504e470d0a1a0a",
+        "result": "image/png"
+      },
+      {
+        "case": "A type with a parameter",
+        "name": "notes.txt",
+        "type": "text/plain; charset=utf-8",
+        "bytes": "48656c6c6f",
+        "result": "text/plain"
+      },
+      {
+        "case": "Another name for the same type",
+        "name": "guests.csv",
+        "type": "application/vnd.ms-excel",
+        "bytes": "6e616d65",
+        "result": "text/csv"
+      },
+      {
+        "case": "WebP has two marks",
+        "name": "a.webp",
+        "type": "image/webp",
+        "bytes": "524946462400000057454250",
+        "result": "image/webp"
+      },
+      {
+        "case": "Another RIFF file is not WebP",
+        "name": "a.webp",
+        "type": "image/webp",
+        "bytes": "524946462400000057415645",
+        "result": "file_content_mismatch"
+      },
+      {
+        "case": "A page renamed to an image",
+        "name": "a.png",
+        "type": "image/png",
+        "bytes": "3c68746d6c3e",
+        "result": "file_content_mismatch"
+      },
+      {
+        "case": "The type does not fit the ending",
+        "name": "a.png",
+        "type": "text/html",
+        "bytes": "89504e470d0a1a0a",
+        "result": "content_type_mismatch"
+      },
+      {
+        "case": "HTML",
+        "name": "a.html",
+        "type": "text/html",
+        "bytes": "3c68746d6c3e",
+        "result": "file_type_not_allowed"
+      },
+      {
+        "case": "SVG",
+        "name": "a.svg",
+        "type": "image/svg+xml",
+        "bytes": "3c7376673e",
+        "result": "file_type_not_allowed"
+      },
+      {
+        "case": "Only the last ending counts",
+        "name": "a.png.html",
+        "type": "image/png",
+        "bytes": "89504e470d0a1a0a",
+        "result": "file_type_not_allowed"
+      },
+      {
+        "case": "No ending",
+        "name": "README",
+        "type": "text/plain",
+        "bytes": "48656c6c6f",
+        "result": "file_type_not_allowed"
+      }
+    ],
+    "serving": [
+      {
+        "type": "image/jpeg",
+        "attachment": false
+      },
+      {
+        "type": "image/svg+xml",
+        "attachment": true
+      },
+      {
+        "type": "video/mp4",
+        "attachment": false
+      },
+      {
+        "type": "application/pdf",
+        "attachment": true
+      },
+      {
+        "type": "text/html",
+        "attachment": true
+      }
+    ],
+    "search": {
+      "pages": [
+        {
+          "slug": "spring-gala",
+          "name": "Spring Gala",
+          "page_type": "event",
+          "tags": [
+            4,
+            9
+          ],
+          "lect": {
+            "_type": "event",
+            "_pointers": {
+              "venue": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11"
+            },
+            "date": "2026-05-01",
+            "title": {
+              "en": "Spring charity gala",
+              "fr": "Bal de printemps"
+            },
+            "summary": {
+              "en": "A full day of workshops on community events and volunteer training"
+            },
+            "speakers": [
+              {
+                "_weight": 0,
+                "name": {
+                  "en": "Ada Lovelace"
+                }
+              },
+              {
+                "_weight": 1,
+                "name": {
+                  "en": "Grace Hopper"
+                }
+              }
+            ],
+            "days": [
+              {
+                "_weight": 0,
+                "talks": [
+                  {
+                    "_weight": 0,
+                    "title": {
+                      "en": "Opening"
+                    }
+                  }
+                ]
+              },
+              {
+                "_weight": 1,
+                "talks": [
+                  {
+                    "_weight": 0,
+                    "title": {
+                      "en": "Panel"
+                    }
+                  },
+                  {
+                    "_weight": 1,
+                    "title": {
+                      "en": "Closing remarks"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "slug": "autumn-fair",
+          "name": "Autumn Fair",
+          "page_type": "event",
+          "tags": [
+            4
+          ],
+          "lect": {
+            "_type": "event",
+            "seats": 120,
+            "title": {
+              "en": "Autumn fair"
+            },
+            "motto": {
+              "en": "Say \"yes\" to C:\\fun"
+            }
+          }
+        },
+        {
+          "slug": "members",
+          "name": "Members gala",
+          "page_type": "news",
+          "tags": [],
+          "lect": {
+            "_type": "news",
+            "title": {
+              "en": "For members"
+            }
+          }
+        }
+      ],
+      "queries": [
+        {
+          "case": "Without a path, the name and the lect",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "GALA"
+            }
+          ],
+          "result": [
+            "spring-gala",
+            "members"
+          ]
+        },
+        {
+          "case": "With a path, only that value",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "gala",
+              "path": "title.en"
+            }
+          ],
+          "result": [
+            "spring-gala"
+          ]
+        },
+        {
+          "case": "A space stands for any characters",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "spring gala",
+              "path": "title.en"
+            }
+          ],
+          "result": [
+            "spring-gala"
+          ]
+        },
+        {
+          "case": "The order of the words counts",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "gala spring",
+              "path": "title.en"
+            }
+          ],
+          "result": []
+        },
+        {
+          "case": "A path without a language",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "printemps",
+              "path": "title"
+            }
+          ],
+          "result": [
+            "spring-gala"
+          ]
+        },
+        {
+          "case": "Any item",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "hopper",
+              "path": "speakers[*].name.en"
+            }
+          ],
+          "result": [
+            "spring-gala"
+          ]
+        },
+        {
+          "case": "Any item of any item",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "closing",
+              "path": "days[*].talks[*].title.en"
+            }
+          ],
+          "result": [
+            "spring-gala"
+          ]
+        },
+        {
+          "case": "Quotation marks without a path",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "\"yes\""
+            }
+          ],
+          "result": [
+            "autumn-fair"
+          ]
+        },
+        {
+          "case": "Quotation marks, a path without a language",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "\"yes\"",
+              "path": "motto"
+            }
+          ],
+          "result": [
+            "autumn-fair"
+          ]
+        },
+        {
+          "case": "A backslash with the full path",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "c:\\fun",
+              "path": "motto.en"
+            }
+          ],
+          "result": [
+            "autumn-fair"
+          ]
+        },
+        {
+          "case": "Not the form in JSON",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "\"en\""
+            }
+          ],
+          "result": []
+        },
+        {
+          "case": "A long term",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "a full day of workshops on community events and volunteer training"
+            }
+          ],
+          "result": [
+            "spring-gala"
+          ]
+        },
+        {
+          "case": "A pointer",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11",
+              "path": "_pointers.venue"
+            }
+          ],
+          "result": [
+            "spring-gala"
+          ]
+        },
+        {
+          "case": "A number",
+          "operator": "AND",
+          "criteria": [
+            {
+              "term": "120",
+              "path": "seats"
+            }
+          ],
+          "result": [
+            "autumn-fair"
+          ]
+        },
+        {
+          "case": "All tags of one criterion",
+          "operator": "AND",
+          "criteria": [
+            {
+              "tags": [
+                4,
+                9
+              ]
+            }
+          ],
+          "result": [
+            "spring-gala"
+          ]
+        },
+        {
+          "case": "A term and a tag in one criterion",
+          "operator": "OR",
+          "criteria": [
+            {
+              "term": "gala",
+              "tags": [
+                4
+              ]
+            }
+          ],
+          "result": [
+            "spring-gala"
+          ]
+        },
+        {
+          "case": "OR",
+          "operator": "OR",
+          "criteria": [
+            {
+              "term": "autumn"
+            },
+            {
+              "term": "members"
+            }
+          ],
+          "result": [
+            "autumn-fair",
+            "members"
+          ]
+        },
+        {
+          "case": "NOT",
+          "operator": "NOT",
+          "criteria": [
+            {
+              "term": "gala"
+            },
+            {
+              "tags": [
+                9
+              ]
+            },
+            {
+              "term": "autumn"
+            }
+          ],
+          "result": [
+            "members"
+          ]
+        },
+        {
+          "case": "No criteria",
+          "operator": "AND",
+          "criteria": [],
+          "result": [
+            "spring-gala",
+            "autumn-fair",
+            "members"
+          ]
+        }
+      ]
+    },
+    "locales": [
+      {
+        "case": "The user's choice wins",
+        "chosen": "zh-hans",
+        "accept_language": "en",
+        "result": "zh-hans"
+      },
+      {
+        "case": "The browser's language",
+        "chosen": null,
+        "accept_language": "zh-Hans",
+        "result": "zh-hans"
+      },
+      {
+        "case": "The same first part",
+        "chosen": null,
+        "accept_language": "fr-FR,zh-TW;q=0.8",
+        "result": "zh-hant"
+      },
+      {
+        "case": "A choice that is gone",
+        "chosen": "fr",
+        "accept_language": "en-GB",
+        "result": "en"
+      },
+      {
+        "case": "Nothing fits",
+        "chosen": null,
+        "accept_language": "fr",
+        "result": "en"
+      }
+    ],
+    "catalog": {
+      "locale": "fr-ca",
+      "plugin_files": {
+        "en": {
+          "common": {
+            "save": "Plugin save"
+          },
+          "sample": {
+            "title": "Guests",
+            "hint": "Pick one"
+          }
+        },
+        "fr": {
+          "sample": {
+            "title": "Invités"
+          }
+        }
+      },
+      "cms_files": {
+        "en": {
+          "common": {
+            "save": "Save",
+            "cancel": "Cancel",
+            "close": "Close",
+            "count": 3
+          }
+        },
+        "fr": {
+          "common": {
+            "save": "Enregistrer",
+            "cancel": "Annuler"
+          }
+        }
+      },
+      "changes": {
+        "fr": {
+          "common.cancel": "Retour"
+        },
+        "fr-ca": {
+          "sample.hint": "Choisissez"
+        }
+      },
+      "catalog": {
+        "common.save": "Enregistrer",
+        "common.cancel": "Retour",
+        "common.close": "Close",
+        "sample.title": "Invités",
+        "sample.hint": "Choisissez"
+      }
+    },
+    "payments": [
+      {
+        "case": "The plugin's wallet first",
+        "amount": 50,
+        "wallets": {
+          "plugin": 60,
+          "user": 100,
+          "shared": 100
+        },
+        "source": "plugin",
+        "after": 10
+      },
+      {
+        "case": "Never split",
+        "amount": 50,
+        "wallets": {
+          "plugin": 49,
+          "user": 100,
+          "shared": 100
+        },
+        "source": "user",
+        "after": 50
+      },
+      {
+        "case": "The shared wallet last",
+        "amount": 50,
+        "wallets": {
+          "plugin": 0,
+          "user": 49,
+          "shared": 50
+        },
+        "source": "shared",
+        "after": 0
+      },
+      {
+        "case": "The user lacks credits:spend-shared",
+        "amount": 50,
+        "spend_shared": false,
+        "wallets": {
+          "plugin": 0,
+          "user": 49,
+          "shared": 50
+        },
+        "error": "insufficient_credits"
+      },
+      {
+        "case": "No wallet holds enough",
+        "amount": 50,
+        "wallets": {
+          "plugin": 20,
+          "user": 20,
+          "shared": 20
+        },
+        "error": "insufficient_credits"
+      },
+      {
+        "case": "plugin_only",
+        "amount": 50,
+        "plugin_only": true,
+        "wallets": {
+          "plugin": 49,
+          "user": 100,
+          "shared": 100
+        },
+        "error": "insufficient_credits"
+      }
+    ],
+    "recurring": [
+      {
+        "case": "In advance, on the 31st",
+        "price": 50,
+        "per": 5000,
+        "billing": "advance",
+        "balance": 1000,
+        "now": "2026-01-31 10:02:00",
+        "before": {
+          "quantity": 5001,
+          "peak_quantity": 5001,
+          "next_charge_at": "2026-01-31 10:00:00",
+          "last_billing": null
+        },
+        "charged": 100,
+        "after": {
+          "status": "active",
+          "peak_quantity": 5001,
+          "next_charge_at": "2026-02-28 10:00:00"
+        }
+      },
+      {
+        "case": "In arrears, on the highest report",
+        "price": 10,
+        "per": 1000,
+        "billing": "arrears",
+        "balance": 1000,
+        "now": "2026-03-01 00:00:00",
+        "before": {
+          "quantity": 200,
+          "peak_quantity": 2500,
+          "next_charge_at": "2026-03-01 00:00:00",
+          "last_billing": "arrears"
+        },
+        "charged": 30,
+        "after": {
+          "status": "active",
+          "peak_quantity": 200,
+          "next_charge_at": "2026-04-01 00:00:00"
+        }
+      },
+      {
+        "case": "Missed months are charged once",
+        "price": 10,
+        "per": 1000,
+        "billing": "advance",
+        "balance": 1000,
+        "now": "2026-06-10 08:00:00",
+        "before": {
+          "quantity": 1000,
+          "peak_quantity": 1000,
+          "next_charge_at": "2026-03-01 00:00:00",
+          "last_billing": "advance"
+        },
+        "charged": 10,
+        "after": {
+          "status": "active",
+          "peak_quantity": 1000,
+          "next_charge_at": "2026-07-10 08:00:00"
+        }
+      },
+      {
+        "case": "From advance to arrears",
+        "price": 10,
+        "per": 1000,
+        "billing": "arrears",
+        "balance": 1000,
+        "now": "2026-03-01 00:00:00",
+        "before": {
+          "quantity": 1000,
+          "peak_quantity": 3000,
+          "next_charge_at": "2026-03-01 00:00:00",
+          "last_billing": "advance"
+        },
+        "charged": 0,
+        "after": {
+          "status": "active",
+          "peak_quantity": 1000,
+          "next_charge_at": "2026-04-01 00:00:00"
+        }
+      },
+      {
+        "case": "From arrears to advance",
+        "price": 10,
+        "per": 1000,
+        "billing": "advance",
+        "balance": 1000,
+        "now": "2026-03-01 00:00:00",
+        "before": {
+          "quantity": 1000,
+          "peak_quantity": 3000,
+          "next_charge_at": "2026-03-01 00:00:00",
+          "last_billing": "arrears"
+        },
+        "charged": 40,
+        "after": {
+          "status": "active",
+          "peak_quantity": 1000,
+          "next_charge_at": "2026-04-01 00:00:00"
+        }
+      },
+      {
+        "case": "Nothing left in use",
+        "price": 10,
+        "per": 1000,
+        "billing": "arrears",
+        "balance": 1000,
+        "now": "2026-03-01 00:00:00",
+        "before": {
+          "quantity": 0,
+          "peak_quantity": 1500,
+          "next_charge_at": "2026-03-01 00:00:00",
+          "last_billing": "arrears"
+        },
+        "charged": 20,
+        "after": {
+          "status": "canceled",
+          "peak_quantity": 0,
+          "next_charge_at": "2026-04-01 00:00:00"
+        }
+      },
+      {
+        "case": "Not enough credits",
+        "price": 50,
+        "per": 5000,
+        "billing": "advance",
+        "balance": 10,
+        "now": "2026-03-01 09:00:00",
+        "before": {
+          "quantity": 100,
+          "peak_quantity": 100,
+          "next_charge_at": "2026-03-01 00:00:00",
+          "last_billing": "advance"
+        },
+        "charged": 0,
+        "after": {
+          "status": "past_due",
+          "peak_quantity": 100,
+          "next_charge_at": "2026-03-02 09:00:00"
+        }
+      },
+      {
+        "case": "A retry succeeds",
+        "price": 50,
+        "per": 5000,
+        "billing": "advance",
+        "balance": 1000,
+        "now": "2026-03-02 09:05:00",
+        "before": {
+          "status": "past_due",
+          "quantity": 100,
+          "peak_quantity": 100,
+          "next_charge_at": "2026-03-02 09:00:00",
+          "last_billing": "advance"
+        },
+        "charged": 50,
+        "after": {
+          "status": "active",
+          "peak_quantity": 100,
+          "next_charge_at": "2026-04-02 09:00:00"
+        }
+      }
+    ],
+    "files": [
+      {
+        "case": "Only what is required",
+        "file": {
+          "format": "0xcms-config",
+          "version": 1,
+          "sections": {}
+        },
+        "accepted": true
+      },
+      {
+        "case": "Unknown keys and sections",
+        "file": {
+          "format": "0xcms-config",
+          "version": 1,
+          "extra": 1,
+          "sections": {
+            "weather": []
+          }
+        },
+        "accepted": true
+      },
+      {
+        "case": "Another version",
+        "file": {
+          "format": "0xcms-config",
+          "version": 2,
+          "sections": {}
+        },
+        "accepted": false
+      },
+      {
+        "case": "Another format",
+        "file": {
+          "format": "other",
+          "version": 1,
+          "sections": {}
+        },
+        "accepted": false
+      },
+      {
+        "case": "A section that is not a list",
+        "file": {
+          "format": "0xcms-config",
+          "version": 1,
+          "sections": {
+            "tags": {}
+          }
+        },
+        "accepted": false
+      },
+      {
+        "case": "No sections",
+        "file": {
+          "format": "0xcms-config",
+          "version": 1
+        },
+        "accepted": false
+      }
+    ],
+    "settings": {
+      "format": "0xcms-config",
+      "version": 1,
+      "sections": {
+        "page_types": [
+          {
+            "slug": "story",
+            "name": "Story",
+            "blueprint": [
+              "title",
+              {
+                "links": [
+                  "@url",
+                  "label"
+                ]
+              }
+            ],
+            "weight": 7,
+            "blockLists": [
+              "quote"
+            ],
+            "taxonomyLists": [
+              "topic"
+            ]
+          }
+        ],
+        "block_types": [
+          {
+            "slug": "quote",
+            "name": "Quote",
+            "blueprint": [
+              "text"
+            ],
+            "weight": 3
+          }
+        ],
+        "tags": [
+          {
+            "slug": "news",
+            "name": "News",
+            "weight": 2,
+            "taxonomy": "topic",
+            "parent": null,
+            "lect": {
+              "name": {
+                "fr": "Nouvelles"
+              }
+            }
+          },
+          {
+            "slug": "local-news",
+            "name": "Local",
+            "weight": 4,
+            "taxonomy": "topic",
+            "parent": "news",
+            "lect": {}
+          }
+        ],
+        "taxonomies": [
+          {
+            "slug": "topic",
+            "name": "Topics"
+          }
+        ],
+        "translations": [
+          {
+            "locale": "en",
+            "key": "common.save",
+            "value": "Store"
+          }
+        ]
+      }
+    },
+    "archive": [
+      {
+        "event": {
+          "seq": 1,
+          "event_id": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d",
+          "occurred_at": "2026-05-01T09:00:00.000Z",
+          "event_class": "mutation",
+          "data_class": "none",
+          "retention_class": "content_mutation",
+          "action": "page.update",
+          "outcome": "success",
+          "actor_user_id": "7",
+          "actor_roles": "editor",
+          "target_type": "page",
+          "target_id": "1201"
+        },
+        "name": "audit/dt=2026-05-01/seg-000000000001-000000000001.ndjson.gz",
+        "segment_hash": "1a564336ddab49d63311e472383ec4b63bffec02b859302baa06ab8eb786bbbd",
+        "rolling_hash": "fb93e340fe83ed4460d18bd4e0e54b3f908269159b140ae4f4f8f098c84434dc"
+      },
+      {
+        "event": {
+          "seq": 2,
+          "event_id": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69",
+          "occurred_at": "2026-05-01T09:00:05.120Z",
+          "event_class": "export",
+          "data_class": "pii",
+          "retention_class": "pii_access",
+          "action": "page.export",
+          "outcome": "success",
+          "actor_user_id": "7",
+          "actor_roles": "editor",
+          "acting_via": "events",
+          "target_type": "page",
+          "target_ids": "[\"1201\",\"1202\"]",
+          "target_count": 2,
+          "container_key": "guest",
+          "detail": "{\"format\":\"csv\"}"
+        },
+        "name": "audit/dt=2026-05-01/seg-000000000002-000000000002.ndjson.gz",
+        "segment_hash": "ac2cc2c473de782e334178dca4b7dd9a9ec75daa747e4382e271c93ea80f9509",
+        "rolling_hash": "4a02f0e5410d2b2a5121a9bbaf657d3704dfdc650c2830c895aa410e1d057587"
+      }
+    ]
+  },
+  "publish": {
+    "reductions": [
+      {
+        "case": "Without a field rule all content remains after metadata removal",
+        "lect": {
+          "_type": "event",
+          "date": "2026-05-01",
+          "_blocks": [
+            {
+              "_type": "text",
+              "_weight": 0
+            }
+          ]
+        },
+        "result": {
+          "_type": "event",
+          "date": "2026-05-01",
+          "_blocks": [
+            {
+              "_type": "text",
+              "_weight": 0
+            }
+          ]
+        }
+      },
+      {
+        "case": "Editing metadata is stripped even when named in keep",
+        "lect": {
+          "_type": "event",
+          "_modifier": 42,
+          "_updated_at": "2026-05-01 10:00:00",
+          "speakers": [
+            {
+              "_id": "s1",
+              "name": "Alex",
+              "_modifier": 42
+            }
+          ]
+        },
+        "publishLect": {
+          "keep": [
+            "_modifier",
+            "_updated_at",
+            "speakers"
+          ]
+        },
+        "result": {
+          "_type": "event",
+          "speakers": [
+            {
+              "_id": "s1",
+              "name": "Alex"
+            }
+          ]
+        }
+      },
+      {
+        "case": "keep leaves the named keys, _type and _pointers",
+        "lect": {
+          "_type": "guest",
+          "_pointers": {
+            "event": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11"
+          },
+          "_blocks": [
+            {
+              "_type": "text",
+              "_weight": 0
+            }
+          ],
+          "name": {
+            "en": "Ada"
+          },
+          "phone": "555"
+        },
+        "publishLect": {
+          "keep": [
+            "name"
+          ]
+        },
+        "result": {
+          "_type": "guest",
+          "_pointers": {
+            "event": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11"
+          },
+          "name": {
+            "en": "Ada"
+          }
+        }
+      },
+      {
+        "case": "An empty keep leaves no content",
+        "lect": {
+          "_type": "file",
+          "title": {
+            "en": "Contract"
+          }
+        },
+        "publishLect": {
+          "keep": []
+        },
+        "result": {
+          "_type": "file"
+        }
+      },
+      {
+        "case": "drop removes the named keys",
+        "lect": {
+          "_type": "event",
+          "date": "2026-05-01",
+          "passcode": "1234"
+        },
+        "publishLect": {
+          "drop": [
+            "passcode"
+          ]
+        },
+        "result": {
+          "_type": "event",
+          "date": "2026-05-01"
+        }
+      },
+      {
+        "case": "keep wins over drop",
+        "lect": {
+          "_type": "event",
+          "date": "2026-05-01",
+          "place": "Hall"
+        },
+        "publishLect": {
+          "keep": [
+            "date"
+          ],
+          "drop": [
+            "date"
+          ]
+        },
+        "result": {
+          "_type": "event",
+          "date": "2026-05-01"
+        }
+      },
+      {
+        "case": "Labelled fields are removed, also when keep names them",
+        "lect": {
+          "_type": "guest",
+          "email": "a@example.com",
+          "status": "new",
+          "visits": [
+            {
+              "_weight": 0,
+              "note": "x",
+              "day": "1"
+            }
+          ]
+        },
+        "publishLect": {
+          "keep": [
+            "email",
+            "status",
+            "visits"
+          ]
+        },
+        "sensitiveFields": {
+          "fields": {
+            "email": {
+              "class": "pii"
+            },
+            "visits[*].note": {
+              "class": "phi"
+            }
+          }
+        },
+        "result": {
+          "_type": "guest",
+          "status": "new",
+          "visits": [
+            {
+              "_weight": 0,
+              "day": "1"
+            }
+          ]
+        }
+      },
+      {
+        "case": "An approved pii field is sent, spi and phi are still removed",
+        "lect": {
+          "_type": "guest",
+          "email": "a@example.com",
+          "phone": "555",
+          "id_no": "x",
+          "diagnosis": "x"
+        },
+        "sensitiveFields": {
+          "fields": {
+            "email": {
+              "class": "pii"
+            },
+            "phone": {
+              "class": "pii"
+            },
+            "id_no": {
+              "class": "spi"
+            },
+            "diagnosis": {
+              "class": "phi"
+            }
+          }
+        },
+        "approved": [
+          "email"
+        ],
+        "result": {
+          "_type": "guest",
+          "email": "a@example.com"
+        }
+      }
+    ],
+    "windows": [
+      {
+        "case": "No window",
+        "now": "2026-05-01T10:00:00Z",
+        "start": null,
+        "end": null,
+        "timezone": null,
+        "status": "live"
+      },
+      {
+        "case": "Without a time zone the time is UTC",
+        "now": "2026-05-01T09:59:59Z",
+        "start": "2026-05-01T10:00",
+        "end": null,
+        "timezone": null,
+        "status": "scheduled"
+      },
+      {
+        "case": "Live at the exact start",
+        "now": "2026-05-01T10:00:00Z",
+        "start": "2026-05-01T10:00",
+        "end": null,
+        "timezone": null,
+        "status": "live"
+      },
+      {
+        "case": "Ended at the exact end",
+        "now": "2026-05-01T10:00:00Z",
+        "start": null,
+        "end": "2026-05-01 10:00:00",
+        "timezone": null,
+        "status": "ended"
+      },
+      {
+        "case": "Offset as time zone",
+        "now": "2026-05-01T01:59:00Z",
+        "start": "2026-05-01T10:00",
+        "end": null,
+        "timezone": "+0800",
+        "status": "scheduled"
+      },
+      {
+        "case": "Positive offset limit",
+        "now": "2026-05-01T10:00:00Z",
+        "start": "2026-05-02T00:00+14:00",
+        "end": null,
+        "timezone": null,
+        "status": "live"
+      },
+      {
+        "case": "Negative offset limit",
+        "now": "2026-05-01T10:00:00Z",
+        "start": "2026-04-30T20:00",
+        "end": null,
+        "timezone": "-1400",
+        "status": "live"
+      },
+      {
+        "case": "Offset exceeds limit",
+        "now": "2026-05-01T10:00:00Z",
+        "start": "2026-05-02T00:00+14:01",
+        "end": null,
+        "timezone": null,
+        "status": "invalid"
+      },
+      {
+        "case": "Offset minutes overflow",
+        "now": "2026-05-01T10:00:00Z",
+        "start": null,
+        "end": "2026-05-02T00:00",
+        "timezone": "-0860",
+        "status": "invalid"
+      },
+      {
+        "case": "Offset hours overflow",
+        "now": "2026-05-01T10:00:00Z",
+        "start": "2026-05-01T00:00",
+        "end": null,
+        "timezone": "+1500",
+        "status": "invalid"
+      },
+      {
+        "case": "Named time zone in summer time",
+        "now": "2026-07-01T08:30:00Z",
+        "start": "2026-07-01T09:30",
+        "end": null,
+        "timezone": "Europe/London",
+        "status": "live"
+      },
+      {
+        "case": "Named time zone in winter time",
+        "now": "2026-01-15T08:30:00Z",
+        "start": "2026-01-15T09:30",
+        "end": null,
+        "timezone": "Europe/London",
+        "status": "scheduled"
+      },
+      {
+        "case": "An offset in the value wins",
+        "now": "2026-05-01T10:00:00Z",
+        "start": "2026-05-01T10:00Z",
+        "end": null,
+        "timezone": "Asia/Hong_Kong",
+        "status": "live"
+      },
+      {
+        "case": "A date alone starts at 00:00",
+        "now": "2026-05-01T00:00:00Z",
+        "start": "2026-05-01",
+        "end": null,
+        "timezone": null,
+        "status": "live"
+      },
+      {
+        "case": "The end is checked first",
+        "now": "2026-05-01T10:00:00Z",
+        "start": "2026-06-01T00:00",
+        "end": "2026-04-01T00:00",
+        "timezone": null,
+        "status": "ended"
+      },
+      {
+        "case": "An unreadable bound hides the page",
+        "now": "2026-05-01T10:00:00Z",
+        "start": "soon",
+        "end": null,
+        "timezone": null,
+        "status": "invalid"
+      },
+      {
+        "case": "An unknown required zone hides the page",
+        "now": "2026-05-01T10:00:00Z",
+        "start": "2026-05-01T09:00",
+        "end": null,
+        "timezone": "Invalid/Zone",
+        "status": "invalid"
+      },
+      {
+        "case": "A date that does not exist hides the page",
+        "now": "2026-05-01T10:00:00Z",
+        "start": "2026-02-30",
+        "end": null,
+        "timezone": null,
+        "status": "invalid"
+      },
+      {
+        "case": "A local time that the clock skips hides the page",
+        "now": "2026-05-01T10:00:00Z",
+        "start": "2026-03-29T01:30",
+        "end": null,
+        "timezone": "Europe/London",
+        "status": "invalid"
+      },
+      {
+        "case": "A local time that comes twice hides the page",
+        "now": "2026-12-01T10:00:00Z",
+        "start": "2026-10-25T01:30",
+        "end": null,
+        "timezone": "Europe/London",
+        "status": "invalid"
+      },
+      {
+        "case": "An offset says which of the two is meant",
+        "now": "2026-10-25T00:30:00Z",
+        "start": "2026-10-25T01:30+01:00",
+        "end": null,
+        "timezone": "Europe/London",
+        "status": "live"
+      }
+    ],
+    "writing": {
+      "snapshot": {
+        "page": {
+          "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d",
+          "name": "Spring Gala",
+          "slug": "spring-gala",
+          "weight": 5,
+          "start": "2026-04-01T09:00",
+          "end": null,
+          "timezone": "Asia/Hong_Kong",
+          "page_type": "event",
+          "lect": "{\"_type\":\"event\",\"_pointers\":{\"venue\":\"5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11\"},\"title\":{\"en\":\"Gala\"}}",
+          "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25"
+        },
+        "tags": [
+          {
+            "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69",
+            "tag_uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817",
+            "weight": 1,
+            "slug": "design",
+            "name": "Design"
+          }
+        ],
+        "tagCatalogue": [
+          {
+            "uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817",
+            "name": "Design",
+            "slug": "design",
+            "weight": 5,
+            "taxonomy_slug": "track",
+            "parent_uuid": null,
+            "lect": "{\"name\":{\"fr\":\"Conception\"}}"
+          }
+        ],
+        "publishedAt": "2026-04-02T10:30:00.000Z"
+      },
+      "database": {
+        "pages": [
+          {
+            "id": 31,
+            "uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25",
+            "name": "Season 2026",
+            "slug": "season-2026",
+            "weight": 5,
+            "start": null,
+            "end": null,
+            "timezone": null,
+            "page_type": "season",
+            "lect": "{\"_type\":\"season\"}",
+            "parent_id": null,
+            "parent_uuid": null
+          },
+          {
+            "id": 57,
+            "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d",
+            "name": "Spring Gala",
+            "slug": "spring-gala",
+            "weight": 5,
+            "start": "2026-04-01T09:00",
+            "end": null,
+            "timezone": "Asia/Hong_Kong",
+            "page_type": "event",
+            "lect": "{\"_type\":\"event\",\"_pointers\":{\"venue\":\"5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11\"},\"title\":{\"en\":\"Gala\"}}",
+            "parent_id": 31,
+            "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25"
+          }
+        ],
+        "page_tags": [
+          {
+            "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69",
+            "page_id": 57,
+            "tag_id": 8,
+            "weight": 1
+          }
+        ],
+        "tags": [
+          {
+            "id": 8,
+            "uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817",
+            "name": "Design",
+            "slug": "design",
+            "weight": 5,
+            "taxonomy_slug": "track",
+            "parent_id": null,
+            "parent_uuid": null,
+            "lect": "{\"name\":{\"fr\":\"Conception\"}}"
+          }
+        ]
+      },
+      "files": {
+        "pages/0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d.json": {
+          "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d",
+          "name": "Spring Gala",
+          "slug": "spring-gala",
+          "weight": 5,
+          "start": "2026-04-01T09:00",
+          "end": null,
+          "timezone": "Asia/Hong_Kong",
+          "page_type": "event",
+          "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25",
+          "lect": {
+            "_type": "event",
+            "_pointers": {
+              "venue": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11"
+            },
+            "title": {
+              "en": "Gala"
+            }
+          },
+          "tags": [
+            {
+              "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69",
+              "tag_uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817",
+              "weight": 1,
+              "slug": "design",
+              "name": "Design",
+              "taxonomy_slug": "track"
+            }
+          ],
+          "published_at": "2026-04-02T10:30:00.000Z"
+        },
+        "index.json": {
+          "pages": [
+            {
+              "uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d",
+              "name": "Spring Gala",
+              "slug": "spring-gala",
+              "page_type": "event",
+              "weight": 5,
+              "start": "2026-04-01T09:00",
+              "end": null,
+              "timezone": "Asia/Hong_Kong",
+              "parent_uuid": "5e8c1f3a-2b47-4d90-8a6e-1c9f0b7d4e25",
+              "tags": [
+                {
+                  "uuid": "3f0a6a52-0d5e-4b5e-8f0a-2f1d3c4b5a69",
+                  "tag_uuid": "9d2c7e10-6b3f-4a8c-9e21-7c5b4a392817",
+                  "weight": 1,
+                  "slug": "design",
+                  "name": "Design",
+                  "taxonomy_slug": "track"
+                }
+              ],
+              "published_at": "2026-04-02T10:30:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    "submission": {
+      "row": {
+        "name": "Response",
+        "slug": "response-1777629600000",
+        "page_type": "rsvp_response",
+        "lect": "{\"_type\":\"rsvp_response\",\"status\":\"confirmed\"}",
+        "parent_id": 57,
+        "parent_uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d"
+      },
+      "draft": {
+        "name": "Response",
+        "slug": "response-1777629600000",
+        "weight": 5,
+        "page_type": "rsvp_response",
+        "lect": "{\"_type\":\"rsvp_response\",\"status\":\"confirmed\"}",
+        "parent_uuid": "0b0f4b1e-7f0c-4d57-9a53-0a8c6a1b2c3d"
+      }
+    }
+  }
+}

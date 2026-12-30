@@ -34,6 +34,7 @@ export const PERMISSIONS = [
   'blocktype:write',  // create / edit / delete database-defined block types
   'users:manage',     // view users and assign their roles
   'roles:manage',     // create / edit / delete roles and their permissions
+  'credits:spend-shared',
   'credits:share',    // transfer a shared wallet balance to a user
   'audit:read',       // read the audit log (the reading is itself audited)
   'pii:reveal',       // see personal data in clear rather than masked
@@ -65,6 +66,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'blocktype:write': 'Manage block types',
   'users:manage': 'Manage users and their roles',
   'roles:manage': 'Manage roles and permissions',
+  'credits:spend-shared': 'Pay charges from the shared wallet',
   'credits:share': 'Transfer a shared wallet balance to a user',
   'audit:read': 'Read the audit log',
   'pii:reveal': 'See personal data in clear (names, email, phone) rather than masked',
@@ -363,7 +365,7 @@ export interface Env {
   /** Decoy x-plugin-secret no real plugin holds. Presenting it to /__cms is
    *  recorded as a canary_credential denial and bans the caller's IP from /auth. */
   CANARY_PLUGIN_SECRET?: string;
-  /** "true" requires user or service proof on protected actions. Only a host-signed
+  /** Protected actions require proof unless explicitly set to "false" for legacy registrations. Only a host-signed
    *  x-acting-user-token names the acting user (and payer). See plugins/acting-user.ts. */
   PLUGIN_ACTING_USER_STRICT?: string;
   /** "true" once copies delivered before recipients were recorded are accounted for. */
@@ -384,7 +386,7 @@ export interface Env {
   JWT_SECRET: string;
   /** JSON keyring for sealed lect fields: {kek:{current,keys}, idx:{current,keys}} (field-crypto/keyring.ts). */
   PII_KEYRING?: string;
-  /** base64url 32-byte root wrapping page keys copied to the published DB for ciphertext-publishing types. */
+  /** Legacy setting. Publication no longer exports keys. */
   PII_PUBLISH_KEK?: string;
   /**
    * Comma-separated list of enabled OAuth providers,

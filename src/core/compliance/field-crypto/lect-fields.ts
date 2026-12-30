@@ -20,7 +20,7 @@ import { classLevel } from '../classification/model';
 import { FieldCryptoError, parseKeyring } from './keyring';
 import { PageKeys } from './page-keys';
 import { isSealed, openValue, sealValue, type FieldContext } from './seal';
-import { dottedPath, fieldPublishMode, resolveSensitiveFields } from './sensitive-fields';
+import { dottedPath, resolveSensitiveFields } from './sensitive-fields';
 
 type Scalar = string | number | boolean | null;
 type Record_ = Record<string, unknown>;
@@ -228,17 +228,14 @@ export class LectFieldCrypto {
     if (uuids.length) await this.keys.preload(uuids);
   }
 
-  /**
-   * The lect as it may be published: declared fields of a `strip` type, and
-   * SPI and PHI fields of any type, are removed; PII fields of a `ciphertext` type stay
-   * sealed. Undeclared types are returned byte-identical, so their draft and
-   * live copies keep comparing equal.
-   */
-  projectForPublish(pageType: string | null, lect: string | null): string | null {
+  /** Only host-approved ordinary PII may survive projection. Production defaults to no approvals. */
+  projectForPublish(pageType: string | null, lect: string | null, approved: readonly string[] = []): string | null {
     const declaration = this.declaration(pageType);
     const parsed = parse(lect);
     if (!declaration || !parsed) return lect;
-    const stripped = Object.keys(declaration.fields).filter((field) => fieldPublishMode(declaration, field) === 'strip');
+    // Approvals are supplied by the host only. No manifest can opt into disclosure.
+    const stripped = Object.keys(declaration.fields).filter(field =>
+      declaration.fields[field].class !== 'pii' || !approved.includes(field));
     if (!stripped.length) return lect;
     for (const path of stripped.flatMap(storedPaths)) deletePath(parsed, path);
     return JSON.stringify(parsed);
@@ -276,10 +273,7 @@ export class LectFieldCrypto {
     const declaration = this.declaration(pageType);
     const parsed = parse(lect);
     if (!declaration || !parsed) return false;
-    return Object.keys(declaration.fields).some((field) => {
-      const leaves = leavesOf(parsed, field);
-      return fieldPublishMode(declaration, field) === 'strip' ? leaves.length > 0 : leaves.some((leaf) => !isSealed(leaf));
-    });
+    return Object.keys(declaration.fields).some(field => leavesOf(parsed, field).length > 0);
   }
 
   /** The lect with every declared value emptied, for erasure; null when nothing was declared there. */
@@ -290,12 +284,6 @@ export class LectFieldCrypto {
     let cleared = 0;
     for (const field of Object.keys(declaration.fields)) for (const path of storedPaths(field)) cleared += blankPath(parsed, path);
     return { lect: cleared ? JSON.stringify(parsed) : lect, cleared };
-  }
-
-  /** Whether published copies of this type carry sealed values, and so need keys. */
-  publishesCiphertext(pageType: string | null): boolean {
-    const declaration = this.declaration(pageType);
-    return !!declaration && Object.keys(declaration.fields).some((field) => fieldPublishMode(declaration, field) === 'ciphertext');
   }
 
   /** Seals many pages: their keys are made in one batch first. */

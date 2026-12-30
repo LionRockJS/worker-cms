@@ -89,7 +89,7 @@ describe('sealed-field sweep', () => {
     expect((await env.DB.prepare('SELECT lect FROM trash_page_versions').first<{ lect: string }>())!.lect).toBe(trashed);
   });
 
-  it('strips published copies of a strip type, and adds missing keys for a ciphertext type', async () => {
+  it('strips published copies of a strip type, and removes legacy published ciphertext', async () => {
     await env.DB.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (9961, ?, 'P', 'p', 'default', ?)").bind(uuid, plaintext('陳大文')).run();
     await env.PUBLISHED_DB!.prepare("INSERT INTO pages (id, uuid, name, slug, page_type, lect) VALUES (9961, ?, 'P', 'p', 'default', ?)").bind(uuid, plaintext('陳大文')).run();
     declare('strip');
@@ -97,13 +97,13 @@ describe('sealed-field sweep', () => {
     const live = async () => (await env.PUBLISHED_DB!.prepare('SELECT lect FROM pages WHERE uuid = ?').bind(uuid).first<{ lect: string }>())!.lect;
     expect(JSON.parse(await live())).toEqual({ body: { mis: 'public' } });
 
-    // Switching the type to ciphertext cannot bring a stripped value back by
-    // itself, but a copy carrying sealed values without keys gets them.
+    // A legacy declaration must not restore a private field or provision a key.
     declare('ciphertext');
+    await env.PUBLISHED_DB!.prepare("INSERT INTO published_page_keys VALUES (?, 1, 'legacy')").bind(uuid).run();
     await env.PUBLISHED_DB!.prepare('UPDATE pages SET lect = ? WHERE uuid = ?').bind(await draft(), uuid).run();
     await untilIdle(cfg());
-    expect(isSealed(JSON.parse(await live()).name.mis)).toBe(true);
-    expect((await env.PUBLISHED_DB!.prepare('SELECT COUNT(*) AS n FROM published_page_keys WHERE page_uuid = ?').bind(uuid).first<{ n: number }>())!.n).toBe(1);
+    expect(JSON.parse(await live())).toEqual({ body: { mis: 'public' } });
+    expect((await env.PUBLISHED_DB!.prepare('SELECT COUNT(*) AS n FROM published_page_keys WHERE page_uuid = ?').bind(uuid).first<{ n: number }>())!.n).toBe(0);
   });
 
   it('re-wraps page keys after the kek rotates, so the old version can be retired', async () => {

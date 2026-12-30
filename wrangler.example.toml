@@ -188,8 +188,9 @@ DEFAULT_TIMEZONE = "+0800"
 # wrangler secret put EVENTUAI_CLIENT_SECRET
 # wrangler secret put GITHUB_CLIENT_SECRET
 # wrangler secret put GOOGLE_CLIENT_SECRET
-# See docs/plugin-service-grants.md before enabling enforcement on legacy registrations.
-# PLUGIN_ACTING_USER_STRICT = "true"
+# See docs/plugin-service-grants.md before upgrading legacy registrations.
+# Strict by default. Only set false during a legacy registration cutover.
+# PLUGIN_ACTING_USER_STRICT = "false"
 # See docs/protocol-migration.md before offering plugins reliable-withdrawal.
 # PUBLISH_WITHDRAWALS_RECONCILED = "true"
 # wrangler secret put PLUGIN_SERVICE_GRANTS

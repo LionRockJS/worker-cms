@@ -1,3 +1,4 @@
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 import { signedFetch } from './signed-fetch';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext } from 'cloudflare:test';
@@ -223,7 +224,7 @@ it('requires an existing pinned identity when resolving plugins during containme
 
 it('leaves ordinary writes available and treats malformed nonempty modes as contained', async () => {
   const cfg = { ...configured(), REGULATED_MODE: 'false' };
-  const response = await signedFetch(worker, new Request('https://cms.example.com/__cms/pages', {
+  const response = await authorizedPluginFetch(worker, new Request('https://cms.example.com/__cms/pages', {
     method: 'POST', headers: { 'x-plugin-id': 'containment', 'x-plugin-secret': 'containment-secret', 'content-type': 'application/json' },
     body: JSON.stringify({ page_type: 'chart', name: 'Ordinary write' }),
   }), cfg, createExecutionContext());

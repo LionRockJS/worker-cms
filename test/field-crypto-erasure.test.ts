@@ -111,7 +111,7 @@ describe('data erasure', () => {
     expect(JSON.parse(latest!.lect)).toEqual(draft);
 
     const live = JSON.parse((await env.PUBLISHED_DB!.prepare('SELECT lect FROM pages WHERE uuid = ?').bind(pages.alice.uuid).first<{ lect: string }>())!.lect);
-    expect(live).toMatchObject({ name: { mis: '' }, email: '', body: { mis: 'kept' } });
+    expect(live).toEqual({ body: { mis: 'kept' } });
     expect(await env.PUBLISHED_DB!.prepare('SELECT 1 FROM published_page_keys WHERE page_uuid = ?').bind(pages.alice.uuid).first()).toBeNull();
 
     const event = await env.DB.prepare("SELECT outcome, detail FROM audit_events WHERE action = 'page.erase'").first<{ outcome: string; detail: string }>();

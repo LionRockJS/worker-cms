@@ -16,7 +16,7 @@ import { liveSourceReads } from './read-audit';
 import { assertRegulatedWritesAllowed } from '../../core/compliance/regulated/writes';
 import { LectFieldCrypto } from '../../core/compliance/field-crypto/lect-fields';
 import { reindexAfterWrite } from '../../core/search/blind-index';
-import { publishedPageKeys, publishProjector } from './projection';
+import { publishProjector } from './projection';
 // ============================================================
 // Generic submission ingest — published DB → draft pages.
 //
@@ -329,14 +329,10 @@ async function protectPublishedSources(env: Env, plans: Array<{ uuid: string; pa
   const published = env.PUBLISHED_DB;
   if (!plans.length || !published) return;
   try {
-    const [project, keys] = await Promise.all([publishProjector(env), publishedPageKeys(env, plans)]);
+    const project = await publishProjector(env);
     const statements = plans.flatMap(plan => [
       published.prepare('UPDATE pages SET lect = ? WHERE uuid = ? AND lect IS ?').bind(project(plan), plan.uuid, sourceLects.get(plan.uuid) ?? null),
-      ...(keys ? [
-        published.prepare('DELETE FROM published_page_keys WHERE page_uuid = ?').bind(plan.uuid),
-        ...(keys.get(plan.uuid) ?? []).map(row => published.prepare('INSERT INTO published_page_keys (page_uuid, version, wrapped_dek) VALUES (?, ?, ?)')
-          .bind(plan.uuid, row.version, row.wrapped_dek)),
-      ] : []),
+      published.prepare('DELETE FROM published_page_keys WHERE page_uuid = ?').bind(plan.uuid),
     ]);
     for (let index = 0; index < statements.length; index += 90) await published.batch(statements.slice(index, index + 90));
   } catch (error) {

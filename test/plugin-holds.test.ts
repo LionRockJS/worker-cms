@@ -1,4 +1,4 @@
-import { signedFetch } from './signed-fetch';
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import cms from '../src/index';
@@ -40,7 +40,7 @@ async function place(holds: unknown[], beforeExtension?: () => Promise<void>): P
     headers: { 'x-plugin-id': PLUGIN_ID, 'x-plugin-secret': SECRET, 'content-type': 'application/json', 'x-acting-user-id': '42' },
     body: JSON.stringify({ holds }),
   });
-  if (!beforeExtension) return signedFetch(worker, request);
+  if (!beforeExtension) return authorizedPluginFetch(worker, request);
 
   // Commit the competing request after this request read the hold, just before its write.
   const session = env.DB.withSession('first-primary');
@@ -62,7 +62,7 @@ async function place(holds: unknown[], beforeExtension?: () => Promise<void>): P
     }),
   } as D1Database;
   const ctx = createExecutionContext();
-  const response = await signedFetch(cms, request, { ...env, DB }, ctx);
+  const response = await authorizedPluginFetch(cms, request, { ...env, DB }, ctx);
   await waitOnExecutionContext(ctx);
   return response;
 }
@@ -156,8 +156,8 @@ describe('Plugin holds API', () => {
     expect((await place([{ page_id: 1, keep_until: '31/12/2030', reason: 'x' }])).status).toBe(400);
     expect((await place([{ page_id: 1, keep_until: '2030-12-31', reason: '' }])).status).toBe(400);
     expect((await place(Array.from({ length: 101 }, (_, n) => ({ page_id: n + 1, keep_until: '2030-12-31', reason: 'x' })))).status).toBe(400);
-    expect((await signedFetch(worker, new Request('http://localhost/__cms/holds', { method: 'POST', body: '{}' }))).status).toBe(400);
-    const wrongSecret = await signedFetch(worker, new Request('http://localhost/__cms/holds', { method: 'POST', headers: { 'x-plugin-id': PLUGIN_ID, 'x-plugin-secret': 'wrong' }, body: JSON.stringify({ holds: [{ page_id: 1, keep_until: '2030-12-31', reason: 'x' }] }) }));
+    expect((await authorizedPluginFetch(worker, new Request('http://localhost/__cms/holds', { method: 'POST', body: '{}' }))).status).toBe(400);
+    const wrongSecret = await authorizedPluginFetch(worker, new Request('http://localhost/__cms/holds', { method: 'POST', headers: { 'x-plugin-id': PLUGIN_ID, 'x-plugin-secret': 'wrong' }, body: JSON.stringify({ holds: [{ page_id: 1, keep_until: '2030-12-31', reason: 'x' }] }) }));
     expect(wrongSecret.status).toBe(403);
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM record_holds').first<{ n: number }>())?.n).toBe(0);
   });

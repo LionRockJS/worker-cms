@@ -1,4 +1,4 @@
-import { signedFetch } from './signed-fetch';
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 import { signJWT, formAuth } from './auth-fixtures';
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -29,7 +29,7 @@ let views: any[] = [];
 type Ref = { id: number; uuid: string; page_id: number | null; parent_uuid: string | null };
 
 function api(method: string, path: string, body?: unknown): Promise<Response> {
-  return signedFetch(worker, new Request(`http://localhost/__cms${path}`, {
+  return authorizedPluginFetch(worker, new Request(`http://localhost/__cms${path}`, {
     method, headers: { 'x-plugin-secret': SECRET, 'x-plugin-id': PLUGIN_ID, 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   }));
@@ -39,7 +39,7 @@ const json = async (response: Promise<Response>): Promise<any> => (await respons
 async function admin(path: string, init: RequestInit = {}): Promise<Response> {
   const cookie = 'access_token=' + await signJWT({ sub: '19000', name: 'Admin', email: 'admin@example.invalid',
     role: 'admin', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 }, env.JWT_SECRET);
-  return signedFetch(worker, new Request(`https://cms.example.com/admin${path}`, {
+  return authorizedPluginFetch(worker, new Request(`https://cms.example.com/admin${path}`, {
     redirect: 'manual', ...init, headers: { ...await formAuth(cookie), 'Sec-Fetch-Site': 'same-origin', ...init.headers },
   }));
 }

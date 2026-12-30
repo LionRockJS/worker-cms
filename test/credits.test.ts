@@ -319,9 +319,10 @@ describe('/__cms page-create charging', () => {
     expect(await balance(PAYER_ID)).toBe(99);
   });
 
-  it('does not charge server-to-server creates with no acting user', async () => {
+  it('refuses priced creates without user proof', async () => {
     const res = await cmsApi('POST', '/__cms/pages', { page_type: 'event', name: 'Public flow' });
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ error: 'acting_token_required' });
     expect(await ledgerRows(PAYER_ID)).toEqual([]);
   });
 

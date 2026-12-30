@@ -1,4 +1,4 @@
-import { signedFetch } from './signed-fetch';
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 // A field in a group is read in both stored forms: `link: { url }` and `link__url`.
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
@@ -200,7 +200,7 @@ describe('plugin API', () => {
   let count = 0;
   async function call(method: string, path: string, body: unknown) {
     const context = createExecutionContext();
-    const response = await signedFetch(worker, new Request(`https://cms.example.com/__cms/${path}`, { method, body: JSON.stringify(body), headers: {
+    const response = await authorizedPluginFetch(worker, new Request(`https://cms.example.com/__cms/${path}`, { method, body: JSON.stringify(body), headers: {
       'content-type': 'application/json', 'x-plugin-id': 'groups', 'x-plugin-secret': secret, 'CF-Connecting-IP': `10.108.0.${++count}`,
     } }), { ...env, REGULATED_MODE: undefined, REGULATED_INVENTORY: undefined }, context);
     await waitOnExecutionContext(context);

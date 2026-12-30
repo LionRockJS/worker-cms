@@ -1,0 +1,20 @@
+{
+  "publish_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "page_uuid": "5b1f0c52-3a5e-4c1e-9d55-6f2f6d0c7a11",
+  "version": 1,
+  "wrapped_dek": "ybWNuunoDCqZgB3zH1RFHBvUuCJOk5gVRh42sO8-EKQuPy3Br7pU1w",
+  "values": [
+    {
+      "field": "name",
+      "language": "en",
+      "encrypted": "enc:1:1:AQIDBAUGBwgJCgsMAizjL4giMdQGmjeBI4s9QK_IVq071QScnOB6SYvg",
+      "value": "Ada Lovelace"
+    },
+    {
+      "field": "guests[*].age",
+      "language": "",
+      "encrypted": "enc:1:1:MjM0NTY3ODk6Ozw9y6VMc6eeZpwsgqWHPROkyv1U",
+      "value": 36
+    }
+  ]
+}

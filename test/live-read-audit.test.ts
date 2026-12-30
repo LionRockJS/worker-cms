@@ -1,3 +1,4 @@
+import { operatorProof } from './authorized-plugin-fetch';
 import { signedFetch } from './signed-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -88,7 +89,7 @@ it('records the actual live type and HTTP session/source IP rather than the draf
 it('attributes a live-status-only API disclosure to its authenticated contributor', async () => {
   await classify();
   const response = await signedFetch(runtime, new Request('http://localhost/__cms/pages/9801?include_live_status=1', {
-    headers: { 'x-plugin-id': 'live-reader', 'x-plugin-secret': 'live-reader-secret', 'x-acting-user-id': '9802' },
+    headers: { 'x-plugin-id': 'live-reader', 'x-plugin-secret': 'live-reader-secret', 'x-acting-user-token': await operatorProof('live-reader', 9802) },
   }));
   expect(response.status).toBe(200);
   expect(await env.DB.prepare("SELECT acting_via, actor_user_id, container_key FROM audit_events WHERE action = 'page.live-read'").first()).toEqual({ acting_via: 'live-reader', actor_user_id: '9802', container_key: 'chart' });

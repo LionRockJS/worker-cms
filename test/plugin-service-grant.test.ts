@@ -1,3 +1,4 @@
+import { signJWT } from './auth-fixtures';
 import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { beforeEach, afterEach, expect, it } from 'vitest';
@@ -56,12 +57,12 @@ beforeEach(async () => {
 });
 afterEach(() => { clearManifestCache(); __clearInjectedFetchers(); });
 
-async function call(method: string, path: string, body?: unknown, extras: Record<string,string> = {}, withToken = true) {
+async function call(method: string, path: string, body?: unknown, extras: Record<string,string> = {}, withToken = true, omitOperation = false) {
   const ctx = createExecutionContext();
   const response = await signedFetch(worker, new Request('https://cms.example.com/__cms' + path, {
     method, headers: {
       'x-plugin-id':plugin, 'x-plugin-secret':secret, 'content-type':'application/json',
-      'cf-connecting-ip': '10.115.0.' + (++requestNumber), 'x-cms-operation-id':crypto.randomUUID(),
+      'cf-connecting-ip': '10.115.0.' + (++requestNumber), ...(omitOperation ? {} : { 'x-cms-operation-id':crypto.randomUUID() }),
       ...(withToken ? { 'x-cms-service-token': token } : {}), ...extras,
     }, body: JSON.stringify(body),
   }), { ...env, ...overrides, ...(provisioned ? { PLUGIN_SERVICE_GRANTS: JSON.stringify([grant]) } : {}) }, ctx);
@@ -184,6 +185,7 @@ it('enforces actor proof for a registration that requires it and tells no other 
   const controls = async () => (await (await call('GET','/protocol',undefined,{},false)).json() as { security: { capabilities: string[] } }).security.capabilities;
   provisioned = false;
   required = [];
+  overrides = { PLUGIN_ACTING_USER_STRICT: 'false' };
   expect(await controls()).not.toContain('acting-user-required');
   expect((await call('PATCH','/pages/8856',{name:'Legacy'},{},false)).status).toBe(200);
   required = ['acting-user-required'];
@@ -428,4 +430,141 @@ it('does not upload a file while a deletion holds it', async () => {
   await env.DB.prepare("INSERT INTO plugin_file_leases VALUES (?,'other',unixepoch()+60)").bind(key).run();
   await denied(await call('PUT','/files?key='+key,{}), 503, 'file_busy');
   expect(await env.MEDIA_BUCKET!.head(key)).toBeNull();
+});
+
+it('H07/H28 refuses pairwise-only writes by default on unprovisioned registrations', async () => {
+  required = [];
+  provisioned = false;
+  for (const [method, path, body] of [
+    ['PATCH', '/pages/8856', { name: 'Changed' }],
+    ['POST', '/pages', { name: 'New', page_type: type }],
+  ] as const) {
+    await denied(await call(method, path, body, {}, false), 401, 'acting_token_required');
+    await denied(await call(method, path, body, { 'x-acting-user-id': '1' }, false), 401, 'acting_token_required');
+  }
+  expect(await env.DB.prepare('SELECT count(*) FROM pages').first('count(*)')).toBe(2);
+  expect(await env.DB.prepare('SELECT name FROM pages WHERE id=8856').first('name')).toBe('First');
+});
+
+it('H64 hides limited pages on reads and rejects mutations without changing the live copy', async () => {
+  await approve('publish:trigger');
+  await env.DB.prepare('INSERT INTO page_access_policies(page_uuid,owner_id,mode) VALUES (?,?,600)').bind(uuid,99991).run();
+  await env.PUBLISHED_DB!.prepare("INSERT INTO pages(uuid,name,slug,page_type) VALUES (?,'Live fixture','live-fixture',?)").bind(uuid,type).run();
+  grant.actions=['page-read','page-update','page-delete','page-publish'];
+  const editor=await person('editor');
+  for (const mode of ['pair','job','user']) {
+    for (const [method,path,body] of [['GET','/pages/8856',undefined],['GET','/pages?page_type='+type,undefined],['POST','/pages/search',{page_type:type,criteria:[{term:'First'}]}],['PATCH','/pages/8856',{name:'Changed'}],['POST','/pages/publish',{ids:[8856]}],['DELETE','/pages/8856',undefined]] as const){
+      if (mode==='pair' && (method==='PATCH'||method==='DELETE'||path.endsWith('publish'))) continue;
+      const r=await call(method,path,body,mode==='user'?editor:{},mode==='job');
+      const b = await r.json<{ pages?: { id: number }[]; total?: number; error?: string; errors?: { error: string }[] }>();
+      if (path.includes('?') || path.endsWith('search')) {
+        expect.soft(r.status).toBe(200);
+        expect.soft(b.pages?.some(page => page.id === 8856)).toBe(false);
+        expect.soft(b.total).toBe(path.includes('?')?1:0);
+      } else expect.soft(b.error||b.errors?.[0]?.error).toBe('not_found');
+    }
+  }
+  expect(await env.DB.prepare('SELECT name FROM pages WHERE id=8856').first('name')).toBe('First');
+  expect(await env.PUBLISHED_DB!.prepare('SELECT name FROM pages WHERE uuid=?').bind(uuid).first('name')).toBe('Live fixture');
+});
+
+it('H65 denies access before approval and after revocation', async () => {
+  const user=await staff('requester','plugin:access',plugin+':request');
+  for (const phase of ['before','after']){
+    if(phase==='after'){
+      await approve('permit:own-pages');
+      expect((await call('GET','/pages/8856',undefined,user,false)).status).toBe(200);
+      await env.DB.prepare("DELETE FROM plugin_capability_approvals WHERE capability='permit:own-pages'").run();
+    }
+    for (const [method,path,body] of [['GET','/pages/8856',undefined],['GET','/pages?page_type='+type,undefined],['POST','/pages',{page_type:type,name:'New'}],['PATCH','/pages/8856',{name:'Changed'}],['DELETE','/pages/8856',undefined]] as const)
+      await denied(await call(method,path,body,user,false),403,'forbidden_user_action');
+  }
+});
+it('H62 literal values, IDs and invalid array forms',async()=>{
+  await env.DB.prepare(`UPDATE pages SET lect=CASE id WHEN 8856 THEN '{"title":"Lee,Ann"}' ELSE '{"title":""}' END`).run();
+  const query = (filter:object)=>call('POST','/pages/list-batch',{queries:[{...listBatch(type).queries[0],...filter}]},{},false);
+  for(const filter of [{ids:[8856,8857]},{field_key:'title',field_values:['Lee,Ann','']}]){
+    const result=await query(filter);
+    expect(result.status).toBe(200);
+    const pages=(await result.json() as any).pages_by_type.recent.pages;
+    expect(pages.map((p:any)=>p.id).sort()).toEqual([8856,8857]);
+  }
+  for(const bad of ['7,12',[],[null]]){
+    await denied(await query({ids:bad}),400,'invalid_query');
+    await denied(await query({field_key:'title',field_values:bad}),400,'invalid_query');
+  }
+});
+it('H08 H28 H46 precise refusals',async()=>{
+  await denied(await call('PATCH','/pages/8857',{name:'Denied'}),403,'forbidden_service_action');
+  await denied(await call('DELETE','/pages/8856'),403,'forbidden_service_action');
+  grant.actions=['page-create']; grant.types=['other'];
+  await denied(await call('POST','/pages',{page_type:type,name:'New'}),403,'forbidden_service_action');
+  for(const [action,method] of [['file-upload','DELETE'],['file-delete','PUT']]){
+    grant.actions=[action];
+    await denied(await call(method,'/files?key=job/reports/test.json',method==='PUT'?{}:undefined),403,'forbidden_service_action');
+  }
+});
+
+it('H64 returns the same refusal for a missing page', async () => {
+  const editor=await person('editor');
+  const r=await call('PATCH','/pages/9444',{name:'Changed'},editor,false);
+
+  await denied(r,404,'not_found');
+});
+
+it('H43 requires an operation ID for deletions and withdrawals', async () => {
+  const editor=await person('editor');
+  await approve('publish:trigger');
+  for(const [method,path,body] of [['DELETE','/files?key=job/reports/test.json',undefined],['POST','/pages/unpublish',{ids:[8856]}]] as const){
+    await denied(await call(method,path,body,editor,false,true),400,'invalid_operation');
+  }
+});
+
+it('F10 protects a funded wallet on single, mixed and copy creates, then charges the user-authorized calls once', async () => {
+  priced = true;
+  grant.actions = ['page-create'];
+  grant.types = [type,shared];
+  await env.DB.prepare("INSERT OR REPLACE INTO plugin_credits(plugin_id,currency,balance) VALUES (?,'credit',50)").bind(plugin).run();
+  await env.DB.prepare('UPDATE pages SET page_id=8856 WHERE id=8857').run();
+  const paid = { page_type:type, name:'Paid' };
+  const calls = [
+    ['/pages',paid],
+    ['/pages/batch',{ pages:[{page_type:shared,name:'Free'},paid] }],
+    ['/pages/duplicate',{ source_page_type:type, source_page_id:8856, target_page_id:8856 }],
+  ] as const;
+  const balance = () => env.DB.prepare("SELECT balance FROM plugin_credits WHERE plugin_id=? AND currency='credit'").bind(plugin).first('balance');
+  for (const [path,body] of calls) {
+    await denied(await call('POST',path,body),401,'acting_token_required');
+    expect(await balance()).toBe(50);
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM pages').first('n')).toBe(2);
+  }
+  const user = await person('editor');
+  for (const [index,[path,body]] of calls.entries()) {
+    const r = await call('POST',path,body,user,false);
+    expect(r.ok, path).toBe(true);
+    expect(await balance(),path).toBe(50 - (index+1)*5);
+  }
+  expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM pages').first('n')).toBe(6);
+});
+
+it('H65 keeps plugin-only permissions out of the host page screens', async () => {
+  const user = await staff('requester', 'plugin:access', plugin + ':request');
+  await approve('permit:own-pages');
+  expect((await call('GET', '/pages/8856', undefined, user, false)).status).toBe(200);
+
+  for (const role of ['requester', 'editor']) {
+    if (role === 'editor') await person(role);
+    const jwt = await signJWT({
+      sub: String(people), name: role, email: role + people + '@example.invalid',
+      role, type: 'access', exp: Math.floor(Date.now() / 1000) + 600,
+    }, env.JWT_SECRET);
+    for (const screen of ['read', 'edit']) {
+      const ctx = createExecutionContext();
+      const response = await worker.fetch(new Request('http://localhost/admin/pages/8856/' + screen, {
+        headers: { cookie: 'access_token=' + jwt, 'cf-connecting-ip': '10.115.1.1' },
+      }), env, ctx);
+      await waitOnExecutionContext(ctx);
+      expect(response.status, role + ' ' + screen).toBe(role === 'editor' ? 200 : 404);
+    }
+  }
 });

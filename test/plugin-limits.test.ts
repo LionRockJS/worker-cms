@@ -1,4 +1,4 @@
-import { signedFetch } from './signed-fetch';
+import { authorizedPluginFetch } from './authorized-plugin-fetch';
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearManifestCache, __injectPluginFetcher, __clearInjectedFetchers } from '../src/features/plugins/registry';
@@ -67,7 +67,7 @@ async function registerPlugin(): Promise<string> {
 }
 
 function cmsApi(method: string, path: string, body?: unknown): Promise<Response> {
-  return signedFetch(worker, new Request(`http://localhost${path}`, {
+  return authorizedPluginFetch(worker, new Request(`http://localhost${path}`, {
     method,
     headers: {
       'x-plugin-secret': PLUGIN_SECRET,
@@ -98,7 +98,7 @@ async function adminFetch(path: string, init: RequestInit = {}): Promise<Respons
   headers.set('Sec-Fetch-Site', 'same-origin');
   ipCounter += 1;
   headers.set('CF-Connecting-IP', `10.9.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`);
-  return signedFetch(worker, new Request(`http://localhost${path}`, { redirect: 'manual', ...init, headers }));
+  return authorizedPluginFetch(worker, new Request(`http://localhost${path}`, { redirect: 'manual', ...init, headers }));
 }
 
 async function createGuest(listId: string, name: string): Promise<Response> {

@@ -8,7 +8,7 @@
 // code or manifest change, not an admin edit.
 //
 //   guest: {
-//     publish: 'ciphertext',       // default 'strip'
+//     publish: 'strip',
 //     fields: {
 //       name:  { class: 'pii', search: 'ngram', kind: 'name' },
 //       email: { class: 'pii', search: 'exact+ngram', kind: 'email' },
@@ -76,6 +76,9 @@ export function parseSensitiveFields(value: unknown): SensitiveFieldMap {
   for (const [pageType, declaration] of Object.entries(value)) {
     if (!PAGE_TYPE.test(pageType)) invalid(`page type "${pageType}" is invalid`);
     if (!isRecord(declaration) || !isRecord(declaration.fields)) invalid(`page type "${pageType}" needs a fields object`);
+    // H37. This host does not advertise personal-page-names. Never silently
+    // discard a name label just because the declaration also has lect fields.
+    if (Object.hasOwn(declaration, 'pageName')) invalid(`page type "${pageType}" requires personal-page-names`);
     const publish = declaration.publish ?? 'strip';
     if (publish !== 'strip' && publish !== 'ciphertext') invalid(`page type "${pageType}" publish must be strip or ciphertext`);
     const entries = Object.entries(declaration.fields);
@@ -102,10 +105,10 @@ export async function resolveSensitiveFields(env: Env, config: CmsConfig = cmsCo
   return resolved;
 }
 
-/** How one field leaves on publish. SPI and PHI are stripped whatever the type says. */
-export function fieldPublishMode(declaration: SensitiveTypeDeclaration, field: string): SensitivePublishMode {
-  const rule = declaration.fields[field];
-  return !rule || !publishable(rule.class) ? 'strip' : declaration.publish;
+/** Legacy declarations cannot override the publication policy. */
+export function fieldPublishMode(_declaration: SensitiveTypeDeclaration, _field: string): SensitivePublishMode {
+  // Publish §12 forbids distributing ciphertext or page keys, including legacy declarations.
+  return 'strip';
 }
 
 /** The strictest class among a type's sealed fields. */

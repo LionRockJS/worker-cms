@@ -1,0 +1,835 @@
+{
+  "version": 1,
+  "draftRevision": 1,
+  "protocolRevision": "dbc1b705b265b82bb6be5623801a045c13c7a4e6",
+  "implementation": "worker-cms",
+  "build": "94f7624fe0a24fe0d0b5920cdee95dd169ee7d10 with local migration changes",
+  "configuration": "Local isolated workerd, synthetic data, default proof enforcement for protected actions. Legacy compatibility fixtures excluded from claims.",
+  "roles": [
+    "cms",
+    "host",
+    "publisher"
+  ],
+  "modules": [
+    "core",
+    "plugins",
+    "publishing",
+    "files",
+    "credits"
+  ],
+  "stores": [
+    "local D1",
+    "local R2",
+    "local webhook receiver"
+  ],
+  "security": [
+    "tenant-isolation",
+    "acting-user-required",
+    "scoped-service-identity",
+    "operation-receipts"
+  ],
+  "peers": {
+    "cms-plugin": "dd2bcb79c75485f2767183471aafadec6d27dc89",
+    "cms-plugin-publish-webhook": "99c5efd13ed13974794055eedd2fa6178ff4bbf1"
+  },
+  "vectors": [
+    "Core Appendix A",
+    "Features Appendix A",
+    "Publish Appendix A"
+  ],
+  "scope": "Selected migration checks only. Results describe the local fixtures. Cases without a full scenario review are marked not-run even when individual assertions ran in the general suites. No independent peer or production claim.",
+  "verification": {
+    "node": 127,
+    "worker": 4813,
+    "siblingSuites": 22,
+    "siblingTests": 2722,
+    "interopIncludingParent": 10
+  },
+  "results": [
+    {
+      "id": "C01",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C02",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C03",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C04",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C05",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C06",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C07",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C08",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C09",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C10",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C11",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C12",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C13",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C14",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C15",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C16",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C17",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C18",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "C19",
+      "status": "not-run",
+      "reason": "No separate review of all required core configurations for this case."
+    },
+    {
+      "id": "H01",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H02",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H03",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H04",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H05",
+      "status": "pass",
+      "evidence": [
+        "test/plugin-acting-user.test.ts"
+      ]
+    },
+    {
+      "id": "H06",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H07",
+      "status": "pass",
+      "evidence": [
+        "test/plugin-service-grant.test.ts"
+      ]
+    },
+    {
+      "id": "H08",
+      "status": "pass",
+      "evidence": [
+        "test/plugin-service-grant.test.ts"
+      ]
+    },
+    {
+      "id": "H09",
+      "status": "pass",
+      "evidence": [
+        "test/plugin-service-grant.test.ts"
+      ]
+    },
+    {
+      "id": "H10",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H11",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H12",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H13",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H14",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H15",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H16",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H17",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H27",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H28",
+      "status": "pass",
+      "evidence": [
+        "test/plugin-service-grant.test.ts"
+      ]
+    },
+    {
+      "id": "H29",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H30",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H31",
+      "status": "fail",
+      "reason": "This build rejects personal page names. It cannot exercise the required labelled-name behavior."
+    },
+    {
+      "id": "H32",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H33",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H34",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H35",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H36",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H37",
+      "status": "pass",
+      "evidence": [
+        "test/plugin-protocol.test.ts"
+      ]
+    },
+    {
+      "id": "H38",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H39",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H40",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H41",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H42",
+      "status": "pass",
+      "evidence": [
+        "tools/interop.mjs"
+      ]
+    },
+    {
+      "id": "H43",
+      "status": "pass",
+      "evidence": [
+        "test/plugin-service-grant.test.ts",
+        "tools/interop.mjs"
+      ]
+    },
+    {
+      "id": "H44",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H45",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H46",
+      "status": "pass",
+      "evidence": [
+        "test/plugin-service-grant.test.ts"
+      ]
+    },
+    {
+      "id": "H47",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H48",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H49",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H50",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H51",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H52",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H53",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H54",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H55",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H56",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H57",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H58",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H59",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H60",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H61",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H62",
+      "status": "pass",
+      "evidence": [
+        "test/plugin-service-grant.test.ts"
+      ]
+    },
+    {
+      "id": "H64",
+      "status": "pass",
+      "evidence": [
+        "test/plugin-service-grant.test.ts"
+      ]
+    },
+    {
+      "id": "H65",
+      "status": "pass",
+      "evidence": [
+        "test/plugin-service-grant.test.ts"
+      ]
+    },
+    {
+      "id": "H18",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H19",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H20",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H21",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H22",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H23",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H24",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H25",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H26",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "H63",
+      "status": "not-run",
+      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+    },
+    {
+      "id": "R01",
+      "status": "not-applicable",
+      "reason": "This configuration does not offer paired replication."
+    },
+    {
+      "id": "R02",
+      "status": "not-applicable",
+      "reason": "This configuration does not offer paired replication."
+    },
+    {
+      "id": "R03",
+      "status": "not-applicable",
+      "reason": "This configuration does not offer paired replication."
+    },
+    {
+      "id": "R04",
+      "status": "not-applicable",
+      "reason": "This configuration does not offer paired replication."
+    },
+    {
+      "id": "R05",
+      "status": "not-applicable",
+      "reason": "This configuration does not offer paired replication."
+    },
+    {
+      "id": "R06",
+      "status": "not-applicable",
+      "reason": "This configuration does not offer paired replication."
+    },
+    {
+      "id": "R07",
+      "status": "not-applicable",
+      "reason": "This configuration does not offer paired replication."
+    },
+    {
+      "id": "R08",
+      "status": "not-applicable",
+      "reason": "This configuration does not offer paired replication."
+    },
+    {
+      "id": "R09",
+      "status": "not-applicable",
+      "reason": "This configuration does not offer paired replication."
+    },
+    {
+      "id": "R10",
+      "status": "not-applicable",
+      "reason": "This configuration does not offer paired replication."
+    },
+    {
+      "id": "R11",
+      "status": "not-applicable",
+      "reason": "This configuration does not offer paired replication."
+    },
+    {
+      "id": "R12",
+      "status": "not-applicable",
+      "reason": "This configuration does not offer paired replication."
+    },
+    {
+      "id": "R13",
+      "status": "not-applicable",
+      "reason": "This configuration does not offer paired replication."
+    },
+    {
+      "id": "P01",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P02",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P03",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P04",
+      "status": "pass",
+      "evidence": [
+        "tools/interop.mjs"
+      ]
+    },
+    {
+      "id": "P05",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P06",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P07",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P08",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P09",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P10",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P11",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P12",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P13",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P14",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P15",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P16",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P17",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P18",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P19",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P20",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P21",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P22",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P23",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P24",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P25",
+      "status": "fail",
+      "reason": "This build rejects personal page names. It cannot exercise the required labelled-name behavior."
+    },
+    {
+      "id": "P26",
+      "status": "fail",
+      "reason": "This build rejects personal page names. It cannot exercise the required labelled-name behavior."
+    },
+    {
+      "id": "P27",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P28",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P29",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P30",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "P31",
+      "status": "not-run",
+      "reason": "No separate verification of the full case across applicable stores and destinations."
+    },
+    {
+      "id": "F01",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F02",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F03",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F04",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F05",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F06",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F07",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F08",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F09",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F10",
+      "status": "pass",
+      "evidence": [
+        "test/plugin-service-grant.test.ts"
+      ]
+    },
+    {
+      "id": "F11",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F12",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F13",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F14",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F15",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F16",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F17",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F18",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F19",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F20",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F21",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F22",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    },
+    {
+      "id": "F23",
+      "status": "not-run",
+      "reason": "The complete feature scenario was not separately verified for this report."
+    }
+  ],
+  "outcome": "incomplete"
+}

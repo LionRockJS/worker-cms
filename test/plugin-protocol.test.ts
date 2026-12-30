@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearManifestCache, pluginById, __injectPluginFetcher, __clearInjectedFetchers } from '../src/features/plugins/registry';
 import { cmsApiRoutes } from '../src/features/plugins/api';
 
-// Protocol version negotiation (docs/plugin-protocol.md, section 16): the host
+// Protocol version negotiation (../cms-protocol/en/plugin-protocol.md, section 16): the host
 // states what it speaks, and never runs a plugin that needs something newer.
 
 const worker = (exports as unknown as { default: Fetcher }).default;
@@ -35,6 +35,7 @@ describe('GET /__cms/protocol', () => {
     expect(response.status).toBe(200);
     const body = await response.json() as { version: number; modules: string[]; security: { capabilities: string[] } };
     expect(body.security.capabilities).not.toContain('reliable-withdrawal');
+    expect(body.security.capabilities).not.toContain('personal-page-names');
     expect(body).toMatchObject({
       version: 1,
       draft: 1,
@@ -93,6 +94,21 @@ describe('manifest trust and security requirements', () => {
     expect(await pluginById(env, ID)).toBeNull();
     expect(log).toHaveBeenCalledWith(expect.stringContaining('invalid manifest'));
   });
+
+  for (const requiresSecurity of [[], ['personal-page-names']]) {
+    it('H37 keeps personal names inactive with requirements ' + JSON.stringify(requiresSecurity), async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await register(1, {
+        requiresSecurity,
+        contentTypes: {
+          blueprint: { event: ['email'] },
+          sensitiveFields: { event: { pageName: { class: 'pii' }, fields: { email: { class: 'pii' } } } },
+        },
+      });
+      expect(await pluginById(env, ID)).toBeNull();
+      expect(await pluginById(env, ID)).toBeNull();
+    });
+  }
 
   it('keeps unknown requirements inactive even on cache hits', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});

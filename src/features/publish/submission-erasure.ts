@@ -16,7 +16,6 @@
 import type { Env } from '../../types';
 import { d1Adapter } from './d1';
 import { getPublishAdapters } from './index';
-import { publishedPageKeys } from './projection';
 
 /** Uuids per pass, bounded by D1's cap on bound parameters. */
 const ERASURE_CHUNK = 90;
@@ -24,7 +23,7 @@ const ERASURE_CHUNK = 90;
 /** The published database, also when it is no longer a target, and every other target that can be looked up. */
 async function lookupStores(env: Env) {
   return [
-    ...(env.PUBLISHED_DB ? [d1Adapter(env.PUBLISHED_DB, (pages) => publishedPageKeys(env, pages))] : []),
+    ...(env.PUBLISHED_DB ? [d1Adapter(env.PUBLISHED_DB)] : []),
     ...(await getPublishAdapters(env)).filter((adapter) => adapter.operationMarkers && adapter.id !== 'd1'),
   ];
 }

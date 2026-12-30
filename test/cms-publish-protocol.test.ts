@@ -1,6 +1,7 @@
+import encrypted from './vectors/legacy-publish-encryption.json';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import protocol from '../docs/cms-publish-protocol.md?raw';
+import vectors from './vectors/protocol.json';
 import type { PublishSnapshot } from '../src/contracts/publish';
 import { base64urlDecode } from '../src/core/compliance/field-crypto/encoding';
 import { publishWrappingKey } from '../src/core/compliance/field-crypto/keyring';
@@ -15,11 +16,8 @@ import { publicationStatusForPage } from '../src/features/publish/status';
 import { ingestSubmissions } from '../src/features/publish/submission-ingest';
 import type { Env } from '../src/types';
 
-// The test vectors in docs/cms-publish-protocol.md, appendix A, are normative for
-// other implementations, so this CMS has to give the same results.
-
-const appendix = protocol.slice(protocol.indexOf('## Appendix A: test vectors\n'), protocol.indexOf('## Appendix B: implementation checklists\n'));
-const [reductions, windows, writing, submission, encrypted] = [...appendix.matchAll(/```json\n([\s\S]*?)```/g)].map(match => JSON.parse(match[1]));
+// Appendix A, pinned by tools/protocol-vectors.mjs.
+const { reductions, windows, writing, submission } = vectors.publish;
 
 // The example names everything by uuid. This CMS also keeps the ids of its drafts in
 // a snapshot, and here they are ids that the database has given to other rows.
@@ -38,9 +36,9 @@ function byUuid(tables: Tables): Tables {
   const target = (table: string, id: unknown) => id === null ? null : tables[table].find((row) => row.id === id)?.uuid ?? 'nothing';
   return Object.fromEntries(Object.entries(tables).map(([table, rows]) => [table, rows.map(({ id, ...row }) => ({
     ...row,
-    ...('page_id' in row && { page_id: target('pages', row.page_id) }),
+    ...('page_id' in row && { page_id: target('pages', row.parent_id) }),
     ...('tag_id' in row && { tag_id: target('tags', row.tag_id) }),
-    ...('parent_tag' in row && { parent_tag: target('tags', row.parent_tag) }),
+    ...('parent_id' in row && { parent_id: target(table, row.parent_id) }),
   }))]));
 }
 
@@ -55,10 +53,10 @@ beforeEach(clear);
 afterEach(clear);
 
 describe('CMS publish protocol test vectors', () => {
-  it.each(reductions as Array<{ case: string; lect: object; publishLect?: object; sensitiveFields?: object; result: object }>)(
-    'reduces a lect: $case', ({ lect, publishLect, sensitiveFields, result }) => {
+  it.each(reductions as Array<{ case: string; lect: object; publishLect?: object; sensitiveFields?: object; approved?: string[]; result: object }>)(
+    'reduces a lect: $case', ({ lect, publishLect, sensitiveFields, approved, result }) => {
       const labels = new LectFieldCrypto(env as unknown as Env, parseSensitiveFields(sensitiveFields && { sample: sensitiveFields }));
-      const reduced = labels.projectForPublish('sample', projectLect(JSON.stringify(lect), publishLect));
+      const reduced = labels.projectForPublish('sample', projectLect(JSON.stringify(lect), publishLect), approved);
       expect(JSON.parse(reduced!)).toEqual(result);
     });
 
@@ -92,7 +90,7 @@ describe('CMS publish protocol test vectors', () => {
   it('imports a submission', async () => {
     const { row, draft } = submission;
     // The guest page has another id in each database.
-    for (const [db, id] of [[env.DB, 1201], [env.PUBLISHED_DB!, row.page_id]] as const) {
+    for (const [db, id] of [[env.DB, 1201], [env.PUBLISHED_DB!, row.parent_id]] as const) {
       await db.prepare("INSERT INTO pages (id, uuid, name, slug, page_type) VALUES (?, ?, 'Spring Gala', 'spring-gala', 'event')").bind(id, row.parent_uuid).run();
     }
     await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('submissions.types', ?)").bind(JSON.stringify([row.page_type])).run();
@@ -106,7 +104,7 @@ describe('CMS publish protocol test vectors', () => {
     expect(stored).toEqual({ ...source, ...draft, page_id: 1201 });
   });
 
-  it('opens encrypted values', async () => {
+  it('opens legacy encrypted values independently of the current appendix', async () => {
     const wrapping = await publishWrappingKey(base64urlDecode(encrypted.publish_key));
     const key = await crypto.subtle.unwrapKey('raw', base64urlDecode(encrypted.wrapped_dek), wrapping, 'AES-KW', { name: 'AES-GCM' }, false, ['decrypt']);
     const keys = { version: async () => key } as unknown as PageKeys;
