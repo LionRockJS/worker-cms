@@ -142,8 +142,8 @@ searched, so label it if that matters. `GET /content-meta` lists the labels as
 Plugins are sent `***` for names, emails and phones. A plugin that needs the real
 values, for example to send email, can ask for them per page type:
 
-- Declare `"capabilities": ["reveal:guest"]` and approve **See real names and contact
-  details** under **Plugins → Page types**. Owning the type is not enough.
+- Declare `"capabilities": ["reveal:guest"]` and approve **See personal data (PII and
+  SPI)** under **Plugins → Page types**. Owning the type is not enough.
 - A plugin that works on any page type can declare `reveal:*`. Each type is then listed
   for its own approval; there is no approval for all of them.
 - Forward the acting-user token on calls for a signed-in user. The values stay
