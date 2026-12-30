@@ -30,7 +30,21 @@ Plugins are sent `***` for contact values. An unattended job sees the real ones 
 
 Pages outside the grant are still returned, with `***`. Fields classed `spi` or `phi` are never shown to a job, and neither are values in the answer to a write. Use one grant per destination. The audit log records each disclosure under `plugin:<id>:job:<job>`. A job that needs no real values reads without the service token.
 
-## Issue and install
+## Allow a job from the CMS
+
+If the plugin lists its jobs in `serviceJobs`, open **Plugins → Edit → Service access** and press **Allow**. The CMS makes the token, stores its digest and the scope you saw, and sends the token to the plugin. There is nothing to copy or restart. Grants last 90 days, and the CMS renews them by itself until you revoke them. **Renew** does the same at once. Either way the old token stays valid for ten minutes. **Revoke** ends every token issued here for the job at once.
+
+- Allowing a job needs `plugin:manage`, and also `pii:reveal` if the job reads real contact details. The `reveal:<type>` approvals under Page types are still separate.
+- With independent approval on, another administrator must approve the job. A renewal with the same scope does not wait.
+- Automatic renewal starts 30 days before expiry, in the CMS's scheduled work, one job per run. If the plugin does not confirm the new token, the old one keeps working and the CMS tries again a day later. The page says when a renewal is unconfirmed, or when 14 days or less are left.
+- Only an unchanged grant is renewed. The audit log shows `plugin.service_job.renew` by `system:service-renewal`. A disabled plugin's jobs are not renewed. Without scheduled work (`CRON_SECONDS=0` when self-hosted), renew by hand.
+- If a new plugin version asks for different access, the page says so and the job keeps its earlier scope until you allow it again.
+- The grant belongs to this CMS's origin and the plugin's URL. Changing either stops the job until you allow it again.
+- Grants in `PLUGIN_SERVICE_GRANTS` keep working and show as "set on the server". Once a job is allowed here, remove its old entry from the secret: **Revoke** does not touch it.
+
+Use the steps below for a plugin without `serviceJobs`, or for a job limited to single pages.
+
+## Issue and install by hand
 
 1. Declare `"requiresSecurity": ["scoped-service-identity"]` in the public manifest, preserving existing requirements. Check the tenant origin and the durable registration UUID in `plugins.uuid`. A replacement registration needs fresh approval.
 2. Prepare a private JSON policy outside the checkout. Replace the example values and choose a short expiry in future Unix **seconds**.

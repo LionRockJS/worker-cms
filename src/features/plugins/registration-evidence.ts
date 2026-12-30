@@ -1,7 +1,10 @@
 import { json,fingerprint,snapshot,guard,resultGuard,type Row } from '../../core/db/bounded-mutation';
-import { beginAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
-import type { MutationPlan, PlannedWrite } from '../../core/compliance/evidence/audited-mutation/contracts';
+import { beginAuditedMutation,beginSystemAuditedMutation } from '../../core/compliance/evidence/audited-mutation/runner';
+import type { MutationPlan, PlannedWrite, Snapshots, SnapshotSpec } from '../../core/compliance/evidence/audited-mutation/contracts';
 import type { AppContext } from '../../core/http/context';
+import type { AuditActor } from '../../core/compliance/audit/types';
+import type { Env } from '../../types';
+import { resolveDataClasses } from '../../core/compliance/classification/resolve';
 import { classFor, strongestClass, type ContainerKind } from '../../core/compliance/classification/model';
 import { classificationPolicyGuard } from '../../core/compliance/classification/guards';
 import { captureMutationAuthority } from '../../core/compliance/evidence/mutation-authority';
@@ -50,18 +53,23 @@ export async function capturePluginMutationContext(c:AppContext){
   return {plugins,identities,policy,dataClass,admission,finish,run};
 }
 /** NULL timestamps in an expected row: set by this transaction (see resultGuard). */
+/** A function: this module can load before evidence-common (import cycle through registry.ts). */
+function registrySource(){
+  const snapshot={
+    plugins:{table:'plugins',fields:REGISTRY,where:'1',args:[],read:{action:'plugin.registration-read',kind:'table',key:'plugins',targetType:'plugin',id:r=>String(r.id)}},
+    identities:{table:'plugin_identity_approvals',fields:IDENTITY,where:'1',args:[],read:{action:'plugin.registration-identity-read',kind:'table',key:'plugin_identity_approvals',targetType:'plugin_identity',id:r=>String(r.plugin_row_id)}},
+  } satisfies Record<string,SnapshotSpec>;
+  return {snapshot,classify:(rows:Snapshots<typeof snapshot>)=>[['table','plugins'],['table','plugin_identity_approvals'],...rows.identities.map(pin=>['plugin',String(pin.manifest_id)])] as Array<[ContainerKind,string]>};
+}
 /** The local plugin registry and identity pins, as every host plugin-management
  *  change on the runner starts: `plugin:manage`, classified by each pinned plugin. */
 export function beginPluginRegistryMutation(c:AppContext,unavailable:()=>Error,passthrough?:(error:unknown)=>boolean){
-  return beginAuditedMutation(c,{
-    permission:'plugin:manage',
-    classify:rows=>[['table','plugins'],['table','plugin_identity_approvals'],...rows.identities.map(pin=>['plugin',String(pin.manifest_id)] as [ContainerKind,string])],
-    snapshot:{
-      plugins:{table:'plugins',fields:REGISTRY,where:'1',args:[],read:{action:'plugin.registration-read',kind:'table',key:'plugins',targetType:'plugin',id:r=>String(r.id)}},
-      identities:{table:'plugin_identity_approvals',fields:IDENTITY,where:'1',args:[],read:{action:'plugin.registration-identity-read',kind:'table',key:'plugin_identity_approvals',targetType:'plugin_identity',id:r=>String(r.plugin_row_id)}},
-    },
-    unavailable,passthrough,
-  });
+  return beginAuditedMutation(c,{permission:'plugin:manage',...registrySource(),unavailable,passthrough});
+}
+/** The same for scheduled work, which has no user. */
+export async function beginSystemPluginRegistryMutation(env:Env,actor:AuditActor){
+  const policy=await resolveDataClasses(env,true);if(!policy.ok)throw new Error('Plugin registry classification unavailable');
+  return beginSystemAuditedMutation(env,registrySource(),{actor,policy,check:()=>[]});
 }
 async function prepare(c:AppContext){
   const mutation=await beginPluginRegistryMutation(c,()=>new PluginRegistrationUnavailableError(),error=>error instanceof PluginRegistrationConflictError);

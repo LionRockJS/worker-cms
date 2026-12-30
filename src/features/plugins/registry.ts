@@ -29,6 +29,7 @@ import { listEnabledPlugins, getPlugin } from './store';
 import { listIdentityApprovals } from './identity';
 import { claimAutomaticPluginIdentity } from './automatic-identity-evidence';
 import { regulatedWritesBlocked } from '../../core/compliance/regulated/writes';
+import { validServiceJobs } from './service-jobs';
 import { parseSensitiveFields } from '../../core/compliance/field-crypto/sensitive-fields';
 
 /** Reserved prefix every plugin Worker serves its CMS-facing endpoints under. */
@@ -266,6 +267,10 @@ function isPluginManifest(value: unknown): value is PluginManifest {
       || RESERVED_TENANT_VARS.has(name)
     ))) return false;
   }
+
+  if (value.serviceJobs !== undefined && (!Array.isArray(required) || !required.includes('scoped-service-identity')
+    || !validServiceJobs(value.serviceJobs, name => TENANT_VAR_NAME.test(name) && !RESERVED_TENANT_VARS.has(name)
+      && ![value.tenantVars, value.tenant_vars].some(vars => Array.isArray(vars) && vars.includes(name))))) return false;
 
   const arrayFields = [
     'hooks', 'autoPublishTypes', 'nav', 'fieldTypes', 'editViews', 'newViews',

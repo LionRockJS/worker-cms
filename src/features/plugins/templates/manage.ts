@@ -1,3 +1,4 @@
+import type { ServiceJobView } from '../service-jobs';
 import type { LabelChange } from '../type-rules';
 import { localViewsEnvExample, localViewsNginxExample, type PluginViewSource } from '../local-views';
 import { adminLayout } from '../../../core/render/admin-layout';
@@ -115,6 +116,13 @@ function pluginFormFlashKey(flash: string | undefined): string {
     'identity-unreachable': 'plugins.identity.unreachable_flash',
     'identity-ok': 'plugins.identity.already_ok',
     proposed: 'plugins.proposals.proposed_flash',
+    'service-approved': 'plugins.service.approved_flash',
+    'service-renewed': 'plugins.service.renewed_flash',
+    'service-revoked': 'plugins.service.revoked_flash',
+    'service-fetch-failed': 'plugins.service.failed_flash',
+    'service-unreachable': 'plugins.form.connect_unreachable',
+    'service-invalid': 'plugins.service.invalid_flash',
+    'service-denied': 'plugins.service.denied_flash',
   };
   // Every rotate-then-connect failure carries the same advice: the secret DID
   // rotate, the plugin just did not take it.
@@ -143,6 +151,7 @@ export async function pluginFormPage(views: Fetcher, opts: BaseTemplateProps & {
   tenantConfigAvailable?: boolean;
   tenantConfigPending?: boolean;
   tenantConfigAction?: string;
+  serviceJobs?: ServiceJobView[];
   autoTenant?: boolean;
   flash?: string;
   error?: string;
@@ -167,6 +176,7 @@ export async function pluginFormPage(views: Fetcher, opts: BaseTemplateProps & {
     tenantConfigAvailable,
     tenantConfigPending,
     tenantConfigAction,
+    serviceJobs,
     autoTenant,
     flash,
     error,
@@ -174,7 +184,7 @@ export async function pluginFormPage(views: Fetcher, opts: BaseTemplateProps & {
   const heading = isNew ? 'Register Plugin' : 'Edit Plugin';
   const flashMessageKey = pluginFormFlashKey(flash);
   // A failed enrollment is a warning, not the usual informational flash.
-  const flashIsError = !!flash && /-(unreachable|rejected|not-supported|no-secret|no-canonical-origin|claimed)$/.test(flash);
+  const flashIsError = !!flash && /-(unreachable|rejected|not-supported|no-secret|no-canonical-origin|claimed|fetch-failed|invalid|denied)$/.test(flash);
 
   const body = await renderView(views, '/templates/plugin-form.json', {
     headingKey: isNew ? 'plugins.form.register_title' : 'plugins.form.edit_title',
@@ -210,6 +220,14 @@ export async function pluginFormPage(views: Fetcher, opts: BaseTemplateProps & {
     tenantConfigAvailable: !!tenantConfigAvailable,
     tenantConfigPending: !!tenantConfigPending,
     tenantConfigAction: tenantConfigAction ?? '',
+    hasServiceJobs: !!serviceJobs?.length,
+    serviceJobs: (serviceJobs ?? []).map((job) => ({
+      ...job,
+      statusKey: `plugins.service.status_${job.status}`,
+      warns: ['expiring', 'expired', 'unconfirmed', 'changed', 'missing', 'removed'].includes(job.status),
+      actionKeys: job.actions.map((action) => `plugins.service.action_${action.replace('-', '_')}`),
+    })),
+    serviceJobsAction: `/admin/plugins-manage/${id}/service-jobs`,
     usesSharedSecret: !secret,
     rotateSecretAction: isNew ? '' : `/admin/plugins-manage/${id}/rotate-secret`,
     autoTenant: !isNew && !!autoTenant,

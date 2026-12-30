@@ -67,6 +67,7 @@ import {
 } from '../templates/manage';
 import { requireAdminFormToken } from '../../../core/http/admin-form-token';
 import { pendingLabelChanges } from '../type-rules';
+import { serviceJobViews } from '../service-jobs';
 import { pluginTrustLevel, type PluginManifest, type PluginPageTypeApproval, type ResolvedPlugin } from '../types';
 
 export const pluginsManageRoutes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -328,10 +329,12 @@ pluginsManageRoutes.get('/plugins-manage/:id/edit', async (c) => {
   const { row: plugin, resolved } = found;
   const tenantId = pluginTenantId(c.env);
   const tenantVarNames = manifestTenantVars(resolved?.manifest);
+  const tokenNames = (resolved?.manifest.serviceJobs ?? []).map((job) => job.token);
   const flash = c.req.query('flash');
   let tenantConfig: TenantConfigRead;
-  try { tenantConfig = await readPluginTenantConfig(c, resolved, tenantId, tenantVarNames); }
+  try { tenantConfig = await readPluginTenantConfig(c, resolved, tenantId, [...tenantVarNames, ...tokenNames]); }
   catch { return auditUnavailable(c); }
+  const serviceJobs = await serviceJobViews(c, plugin, resolved, tenantConfig.available ? tenantConfig.configured : null);
   const identity = (await pluginIdentityStates(c.env)).find((state) => state.rowId === id);
   return renderPage(c, pluginFormPage, {
     isNew: false,
@@ -353,6 +356,7 @@ pluginsManageRoutes.get('/plugins-manage/:id/edit', async (c) => {
     tenantConfigAvailable: tenantConfig.available,
     tenantConfigPending: !!tenantConfig.retryable && (flash === 'connect-ok' || flash === 'rotate-connect-ok'),
     tenantConfigAction: `/admin/plugins-manage/${plugin.id}/tenant-config`,
+    serviceJobs,
     // Connect is offered only when the plugin says it accepts enrollment AND
     // we have a canonical origin for it to verify us against.
     autoTenant: !!resolved && manifestAllowsAutoTenant(resolved.manifest) && !!tenantId,
@@ -426,6 +430,21 @@ pluginsManageRoutes.post('/plugins-manage/:id/tenant-config', async (c) => {
     return c.redirect(`/admin/plugins-manage/${id}/edit?flash=tenant-config-failed`);
   }
 });
+
+/** Allow, renew or revoke an unattended job (service-jobs.ts). */
+function serviceJobHandler(action: 'approve' | 'renew' | 'revoke') {
+  return async (c: AppContext) => {
+    const id = Number(c.req.param('id'));
+    const key = str((await c.req.formData()).get(action === 'revoke' ? 'job' : 'key'));
+    const result = await mutatePluginApproval(c, { id, action: `plugin.service_job.${action}`, key });
+    if (result === 'missing') return c.notFound();
+    const flash = result === 'proposed' ? result : `service-${result === 'approved' && action === 'renew' ? 'renewed' : result}`;
+    return c.redirect(`/admin/plugins-manage/${id}/edit?flash=${flash}#service-access`);
+  };
+}
+pluginsManageRoutes.post('/plugins-manage/:id/service-jobs/approve', serviceJobHandler('approve'));
+pluginsManageRoutes.post('/plugins-manage/:id/service-jobs/renew', serviceJobHandler('renew'));
+pluginsManageRoutes.post('/plugins-manage/:id/service-jobs/revoke', serviceJobHandler('revoke'));
 
 /** Maps an enrollment outcome onto the flash code the edit page renders. */
 function enrollFlash(prefix: string, result: { ok: boolean; code: string }): string {

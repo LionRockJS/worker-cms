@@ -263,6 +263,22 @@ export interface PluginManifest {
   tenantVars?: string[];
   /** Snake-case alias for manifests that expose tenant_vars. */
   tenant_vars?: string[];
+  /** Unattended jobs an administrator can allow on the plugin's Edit screen (see service-jobs.ts). */
+  serviceJobs?: PluginServiceJob[];
+}
+
+/** One unattended job and all it may do, over every page of its types. */
+export interface PluginServiceJob {
+  job: string;
+  label: string;
+  /** The plugin setting that receives the token. */
+  token: string;
+  actions: string[];
+  types?: string[];
+  prefixes?: string[];
+  /** Types whose real names and contact details it reads, and who receives them. */
+  reveal?: string[];
+  destination?: string;
 }
 
 /** How a declared plugin limit counts existing pages. */

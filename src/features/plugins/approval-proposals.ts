@@ -3,7 +3,7 @@
 //
 // With REGULATED_MODE=true or INDEPENDENT_APPROVAL_REQUIRED=true, a grant
 // (identity, scripts and assets, file prefixes, page-type access, capabilities,
-// weaker privacy labels)
+// weaker privacy labels, unattended jobs)
 // is recorded as a proposal instead of being applied. Another administrator
 // approves it; the proposer cannot. Approval is refused as stale when the
 // plugin's registration changed after the proposal, and the grant is then
@@ -22,6 +22,7 @@ import type { PluginApprovalChange } from './approval-evidence';
 export const GRANT_ACTIONS: ReadonlySet<string> = new Set([
   'plugin.identity.approve', 'plugin.asset.approve', 'plugin.asset.approve_all', 'plugin.file_prefix.approve',
   'plugin.page_type.approve', 'plugin.page_type.approve_all', 'plugin.capability.approve', 'plugin.labels.approve',
+  'plugin.service_job.approve',
 ]);
 
 export function independentApprovalRequired(env: Env): boolean {

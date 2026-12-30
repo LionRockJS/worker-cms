@@ -18,11 +18,12 @@ import { inspectPluginManifest,PLUGIN_ORIGIN } from './registry';
 import { REGISTRY,IDENTITY } from './evidence-common';
 import { capturePluginMutationContext,APPROVAL_TABLES,STATE_TABLE,invalidate } from './registration-evidence';
 import { approveLabelChange } from './type-rules';
+import { issueServiceGrant,revokeServiceGrants } from './service-jobs';
 import { GRANT_ACTIONS,independentApprovalRequired,proposeGrant } from './approval-proposals';
 
-type Action='plugin.capability.approve'|'plugin.capability.revoke'|'plugin.identity.approve'|'plugin.asset.approve'|'plugin.asset.approve_all'|'plugin.asset.revoke'|'plugin.file_prefix.approve'|'plugin.file_prefix.revoke'|'plugin.page_type.approve'|'plugin.page_type.revoke'|'plugin.page_type.approve_all'|'plugin.labels.approve';
+type Action='plugin.capability.approve'|'plugin.capability.revoke'|'plugin.identity.approve'|'plugin.asset.approve'|'plugin.asset.approve_all'|'plugin.asset.revoke'|'plugin.file_prefix.approve'|'plugin.file_prefix.revoke'|'plugin.page_type.approve'|'plugin.page_type.revoke'|'plugin.page_type.approve_all'|'plugin.labels.approve'|'plugin.service_job.approve'|'plugin.service_job.renew'|'plugin.service_job.revoke';
 export interface PluginApprovalChange {id:number;action:Action;key?:string;access?:string}
-type Result='proposed'|'missing'|'unreachable'|'identity-ok'|'identity-claimed'|'identity-approved'|'invalid'|'fetch-failed'|'conflict'|'approved'|'revoked'|'approved-all';
+type Result='proposed'|'missing'|'unreachable'|'identity-ok'|'identity-claimed'|'identity-approved'|'invalid'|'denied'|'fetch-failed'|'conflict'|'approved'|'revoked'|'approved-all';
 interface Plan {table:string;fields:string[];keys:string[];before:Row[];after:Row[];where:string;args:string[]}
 export class PluginApprovalUnavailableError extends Error {constructor(){super('Plugin approval change unavailable');}}
 class PolicyRefusal extends Error {constructor(readonly result:Result,readonly reason:PermissionDenialReason){super(reason);}}
@@ -37,9 +38,12 @@ export async function mutatePluginApproval(c:AppContext,change:PluginApprovalCha
     assertRegulatedWritesAllowed(c.env);
     try {return await proposeGrant(c,change);}catch{throw new PluginApprovalUnavailableError();}
   }
-  const containment=['plugin.capability.revoke','plugin.asset.revoke','plugin.file_prefix.revoke','plugin.page_type.revoke'].includes(change.action);
+  const containment=['plugin.capability.revoke','plugin.asset.revoke','plugin.file_prefix.revoke','plugin.page_type.revoke','plugin.service_job.revoke'].includes(change.action);
   if(!containment)assertRegulatedWritesAllowed(c.env);
-  try {const result=change.action==='plugin.labels.approve'?await approveLabelChange(c,change.id,change.key??''):await mutate(c,change);invalidate();return result;}catch(error){
+  try {const result=change.action==='plugin.labels.approve'?await approveLabelChange(c,change.id,change.key??'')
+    :change.action==='plugin.service_job.revoke'?await revokeServiceGrants(c,change.id,change.key??'')
+    :change.action==='plugin.service_job.approve'||change.action==='plugin.service_job.renew'?await issueServiceGrant(c,change.id,change.key??'',change.action==='plugin.service_job.renew')
+    :await mutate(c,change);invalidate();return result;}catch(error){
     invalidate();
     if(error instanceof PolicyRefusal){await recordPolicyDenial(c,error.reason);return error.result;}
     await recordAuditOutage(c.env,'health',[],contextActor(c),undefined,{captureIncomplete:true});throw new PluginApprovalUnavailableError();

@@ -8,6 +8,7 @@ import { limitScopeTypes } from './limits';
 import { listPlugins } from './store';
 import { pluginConfigTransferSection } from './config-transfer';
 import { runPointerSweep } from './pointer-sweep';
+import { renewServiceGrants } from './service-jobs';
 import type { PluginCreditDef, ResolvedPlugin } from './types';
 
 interface CreditContributorPayload {
@@ -24,12 +25,15 @@ export const pluginsServices: FeatureServiceEntry = {
 
   async scheduled(env) {
     // A failure here must not hold up the other features; it is retried next tick.
-    try {
-      return await runPointerSweep(env);
-    } catch (error) {
-      console.error('pointer sweep failed', error);
-      return null;
+    const lines: Array<string | null> = [];
+    for (const [name, work] of [['service token renewal', renewServiceGrants], ['pointer sweep', runPointerSweep]] as const) {
+      try {
+        lines.push(await work(env));
+      } catch (error) {
+        console.error(`${name} failed`, error);
+      }
     }
+    return lines.filter(Boolean).join('; ') || null;
   },
 
   async call(operation, env, input): Promise<unknown> {

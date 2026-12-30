@@ -7,6 +7,8 @@ import type { Permission } from '../../types';
 import { abortIf } from '../../core/db/transaction-guard';
 import type { PluginAuth } from './api/types';
 import { pluginTenantId } from './proxy';
+import { recordMetadataReads } from '../../core/compliance/audit/access-log';
+import { storedServiceGrant } from './service-jobs';
 import { approvedCapabilities, capabilityRequested, PERMIT_APPROVED_READS, PERMIT_OWN_PAGES } from './capabilities';
 import { pluginPermissions } from './types';
 
@@ -31,6 +33,8 @@ interface Grant {
   /** Types whose ordinary personal data a `page-read` may return, and to whom it goes. */
   reveal?: string[];
   destination?: string;
+  /** Row id of a grant allowed on the Edit Plugin screen. */
+  stored?: number;
 }
 
 const authorized = new WeakMap<AppContext, { grant: Grant; action: Action }>();
@@ -38,6 +42,13 @@ const userChecks = new WeakMap<AppContext, () => D1PreparedStatement[]>();
 // What `permit:own-pages` may stand in for. Publication, tags and holds never.
 const PERMITTED = new Set<Permission>(['content:read', 'content:write', 'content:delete', 'media:upload']);
 const permits = new WeakMap<AppContext, { own: Set<string>; approvedReads: boolean }>();
+/** Grants in the deployment secret, for display. Authorization reads the secret itself. */
+export function configuredGrants(env: AppContext['env']): Grant[] {
+  try {
+    const grants: unknown = JSON.parse(env.PLUGIN_SERVICE_GRANTS ?? '[]');
+    return Array.isArray(grants) ? grants.filter(item => item && typeof item === 'object') : [];
+  } catch { return []; }
+}
 export const serviceGrant = (c: AppContext) => authorized.get(c)?.grant;
 export const serviceDenied = (c: AppContext) => c.json({ error: 'forbidden_service_action' }, 403);
 
@@ -80,6 +91,14 @@ export async function authorizeService(c: AppContext, plugin: PluginAuth['plugin
   try { grants = JSON.parse(c.env.PLUGIN_SERVICE_GRANTS ?? '[]'); } catch { return invalid(); }
   if (!Array.isArray(grants)) return invalid();
   const matches = grants.filter(item => item?.sha256 === hash);
+  if (!matches.length) {
+    const saved = await storedServiceGrant(c.env, plugin.registration.id, hash);
+    if (saved && saved.url === plugin.binding) {
+      recordMetadataReads('plugin.service-grant-read', 'plugin_service_grants', [saved.id]);
+      matches.push({ ...JSON.parse(saved.policy), sha256: hash, tenant: saved.tenant, registration: plugin.registration.uuid,
+        plugin: saved.plugin_id, job: saved.job, expires: saved.expires, stored: saved.id });
+    }
+  }
   const grant = matches[0] as Grant | undefined;
   if (matches.length !== 1 || !grant || (grant.revoked !== undefined && grant.revoked !== false)
     || !grant.tenant || grant.tenant !== pluginTenantId(c.env) || grant.registration !== plugin.registration.uuid
@@ -105,6 +124,7 @@ export async function authorizeService(c: AppContext, plugin: PluginAuth['plugin
 
 export function serviceGuards(c: AppContext) {
   const grant = serviceGrant(c);
+  if (grant?.stored) return [abortIf(c.env, 'NOT EXISTS(SELECT 1 FROM plugin_service_grants WHERE id=? AND expires>unixepoch())', [grant.stored])];
   return grant ? [abortIf(c.env, 'unixepoch()>=?', [grant.expires])] : userChecks.get(c)?.() ?? [];
 }
 
