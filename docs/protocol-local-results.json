@@ -1,9 +1,9 @@
 {
   "version": 1,
   "draftRevision": 1,
-  "protocolRevision": "dbc1b705b265b82bb6be5623801a045c13c7a4e6",
+  "protocolRevision": "7efb7943bf247766bd6b20f1be5c8d28161535b1",
   "implementation": "worker-cms",
-  "build": "94f7624fe0a24fe0d0b5920cdee95dd169ee7d10 with local migration changes",
+  "build": "51ff5594c6fccc6991606adc2452c0d04b173dec with local conformance tests",
   "configuration": "Local isolated workerd, synthetic data, default proof enforcement for protected actions. Legacy compatibility fixtures excluded from claims.",
   "roles": [
     "cms",
@@ -30,7 +30,8 @@
   ],
   "peers": {
     "cms-plugin": "dd2bcb79c75485f2767183471aafadec6d27dc89",
-    "cms-plugin-publish-webhook": "99c5efd13ed13974794055eedd2fa6178ff4bbf1"
+    "cms-plugin-publish-webhook": "99c5efd13ed13974794055eedd2fa6178ff4bbf1",
+    "cms-plugin-enterprise-form": "01724e34d276229e41a4a4b483c57e0250d87953 with local link response changes"
   },
   "vectors": [
     "Core Appendix A",
@@ -40,10 +41,11 @@
   "scope": "Selected migration checks only. Results describe the local fixtures. Cases without a full scenario review are marked not-run even when individual assertions ran in the general suites. No independent peer or production claim.",
   "verification": {
     "node": 127,
-    "worker": 4813,
+    "worker": 4836,
     "siblingSuites": 22,
-    "siblingTests": 2722,
-    "interopIncludingParent": 10
+    "siblingTests": 2789,
+    "interopIncludingParent": 10,
+    "focusedHostRerun": 122
   },
   "results": [
     {
@@ -83,8 +85,10 @@
     },
     {
       "id": "C08",
-      "status": "not-run",
-      "reason": "No separate review of all required core configurations for this case."
+      "status": "pass",
+      "evidence": [
+        "test/cms-api.test.ts"
+      ]
     },
     {
       "id": "C09",
@@ -253,8 +257,10 @@
     },
     {
       "id": "H30",
-      "status": "not-run",
-      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+      "status": "pass",
+      "evidence": [
+        "test/plugin-approval-proposals.test.ts"
+      ]
     },
     {
       "id": "H31",
@@ -362,8 +368,10 @@
     },
     {
       "id": "H50",
-      "status": "not-run",
-      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+      "status": "pass",
+      "evidence": [
+        "test/cms-api.test.ts"
+      ]
     },
     {
       "id": "H51",
@@ -377,8 +385,10 @@
     },
     {
       "id": "H53",
-      "status": "not-run",
-      "reason": "The host and plugin assertions for this case were not separately verified as a complete scenario."
+      "status": "pass",
+      "evidence": [
+        "test/cms-api.test.ts"
+      ]
     },
     {
       "id": "H54",
@@ -440,6 +450,24 @@
       "evidence": [
         "test/plugin-service-grant.test.ts"
       ]
+    },
+    {
+      "id": "H66",
+      "status": "not-run",
+      "reason": "Signature, expiry, purpose, page substitution and privacy headers checked separately. A combined host and plugin run with two pages, SPI, withdrawal, audit evidence and grant revocation remains outstanding.",
+      "evidence": [
+        "../cms-plugin-enterprise-form/test/job-token.test.ts",
+        "../cms-plugin-enterprise-form/test/index.test.ts"
+      ]
+    },
+    {
+      "id": "H67",
+      "status": "pass",
+      "evidence": [
+        "test/plugin-service-jobs.test.ts",
+        "../cms-plugin-enterprise-form/test/job-token.test.ts"
+      ],
+      "scope": "Local host and plugin fixtures tested separately. Database expiry advanced to model the end of the overlap. No live deployment claim."
     },
     {
       "id": "H18",

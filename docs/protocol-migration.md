@@ -17,7 +17,7 @@ This is a partial migration. The draft identifier in discovery names the revisio
 
 ## Review of remaining gaps
 
-- [Service grants](plugin-service-grants.md) cover the unattended jobs listed there. Check-in, Ticket and Events require new tenant credentials. Public links in Procurement and Enterprise Form use masked page reads. Test each grant and the user roles against staging before enabling a job.
+- [Service grants](plugin-service-grants.md) cover the unattended jobs listed there. Check-in, Ticket and Events require new tenant credentials. Procurement uses masked reads for public links. Enterprise Form may reveal ordinary contact details through a verified link under a separate job grant. Test each grant and the user roles against staging before enabling a job.
 - Protected actions require proof by default. Only an explicit `PLUGIN_ACTING_USER_STRICT = "false"` allows a temporary exception for legacy registrations without a grant or requirement. This exception does not meet H07 and H28.
 - The host rejects `pageName` declarations with or without `personal-page-names` (H37). Do not enable that control until random slug provenance, search and masking, import, historical cleanup and publication are verified (H31, P25, P26).
 - Apply [published migration 0006](../migrations/published/0006_parent_id.sql) to the published database after 0005. Both legacy parent columns remain writable. Republish affected pages under their current restrictions, reconcile every target and confirm `SELECT count(*) FROM published_page_keys` returns zero. Publication no longer distributes encrypted fields or keys. Review older copies separately, especially if a declaration has been removed.
@@ -33,6 +33,10 @@ This is a partial migration. The draft identifier in discovery names the revisio
 - Migration 0034 adds per-recipient publication records, a withdrawal queue and built-in store leases. Trash reserves removals in its D1 transaction. Cron claims up to 20 due rows with exponential backoff capped at one hour. A successful plugin response requires revision support. D1 verifies removal in its batch. R2 checks both the object and the index. The admin publication-operations response includes pending counts and retries by destination.
 - Migration 0036 restores former recipients from the operation journal. The journal is pruned, so older deliveries need checking by hand. A restored row names a plugin, not its address: if the plugin has been registered again since, the new registration gets the removal, and the old address needs checking too. A 15-minute built-in store lease limits overlapping writes but cannot fence a writer that outlives its lease. Review external writers, tenant binding changes, permanent refusals and manual recovery before relying on the guarantee.
 
+## Service job checks
+
+Apply `0037_enable_plugins_service_grants.sql` before using the job controls on the plugin edit screen. Enterprise Form declares three jobs. The H67 fixtures cover approval, renewal, lost acknowledgments, automatic renewal, expiry and offline revocation. The host and plugin ran separately. H66 still needs a combined signed-link test with a second page, SPI, link withdrawal, grant revocation and disclosure audit records.
+
 ## Rollout order
 
 1. Inventory every registration for explicit trust and required controls. Form now requests trusted UI. The host still requires separate operator approval. Upgrade Events, Wedding Planner and the credits decorator before enforcing mandatory charge IDs. For a retried business operation, persist and pass one stable chargeId. The generated default covers a single invocation.
@@ -45,7 +49,7 @@ This is a partial migration. The draft identifier in discovery names the revisio
 
 ## Verification
 
-The [local results](protocol-local-results.json) distinguish reviewed migration cases from general test counts. The report covers the local working tree based on `94f7624`. It records failures for H31, P25 and P26 because the host cannot activate personal name labels. Cases without separate scenario verification remain unclaimed.
+The [local results](protocol-local-results.json) distinguish reviewed migration cases from general test counts. The report covers the local working tree based on `51ff559`. It records failures for H31, P25 and P26 because the host cannot activate personal name labels. Cases without separate scenario verification remain unclaimed.
 
 Run `npm run type-check` and `npm test` in the host. Run `npm run typecheck` and `npm test` in each changed sibling project. The host tests use isolated synthetic data. No live registrations or published stores are required.
 

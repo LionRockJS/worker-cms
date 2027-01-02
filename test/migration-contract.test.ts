@@ -36,7 +36,7 @@ describe('flattened migration contract', () => {
       '0016_external_operations.sql', '0017_plugin_approval_proposals.sql', '0018_security_reports.sql', '0019_login_accounts.sql',
       '0020_session_pin_verification.sql',
       '0022_family_page_policy.sql', '0023_pending_users.sql', '0024_plugin_type_rules.sql', '0025_parent_uuid.sql',
-      '0027_data_class_levels.sql', '0032_parent_loops.sql',
+      '0027_data_class_levels.sql', '0032_parent_loops.sql', '0038_page_tags_indexes.sql',
     ]);
     expect(names[0]).toBe('0001_initial_schema.sql');
     // The published database has no feature switches, so an additive file there
@@ -69,6 +69,7 @@ describe('flattened migration contract', () => {
       'used_form_tokens', 'tags_new', 'admin_jobs_new',
     ]));
     expect(await objectNames(env.DB, 'index')).toEqual(expect.arrayContaining([
+      'idx_page_tags_page_id', 'idx_page_tags_tag_id',
       'idx_pages_pointer_contact', 'idx_pages_pointer_edm',
       'idx_pages_pointer_event', 'idx_pages_pointer_mail_list',
       'idx_sessions_previous_refresh', 'idx_tags_taxonomy_slug_weight_name',

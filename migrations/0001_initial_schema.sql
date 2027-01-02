@@ -364,6 +364,8 @@ CREATE INDEX IF NOT EXISTS idx_pages_page_type_name ON pages(page_type, name);
 CREATE INDEX IF NOT EXISTS idx_pages_page_type_slug ON pages(page_type, slug);
 CREATE INDEX IF NOT EXISTS idx_pages_slug ON pages(slug);
 CREATE INDEX IF NOT EXISTS idx_page_versions_page_id_created_at ON page_versions(page_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_page_tags_page_id ON page_tags(page_id);
+CREATE INDEX IF NOT EXISTS idx_page_tags_tag_id ON page_tags(tag_id);
 CREATE INDEX IF NOT EXISTS idx_tags_taxonomy_slug_weight_name ON tags(taxonomy_slug, weight, name);
 CREATE INDEX IF NOT EXISTS idx_tags_parent_tag ON tags(parent_tag);
 CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log (created_at);

@@ -17,7 +17,7 @@ const LINKS = { job: 'links', label: 'Approval links', token: 'SERVICE_TOKEN_LIN
   reveal: ['sj_form'], destination: 'The holder of a signed link' };
 let manifest: Record<string, unknown>;
 let stored: Record<string, string>;
-let answer: 'ok' | 'refuse' | 'lost';
+let answer: 'ok' | 'refuse' | 'lost' | 'offline';
 let ip = 0;
 
 beforeEach(async () => {
@@ -40,6 +40,7 @@ beforeEach(async () => {
   answer = 'ok';
   clearConfigCache(); clearManifestCache(); __clearInjectedFetchers();
   __injectPluginFetcher(url, { fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (answer === 'offline') throw new Error('plugin offline');
     const request = new Request(input as RequestInfo, init);
     if (new URL(request.url).pathname !== '/__plugin/tenants/config') return Response.json(manifest);
     if (request.method === 'PUT') {
@@ -209,6 +210,7 @@ it.each<[string, () => unknown]>([
   ['asks for more', () => { manifest = { ...manifest, serviceJobs: [{ ...LINKS, actions: [...LINKS.actions, 'page-delete'] }] }; }],
   ['asks for less', () => { manifest = { ...manifest, serviceJobs: [{ ...LINKS, actions: ['page-read'] }] }; }],
   ['dropped the job', () => { manifest = { ...manifest, serviceJobs: [] }; }],
+  ['moves to a new URL', () => env.DB.prepare("UPDATE plugins SET url='https://moved.example.invalid' WHERE id=29110").run()],
   ['is disabled', () => env.DB.prepare('UPDATE plugins SET enabled=0').run()],
   ['was approved for another CMS', () => env.DB.prepare("UPDATE plugin_service_grants SET tenant='https://copy.example.com'").run()],
   ['has an expired grant', () => aged(-1)],
@@ -248,4 +250,33 @@ it.each([
 ])('refuses a manifest whose job has %s', async (_name, change) => {
   manifest = { ...manifest, serviceJobs: [{ ...LINKS, ...change }] };
   expect(await getPlugins(env as unknown as Env)).toEqual([]);
+});
+
+it('H67 expires the old token after overlap and revokes all remaining tokens while offline', async () => {
+  expect(await act('approve', { key: await key() })).toBe('service-approved');
+  const first = stored.SERVICE_TOKEN_LINKS;
+  expect(await act('renew', { key: await key() })).toBe('service-renewed');
+  const second = stored.SERVICE_TOKEN_LINKS;
+  const [old] = await rows();
+  expect((await read(first)).status).toBe(200);
+  expect((await read(second)).status).toBe(200);
+  // Advance the persisted overlap deadline without expiring the admin session.
+  await env.DB.prepare('UPDATE plugin_service_grants SET expires=unixepoch()-1 WHERE id=?').bind(old.id).run();
+  expect((await read(first)).status).toBe(401);
+  expect((await read(second)).status).toBe(200);
+
+  answer = 'lost';
+  expect(await act('renew', { key: await key() })).toBe('service-fetch-failed');
+  const third = stored.SERVICE_TOKEN_LINKS;
+  expect(third).not.toBe(second);
+  for (const token of [second, third]) expect((await read(token)).status).toBe(200);
+
+  answer = 'offline';
+  clearManifestCache();
+  expect(await act('revoke', { job: 'links' })).toBe('service-revoked');
+  expect(await rows()).toEqual([]);
+  expect(stored.SERVICE_TOKEN_LINKS).toBe(third);
+  answer = 'ok';
+  clearManifestCache();
+  for (const token of [first, second, third]) expect((await read(token)).status).toBe(401);
 });

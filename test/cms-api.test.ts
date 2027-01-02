@@ -1884,7 +1884,7 @@ describe('draft revision 1 page operations', () => {
   });
 });
 
-it('H50–H53 compares strong validators against the current page and rejects batch preconditions', async () => {
+it('H50/H51 validates strong preconditions against the current page', async () => {
   const created = await cmsApi('POST', '/__cms/pages', { page_type: 'guest', name: 'Before' });
   const path = '/__cms/pages/' + (await created.json() as { page: { id: number } }).page.id;
   const first = await cmsApi('GET', path);
@@ -1893,13 +1893,37 @@ it('H50–H53 compares strong validators against the current page and rejects ba
   expect(first.headers.get('cache-control')).toContain('no-store');
   expect((await cmsApi('GET', path)).headers.get('etag')).toBe(etag);
   const patch = (tag: string) => cmsApi('PATCH', path, { name: 'After' }, { 'if-match': tag });
-  for (const tag of ['*', 'W/' + etag, etag + ',' + etag, 'invalid']) expect((await patch(tag)).status).toBe(400);
-  expect((await cmsApi('PATCH', '/__cms/pages/batch', { pages: [] }, { 'if-match': etag })).status).toBe(400);
+  for (const tag of ['*', 'W/' + etag, etag + ',' + etag, 'invalid']) {
+    const invalid = await patch(tag);
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({ error: 'invalid_precondition' });
+    expect((await cmsApi('GET', path)).headers.get('etag')).toBe(etag);
+  }
   const updated = await patch(etag);
   expect(updated.status).toBe(200);
   expect(updated.headers.get('etag')).not.toBe(etag);
   expect(updated.headers.get('etag')).toBe((await cmsApi('GET', path)).headers.get('etag'));
   expect((await patch(etag)).status).toBe(412);
+});
+
+it('H50/H53 refuses a conditional two-page patch without changes and accepts an unconditional edit', async () => {
+  const ids: number[] = [];
+  for (const name of ['First', 'Second']) {
+    const result = await cmsApi('POST', '/__cms/pages', { page_type: 'guest', name, lect: { status: 'waiting' } });
+    ids.push((await result.json() as { page: { id: number } }).page.id);
+  }
+  const path = '/__cms/pages/' + ids[0];
+  const etag = (await cmsApi('GET', path)).headers.get('etag')!;
+  expect(etag).toBeTruthy();
+  const pages = ids.map(id => ({ id, lect: { status: 'confirmed' } }));
+  const batch = await cmsApi('PATCH', '/__cms/pages/batch', { pages }, { 'if-match': etag });
+  expect(batch.status).toBe(400);
+  expect(await batch.json()).toMatchObject({ error: 'invalid_precondition' });
+  for (const id of ids) {
+    expect(await (await cmsApi('GET', '/__cms/pages/' + id)).json()).toMatchObject({ page: { lect: { status: 'waiting' } } });
+  }
+  expect((await cmsApi('PATCH', path, { name: 'Updated' })).status).toBe(200);
+  expect(await (await cmsApi('GET', path)).json()).toMatchObject({ page: { name: 'Updated' } });
 });
 
 it('C08 retains only the selected repeatable identities in the submitted order', async () => {
